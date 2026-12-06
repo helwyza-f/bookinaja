@@ -37,6 +37,8 @@ export type SignupResponse = {
   verification_required: boolean;
   email_sent: boolean;
   message: string;
+  token?: string;
+  refresh_token?: string;
 };
 
 export type EmailVerificationResponse = {
@@ -58,6 +60,12 @@ export async function signupAccount(input: {
   attribution?: Attribution | null;
 }) {
   const res = await api.post<SignupResponse>("/auth/signup", input);
+  // Daftar = langsung masuk (verifikasi email jadi syarat Terbitkan, bukan login).
+  if (res.data.token) {
+    setAccountAuthCookie(res.data.token);
+    setAdminAuthCookie(res.data.token);
+    setAccountRefreshCookie(res.data.refresh_token);
+  }
   return res.data;
 }
 

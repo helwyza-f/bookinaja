@@ -176,3 +176,9 @@ export function trackCompleteRegistration(): string {
   gtag("event", "sign_up");
   return eventID;
 }
+
+// trackSignupStep = progres wizard daftar (akun → whatsapp → bisnis), untuk
+// melihat di langkah mana calon user berhenti. Hanya GA (bukan konversi Pixel).
+export function trackSignupStep(step: "account" | "whatsapp" | "business"): void {
+  gtag("event", "signup_step", { step });
+}

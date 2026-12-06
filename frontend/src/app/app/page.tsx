@@ -16,7 +16,7 @@ export default function AccountAppPage() {
         const me = await getAccountMe();
         if (!alive) return;
         if (!me.workspaces.length) {
-          router.replace("/app/workspaces/new");
+          router.replace("/signup");
           return;
         }
         router.replace("/app/workspaces");

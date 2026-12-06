@@ -208,6 +208,12 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 		return nil, nil, nil, err
 	}
 
+	// WA bisnis default = No. WA owner (sudah divalidasi saat daftar) supaya
+	// owner tak perlu mengisi ulang saat setup; tetap bisa diganti di Setelan.
+	if strings.TrimSpace(workspace.WhatsappNumber) == "" {
+		workspace.WhatsappNumber = strings.TrimSpace(owner.Phone)
+	}
+
 	tenantID := uuid.New()
 	ownerUserID := uuid.New()
 	referralCode := generateWorkspaceReferralCode(workspace.Slug)

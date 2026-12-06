@@ -51,6 +51,10 @@ func (h *Handler) Signup(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	// Daftar = langsung masuk: sertakan refresh token seperti login/Google.
+	if res.Token != "" {
+		res.RefreshToken = h.issueRefresh(c, res.Account.ID)
+	}
 	c.JSON(http.StatusCreated, res)
 }
 

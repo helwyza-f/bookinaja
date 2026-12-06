@@ -75,11 +75,12 @@ function LoginScreen() {
     const next = resolveSafePostLoginNext();
     try {
       const me = await getAccountMe();
+      // Pendaftaran belum selesai (belum punya bisnis) → lanjutkan wizard
+      // /signup di langkah yang tersisa (WA / bisnis).
       if (me.workspaces.length === 0) {
-        return "/app/workspaces/new";
+        return "/signup";
       }
-      // Belum punya No. WA (mis. daftar via Google) → lewat /app dulu, di sana
-      // AccountPhoneGate memintanya sebelum masuk workspace.
+      // Akun lama tanpa No. WA → lewat /app dulu, AccountPhoneGate memintanya.
       if (!(me.account.phone || "").trim()) return "/app/workspaces";
       const tenantAdmin = resolveTenantAdminNext(me.workspaces);
       if (tenantAdmin) return tenantAdmin;
@@ -107,7 +108,6 @@ function LoginScreen() {
       const message = response?.error;
       if (response?.code === "email_not_verified") {
         toast.error(message || "Email akun belum diverifikasi.");
-        router.push(`/signup/verify?email=${encodeURIComponent(email)}`);
         return;
       }
       toast.error(message || "Login belum berhasil.");

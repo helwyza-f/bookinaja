@@ -16,7 +16,7 @@ export default function OnboardingPage() {
         if (!alive) return;
         const workspace = me.workspaces[0];
         if (!workspace) {
-          router.replace("/app/workspaces/new");
+          router.replace("/signup");
           return;
         }
         // Setup Bisnis = checklist onboarding-summary di dashboard (wizard lama).

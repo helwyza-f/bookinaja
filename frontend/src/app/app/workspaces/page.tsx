@@ -27,7 +27,7 @@ export default function WorkspacesPage() {
         setAccount(me.account);
         setItems(me.workspaces);
         if (me.workspaces.length === 0) {
-          router.replace("/app/workspaces/new");
+          router.replace("/signup");
         }
       } catch {
         if (!alive) return;
