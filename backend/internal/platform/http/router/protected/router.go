@@ -39,6 +39,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		if cfg.PushHandler != nil {
 			protected.POST("/devices", cfg.PushHandler.Register)
 			protected.DELETE("/devices", cfg.PushHandler.Unregister)
+			protected.GET("/devices/web-config", cfg.PushHandler.WebConfig)
 		}
 
 		platformProtected := protected.Group("/platform")

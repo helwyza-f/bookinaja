@@ -22,11 +22,9 @@ import {
   Sparkles,
   Store,
   Wallet,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import api from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -51,6 +49,7 @@ import {
   DEVICE_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
+import { SetupChecklist } from "@/components/dashboard/setup-checklist";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import { DASH_ROWS } from "./dashboard-tile";
 import { BookingTile, LiveSessionTile, classifyActions } from "./dashboard-tiles";
@@ -1018,6 +1017,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {ownerOnly && showOnboarding && onboardingSteps.length ? (
+        <SetupChecklist
+          steps={onboardingSteps}
+          onDismiss={() => {
+            if (onboardingDismissKey) window.localStorage.setItem(onboardingDismissKey, "1");
+            setShowOnboarding(false);
+          }}
+        />
+      ) : null}
       {/* Hero gradient omzet (paritas _HeroShell mobile): label + angka besar,
           badge perlu-aksi, panel stat trio. */}
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">
@@ -1176,129 +1184,6 @@ export default function DashboardPage() {
         />
       ) : null}
 
-      {ownerOnly && showOnboarding && onboardingSteps.length ? (
-        <DashboardPanel
-          eyebrow="Onboarding owner"
-          title="Tenant baru kamu belum selesai disiapkan"
-          description="Checklist pendek untuk menuntaskan setup tenant."
-          actions={
-            <Button
-              type="button"
-              variant="ghost"
-              className="rounded-lg"
-              onClick={() => {
-                if (onboardingDismissKey) {
-                  window.localStorage.setItem(onboardingDismissKey, "1");
-                }
-                setShowOnboarding(false);
-              }}
-            >
-              <X className="mr-2 h-4 w-4" />
-              Sembunyikan
-            </Button>
-          }
-        >
-          <div className="grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                    Progress
-                  </div>
-                  <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                    {onboardingProgress}%
-                  </div>
-                </div>
-                <Badge className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-medium uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                  {completedOnboardingSteps}/{onboardingSteps.length} selesai
-                </Badge>
-              </div>
-              <div className="mt-4 h-2 rounded-full bg-slate-200 dark:bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-[var(--bookinaja-600)]"
-                  style={{ width: `${Math.max(onboardingProgress, 6)}%` }}
-                />
-              </div>
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                <p>
-                  Fokus dulu ke identitas bisnis dan katalog resource. Dua area
-                  ini paling berpengaruh ke rasa “siap live”.
-                </p>
-                <p>
-                  Begitu itu rapi, owner biasanya jauh lebih enak lanjut ke
-                  metode bayar dan page builder.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {onboardingSteps.map((step, index) => (
-                <div
-                  key={step.id}
-                  className={cn(
-                    "rounded-lg border p-4 transition-colors",
-                    step.complete
-                      ? "border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10"
-                      : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950",
-                  )}
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={cn(
-                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                        step.complete
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200",
-                      )}
-                    >
-                      {step.complete ? (
-                        <CheckCircle2 className="h-5 w-5" />
-                      ) : (
-                        <step.icon className="h-5 w-5" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                          Step {index + 1}
-                        </div>
-                        {step.required ? (
-                          <Badge className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium uppercase text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                            Prioritas
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="mt-1 text-sm font-semibold text-slate-950 dark:text-white">
-                        {step.label}
-                      </div>
-                      <div className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                        {step.description}
-                      </div>
-                      <div className="mt-3">
-                        <Button
-                          asChild
-                          size="sm"
-                          className={cn(
-                            "rounded-lg",
-                            step.complete
-                              ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                              : "bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-700)]",
-                          )}
-                        >
-                          <Link href={step.href} prefetch={false}>
-                            {step.complete ? "Review lagi" : "Lanjut setup"}
-                            <ArrowRight className="ml-2 h-4 w-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </DashboardPanel>
-      ) : null}
 
       {loadError && !hasLoadedRef.current ? (
         <AdminSurfaceError

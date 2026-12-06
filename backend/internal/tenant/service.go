@@ -3016,8 +3016,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	mode := s.tenantAppMode(ctx, tenantID)
 	catalogStep := TenantOnboardingStep{
 		ID:          "resources",
-		Label:       "Tambah resource dan harga",
-		Description: "Pastikan tenant punya resource aktif dan minimal satu paket harga utama.",
+		Label:       "Tambah layanan & harga",
+		Description: "Apa yang pelanggan booking (lapangan, ruangan, unit, sesi) beserta harganya.",
 		Href:        "/admin/resources",
 		Complete:    snapshot.ResourcesCount > 0 && snapshot.PricePackagesCount > 0,
 		Required:    true,
@@ -3027,7 +3027,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		catalogStep = TenantOnboardingStep{
 			ID:          "kasir_products",
 			Label:       "Tambah menu",
-			Description: "Isi Menu (dipakai kasir & self-order). Minimal 1 item supaya kasir bisa transaksi.",
+			Description: "Isi produk yang kamu jual, minimal 1, supaya kasir bisa mulai mencatat pesanan.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    true,
@@ -3043,14 +3043,14 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// Informasi Usaha di app juga sudah memuat editor lokasi). Titik peta hanya
 	// jadi syarat lengkap untuk mode booking (pelanggan datang ke tempat).
 	infoComplete := snapshot.HasCategory
-	infoDesc := "Nama, bidang usaha, wilayah, dan pemilik."
+	infoDesc := "Nama, bidang usaha, dan kota usahamu."
 	if locationRequired(mode) {
 		infoComplete = infoComplete && snapshot.HasLocation
-		infoDesc = "Nama, bidang usaha, wilayah, dan titik lokasi di peta."
+		infoDesc = "Nama, bidang usaha, dan titik lokasi di peta supaya pelanggan mudah datang."
 	}
 	steps = append(steps, TenantOnboardingStep{
 		ID:          "business_info",
-		Label:       "Informasi Usaha",
+		Label:       "Info usaha & lokasi",
 		Description: infoDesc,
 		Href:        "/admin/settings/bisnis",
 		Complete:    infoComplete,
@@ -3061,8 +3061,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	if identityRequired(mode) {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "identity",
-			Label:       "Lengkapi identitas bisnis",
-			Description: "Isi tagline, slogan, tentang, dan WhatsApp bisnis.",
+			Label:       "Profil & kontak WhatsApp",
+			Description: "Deskripsi singkat usaha dan nomor WhatsApp yang bisa dihubungi pelanggan.",
 			Href:        "/admin/settings/bisnis",
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
 			Required:    true,
@@ -3072,8 +3072,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// publik yang perlu tampil kredibel.
 	steps = append(steps, TenantOnboardingStep{
 		ID:          "visual",
-		Label:       "Tambah logo atau banner",
-		Description: "Unggah minimal logo atau banner supaya halamanmu tampil kredibel.",
+		Label:       "Logo atau foto usaha",
+		Description: "Unggah logo atau foto tempat supaya halaman booking-mu terlihat meyakinkan.",
 		Href:        "/admin/settings/bisnis",
 		Complete:    snapshot.HasVisualIdentity,
 		Required:    true,
@@ -3092,8 +3092,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	if paymentRequired {
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "payments",
-			Label:       "Review metode pembayaran",
-			Description: "Aktifkan metode bayar yang bisa dipakai customer sejak hari pertama.",
+			Label:       "Atur cara pelanggan bayar",
+			Description: "Pilih QRIS, transfer, atau gateway supaya pelanggan bisa bayar saat booking.",
 			Href:        "/admin/settings/payment-methods",
 			Complete:    snapshot.PaymentReady,
 			Required:    paymentRequired,
@@ -3107,8 +3107,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "verify_email",
 			Label:       "Verifikasi email",
-			Description: "Konfirmasi email pemilik lewat link yang kami kirim — wajib sebelum bisnis diterbitkan.",
-			Href:        "/admin/account",
+			Description: "Klik link di email untuk memastikan akunmu aman. Wajib sebelum halaman diterbitkan.",
+			Href:        "/admin/settings/akun",
 			Complete:    false,
 			Required:    true,
 		})
@@ -3125,7 +3125,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		steps = append(steps, TenantOnboardingStep{
 			ID:          "kasir_products",
 			Label:       "Tambah menu",
-			Description: "Isi Menu agar kasir & self-order punya item. Opsional untuk bisnis booking.",
+			Description: "Kalau kamu juga jual makanan, minuman, atau produk di tempat.",
 			Href:        "/admin/fnb",
 			Complete:    snapshot.FnbItemsCount > 0,
 			Required:    false,

@@ -43,9 +43,9 @@ const categories = [
 
 // Mode aplikasi — mirror mobile create_workspace (app_mode).
 const modes = [
-  { id: "booking_pos", label: "Reservasi + Kasir", desc: "Booking jadwal dan kasir jalan bersamaan." },
-  { id: "booking_only", label: "Reservasi saja", desc: "Pelanggan booking jadwal — tanpa kasir atau menu." },
-  { id: "pos_only", label: "Kasir saja", desc: "Kasir & menu — tanpa reservasi jadwal." },
+  { id: "booking_pos", label: "Booking + Kasir", desc: "Pelanggan booking jam/tempat, dan kamu juga jual makanan, minuman atau produk. Cocok untuk rental PS, futsal, billiard." },
+  { id: "booking_only", label: "Booking saja", desc: "Pelanggan pilih jadwal lalu bayar. Cocok untuk studio foto, coworking, ruang meeting." },
+  { id: "pos_only", label: "Kasir saja", desc: "Catat pesanan dan pembayaran tanpa jadwal. Cocok untuk cafe, resto, warung." },
 ];
 
 function slugFromName(value: string) {
@@ -97,6 +97,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
   const [init] = useState(() => readInitial(readSignupIntentFromParams(searchParams)));
   const signupIntent = init.intent;
   const [slug, setSlug] = useState("");
+  const [editSlug, setEditSlug] = useState(false);
   const [category, setCategory] = useState(init.category);
   const [customCategory, setCustomCategory] = useState(init.customCategory);
   const [mode, setMode] = useState<string>(init.intent.mode || "booking_pos");
@@ -166,35 +167,54 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
       {step === 0 ? (
         <>
           <label className="block space-y-2">
-            <Label>Nama bisnis</Label>
+            <Label>Nama usaha / tempat kamu</Label>
+            <p className="text-xs text-slate-500">
+              Tulis nama yang dikenal pelanggan, seperti di papan nama atau Instagram.
+            </p>
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Contoh: Nexus Gaming Hub"
+              placeholder="Contoh: Kopi Senja, Studio Foto Ceria, Arena Futsal 99"
               autoFocus
               required
             />
           </label>
 
-          <label className="block space-y-2">
-            <Label>Alamat web bisnis</Label>
-            <div className="relative">
-              <Input
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-                placeholder={slugFromName(name) || "nexus-gaming"}
-                className="pr-32"
-              />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-400">
-                .bookinaja.com
-              </span>
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600">Link booking untuk pelangganmu</span>
+              {!editSlug ? (
+                <button
+                  type="button"
+                  onClick={() => setEditSlug(true)}
+                  className="text-xs font-semibold text-[#174ea6] hover:underline"
+                >
+                  Ubah
+                </button>
+              ) : null}
             </div>
+            {editSlug ? (
+              <div className="relative">
+                <Input
+                  value={slug}
+                  onChange={(event) => setSlug(event.target.value)}
+                  placeholder={slugFromName(name) || "nama-usaha"}
+                  className="bg-white pr-32"
+                  autoFocus
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-400">
+                  .bookinaja.com
+                </span>
+              </div>
+            ) : (
+              <p className="break-all text-sm font-semibold text-slate-900">
+                {resolvedSlug || "nama-usaha"}.bookinaja.com
+              </p>
+            )}
             <p className="text-xs text-slate-500">
-              Halaman booking pelangganmu:{" "}
-              <span className="font-semibold text-slate-700">{resolvedSlug || "nama-bisnis"}.bookinaja.com</span>
-              {" "}· dibuat otomatis dari nama bila dikosongkan.
+              Otomatis dari nama usaha. Link ini kamu bagikan ke pelanggan untuk booking atau pesan.
             </p>
-          </label>
+          </div>
 
           <Button type="submit" disabled={!name.trim()} className="h-11 w-full">
             Lanjut
@@ -204,7 +224,8 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
       ) : (
         <>
           <div className="space-y-2">
-            <Label>Bidang usaha</Label>
+            <Label>Usahamu bergerak di bidang apa?</Label>
+            <p className="text-xs text-slate-500">Kami siapkan menu & fitur yang cocok untuk bidangmu.</p>
             <div className="grid grid-cols-2 gap-2">
               {categories.map((item) => (
                 <button
@@ -232,7 +253,8 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
           </div>
 
           <div className="space-y-2">
-            <Label>Cara kerja aplikasi</Label>
+            <Label>Kamu butuh fitur apa?</Label>
+            <p className="text-xs text-slate-500">Sudah kami pilihkan sesuai bidangmu. Ganti kalau kurang pas.</p>
             <div className="grid gap-2">
               {modes.map((m) => (
                 <button

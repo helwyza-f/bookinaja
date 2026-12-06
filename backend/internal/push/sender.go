@@ -95,6 +95,12 @@ func (s *Sender) Send(ctx context.Context, tokens []string, title, body string, 
 				"apns": map[string]any{
 					"payload": map[string]any{"aps": map[string]any{"sound": "default"}},
 				},
+				// Token web (dashboard browser): ikon + urgensi tinggi. Klik
+				// ditangani service worker frontend dari field data.
+				"webpush": map[string]any{
+					"headers":      map[string]any{"Urgency": "high"},
+					"notification": map[string]any{"icon": "/android-chrome-192x192.png", "badge": "/favicon-32x32.png"},
+				},
 			},
 		}
 		b, _ := json.Marshal(payload)

@@ -2,6 +2,7 @@ package push
 
 import (
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -65,4 +66,28 @@ func (h *Handler) Unregister(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// WebConfig — GET /devices/web-config. Config Firebase Web (publik, bukan
+// rahasia) untuk notifikasi browser di dashboard. Dibaca dari env saat runtime
+// supaya tak perlu di-bake ke build frontend. enabled=false bila belum diisi.
+func (h *Handler) WebConfig(c *gin.Context) {
+	cfg := gin.H{
+		"apiKey":            strings.TrimSpace(os.Getenv("FIREBASE_WEB_API_KEY")),
+		"projectId":         strings.TrimSpace(os.Getenv("FIREBASE_WEB_PROJECT_ID")),
+		"messagingSenderId": strings.TrimSpace(os.Getenv("FIREBASE_WEB_SENDER_ID")),
+		"appId":             strings.TrimSpace(os.Getenv("FIREBASE_WEB_APP_ID")),
+	}
+	vapid := strings.TrimSpace(os.Getenv("FIREBASE_WEB_VAPID_KEY"))
+	enabled := vapid != ""
+	for _, v := range cfg {
+		if v == "" {
+			enabled = false
+		}
+	}
+	if !enabled {
+		c.JSON(http.StatusOK, gin.H{"enabled": false})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"enabled": true, "firebase": cfg, "vapid_key": vapid})
 }
