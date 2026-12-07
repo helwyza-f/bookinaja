@@ -1,44 +1,41 @@
 "use client";
 
-// Guided Setup Flow (Lapis A) - walkthrough terpandu pasca create workspace.
-// Ganti daftar-tautan statis dengan alur fokus satu-langkah-per-waktu:
-// mini-form inline (info usaha / identitas / visual / pembayaran), progres
-// hidup, auto-advance ke langkah incomplete berikutnya, perayaan saat terbit.
-// Kontrak: GET /admin/tenant/onboarding-summary (steps mode-aware + can_publish
-// + guided_setup_done), GET/PUT /admin/profile, PUT /admin/payment-methods,
-// POST /admin/tenant/publish, POST /admin/tenant/onboarding/guided-done.
+// Setup Bisnis - paritas penuh mobile (onboarding_progress_screen.dart).
+// Hub: kartu status (belum tayang / siap terbit / tayang) + LANGKAH WAJIB +
+// OPSIONAL + (kasir) Terima order customer. Tiap langkah membuka halaman
+// setelan yang sudah ada - tak ada form inline di sini.
+// Kontrak: GET /admin/tenant/onboarding-summary, POST /admin/tenant/publish,
+// POST /admin/tenant/unpublish, GET /admin/tenant/dinein-readiness,
+// POST /admin/tenant/fnb-publish.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
+  BadgeCheck,
   Check,
-  CreditCard,
+  ChevronRight,
+  Copy,
   ExternalLink,
-  PartyPopper,
+  EyeOff,
+  Image as ImageIcon,
+  Link2,
+  Loader2,
+  MailCheck,
+  MoreVertical,
+  Package,
   QrCode,
   Rocket,
+  Store,
+  UtensilsCrossed,
+  Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { SingleImageUpload } from "@/components/upload/single-image-upload";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import {
-  defaultTenantProfile,
-  type TenantProfile,
-} from "../settings/bisnis/sections/types";
+import { getTenantUrl } from "@/lib/tenant";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { catalogLabels } from "@/lib/category-taxonomy";
 
 type Step = {
   id: string;
@@ -51,679 +48,464 @@ type Step = {
 
 type OnboardingSummary = {
   steps: Step[];
-  progress_percent: number;
   is_published: boolean;
   can_publish: boolean;
-  guided_setup_done: boolean;
 };
 
-type PaymentMethodItem = {
-  code: string;
-  display_name: string;
-  category: string;
-  verification_type: string;
-  provider: string;
-  instructions: string;
-  is_active: boolean;
-  sort_order: number;
-  metadata?: Record<string, unknown> | null;
+type DineIn = { loaded: boolean; published: boolean; ready: boolean };
+
+const STEP_ICON: Record<string, LucideIcon> = {
+  business_info: Store,
+  identity: BadgeCheck,
+  visual: ImageIcon,
+  resources: Package,
+  kasir_products: UtensilsCrossed,
+  payments: Wallet,
+  verify_email: MailCheck,
 };
 
-export default function GuidedOnboardingPage() {
-  const router = useRouter();
+/** Langkah → halaman web (paritas _screenFor mobile). */
+function stepHref(s: Step): string {
+  switch (s.id) {
+    case "business_info":
+    case "identity":
+    case "visual":
+    case "location":
+    case "category":
+      return `/admin/settings/bisnis?section=${s.id}`;
+    case "payments":
+      return "/admin/settings/payment-setup";
+    default:
+      return s.href || "/admin/settings";
+  }
+}
+
+function errMsg(e: unknown, fallback: string) {
+  const r = (e as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+  return r?.error || r?.message || fallback;
+}
+
+export default function SetupBisnisPage() {
+  const { appMode, kasirEnabled, tenantSlug, tenantCategory, offersSelfOrder } = useAdminSession();
+  const posOnly = appMode === "pos_only";
+  const labels = catalogLabels(tenantCategory);
   const [summary, setSummary] = useState<OnboardingSummary | null>(null);
-  const [profile, setProfile] = useState<TenantProfile>(defaultTenantProfile);
   const [loading, setLoading] = useState(true);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [celebrate, setCelebrate] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [dineIn, setDineIn] = useState<DineIn>({ loaded: false, published: false, ready: false });
 
-  const fetchAll = useCallback(async () => {
-    const [profileRes, summaryRes] = await Promise.all([
-      api.get("/admin/profile"),
-      api.get<OnboardingSummary>("/admin/tenant/onboarding-summary"),
-    ]);
-    setProfile({ ...defaultTenantProfile, ...(profileRes.data || {}) });
-    setSummary(summaryRes.data || null);
-    return summaryRes.data || null;
-  }, []);
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get<OnboardingSummary>("/admin/tenant/onboarding-summary");
+      setSummary(res.data || null);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+    if (kasirEnabled) {
+      try {
+        const r = await api.get("/admin/tenant/dinein-readiness");
+        setDineIn({ loaded: true, published: r.data?.published === true, ready: r.data?.ready === true });
+      } catch {
+        setDineIn((d) => ({ ...d, loaded: true }));
+      }
+    }
+  }, [kasirEnabled]);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const s = await fetchAll();
-        // Mulai di langkah wajib pertama yang belum selesai.
-        const firstIncomplete = s?.steps.find((x) => x.required && !x.complete);
-        setActiveId(firstIncomplete?.id ?? s?.steps[0]?.id ?? null);
-      } catch {
-        toast.error("Gagal memuat setup");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [fetchAll]);
+    load();
+  }, [load]);
 
-  const steps = summary?.steps ?? [];
-  const requiredSteps = steps.filter((s) => s.required);
-  const doneRequired = requiredSteps.filter((s) => s.complete).length;
-  const progress =
-    summary?.progress_percent ??
-    (requiredSteps.length
-      ? Math.round((doneRequired / requiredSteps.length) * 100)
-      : 0);
-  const activeStep = steps.find((s) => s.id === activeId) ?? null;
+  const publicUrl = tenantSlug ? getTenantUrl(tenantSlug, "/") : null;
 
-  // Setelah aksi: refresh summary, lalu lompat ke langkah wajib berikutnya yang
-  // belum selesai (auto-advance). Bila semua wajib beres, biarkan di layar terbit.
-  const advance = useCallback(
-    (fresh: OnboardingSummary | null, currentId: string) => {
-      if (!fresh) return;
-      const order = fresh.steps.map((s) => s.id);
-      const idx = order.indexOf(currentId);
-      const nextIncomplete =
-        fresh.steps.slice(idx + 1).find((s) => s.required && !s.complete) ||
-        fresh.steps.find((s) => s.required && !s.complete);
-      if (nextIncomplete) setActiveId(nextIncomplete.id);
-    },
-    [],
-  );
-
-  const saveProfile = useCallback(
-    async (patch: Partial<TenantProfile>, stepId: string) => {
-      setSaving(true);
-      try {
-        const next = { ...profile, ...patch };
-        const res = await api.put("/admin/profile", next);
-        setProfile({ ...defaultTenantProfile, ...(res.data?.data || next) });
-        const fresh = await fetchAll();
-        toast.success("Tersimpan.");
-        advance(fresh, stepId);
-      } catch {
-        toast.error("Gagal menyimpan");
-      } finally {
-        setSaving(false);
-      }
-    },
-    [profile, fetchAll, advance],
-  );
-
-  const recheck = useCallback(
-    async (stepId: string) => {
-      try {
-        const fresh = await fetchAll();
-        const step = fresh?.steps.find((s) => s.id === stepId);
-        if (step?.complete) {
-          toast.success("Langkah selesai!");
-          advance(fresh, stepId);
-        } else {
-          toast.info("Belum terdeteksi selesai. Pastikan sudah tersimpan.");
-        }
-      } catch {
-        toast.error("Gagal memuat status");
-      }
-    },
-    [fetchAll, advance],
-  );
-
-  const publish = useCallback(async () => {
-    setPublishing(true);
+  const publish = async () => {
+    setBusy(true);
     try {
       await api.post("/admin/tenant/publish");
-      setCelebrate(true);
-      await fetchAll();
-      toast.success("Bisnismu terbit! 🎉");
-    } catch (err) {
-      const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data
-          ?.error || "Gagal menerbitkan";
-      toast.error(msg);
+      toast.success("Bisnis diterbitkan", { description: "Sekarang tampil di sisi pelanggan." });
+      await load();
+    } catch (e) {
+      toast.error("Belum bisa diterbitkan", { description: errMsg(e, "Coba lagi.") });
     } finally {
-      setPublishing(false);
+      setBusy(false);
     }
-  }, [fetchAll]);
+  };
 
-  const finishGuided = useCallback(async () => {
+  const unpublish = async () => {
+    if (
+      !window.confirm(
+        "Sembunyikan bisnis?\n\nBisnismu tak akan muncul di direktori & tak bisa dipesan pelanggan sampai diterbitkan lagi. Bisa diterbitkan lagi kapan saja.",
+      )
+    )
+      return;
+    setBusy(true);
     try {
-      await api.post("/admin/tenant/onboarding/guided-done", { done: true });
-    } catch {
-      // Non-kritis: tetap arahkan ke dashboard.
+      await api.post("/admin/tenant/unpublish");
+      toast.success("Bisnis disembunyikan");
+      await load();
+    } catch (e) {
+      toast.error("Gagal menyembunyikan", { description: errMsg(e, "Coba lagi.") });
+    } finally {
+      setBusy(false);
     }
-    router.push("/admin/dashboard");
-  }, [router]);
+  };
+
+  const toggleFnb = async (published: boolean) => {
+    setBusy(true);
+    try {
+      await api.post("/admin/tenant/fnb-publish", { published });
+      toast.success(published ? "Tayang di Makan di tempat" : "Disembunyikan dari Makan di tempat");
+      await load();
+    } catch (e) {
+      toast.error("Belum bisa tayang", { description: errMsg(e, "Coba lagi.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!publicUrl) return;
+    try {
+      await navigator.clipboard.writeText(publicUrl);
+      toast.success("Link disalin", { description: "Tinggal tempel & bagikan ke pelanggan." });
+    } catch {
+      toast.error("Gagal menyalin link");
+    }
+  };
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <div className="h-8 w-56 animate-pulse rounded bg-slate-100 dark:bg-white/5" />
-        <div className="h-64 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
       </div>
     );
   }
 
-  const allRequiredDone = requiredSteps.length > 0 && doneRequired === requiredSteps.length;
+  if (failed || !summary) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="text-base font-bold text-slate-900 dark:text-white">Gagal memuat</div>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            load();
+          }}
+          className="mt-3 text-sm font-semibold text-[#174ea6]"
+        >
+          Coba lagi
+        </button>
+      </div>
+    );
+  }
+
+  const required = summary.steps.filter((s) => s.required);
+  const optional = summary.steps.filter((s) => !s.required);
+  const done = required.filter((s) => s.complete).length;
+  const total = required.length;
+
+  // ── Bagian "Makan di tempat" di dalam kartu hero (tayang / siap terbit) ──
+  const makanInline = kasirEnabled ? (
+    <div className="mt-4 border-t border-white/25 pt-4">
+      <div className="flex items-center gap-2.5">
+        <UtensilsCrossed className="h-4 w-4 shrink-0 text-white" />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-extrabold text-white">
+            {dineIn.published ? "Tayang di Makan di tempat" : "Makan di tempat"}
+          </div>
+          <div className="text-xs leading-snug text-white/80">
+            {!dineIn.loaded
+              ? "Memeriksa kesiapan…"
+              : dineIn.published
+                ? "Pelanggan bisa menemukan & pesan dari app."
+                : dineIn.ready
+                  ? "Opsional: tampil di app pelanggan untuk terima pesanan dine-in."
+                  : 'Tandai minimal 1 menu "Ready" untuk bisa tayang di app pelanggan.'}
+          </div>
+        </div>
+        {!dineIn.loaded ? (
+          <Loader2 className="h-4 w-4 animate-spin text-white" />
+        ) : dineIn.published ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => toggleFnb(false)}
+            className="shrink-0 rounded-lg px-2 py-1 text-xs font-extrabold text-white hover:bg-white/10 disabled:opacity-60"
+          >
+            Sembunyikan
+          </button>
+        ) : null}
+      </div>
+      {dineIn.loaded && !dineIn.published && dineIn.ready ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => toggleFnb(true)}
+          className="mt-3 w-full rounded-xl bg-white py-2.5 text-sm font-extrabold text-[#15C077] disabled:opacity-60"
+        >
+          Tayangkan ke Makan di tempat
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+
+  let hero: React.ReactNode;
+  if (summary.is_published) {
+    hero = (
+      <div className="rounded-3xl bg-gradient-to-br from-emerald-500 to-[#15C077] p-5 text-white shadow-sm">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+            <Check className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[17px] font-extrabold">
+              {posOnly ? "Halaman katalog tayang" : "Bisnismu tayang"}
+            </div>
+            <div className="mt-0.5 text-sm leading-snug text-white/85">
+              {posOnly
+                ? `${labels.noun.charAt(0).toUpperCase() + labels.noun.slice(1)}-mu bisa dilihat pelanggan. Bagikan linknya biar makin ramai.`
+                : "Pelanggan bisa menemukan & memesan. Bagikan linknya biar makin ramai."}
+            </div>
+          </div>
+          <HeroMenu disabled={busy} onUnpublish={unpublish} />
+        </div>
+        {publicUrl ? (
+          <button
+            type="button"
+            onClick={copyLink}
+            className="mt-4 flex w-full items-center gap-2 rounded-xl bg-white/15 px-3 py-2.5 text-left text-sm font-semibold"
+          >
+            <Link2 className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{publicUrl.replace(/^https?:\/\//, "")}</span>
+            <Copy className="h-4 w-4 shrink-0 opacity-80" />
+          </button>
+        ) : null}
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={!publicUrl}
+            onClick={copyLink}
+            className="flex items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-extrabold text-emerald-600 disabled:opacity-60"
+          >
+            <Link2 className="h-4 w-4" /> Bagikan link
+          </button>
+          <a
+            href={publicUrl || "#"}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-center gap-2 rounded-xl border border-white/35 py-3 text-sm font-extrabold text-white"
+          >
+            <ExternalLink className="h-4 w-4" /> Lihat halaman
+          </a>
+        </div>
+        {makanInline}
+      </div>
+    );
+  } else if (summary.can_publish) {
+    hero = (
+      <div className="rounded-3xl bg-gradient-to-br from-[#174ea6] to-[#6E93FF] p-5 text-white shadow-sm">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+            <Rocket className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[17px] font-extrabold">Siap terbit! 🎉</div>
+            <div className="mt-0.5 text-sm leading-snug text-white/85">
+              {posOnly
+                ? `Semua langkah wajib beres. Terbitkan halaman katalog ${labels.noun}-mu ke pelanggan.`
+                : "Semua langkah wajib beres. Terbitkan agar bisnismu muncul ke pelanggan."}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={publish}
+          className="mt-4 flex w-full items-center justify-center rounded-xl bg-white py-3.5 text-[15px] font-extrabold text-[#174ea6] disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : posOnly ? "Terbitkan halaman katalog" : "Terbitkan bisnis"}
+        </button>
+        {makanInline}
+      </div>
+    );
+  } else {
+    hero = (
+      <div className="flex items-center gap-4 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950">
+        <ProgressRing done={done} total={total} />
+        <div className="min-w-0 flex-1">
+          <div className="text-lg font-extrabold text-slate-900 dark:text-white">Belum tayang</div>
+          <div className="mt-0.5 text-sm leading-snug text-slate-600 dark:text-slate-400">
+            {posOnly
+              ? `Lengkapi ${total - done} langkah wajib lagi agar halaman katalogmu bisa diterbitkan.`
+              : `Lengkapi ${total - done} langkah wajib lagi agar bisnismu bisa diterbitkan & dipesan pelanggan.`}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-20">
-      {/* Header + progres */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
-            {summary?.is_published ? "Bisnismu sudah tayang" : "Ayo siapkan bisnismu"}
-          </h1>
-          <Button variant="ghost" size="sm" onClick={() => void finishGuided()}>
-            Lewati dulu
-          </Button>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-            <div
-              className="h-full rounded-full bg-[var(--bookinaja-500)] transition-all duration-500"
-              style={{ width: `${progress}%` }}
-            />
+    <div className="mx-auto w-full max-w-2xl space-y-6 px-4 pb-10 pt-4 sm:px-0">
+      <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">Setup Bisnis</h1>
+      {hero}
+
+      {required.length ? (
+        <section>
+          <SectionHeader title="LANGKAH WAJIB" />
+          <div className="space-y-2.5">
+            {required.map((s, i) => (
+              <TaskCard key={s.id} step={s} stepNo={i + 1} />
+            ))}
           </div>
-          <span className="shrink-0 text-sm font-semibold text-slate-600 dark:text-slate-300">
-            {doneRequired}/{requiredSteps.length} · {progress}%
-          </span>
-        </div>
-      </div>
-
-      {/* Rail langkah */}
-      <div className="flex flex-wrap gap-2">
-        {steps.map((s, i) => {
-          const active = s.id === activeId;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setActiveId(s.id)}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                active
-                  ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]"
-                  : s.complete
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"
-                    : "border-slate-200 bg-white text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-4 w-4 items-center justify-center rounded-full text-[10px]",
-                  s.complete
-                    ? "bg-emerald-500 text-white"
-                    : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300",
-                )}
-              >
-                {s.complete ? <Check className="h-3 w-3" /> : i + 1}
-              </span>
-              {s.label}
-              {!s.required ? (
-                <span className="text-[9px] font-medium uppercase opacity-60">opsional</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Kartu langkah aktif */}
-      {activeStep ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0f0f17]">
-          <h2 className="text-lg font-bold text-slate-950 dark:text-white">
-            {activeStep.label}
-            {activeStep.complete ? (
-              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 align-middle text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                <Check className="h-3 w-3" /> Selesai
-              </span>
-            ) : null}
-          </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {activeStep.description}
-          </p>
-
-          <div className="mt-4">
-            <StepEditor
-              step={activeStep}
-              profile={profile}
-              saving={saving}
-              onSaveProfile={saveProfile}
-              onRecheck={recheck}
-            />
-          </div>
-        </div>
+        </section>
       ) : null}
 
-      {/* Terbit / selesai */}
-      {summary?.is_published ? (
-        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-center dark:border-emerald-500/40 dark:bg-emerald-500/10">
-          <PartyPopper className="mx-auto h-9 w-9 text-emerald-600 dark:text-emerald-400" />
-          <p className="mt-2 text-base font-bold text-emerald-800 dark:text-emerald-200">
-            Bisnismu sudah tayang ke pelanggan!
-          </p>
-          <Button className="mt-4" onClick={() => void finishGuided()}>
-            Ke dashboard <ArrowRight className="ml-1.5 h-4 w-4" />
-          </Button>
-        </div>
-      ) : (
+      {optional.length ? (
+        <section>
+          <SectionHeader title="OPSIONAL" />
+          <div className="space-y-2.5">
+            {optional.map((s) => (
+              <TaskCard key={s.id} step={s} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {offersSelfOrder !== false && kasirEnabled && posOnly ? (
+        <section>
+          <SectionHeader title="TERIMA ORDER CUSTOMER (OPSIONAL)" />
+          <Link
+            href="/admin/settings/meja"
+            className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf4ff] dark:bg-blue-500/10">
+              <QrCode className="h-5 w-5 text-[#174ea6] dark:text-blue-300" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-extrabold text-slate-900 dark:text-white">Buat titik & QR</div>
+              <div className="text-xs leading-snug text-slate-500 dark:text-slate-400">
+                Cetak QR per titik/meja agar customer bisa scan & pesan sendiri.
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+          </Link>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionHeader({ title }: { title: string }) {
+  return (
+    <div className="mb-2.5 text-[11px] font-extrabold tracking-[0.1em] text-slate-500 dark:text-slate-400">
+      {title}
+    </div>
+  );
+}
+
+function TaskCard({ step, stepNo }: { step: Step; stepNo?: number }) {
+  const done = step.complete;
+  const Icon = STEP_ICON[step.id] ?? BadgeCheck;
+  return (
+    <Link
+      href={stepHref(step)}
+      className={cn(
+        "flex items-center gap-3 rounded-2xl border p-3.5 transition-colors",
+        done
+          ? "border-emerald-300/60 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10"
+          : "border-slate-200 bg-white shadow-[0_3px_8px_rgba(0,0,0,0.03)] hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950",
+      )}
+    >
+      <div
+        className={cn(
+          "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+          done ? "bg-emerald-500 text-white" : "bg-[#edf4ff] text-[#174ea6] dark:bg-blue-500/10 dark:text-blue-300",
+        )}
+      >
+        {done ? (
+          <Check className="h-5 w-5" />
+        ) : stepNo ? (
+          <span className="text-base font-extrabold">{stepNo}</span>
+        ) : (
+          <Icon className="h-5 w-5" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
         <div
           className={cn(
-            "rounded-2xl border p-5",
-            allRequiredDone
-              ? "border-[var(--bookinaja-500)]/60 bg-[var(--bookinaja-50)] dark:bg-[rgba(74,141,255,0.1)]"
-              : "border-dashed border-slate-300 dark:border-white/15",
+            "text-[15px] font-extrabold",
+            done ? "text-slate-600 dark:text-slate-300" : "text-slate-900 dark:text-white",
           )}
         >
-          <div className="flex items-center gap-3">
-            <Rocket
-              className={cn(
-                "h-7 w-7 shrink-0",
-                allRequiredDone
-                  ? "text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]"
-                  : "text-slate-400",
-              )}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-slate-900 dark:text-white">
-                {allRequiredDone
-                  ? "Semua langkah wajib beres, terbitkan sekarang!"
-                  : "Selesaikan langkah wajib untuk bisa terbit"}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Bisnis hanya muncul ke pelanggan setelah diterbitkan.
-              </p>
-            </div>
-            <Button
-              disabled={!allRequiredDone || publishing}
-              onClick={() => void publish()}
-              className="shrink-0"
-            >
-              {publishing ? "Menerbitkan…" : "Terbitkan"}
-            </Button>
-          </div>
+          {step.label}
         </div>
-      )}
+        <div className="text-xs leading-snug text-slate-500 dark:text-slate-400">{step.description}</div>
+      </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+    </Link>
+  );
+}
 
-      {celebrate ? (
-        <p className="text-center text-sm text-slate-400">🎉🎉🎉</p>
-      ) : null}
+function ProgressRing({ done, total }: { done: number; total: number }) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const pct = total ? done / total : 0;
+  return (
+    <div className="relative h-16 w-16 shrink-0">
+      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
+        <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" className="stroke-slate-100 dark:stroke-slate-800" />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          className="stroke-[#174ea6] transition-all"
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center text-sm font-extrabold text-slate-900 dark:text-white">
+        {done}/{total}
+      </div>
     </div>
   );
 }
 
-// ── Editor per langkah ──────────────────────────────────────────────────────
-function StepEditor({
-  step,
-  profile,
-  saving,
-  onSaveProfile,
-  onRecheck,
-}: {
-  step: Step;
-  profile: TenantProfile;
-  saving: boolean;
-  onSaveProfile: (patch: Partial<TenantProfile>, stepId: string) => void;
-  onRecheck: (stepId: string) => void;
-}) {
-  switch (step.id) {
-    case "business_info":
-      return <BusinessInfoEditor step={step} profile={profile} saving={saving} onSave={onSaveProfile} />;
-    case "identity":
-      return <IdentityEditor step={step} profile={profile} saving={saving} onSave={onSaveProfile} />;
-    case "visual":
-      return <VisualEditor step={step} profile={profile} saving={saving} onSave={onSaveProfile} />;
-    case "payments":
-      return <PaymentsEditor step={step} onRecheck={onRecheck} />;
-    case "resources":
-      return <ResourcesEditor step={step} onRecheck={onRecheck} />;
-    default:
-      // Langkah berat lain (produk kasir, verifikasi email): buka setelan lalu cek.
-      return <DeepLinkEditor step={step} onRecheck={onRecheck} />;
-  }
-}
-
-function FieldSaveBar({ saving, onSave }: { saving: boolean; onSave: () => void }) {
+function HeroMenu({ disabled, onUnpublish }: { disabled: boolean; onUnpublish: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Button className="mt-4" disabled={saving} onClick={onSave}>
-      {saving ? "Menyimpan…" : "Simpan & lanjut"}
-      {!saving ? <ArrowRight className="ml-1.5 h-4 w-4" /> : null}
-    </Button>
-  );
-}
-
-function BusinessInfoEditor({
-  step,
-  profile,
-  saving,
-  onSave,
-}: {
-  step: Step;
-  profile: TenantProfile;
-  saving: boolean;
-  onSave: (patch: Partial<TenantProfile>, stepId: string) => void;
-}) {
-  const [name, setName] = useState(profile.name || "");
-  const [category, setCategory] = useState(profile.business_category || "");
-  const [type, setType] = useState(profile.business_type || "");
-  const needsLocation =
-    step.description.toLowerCase().includes("peta") &&
-    !(profile.latitude && profile.longitude);
-
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label>Nama usaha</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Kopi Senja" />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label>Bidang usaha</Label>
-          <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="mis. Kafe" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Tipe (opsional)</Label>
-          <Input value={type} onChange={(e) => setType(e.target.value)} placeholder="mis. Coffee shop" />
-        </div>
-      </div>
-      {needsLocation ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-          Titik peta belum diatur.{" "}
-          <Link href="/admin/settings/bisnis" className="font-semibold underline">
-            Pilih titik lokasi di peta
-          </Link>{" "}
-          (buka setelan, lalu kembali ke sini).
-        </div>
-      ) : null}
-      <FieldSaveBar
-        saving={saving}
-        onSave={() =>
-          onSave(
-            { name: name.trim(), business_category: category.trim(), business_type: type.trim() },
-            step.id,
-          )
-        }
-      />
-    </div>
-  );
-}
-
-function IdentityEditor({
-  step,
-  profile,
-  saving,
-  onSave,
-}: {
-  step: Step;
-  profile: TenantProfile;
-  saving: boolean;
-  onSave: (patch: Partial<TenantProfile>, stepId: string) => void;
-}) {
-  const [tagline, setTagline] = useState(profile.tagline || "");
-  const [slogan, setSlogan] = useState(profile.slogan || "");
-  const [about, setAbout] = useState(profile.about_us || "");
-  const [wa, setWa] = useState(profile.whatsapp_number || "");
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label>Tagline (judul besar)</Label>
-        <Input value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="mis. Ngopi santai tiap hari" />
-      </div>
-      <div className="space-y-1.5">
-        <Label>Slogan (teks kecil)</Label>
-        <Input value={slogan} onChange={(e) => setSlogan(e.target.value)} placeholder="mis. Kopi lokal terbaik" />
-      </div>
-      <div className="space-y-1.5">
-        <Label>Tentang bisnis</Label>
-        <Textarea value={about} onChange={(e) => setAbout(e.target.value)} rows={3} placeholder="Ceritakan singkat tentang bisnismu…" />
-      </div>
-      <div className="space-y-1.5">
-        <Label>WhatsApp bisnis</Label>
-        <Input value={wa} onChange={(e) => setWa(e.target.value)} inputMode="tel" placeholder="mis. 08123456789" />
-      </div>
-      <FieldSaveBar
-        saving={saving}
-        onSave={() =>
-          onSave(
-            { tagline: tagline.trim(), slogan: slogan.trim(), about_us: about.trim(), whatsapp_number: wa.trim() },
-            step.id,
-          )
-        }
-      />
-    </div>
-  );
-}
-
-function VisualEditor({
-  step,
-  profile,
-  saving,
-  onSave,
-}: {
-  step: Step;
-  profile: TenantProfile;
-  saving: boolean;
-  onSave: (patch: Partial<TenantProfile>, stepId: string) => void;
-}) {
-  const [logo, setLogo] = useState(profile.logo_url || "");
-  const [banner, setBanner] = useState(profile.banner_url || "");
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label className="mb-1.5 block">Logo</Label>
-          <SingleImageUpload value={logo} onChange={setLogo} label="Logo" emptyTitle="Upload logo" emptyHint="PNG/JPG" aspect="square" />
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Banner</Label>
-          <SingleImageUpload value={banner} onChange={setBanner} label="Banner" emptyTitle="Upload banner" emptyHint="PNG/JPG" aspect="video" />
-        </div>
-      </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Minimal salah satu (logo atau banner) sudah cukup.</p>
-      <FieldSaveBar saving={saving} onSave={() => onSave({ logo_url: logo, banner_url: banner }, step.id)} />
-    </div>
-  );
-}
-
-// Aktifkan metode manual (transfer / QRIS) tanpa keluar alur - logika sejajar
-// dengan PaymentSetupNudge.
-function PaymentsEditor({ step, onRecheck }: { step: Step; onRecheck: (id: string) => void }) {
-  const [type, setType] = useState<"bank_transfer" | "qris_static">("bank_transfer");
-  const [bankName, setBankName] = useState("");
-  const [accountName, setAccountName] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [qrUrl, setQrUrl] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    let meta: Record<string, unknown>;
-    if (type === "bank_transfer") {
-      if (!bankName.trim() || !accountName.trim() || !accountNumber.trim()) {
-        toast.error("Nama bank, pemilik, dan nomor rekening wajib diisi.");
-        return;
-      }
-      meta = { bank_name: bankName.trim(), account_name: accountName.trim(), account_number: accountNumber.trim() };
-    } else {
-      if (!qrUrl.trim()) {
-        toast.error("Upload gambar QRIS dulu.");
-        return;
-      }
-      meta = { qr_image_url: qrUrl.trim() };
-    }
-    setSaving(true);
-    try {
-      const res = await api.get("/admin/payment-methods");
-      const items = (res.data?.items || []) as PaymentMethodItem[];
-      const has = items.some((i) => i.code === type);
-      const next = items.map((i) =>
-        i.code === type ? { ...i, is_active: true, metadata: { ...(i.metadata || {}), ...meta } } : i,
-      );
-      if (!has) {
-        next.push({
-          code: type,
-          display_name: type === "bank_transfer" ? "Transfer Bank" : "QRIS Static",
-          category: "manual",
-          verification_type: "manual",
-          provider: type,
-          instructions:
-            type === "bank_transfer"
-              ? "Transfer ke rekening tenant lalu kirim bukti bayar untuk diverifikasi admin."
-              : "Scan QRIS tenant lalu kirim bukti bayar untuk diverifikasi admin.",
-          is_active: true,
-          sort_order: next.length + 1,
-          metadata: meta,
-        });
-      }
-      await api.put("/admin/payment-methods", { items: next });
-      toast.success("Metode pembayaran aktif.");
-      onRecheck(step.id);
-    } catch {
-      toast.error("Gagal menyimpan. Coba dari halaman Metode Bayar.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
-        {([
-          { value: "bank_transfer", label: "Transfer Bank", icon: CreditCard },
-          { value: "qris_static", label: "QRIS Statis", icon: QrCode },
-        ] as const).map((opt) => {
-          const Icon = opt.icon;
-          const active = type === opt.value;
-          return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="Lainnya"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-full p-1.5 text-white hover:bg-white/15"
+      >
+        <MoreVertical className="h-5 w-5" />
+      </button>
+      {open ? (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-800 dark:bg-slate-950">
             <button
-              key={opt.value}
               type="button"
-              onClick={() => setType(opt.value)}
-              className={cn(
-                "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition",
-                active
-                  ? "border-[var(--bookinaja-500)] bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]"
-                  : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300",
-              )}
+              onClick={() => {
+                setOpen(false);
+                onUnpublish();
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-800 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-900"
             >
-              <Icon className="h-4 w-4" />
-              {opt.label}
+              <EyeOff className="h-4 w-4" /> Sembunyikan dari customer
             </button>
-          );
-        })}
-      </div>
-      {type === "bank_transfer" ? (
-        <div className="grid gap-3">
-          <div className="space-y-1.5">
-            <Label>Nama bank</Label>
-            <Input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="mis. BCA" />
           </div>
-          <div className="space-y-1.5">
-            <Label>Nama pemilik rekening</Label>
-            <Input value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Sesuai buku tabungan" />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Nomor rekening</Label>
-            <Input value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} inputMode="numeric" placeholder="1234567890" />
-          </div>
-        </div>
-      ) : (
-        <SingleImageUpload value={qrUrl} onChange={setQrUrl} label="Gambar QRIS" emptyTitle="Upload QRIS statis" emptyHint="PNG/JPG • maks 5MB" aspect="square" />
-      )}
-      <Button className="mt-1" disabled={saving} onClick={() => void save()}>
-        {saving ? "Menyimpan…" : "Aktifkan & lanjut"}
-      </Button>
-    </div>
-  );
-}
-
-// Inline: buat 1 resource + harga utama tanpa keluar alur. Kelengkapan langkah
-// `resources` = ada resource aktif + minimal 1 item main_option.
-function ResourcesEditor({ step, onRecheck }: { step: Step; onRecheck: (id: string) => void }) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [unit, setUnit] = useState("hour");
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    const n = name.trim();
-    const p = Number(price.trim().replace(/[^0-9]/g, ""));
-    if (!n) return toast.warning("Nama unit/layanan wajib diisi");
-    if (!(p > 0)) return toast.warning("Harga harus lebih dari 0");
-    setSaving(true);
-    try {
-      const created = await api.post("/resources-all", { name: n });
-      const id = created.data?.id || created.data?.data?.id;
-      if (!id) throw new Error("no id");
-      await api.post(`/resources-all/${id}/items`, {
-        name: "Harga standar",
-        price: p,
-        price_unit: unit,
-        item_type: "main_option",
-        is_default: true,
-      });
-      toast.success("Unit & harga dibuat.");
-      onRecheck(step.id);
-    } catch (err) {
-      const msg =
-        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        "Gagal membuat unit. Coba dari halaman Resources.";
-      toast.error(msg);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label>Nama unit / layanan</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Lapangan A / Ruang Meeting" />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label>Harga</Label>
-          <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" placeholder="mis. 50000" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Satuan</Label>
-          <Select value={unit} onValueChange={setUnit}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="hour">Per jam</SelectItem>
-              <SelectItem value="session">Per sesi</SelectItem>
-              <SelectItem value="day">Per hari</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Cukup satu unit untuk mulai. Tambah unit & harga lain nanti di menu Resources.
-      </p>
-      <Button className="mt-1" disabled={saving} onClick={() => void save()}>
-        {saving ? "Menyimpan…" : "Buat & lanjut"}
-      </Button>
-      <div>
-        <Link href={step.href} className="text-xs font-medium text-slate-500 underline dark:text-slate-400">
-          Atur lengkap di halaman Resources
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function DeepLinkEditor({ step, onRecheck }: { step: Step; onRecheck: (id: string) => void }) {
-  return (
-    <div className="space-y-3">
-      <Link href={step.href}>
-        <Button variant="outline">
-          Buka pengaturan <ExternalLink className="ml-1.5 h-4 w-4" />
-        </Button>
-      </Link>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Selesaikan di halaman itu, lalu kembali dan tekan “Saya sudah selesai”.
-      </p>
-      <Button variant="ghost" size="sm" onClick={() => onRecheck(step.id)}>
-        Saya sudah selesai, cek ulang
-      </Button>
+        </>
+      ) : null}
     </div>
   );
 }
