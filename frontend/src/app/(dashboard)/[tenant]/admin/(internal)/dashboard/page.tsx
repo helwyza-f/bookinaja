@@ -1029,7 +1029,7 @@ export default function DashboardPage() {
           }}
         />
       ) : null}
-      {ownerOnly ? <GetAppCard /> : null}
+      <GetAppCard />
       {/* Hero gradient omzet (paritas _HeroShell mobile): label + angka besar,
           badge perlu-aksi, panel stat trio. */}
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">
