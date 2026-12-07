@@ -29,19 +29,19 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     (
       value: 'booking_pos',
       label: 'Reservasi + Kasir',
-      desc: 'Booking dan kasir jalan bersamaan.',
+      desc: 'Pelanggan booking jam/tempat, kamu juga jual makanan, minuman, atau produk. Contoh: rental PS, futsal, billiard.',
       icon: Icons.dashboard_customize_rounded,
     ),
     (
       value: 'booking_only',
       label: 'Reservasi saja',
-      desc: 'Booking murni, tanpa kasir atau menu.',
+      desc: 'Pelanggan pilih jadwal lalu bayar. Contoh: studio foto, coworking, ruang meeting.',
       icon: Icons.event_available_rounded,
     ),
     (
       value: 'pos_only',
       label: 'Kasir saja',
-      desc: 'Hanya kasir/POS. Tanpa booking.',
+      desc: 'Catat pesanan & pembayaran tanpa jadwal. Contoh: cafe, resto, warung.',
       icon: Icons.point_of_sale_rounded,
     ),
   ];
@@ -738,13 +738,16 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         const SizedBox(height: 8),
         Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
             style: BKText.captionN.copyWith(height: 1.35)),
-        const SizedBox(height: 22),
-        Text('FITUR YANG KAMU BUTUHKAN',
-            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
-        const SizedBox(height: 10),
-        for (final m in _modes) ...[
-          _modeCard(m),
-          const SizedBox(height: 8),
+        // Paritas web: pilihan fitur baru muncul setelah bidang usaha dipilih.
+        if (_categoryOk) ...[
+          const SizedBox(height: 22),
+          Text('FITUR YANG KAMU BUTUHKAN',
+              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+          const SizedBox(height: 10),
+          for (final m in _modes) ...[
+            _modeCard(m),
+            const SizedBox(height: 8),
+          ],
         ],
         const SizedBox(height: 14),
         // Info: langkah lanjutan.
@@ -808,12 +811,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
                 ),
-                if (m.value == 'booking_pos') ...[
+                if (!_customCategory && m.value == _categoryMode[_category]) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(color: BK.live, borderRadius: BorderRadius.circular(BK.r6)),
-                    child: const Text('Direkomendasikan',
+                    child: const Text('Cocok untuk bidangmu',
                         style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: .2)),
                   ),
                 ],
