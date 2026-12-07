@@ -62,6 +62,8 @@ function CreditBadge({ item }: { item: PlatformReferralItem }) {
       return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">+{m} bln pending</Badge>;
     case "capped":
       return <Badge variant="secondary">Kuota penuh</Badge>;
+    case "repeat":
+      return <Badge variant="secondary">Bisnis tambahan (tanpa bonus pengajak)</Badge>;
     default:
       return (
         <Badge variant="outline">{item.subscription_status === "trial" ? "Trial, belum bayar" : "Belum bayar"}</Badge>
@@ -141,6 +143,7 @@ export default function ReferralPage() {
                 <SelectItem value="paid">Sudah bayar</SelectItem>
                 <SelectItem value="pending">Kredit pending</SelectItem>
                 <SelectItem value="capped">Kuota penuh</SelectItem>
+                <SelectItem value="repeat">Bisnis tambahan</SelectItem>
               </SelectContent>
             </Select>
           </div>

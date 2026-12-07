@@ -2,6 +2,9 @@
 class ReferralSummary {
   const ReferralSummary({
     required this.code,
+    required this.isOwnerMode,
+    required this.rewardTenantId,
+    required this.rewardOptions,
     required this.canChangeCode,
     required this.enabled,
     required this.referrerMonths,
@@ -18,6 +21,11 @@ class ReferralSummary {
   });
 
   final String code;
+  /// true = kode milik akun owner (berlaku untuk semua bisnisnya).
+  final bool isOwnerMode;
+  final String? rewardTenantId;
+  /// Bisnis milik owner yang bisa dipilih sebagai penerima bonus.
+  final List<({String id, String name})> rewardOptions;
   final bool canChangeCode;
   final bool enabled;
   final int referrerMonths;
@@ -41,6 +49,14 @@ class ReferralSummary {
     final by = j['referred_by'] is Map ? Map<String, dynamic>.from(j['referred_by'] as Map) : null;
     return ReferralSummary(
       code: '${j['code'] ?? ''}',
+      isOwnerMode: j['mode'] == 'owner',
+      rewardTenantId: j['reward_tenant'] is Map ? '${(j['reward_tenant'] as Map)['id']}' : null,
+      rewardOptions: j['reward_options'] is List
+          ? (j['reward_options'] as List)
+              .whereType<Map>()
+              .map((e) => (id: '${e['id']}', name: '${e['name'] ?? e['slug'] ?? ''}'))
+              .toList()
+          : const [],
       canChangeCode: j['can_change_code'] == true,
       enabled: program['enabled'] != false,
       referrerMonths: _i(program['referrer_months'], 1),
@@ -66,6 +82,7 @@ class ReferralSummary {
 class ReferredBusiness {
   const ReferredBusiness({
     required this.name,
+    required this.viaName,
     required this.joinedAt,
     required this.subscriptionStatus,
     required this.creditStatus,
@@ -73,13 +90,15 @@ class ReferredBusiness {
   });
 
   final String name;
+  final String viaName; // bisnis pengajak yang menerima bonus
   final DateTime? joinedAt;
   final String subscriptionStatus;
-  final String? creditStatus; // applied | pending | capped | null (belum bayar)
+  final String? creditStatus; // applied | pending | capped | repeat | null (belum bayar)
   final int creditMonths;
 
   factory ReferredBusiness.fromJson(Map<String, dynamic> j) => ReferredBusiness(
         name: '${j['name'] ?? j['slug'] ?? ''}',
+        viaName: '${j['via_name'] ?? ''}',
         joinedAt: DateTime.tryParse('${j['joined_at'] ?? ''}')?.toLocal(),
         subscriptionStatus: '${j['subscription_status'] ?? ''}',
         creditStatus: j['credit_status'] as String?,

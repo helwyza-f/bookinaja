@@ -104,6 +104,42 @@ class _ReferralScreenState extends State<ReferralScreen> {
     }
   }
 
+  Future<void> _pickRewardTenant(ReferralSummary d) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BK.card,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: Text('Bonus masuk ke', style: BKText.title),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Pilih bisnis yang langganannya diperpanjang. Bonus yang masih menunggu ikut pindah.',
+                style: BKText.caption),
+          ),
+          for (final o in d.rewardOptions)
+            ListTile(
+              title: Text(o.name, style: BKText.bodyMd),
+              trailing: o.id == d.rewardTenantId ? const Icon(Icons.check_circle, color: BK.accent) : null,
+              onTap: () => Navigator.pop(ctx, o.id),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (picked == null || picked == d.rewardTenantId) return;
+    try {
+      final res = await _repo.setReferralRewardTenant(picked);
+      if (!mounted) return;
+      setState(() => _data = res);
+      BkToast.success(context, 'Bisnis penerima bonus diperbarui');
+    } catch (e) {
+      if (mounted) BkToast.error(context, e is ApiException ? e.message : 'Gagal mengubah');
+    }
+  }
+
   Future<void> _changeCode(ReferralSummary d) async {
     final ctrl = TextEditingController(text: d.code);
     final next = await showDialog<String>(
@@ -257,6 +293,37 @@ class _ReferralScreenState extends State<ReferralScreen> {
               ]),
             ),
           ),
+          if (d.isOwnerMode && d.rewardOptions.length > 1) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () => _pickRewardTenant(d),
+              borderRadius: BorderRadius.circular(BK.rSm),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: BK.line),
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.storefront_outlined, size: 18, color: BK.ink3),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Bonus masuk ke', style: BKText.hint),
+                      Text(
+                        d.rewardOptions
+                            .firstWhere((o) => o.id == d.rewardTenantId,
+                                orElse: () => (id: '', name: 'Pilih bisnis'))
+                            .name,
+                        style: BKText.bodyMd,
+                      ),
+                    ]),
+                  ),
+                  const Icon(Icons.expand_more, color: BK.ink3),
+                ]),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -365,7 +432,8 @@ class _ReferralScreenState extends State<ReferralScreen> {
         step('2', 'Teman berlangganan', 'Hadiah aktif di pembayaran langganan pertama mereka.'),
         step('3', 'Kalian berdua dapat bonus',
             'Kamu +${d.referrerMonths} bln, mereka +${d.referredMonths} bln. Belum berlangganan? Bonusmu disimpan sampai kamu bayar.'),
-        Text('Maks ${d.yearlyCap} bulan hadiah per 12 bulan.', style: BKText.hint),
+        Text('Maks ${d.yearlyCap} bulan hadiah per 12 bulan. Bonus pengajak hanya untuk owner baru, '
+            'bisnis tambahan dari owner yang sama tidak dihitung lagi.', style: BKText.hint),
       ]),
     );
   }
@@ -388,7 +456,9 @@ class _ReferralScreenState extends State<ReferralScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(it.name, style: BKText.bodyMd, overflow: TextOverflow.ellipsis),
                       if (it.joinedAt != null)
-                        Text('Bergabung ${it.joinedAt!.day}/${it.joinedAt!.month}/${it.joinedAt!.year}',
+                        Text(
+                            'Bergabung ${it.joinedAt!.day}/${it.joinedAt!.month}/${it.joinedAt!.year}'
+                            '${d.rewardOptions.length > 1 && it.viaName.isNotEmpty ? ' · bonus ke ${it.viaName}' : ''}',
                             style: BKText.hint),
                     ]),
                   ),
@@ -403,6 +473,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
       'applied' => ('+${it.creditMonths} bln didapat', BK.live, BK.liveSoft),
       'pending' => ('+${it.creditMonths} bln menunggu', BK.pend, BK.pendSoft),
       'capped' => ('Kuota penuh', BK.ink3, BK.card2),
+      'repeat' => ('Bisnis tambahan', BK.ink3, BK.card2),
       _ => (it.subscriptionStatus == 'trial' ? 'Masih trial' : 'Belum berlangganan', BK.ink3, BK.card2),
     };
     return Container(

@@ -89,6 +89,12 @@ class BillingRepository {
     return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
+  /// Pilih bisnis penerima bonus pengajak (owner multi-bisnis).
+  Future<ReferralSummary> setReferralRewardTenant(String tenantId) async {
+    final res = await _api.put('/admin/referral/reward-tenant', body: {'tenant_id': tenantId});
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
   /// Ganti kode (sekali); kode lama tetap berlaku.
   Future<ReferralSummary> updateReferralCode(String code) async {
     final res = await _api.put('/admin/referral/code', body: {'code': code});

@@ -48,14 +48,20 @@ type ReferredItem = {
   joined_at: string;
   subscription_status: string;
   plan: string;
-  credit_status: "applied" | "pending" | "capped" | null;
+  credit_status: "applied" | "pending" | "capped" | "repeat" | null;
+  via_name: string;
   credit_months: number | null;
   rewarded_at: string | null;
   applied_at: string | null;
 };
 
+type OwnedTenant = { id: string; name: string; slug: string };
+
 type Summary = {
   code: string;
+  mode: "owner" | "tenant";
+  reward_tenant: OwnedTenant | null;
+  reward_options: OwnedTenant[];
   can_change_code: boolean;
   program: Program;
   referred_by: { name: string; slug: string; logo_url: string; code: string } | null;
@@ -92,6 +98,7 @@ export default function ReferralSettingsPage() {
   const [codeDialog, setCodeDialog] = useState(false);
   const [newCode, setNewCode] = useState("");
   const [savingCode, setSavingCode] = useState(false);
+  const [savingReward, setSavingReward] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -157,6 +164,19 @@ export default function ReferralSettingsPage() {
       toast.error(errorMessage(err, "Kode gagal diubah."));
     } finally {
       setSavingCode(false);
+    }
+  };
+
+  const saveRewardTenant = async (tenantId: string) => {
+    setSavingReward(true);
+    try {
+      const res = await api.put<Summary>("/admin/referral/reward-tenant", { tenant_id: tenantId });
+      setSummary(res.data);
+      toast.success(`Bonus sekarang masuk ke ${res.data.reward_tenant?.name || "bisnis terpilih"}.`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Gagal mengubah bisnis penerima."));
+    } finally {
+      setSavingReward(false);
     }
   };
 
@@ -245,6 +265,32 @@ export default function ReferralSettingsPage() {
             </div>
           </div>
 
+          {summary.mode === "owner" && summary.reward_options.length > 1 ? (
+            <div className="mt-3 flex flex-col gap-1.5 rounded-2xl border border-slate-200 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <div>
+                <div className="text-sm font-medium text-slate-900 dark:text-white">Bonus masuk ke</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Kode ini milikmu untuk semua bisnismu. Pilih bisnis yang langganannya diperpanjang.
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {savingReward ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
+                <select
+                  value={summary.reward_tenant?.id || ""}
+                  disabled={savingReward}
+                  onChange={(e) => void saveRewardTenant(e.target.value)}
+                  className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium dark:border-slate-700 dark:bg-slate-900"
+                >
+                  {summary.reward_options.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name || t.slug}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
+
           <div className="mt-3 flex flex-wrap gap-2">
             <Button asChild className="rounded-xl bg-emerald-600 hover:bg-emerald-700">
               <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer">
@@ -267,7 +313,10 @@ export default function ReferralSettingsPage() {
               disimpan dan ditambahkan saat kamu bayar.
             </Step>
           </div>
-          <p className="mt-3 text-xs text-slate-400">Maks {program?.yearly_cap ?? 12} bulan hadiah per 12 bulan.</p>
+          <p className="mt-3 text-xs text-slate-400">
+            Maks {program?.yearly_cap ?? 12} bulan hadiah per 12 bulan. Bonus pengajak hanya untuk owner baru, bisnis
+            tambahan dari owner yang sama tidak dihitung lagi.
+          </p>
         </section>
       </div>
 
@@ -328,7 +377,10 @@ export default function ReferralSettingsPage() {
               <li key={it.tenant_id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <div className="truncate font-medium text-slate-900 dark:text-white">{it.name || it.slug}</div>
-                  <div className="text-xs text-slate-500">Bergabung {formatDate(it.joined_at)}</div>
+                  <div className="text-xs text-slate-500">
+                    Bergabung {formatDate(it.joined_at)}
+                    {summary.reward_options.length > 1 && it.via_name ? ` · bonus ke ${it.via_name}` : ""}
+                  </div>
                 </div>
                 <RewardBadge item={it} />
               </li>
@@ -410,6 +462,15 @@ function RewardBadge({ item }: { item: ReferredItem }) {
       return (
         <span className={cn(base, "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/20")}>
           <Hourglass className="h-3.5 w-3.5" /> +{months} bln menunggu
+        </span>
+      );
+    case "repeat":
+      return (
+        <span
+          title="Owner ini sudah pernah kamu ajak lewat bisnis lain. Bonus pengajak hanya untuk owner baru."
+          className={cn(base, "bg-slate-50 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-slate-700")}
+        >
+          Bisnis tambahan (tanpa bonus)
         </span>
       );
     case "capped":

@@ -835,7 +835,7 @@ export type PlatformReferralItem = {
   assigned_by: string | null;
   created_at: string;
   subscription_status: string;
-  credit_status: "applied" | "pending" | "capped" | null;
+  credit_status: "applied" | "pending" | "capped" | "repeat" | null;
   credit_months: number | null;
   rewarded_at: string | null;
 };

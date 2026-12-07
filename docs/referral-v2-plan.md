@@ -43,6 +43,17 @@ Harga (prod, `platform_feature_settings.plan_pricing`): Starter Rp99.999/bln, Pr
 4. **Admin platform bisa memasangkan (assign) pengajak** ke tenant atas permintaan pelanggan
    (dicatat siapa admin yang memasang).
 
+## Revisi 2026-12-07: kode per owner (disetujui user)
+
+- Kode undangan milik **akun owner** (tabel `referral_owners`, migrasi 000193), satu kode untuk semua bisnisnya.
+  Saat pertama dibuat diambil dari kode bisnis tempat owner membuka halaman Ajak teman; kode per bisnis lama tetap berlaku.
+- Owner memilih **bisnis penerima bonus** (`reward_tenant_id`, bawaan = bisnis tempat halaman pertama dibuka);
+  dibaca saat teman membayar, kredit pending ikut pindah saat pilihan diganti. `PUT /admin/referral/reward-tenant`.
+- Kuota 12 bln/12 bln dihitung **per owner**. Ubah kode 1x per owner.
+- **Bonus pengajak hanya untuk owner baru**: bila owner bisnis yang diajak sudah pernah tercatat sebagai yang diajak
+  lewat bisnis lain → status `repeat` (pengajak 0 bln, yang diajak tetap +1 bln).
+- Tenant lama tanpa akun owner (alur `/register` lama) tetap per bisnis.
+
 ## Rancangan teknis
 
 ### Aturan
