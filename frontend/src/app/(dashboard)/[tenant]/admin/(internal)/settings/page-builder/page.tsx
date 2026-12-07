@@ -430,6 +430,7 @@ export default function PageBuilderPage() {
         data.booking_form,
       );
       setProfile(data.profile);
+      baseProfileRef.current = data.profile;
       setPage(normalizedPage);
       setTheme(normalizedTheme);
       setBookingForm(normalizedBookingForm);
@@ -646,6 +647,27 @@ export default function PageBuilderPage() {
     }));
   };
 
+  // Profil saat terakhir dimuat/disimpan. Simpan hanya mengirim field yang
+  // benar-benar diubah di builder, di atas profil TERBARU dari server - agar
+  // perubahan dari Setelan Bisnis / mobile (tab lain) tak tertimpa nilai basi.
+  const baseProfileRef = useRef<BuilderProfile | null>(null);
+
+  const persistProfile = async (target: BuilderProfile): Promise<BuilderProfile> => {
+    const base = (baseProfileRef.current || {}) as Record<string, unknown>;
+    const next = target as unknown as Record<string, unknown>;
+    const changed: Record<string, unknown> = {};
+    for (const key of Object.keys(next)) {
+      if (JSON.stringify(next[key]) !== JSON.stringify(base[key])) changed[key] = next[key];
+    }
+    if (Object.keys(changed).length === 0) return target;
+    const fresh = (await api.get("/admin/profile")).data || {};
+    const merged = { ...fresh, ...changed };
+    const res = await api.put("/admin/profile", merged);
+    const saved = { ...target, ...(res.data?.data || merged) } as BuilderProfile;
+    baseProfileRef.current = saved;
+    return saved;
+  };
+
   const updateProfilePatch = (patch: Partial<BuilderProfile>) => {
     setProfile((current) => (current ? { ...current, ...patch } : current));
   };
@@ -757,8 +779,7 @@ export default function PageBuilderPage() {
     try {
       let savedProfile = nextProfile;
       if (profilePatch) {
-        const profileRes = await api.put("/admin/profile", nextProfile);
-        savedProfile = (profileRes.data?.data || nextProfile) as BuilderProfile;
+        savedProfile = await persistProfile(nextProfile);
         setProfile(savedProfile);
       }
 
@@ -798,8 +819,8 @@ export default function PageBuilderPage() {
   const onSave = async () => {
     setSaving(true);
     try {
-      const profileRes = await api.put("/admin/profile", profile);
-      const nextProfile = (profileRes.data?.data || profile) as BuilderProfile;
+      if (!profile) return;
+      const nextProfile = await persistProfile(profile);
       const builderRes = await api.put("/admin/page-builder", {
         page,
         theme,
@@ -820,6 +841,7 @@ export default function PageBuilderPage() {
           data.booking_form,
         );
         setProfile(mergedProfile);
+        baseProfileRef.current = mergedProfile;
         setPage(normalizedPage);
         setTheme(normalizedTheme);
         setBookingForm(normalizedBookingForm);
