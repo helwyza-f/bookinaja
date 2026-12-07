@@ -239,6 +239,13 @@ export default function KasirPage() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Jarak halaman dari atas viewport (padding layout). Tanpa ini panel
+  // keranjang setinggi 100vh meluber & tombol Bayar terpotong di bawah.
+  const [pageOffset, setPageOffset] = useState(0);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (el) setPageOffset(Math.max(0, el.getBoundingClientRect().top + window.scrollY));
+  }, []);
 
   // silent = segarkan di latar (mis. sesudah transaksi) tanpa spinner.
   const load = useCallback((silent = false) => {
@@ -1045,12 +1052,12 @@ export default function KasirPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_360px]">
         {/* Catalog */}
-        <div className="min-w-0 px-3 pb-28 pt-3 md:px-5 md:pb-6">
+        <div className="min-w-0 px-3 pb-28 pt-3 md:px-5 md:pb-6 lg:pt-3.5">
           {/* Sub-header katalog (search + chip) - auto-hide saat scroll di
               mobile/tablet (paritas app), selalu tampil di desktop. */}
           <div
             className={cn(
-              "sticky z-10 -mx-3 bg-white/95 px-3 pt-3 backdrop-blur transition-transform duration-200 dark:bg-[#0b0b12]/95 md:mx-0 md:px-0 lg:static lg:!translate-y-0",
+              "sticky z-10 -mx-3 bg-white/95 px-3 pt-3 backdrop-blur transition-transform duration-200 dark:bg-[#0b0b12]/95 md:mx-0 md:px-0 lg:static lg:!translate-y-0 lg:bg-transparent lg:pt-0 lg:backdrop-blur-none lg:dark:bg-transparent",
               headerHidden && "max-lg:-translate-y-full",
             )}
             style={{ top: headerHeight }}
@@ -1064,6 +1071,7 @@ export default function KasirPage() {
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-400 dark:border-white/10 dark:bg-white/5"
               />
             </div>
+            {categories.length > 2 ? (
             <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
               {categories.map((c) => (
                 <button
@@ -1081,6 +1089,7 @@ export default function KasirPage() {
                 </button>
               ))}
             </div>
+            ) : null}
           </div>
 
           {loading ? (
@@ -1088,13 +1097,21 @@ export default function KasirPage() {
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-400 dark:border-white/10">
               {menuItems.length === 0 ? (
-                <>
-                  {labels.emptyTitle}.{" "}
-                  <Link href="/admin/fnb" className="font-semibold text-blue-600">
-                    Tambah di halaman {labels.title}
+                <div className="flex flex-col items-center py-6">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-300">
+                    <ShoppingBag className="h-7 w-7" />
+                  </span>
+                  <div className="mt-4 text-base font-bold text-slate-900 dark:text-white">{labels.emptyTitle}</div>
+                  <p className="mt-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">
+                    Tambahkan {labels.noun} dulu supaya bisa mulai transaksi di kasir.
+                  </p>
+                  <Link
+                    href="/admin/fnb"
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+                  >
+                    <Plus className="h-4 w-4" /> Tambah {labels.noun}
                   </Link>
-                  .
-                </>
+                </div>
               ) : (
                 "Tidak ditemukan."
               )}
@@ -1203,7 +1220,7 @@ export default function KasirPage() {
         <aside className="hidden border-l border-slate-200 dark:border-white/10 md:block">
           <div
             className="sticky flex flex-col overflow-hidden"
-            style={{ top: headerHeight, height: `calc(100vh - ${headerHeight}px)` }}
+            style={{ top: headerHeight, height: `calc(100dvh - ${headerHeight + pageOffset}px)` }}
           >
             <CartBody
               cartLines={cartLines}
@@ -1672,7 +1689,6 @@ function CartBody({
   pointsDiscount,
   onApplyPoints,
   onRemovePoints,
-  book,
   hideHeader,
 }: {
   cartLines: CartLine[];
@@ -1719,9 +1735,6 @@ function CartBody({
       {!hideHeader ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-3.5 dark:border-white/10">
           <span className="text-sm font-bold">Keranjang{count > 0 ? ` · ${count}` : ""}</span>
-          <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10.5px] font-bold text-blue-600 dark:text-blue-300">
-            {book}
-          </span>
           <span className="flex-1" />
           {!empty ? (
             <button
