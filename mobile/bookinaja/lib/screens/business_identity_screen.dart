@@ -694,17 +694,7 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                           field: 'cta'),
                     ],
                     const SizedBox(height: 8),
-                    _group('MEDIA SOSIAL'),
-                    _field('Instagram', _instagram,
-                        hint: '@username atau URL',
-                        location: 'Ikon sosial di bagian bawah',
-                        badge: _Badge.opsional,
-                        field: 'instagram'),
-                    _field('TikTok', _tiktok,
-                        hint: '@username atau URL',
-                        location: 'Ikon sosial di bagian bawah',
-                        badge: _Badge.opsional,
-                        field: 'tiktok'),
+                    // Instagram & TikTok pindah ke layar "Kontak & sosial" (paritas web).
                     // Media sosial lain (FB/X/YouTube/…) - daftar fleksibel, maks 4.
                     _group('MEDIA SOSIAL LAIN'),
                     for (int i = 0; i < _socials.length; i++) _socialRow(i),

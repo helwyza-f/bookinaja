@@ -91,7 +91,7 @@ const TILES: Tile[] = [
   { sectionId: "landing-header", doneKey: "landing-header", title: "Hero & tentang", sub: "Slogan, headline, cerita usaha & keunggulan", icon: IdCard },
   { sectionId: "builder", title: "Susun halaman", sub: "Urutan section, layout tiap section & pratinjau", icon: LayoutDashboard },
   { sectionId: "booking-form", bookingOnly: true, title: "Form booking", sub: "Pertanyaan yang diisi pelanggan saat booking", icon: ListChecks },
-  { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "Alamat, WhatsApp, Instagram, TikTok & peta", icon: LayoutGrid },
+  { sectionId: "contact-location", doneKey: "contact-location", title: "Kontak & sosial", sub: "WhatsApp, telepon, email, Instagram & TikTok", icon: LayoutGrid },
   { sectionId: "operations", doneKey: "operations", title: "Jam buka", sub: "Jam buka/tutup atau buka 24 jam", icon: Clock },
   { sectionId: "seo", doneKey: "seo", title: "Tampil di Google", sub: "Judul & deskripsi di hasil Google dan saat link dibagikan", icon: Compass },
   { sectionId: "legal", title: "Syarat & privasi", sub: "Opsional: kosong = ikut kebijakan Bookinaja", icon: Scale },
@@ -231,11 +231,8 @@ export default function BusinessSettingsPage() {
       "basic-profile": Boolean(
         profile.name && profile.slug && profile.business_category && profile.business_type,
       ),
-      "contact-location": Boolean(
-        profile.address &&
-          profile.whatsapp_number &&
-          (profile.instagram_url || profile.tiktok_url || profile.map_iframe_url),
-      ),
+      // Kontak & sosial: cukup WhatsApp (alamat/peta pindah ke Info usaha).
+      "contact-location": Boolean(profile.whatsapp_number),
       operations: Boolean(
         profile.open_time && profile.close_time && profile.timezone && profile.primary_color,
       ),

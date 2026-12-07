@@ -12,6 +12,7 @@ import '../utils/catalog_labels.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_basic_screen.dart';
+import 'business_contact_screen.dart';
 import 'business_info_screen.dart';
 import 'business_branding_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
@@ -84,6 +85,18 @@ class _View extends StatelessWidget {
       if (id == 'verify_email') {
         await _promptVerifyEmail(context);
         await c.load();
+        return;
+      }
+      // "identity" = teks profil + WhatsApp (dua layar, paritas web): buka
+      // Kontak & sosial dulu bila WhatsApp kosong, selain itu Identitas dasar.
+      if (id == 'identity') {
+        var waEmpty = false;
+        try {
+          final p = await context.read<SettingsRepository>().getProfile();
+          waEmpty = '${p['whatsapp_number'] ?? ''}'.trim().isEmpty;
+        } catch (_) {}
+        if (!context.mounted) return;
+        await openThenReload(waEmpty ? const BusinessContactScreen() : const BusinessBasicScreen());
         return;
       }
       await openThenReload(_screenFor(id));
