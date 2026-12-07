@@ -16,6 +16,8 @@ import '../screens/customer/tenant_profile_screen.dart';
 import '../screens/customer/dinein_menu_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/reset_password_screen.dart';
+import '../screens/referral_screen.dart';
+import '../data/pending_referral.dart';
 import 'nav_key.dart';
 import 'app_shell.dart';
 import 'toast.dart';
@@ -30,6 +32,7 @@ import 'toast.dart';
 ///   - `bookinaja://gcal?gcal=ok|cancelled|error` → kembali dari izin Google Calendar
 ///   - `.../verify-email?token=` (akun) / `.../admin/verify-email?token=` (owner)
 ///   - `.../reset-password?token=`                       → set password baru
+///   - `bookinaja://r/<KODE>` / `bookinaja.com/r/<KODE>` → kode undangan (referral)
 class DeepLinkService {
   DeepLinkService._();
   static final DeepLinkService instance = DeepLinkService._();
@@ -121,6 +124,26 @@ class DeepLinkService {
         } else {
           BkToast.error(ctx, 'Gagal menghubungkan Google Calendar',
               subtitle: uri.queryParameters['gcal_msg']);
+        }
+      }
+      return;
+    }
+
+    // Kode undangan (referral v2). Owner yang sudah di workspace → layar Ajak
+    // teman dengan kode terisi; selain itu kode disimpan & dipakai otomatis di
+    // form "buat bisnis" (setelah daftar/login).
+    if (segs.first == 'r' && segs.length > 1) {
+      final code = PendingReferral.clean(segs[1]);
+      if (code.length < 4) return;
+      // ignore: discarded_futures
+      PendingReferral.save(code);
+      if (_auth?.workspace != null && (_auth?.isOwner ?? false)) {
+        nav.push(MaterialPageRoute(builder: (_) => ReferralScreen(initialCode: code)));
+      } else {
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          BkToast.success(ctx, 'Kode undangan $code tersimpan',
+              subtitle: 'Otomatis dipakai saat kamu membuat bisnis.');
         }
       }
       return;

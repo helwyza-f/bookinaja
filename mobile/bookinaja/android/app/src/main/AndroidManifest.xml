@@ -105,6 +105,9 @@
                       android:pathPrefix="/t/"/>
                 <data android:scheme="https" android:host="bookinaja.com"
                       android:pathPrefix="/tenant/"/>
+                <!-- Kode undangan (referral v2): bookinaja.com/r/<KODE>. -->
+                <data android:scheme="https" android:host="bookinaja.com"
+                      android:pathPrefix="/r/"/>
             </intent-filter>
         </activity>
         <!-- Channel default untuk notifikasi FCM saat app di background/mati.

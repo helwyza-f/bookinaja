@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
+import '../data/pending_referral.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Buat workspace baru - wizard 2 langkah:
@@ -94,6 +95,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   void initState() {
     super.initState();
     _name.addListener(_onNameChanged);
+    _loadPendingReferral();
   }
 
   @override
@@ -242,6 +244,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             slug: _slugRevealed ? _slugCtrl.text.trim() : null,
             referralCode: _refCtrl.text.trim().isEmpty ? null : _refCtrl.text.trim().toUpperCase(),
           );
+      // ignore: discarded_futures
+      PendingReferral.clear();
       if (mounted) Navigator.of(context).pop(); // root beralih ke dashboard sendiri
     } catch (e) {
       if (!mounted) return;
@@ -424,6 +428,16 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         _referralField(),
       ],
     );
+  }
+
+  /// Kode dari deep link `r/KODE` (bila ada) → isi & tampilkan kolomnya.
+  Future<void> _loadPendingReferral() async {
+    final code = await PendingReferral.read();
+    if (!mounted || code == null || _refCtrl.text.isNotEmpty) return;
+    setState(() {
+      _refCtrl.text = code;
+      _refRevealed = true;
+    });
   }
 
   /// Kode undangan opsional: tersembunyi di balik "Punya kode undangan?".

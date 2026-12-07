@@ -10,7 +10,8 @@
           "/reset-password*",
           "/table/*",
           "/t/*",
-          "/tenant/*"
+          "/tenant/*",
+          "/r/*"
         ]
       }
     ]

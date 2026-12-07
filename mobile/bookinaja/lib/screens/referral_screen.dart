@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
+import '../data/pending_referral.dart';
 import '../models/referral.dart';
 import '../repositories/billing_repository.dart';
 import '../theme.dart';
@@ -13,7 +14,10 @@ import '../ui/toast.dart';
 /// "Ajak teman" (referral v2): kode & link undangan, bagikan ke WA, isi kode
 /// belakangan, ubah kode sekali, dan daftar bisnis yang diajak + status bonus.
 class ReferralScreen extends StatefulWidget {
-  const ReferralScreen({super.key});
+  const ReferralScreen({super.key, this.initialCode});
+
+  /// Kode dari deep link `r/KODE` - mengisi kolom "Kode undangan untuk bisnismu".
+  final String? initialCode;
 
   @override
   State<ReferralScreen> createState() => _ReferralScreenState();
@@ -31,6 +35,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialCode != null) _claimCtrl.text = widget.initialCode!;
     _load();
   }
 
@@ -87,6 +92,8 @@ class _ReferralScreenState extends State<ReferralScreen> {
       final d = await _repo.claimReferral(code);
       if (!mounted) return;
       _claimCtrl.clear();
+      // ignore: discarded_futures
+      PendingReferral.clear();
       setState(() => _data = d);
       BkToast.success(context, 'Kode undangan terpasang',
           subtitle: 'Bonus aktif saat kamu berlangganan');
