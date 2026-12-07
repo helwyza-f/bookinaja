@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { GetAppCard } from "@/components/dashboard/get-app-card";
 import api from "@/lib/api";
 import {
   BookOpen,
@@ -157,6 +158,13 @@ export default function AdminHelpPage() {
             <ContactTile key={g.title} {...g} />
           ))}
         </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+          Aplikasi mobile
+        </h2>
+        <GetAppCard dismissible={false} />
       </section>
 
       <section className="space-y-2">

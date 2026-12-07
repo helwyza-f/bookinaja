@@ -12,7 +12,7 @@ const DISMISS_KEY = "bk_get_app_card_dismissed";
  * printer Bluetooth). Daftar & bayar tetap di web; app untuk kerja harian.
  * Desktop: QR ke Play Store. HP Android: tombol langsung. iOS: segera hadir.
  */
-export function GetAppCard() {
+export function GetAppCard({ dismissible = true }: { dismissible?: boolean } = {}) {
   const [state, setState] = useState<{ ready: boolean; hidden: boolean; ios: boolean }>({
     ready: false,
     hidden: true,
@@ -23,8 +23,8 @@ export function GetAppCard() {
     const ua = navigator.userAgent || "";
     const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- baca localStorage/UA hanya di klien
-    setState({ ready: true, hidden: window.localStorage.getItem(DISMISS_KEY) === "1", ios });
-  }, []);
+    setState({ ready: true, hidden: dismissible && window.localStorage.getItem(DISMISS_KEY) === "1", ios });
+  }, [dismissible]);
 
   if (!state.ready || state.hidden) return null;
 
@@ -35,6 +35,7 @@ export function GetAppCard() {
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
+      {dismissible ? (
       <button
         type="button"
         onClick={dismiss}
@@ -43,6 +44,7 @@ export function GetAppCard() {
       >
         <X className="h-4 w-4" />
       </button>
+      ) : null}
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#174ea6] dark:text-blue-300">

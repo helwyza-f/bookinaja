@@ -563,11 +563,11 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 		return fmt.Errorf("email akun belum tersedia")
 	}
 	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
+		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p><b>Kelola bisnis dari HP</b>: notifikasi booking &amp; pembayaran masuk, kasir, dan cetak nota ke printer Bluetooth. Download aplikasi Bookinaja di <a href=\"https://play.google.com/store/apps/details?id=id.bookinaja.app\">Google Play</a>, lalu masuk pakai akun yang sama. Versi iPhone segera hadir.</p><p>Sampai jumpa di dashboard 👋</p>",
 		safeAccountHTML(account.Name),
 	)
 	text := fmt.Sprintf(
-		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n",
+		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n\nKelola bisnis dari HP (notifikasi booking, kasir, cetak nota): download aplikasi Bookinaja di Google Play https://play.google.com/store/apps/details?id=id.bookinaja.app lalu masuk pakai akun yang sama. Versi iPhone segera hadir.\n",
 		account.Name,
 	)
 	return s.sendAccountAuthEmail(ctx, email, "Selamat datang di Bookinaja 🎉", html, text, "account_welcome", "account_welcome")
