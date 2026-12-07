@@ -216,7 +216,7 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 
 	tenantID := uuid.New()
 	ownerUserID := uuid.New()
-	referralCode := generateWorkspaceReferralCode(workspace.Slug)
+	referralCode := "" // kode v2 dibuat dari nama bisnis saat dibutuhkan (referral.EnsureCode)
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tenants (
 			id, name, slug, business_category, business_type,
@@ -1163,20 +1163,6 @@ func (r *Repository) invalidateWorkspacePublicCache(ctx context.Context, tenantI
 	}
 
 	_ = r.rdb.Del(ctx, keys...).Err()
-}
-
-func generateWorkspaceReferralCode(slug string) string {
-	base := strings.ToUpper(strings.TrimSpace(slug))
-	base = strings.ReplaceAll(base, " ", "")
-	base = strings.ReplaceAll(base, ".", "")
-	base = strings.ReplaceAll(base, "-", "")
-	if base == "" {
-		base = "BOOK"
-	}
-	if len(base) > 8 {
-		base = base[:8]
-	}
-	return fmt.Sprintf("%s%s", base, strings.ToUpper(uuid.NewString()[:4]))
 }
 
 // ErrArchiveNotOwner / ErrArchivePaid: alasan arsip ditolak (dipetakan ke 403/409).

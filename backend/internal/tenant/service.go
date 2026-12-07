@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/platform/paymethods"
+	"github.com/helwiza/backend/internal/referral"
 	"log"
 	"net/url"
 	"os"
@@ -1874,12 +1875,11 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 
 	tID := uuid.New()
 	now := time.Now().UTC()
-	referralCode := generateReferralCode(req.TenantSlug)
+	referralCode := "" // kode v2 dibuat dari nama bisnis saat dibutuhkan (referral.EnsureCode)
 	var referredBy *uuid.UUID
-	if code := strings.TrimSpace(strings.ToLower(req.ReferralCode)); code != "" {
-		if refTenant, err := s.repo.GetByReferralCode(ctx, code); err == nil && refTenant != nil {
-			referredBy = &refTenant.ID
-		} else {
+	signupReferral := strings.TrimSpace(req.ReferralCode)
+	if signupReferral != "" {
+		if _, err := referral.Resolve(ctx, s.repo.db, signupReferral); err != nil {
 			return nil, errors.New("kode referral tidak valid")
 		}
 	}
@@ -2000,6 +2000,11 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 	if err := s.repo.CreateWithAdmin(ctx, tenant, user); err != nil {
 		return nil, err
 	}
+	if signupReferral != "" {
+		if _, err := referral.Attribute(ctx, s.repo.db, tID, signupReferral, referral.SourceSignup, ""); err != nil {
+			log.Printf("[referral] atribusi saat daftar gagal tenant=%s: %v", tID, err)
+		}
+	}
 
 	snapshot, err := s.buildEntitlementSnapshot(ctx, user.TenantID)
 	if err != nil {
@@ -2025,20 +2030,6 @@ func (s *Service) Register(ctx context.Context, req RegisterReq) (*RegisterRespo
 		IsNew:   true,
 		Message: "Tenant berhasil dibuat dan siap dipakai",
 	}, nil
-}
-
-func generateReferralCode(slug string) string {
-	base := strings.ToUpper(strings.TrimSpace(slug))
-	base = strings.ReplaceAll(base, " ", "")
-	base = strings.ReplaceAll(base, ".", "")
-	base = strings.ReplaceAll(base, "-", "")
-	if base == "" {
-		base = "BOOK"
-	}
-	if len(base) > 8 {
-		base = base[:8]
-	}
-	return fmt.Sprintf("%s%s", base, strings.ToUpper(uuid.NewString()[:4]))
 }
 
 func ptrTime(t time.Time) *time.Time {
@@ -3769,14 +3760,9 @@ func (s *Service) GetReferralSummary(ctx context.Context, id uuid.UUID) (map[str
 	if err != nil || tenant == nil {
 		return nil, errors.New("tenant tidak ditemukan")
 	}
-	if strings.TrimSpace(tenant.ReferralCode) == "" {
-		for i := 0; i < 5; i++ {
-			code := generateReferralCode(tenant.Slug)
-			if err := s.repo.UpdateReferralCode(ctx, id, code); err == nil {
-				tenant.ReferralCode = code
-				break
-			}
-		}
+	// Kode v2 (dari nama bisnis) - endpoint lama ini tetap dipakai app versi lama.
+	if code, err := referral.EnsureCode(ctx, s.repo.db, id); err == nil {
+		tenant.ReferralCode = code
 	}
 	summary, err := s.repo.ReferralSummary(ctx, id)
 	if err != nil {

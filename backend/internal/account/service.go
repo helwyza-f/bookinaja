@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/mailer"
 	"github.com/helwiza/backend/internal/platformadmin"
+	"github.com/helwiza/backend/internal/referral"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
@@ -753,17 +754,18 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 	// fallback. Jangan set default 'gaming_hub' yang menyamarkan pilihan kosong.
 	category := strings.TrimSpace(req.BusinessCategory)
 
-	var referredBy *uuid.UUID
-	if referralCode := strings.TrimSpace(req.ReferralCode); referralCode != "" {
-		referrerTenantID, err := s.repo.GetTenantIDByReferralCode(ctx, referralCode)
-		if err != nil {
+	// Referral v2: kode divalidasi di depan (termasuk alias kode lama), atribusi
+	// dicatat setelah workspace jadi (agar cek self-referral via owner bisa jalan).
+	referralCode := strings.TrimSpace(req.ReferralCode)
+	if referralCode != "" {
+		if _, err := referral.Resolve(ctx, s.repo.db, referralCode); err != nil {
+			if errors.Is(err, referral.ErrInvalidCode) {
+				return nil, errors.New("kode referral tidak valid")
+			}
 			return nil, err
 		}
-		if referrerTenantID == nil {
-			return nil, errors.New("kode referral tidak valid")
-		}
-		referredBy = referrerTenantID
 	}
+	var referredBy *uuid.UUID
 
 	workspace := Workspace{
 		ID:               uuid.New(),
@@ -800,6 +802,12 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 			return nil, fmt.Errorf("slug workspace sudah dipakai")
 		}
 		return nil, err
+	}
+
+	if referralCode != "" {
+		if _, err := referral.Attribute(ctx, s.repo.db, createdWorkspace.TenantID, referralCode, referral.SourceSignup, ""); err != nil {
+			log.Printf("[referral] atribusi saat daftar gagal tenant=%s: %v", createdWorkspace.TenantID, err)
+		}
 	}
 
 	notifyNewWorkspace(ctx, s.repo, accountID, createdWorkspace, req.AppMode)

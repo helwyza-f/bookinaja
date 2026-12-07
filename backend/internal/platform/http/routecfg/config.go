@@ -23,6 +23,7 @@ import (
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/push"
+	"github.com/helwiza/backend/internal/referral"
 	"github.com/helwiza/backend/internal/reservation"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/review"
@@ -72,4 +73,5 @@ type Config struct {
 	LoyaltyHandler        *loyalty.Handler
 	SiteAnalyticsHandler  *siteanalytics.Handler
 	ServerMonitorHandler  *servermon.Handler
+	ReferralHandler       *referral.Handler
 }

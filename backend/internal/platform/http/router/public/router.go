@@ -11,6 +11,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 	{
 		public.GET("/app-version", cfg.PlatformHandler.PublicAppVersion)
 		public.GET("/app-config", cfg.PlatformHandler.PublicAppConfig)
+		if cfg.ReferralHandler != nil {
+			public.GET("/referral/:code", cfg.ReferralHandler.PublicLookup)
+		}
 		public.GET("/tenant-id", cfg.TenantHandler.GetIDBySlug)
 		public.GET("/tenants", cfg.TenantHandler.ListPublicTenants)
 		public.GET("/business-categories", cfg.TenantHandler.PublicBusinessCategories)

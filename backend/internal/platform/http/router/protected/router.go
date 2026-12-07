@@ -122,6 +122,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.GET("/server-monitor", cfg.ServerMonitorHandler.Overview)
 				platformProtected.PUT("/server-monitor/settings", cfg.ServerMonitorHandler.UpdateSettings)
 			}
+			if cfg.ReferralHandler != nil {
+				platformProtected.GET("/referrals", cfg.ReferralHandler.PlatformList)
+				platformProtected.POST("/referrals/assign", cfg.ReferralHandler.PlatformAssign)
+				platformProtected.PUT("/referrals/settings", cfg.ReferralHandler.PlatformUpdateSettings)
+			}
 			platformProtected.GET("/master-key", cfg.PlatformHandler.GetMasterKey)
 			platformProtected.PUT("/master-key", cfg.PlatformHandler.SetMasterKey)
 			platformProtected.DELETE("/master-key", cfg.PlatformHandler.DisableMasterKey)
@@ -485,6 +490,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/account/email/verify/request", cfg.TenantHandler.RequestOwnerEmailVerification)
 					ownerAdmin.DELETE("/account", cfg.TenantHandler.DeleteOwnerAccount)
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
+					if cfg.ReferralHandler != nil { // referral v2 (bonus bulan langganan)
+						ownerAdmin.GET("/referral", cfg.ReferralHandler.TenantSummary)
+						ownerAdmin.POST("/referral/claim", cfg.ReferralHandler.Claim)
+						ownerAdmin.PUT("/referral/code", cfg.ReferralHandler.UpdateCode)
+					}
 					ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")
 					})
