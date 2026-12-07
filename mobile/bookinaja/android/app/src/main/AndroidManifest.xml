@@ -105,8 +105,10 @@
                       android:pathPrefix="/t/"/>
                 <data android:scheme="https" android:host="bookinaja.com"
                       android:pathPrefix="/tenant/"/>
-                <!-- /r/<KODE> (undangan) SENGAJA tak di-handle app: daftar bisnis
-                     hanya lewat web (AppPolicy) - link tetap terbuka di browser. -->
+                <!-- Kode undangan (referral v2): bookinaja.com/r/<KODE>. Android boleh
+                     daftar di app (AppPolicy); iOS tidak (AASA tanpa /r/*). -->
+                <data android:scheme="https" android:host="bookinaja.com"
+                      android:pathPrefix="/r/"/>
             </intent-filter>
         </activity>
         <!-- Channel default untuk notifikasi FCM saat app di background/mati.

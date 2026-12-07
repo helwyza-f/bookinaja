@@ -1,8 +1,14 @@
+import 'dart:io' show Platform;
+
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
 
-/// Kebijakan toko aplikasi - SAMA untuk Android & iOS (konsistensi).
+/// Kebijakan toko aplikasi PER PLATFORM (keputusan 2026-12-07):
+/// - Android: daftar bisnis & bayar langganan (QRIS Xendit) di dalam app.
+/// - iOS: tanpa daftar bisnis & tanpa pembelian (Apple 3.1.1/3.1.3(f)) -
+///   daftar lewat link web, perpanjang lewat email pengingat.
+/// Data & status langganan tetap satu sistem di semua platform.
 ///
 /// Pola "web untuk akuisisi & uang, app untuk operasional":
 /// - Daftar bisnis / buat bisnis baru hanya lewat website.
@@ -15,10 +21,10 @@ class AppPolicy {
   AppPolicy._();
 
   /// Boleh daftar akun bisnis / buat workspace baru di dalam app.
-  static const bool inAppBusinessSignup = false;
+  static bool get inAppBusinessSignup => Platform.isAndroid;
 
   /// Boleh menampilkan harga paket & checkout langganan di dalam app.
-  static const bool inAppSubscriptionPurchase = false;
+  static bool get inAppSubscriptionPurchase => Platform.isAndroid;
 
   /// Tampilkan link "Daftar di website" (buka browser ke halaman daftar web).
   /// Link ke pendaftaran akun - BUKAN ke harga/pembayaran.
