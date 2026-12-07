@@ -30,13 +30,13 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
   static const _options = [
     (
       value: 'booking_pos',
-      label: 'Reservasi + Kasir',
+      label: 'Booking + Kasir',
       desc: 'Booking dan kasir jalan bersamaan.',
       icon: Icons.dashboard_customize_rounded,
     ),
     (
       value: 'booking_only',
-      label: 'Reservasi saja',
+      label: 'Booking saja',
       desc: 'Booking murni, tanpa kasir, menu, atau add-on.',
       icon: Icons.event_available_rounded,
     ),
@@ -286,7 +286,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
               onChanged: (v) => setState(() => _posAddonOnSession = v),
             ),
             // E1: booking_pos tapi semua kasir mati = mode "kasir" tanpa apa pun
-            // untuk dijual. Ingatkan owner (mungkin maksudnya "Reservasi saja").
+            // untuk dijual. Ingatkan owner (mungkin maksudnya "Booking saja").
             if (!_posStandalone && !_posOnSession && !_posAddonOnSession) ...[
               const SizedBox(height: 10),
               Container(
@@ -298,7 +298,7 @@ class _AppModeSettingsScreenState extends State<AppModeSettingsScreen> {
                   Expanded(
                     child: Text(
                       'Semua kasir dimatikan, mode ini praktis jadi reservasi saja. '
-                      'Pilih “Reservasi saja” bila memang tak butuh kasir.',
+                      'Pilih “Booking saja” bila memang tak butuh kasir.',
                       style: BKText.hintN.copyWith(color: BK.ink2, height: 1.35),
                     ),
                   ),

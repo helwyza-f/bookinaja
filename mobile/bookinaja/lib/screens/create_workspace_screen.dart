@@ -28,13 +28,13 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   static const _modes = [
     (
       value: 'booking_pos',
-      label: 'Reservasi + Kasir',
+      label: 'Booking + Kasir',
       desc: 'Pelanggan booking jam/tempat, kamu juga jual makanan, minuman, atau produk. Contoh: rental PS, futsal, billiard.',
       icon: Icons.dashboard_customize_rounded,
     ),
     (
       value: 'booking_only',
-      label: 'Reservasi saja',
+      label: 'Booking saja',
       desc: 'Pelanggan pilih jadwal lalu bayar. Contoh: studio foto, coworking, ruang meeting.',
       icon: Icons.event_available_rounded,
     ),
