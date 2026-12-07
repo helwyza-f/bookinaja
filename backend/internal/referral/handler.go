@@ -50,6 +50,10 @@ type Summary struct {
 	MonthsEarned    int            `json:"months_earned"`
 	MonthsPending   int            `json:"months_pending"`
 	QuotaRemaining  int            `json:"quota_remaining"`
+	// Harga 1 bulan termurah & termahal (Rupiah) dari plan_pricing - untuk
+	// menampilkan nilai bonus secara dinamis ("senilai Rp…").
+	MonthValueMin int64          `json:"month_value_min"`
+	MonthValueMax int64          `json:"month_value_max"`
 	Items           []ReferredItem `json:"items"`
 }
 
@@ -75,6 +79,7 @@ func BuildSummary(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) (*Summar
 		return nil, err
 	}
 	out := &Summary{Program: cfg, Items: []ReferredItem{}, RewardOptions: []OwnedTenant{}}
+	out.MonthValueMin, out.MonthValueMax = MonthPriceRange(ctx, db)
 	scope := []uuid.UUID{tenantID}
 	owner, isOwner, err := EnsureOwner(ctx, db, tenantID)
 	if err != nil {
@@ -313,9 +318,11 @@ func (h *Handler) PublicLookup(c *gin.Context) {
 		respondErr(c, err)
 		return
 	}
+	lo, hi := MonthPriceRange(c.Request.Context(), h.db)
 	c.JSON(http.StatusOK, gin.H{
 		"name": r.Name, "slug": r.Slug, "logo_url": r.LogoURL, "code": r.Code,
 		"referred_months": cfg.ReferredMonths,
+		"month_value_min": lo, "month_value_max": hi,
 	})
 }
 

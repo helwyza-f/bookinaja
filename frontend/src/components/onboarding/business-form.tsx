@@ -403,6 +403,7 @@ type ReferralLookup = {
   status: "idle" | "checking" | "valid" | "invalid";
   name?: string;
   months?: number;
+  valueMax?: number;
 };
 
 // Validasi kode undangan ke /public/referral/:code (debounce 400ms).
@@ -416,7 +417,7 @@ function useReferralLookup(code: string): ReferralLookup {
       try {
         const res = await api.get(`/public/referral/${encodeURIComponent(code)}`);
         if (!cancelled) {
-          setResult({ code, lookup: { status: "valid", name: res.data?.name, months: res.data?.referred_months } });
+          setResult({ code, lookup: { status: "valid", name: res.data?.name, months: res.data?.referred_months, valueMax: res.data?.month_value_max } });
         }
       } catch {
         if (!cancelled) setResult({ code, lookup: { status: "invalid" } });
@@ -472,7 +473,7 @@ function ReferralField({
         <p className="flex items-start gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 ring-1 ring-emerald-100">
           <Gift className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            Diundang oleh <b>{lookup.name}</b>. Kamu dapat bonus {lookup.months || 1} bulan gratis saat mulai
+            Diundang oleh <b>{lookup.name}</b>. Kamu dapat bonus {lookup.months || 1} bulan gratis{lookup.valueMax ? ` (senilai hingga Rp${(lookup.valueMax * (lookup.months || 1)).toLocaleString("id-ID")})` : ""} saat mulai
             berlangganan.
           </span>
         </p>
@@ -492,7 +493,7 @@ export function ReferralInviteBanner({ code }: { code: string }) {
     <div className="mb-5 flex items-start gap-2.5 rounded-2xl bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
       <Gift className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
       <span>
-        Kamu diundang oleh <b>{lookup.name}</b>. Dapat bonus {lookup.months || 1} bulan gratis saat mulai
+        Kamu diundang oleh <b>{lookup.name}</b>. Dapat bonus {lookup.months || 1} bulan gratis{lookup.valueMax ? ` (senilai hingga Rp${(lookup.valueMax * (lookup.months || 1)).toLocaleString("id-ID")})` : ""} saat mulai
         berlangganan.
       </span>
     </div>

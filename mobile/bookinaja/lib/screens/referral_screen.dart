@@ -67,7 +67,27 @@ class _ReferralScreenState extends State<ReferralScreen> {
   String _shareText(ReferralSummary d) =>
       'Aku pakai Bookinaja buat booking online, kasir, dan laporan usaha. '
       'Coba deh, daftar lewat link ini atau pakai kode ${d.code}, '
-      'kamu dapat bonus ${d.referredMonths} bulan gratis saat berlangganan:\n${d.link}';
+      'kamu dapat ${d.referredMonths} bulan gratis'
+      '${d.monthValueMax > 0 ? ' (senilai hingga ${_rp(d.monthValueMax * d.referredMonths)})' : ''}'
+      ' saat berlangganan:\n${d.link}';
+
+  static String _rp(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return 'Rp$b';
+  }
+
+  /// "Rp149.000–Rp349.000" (dinamis dari harga paket admin) × bulan bonus.
+  String _bonusValue(ReferralSummary d) {
+    final lo = d.monthValueMin * d.referrerMonths;
+    final hi = d.monthValueMax * d.referrerMonths;
+    if (hi <= 0) return '';
+    return lo > 0 && lo != hi ? '${_rp(lo)}–${_rp(hi)}' : _rp(hi);
+  }
 
   Future<void> _copy(String text, String label) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -241,10 +261,22 @@ class _ReferralScreenState extends State<ReferralScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Saat bisnis yang kamu ajak mulai berlangganan, langgananmu +${d.referrerMonths} bulan '
-            'dan mereka +${d.referredMonths} bulan. Otomatis, tanpa pencairan.',
+            'Ajak pemilik usaha lain pakai Bookinaja. Begitu mereka berlangganan, langgananmu '
+            'diperpanjang ${d.referrerMonths} bulan dan mereka juga dapat ${d.referredMonths} bulan gratis.',
             style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
           ),
+          if (_bonusValue(d).isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(BK.rPill),
+              ),
+              child: Text('Bonusmu senilai ${_bonusValue(d)} per bisnis, sesuai paketmu',
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ],
           if (!d.enabled) ...[
             const SizedBox(height: 8),
             const Text('Program sedang dijeda.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),

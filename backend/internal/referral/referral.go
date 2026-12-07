@@ -547,3 +547,38 @@ func isUniqueViolation(err error) bool {
 	var pqErr *pq.Error
 	return errors.As(err, &pqErr) && pqErr.Code == "23505"
 }
+
+// MonthPriceRange = harga bulanan termurah & termahal dari plan_pricing
+// (diatur admin, fallback default). Dipakai untuk nilai rupiah bonus.
+func MonthPriceRange(ctx context.Context, db sqlx.QueryerContext) (int64, int64) {
+	var raw []byte
+	plans := map[string]struct {
+		Monthly int64 `json:"monthly"`
+	}{}
+	if err := sqlx.GetContext(ctx, db, &raw, `SELECT value_json FROM platform_feature_settings WHERE key = 'plan_pricing' LIMIT 1`); err == nil {
+		var payload struct {
+			Plans map[string]struct {
+				Monthly int64 `json:"monthly"`
+			} `json:"plans"`
+		}
+		if json.Unmarshal(raw, &payload) == nil {
+			plans = payload.Plans
+		}
+	}
+	if len(plans) == 0 {
+		return 149000, 349000 // = platformadmin.DefaultPlanPricing
+	}
+	var lo, hi int64
+	for _, p := range plans {
+		if p.Monthly <= 0 {
+			continue
+		}
+		if lo == 0 || p.Monthly < lo {
+			lo = p.Monthly
+		}
+		if p.Monthly > hi {
+			hi = p.Monthly
+		}
+	}
+	return lo, hi
+}

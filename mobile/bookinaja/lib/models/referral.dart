@@ -17,6 +17,8 @@ class ReferralSummary {
     required this.monthsEarned,
     required this.monthsPending,
     required this.quotaRemaining,
+    this.monthValueMin = 0,
+    this.monthValueMax = 0,
     required this.items,
   });
 
@@ -38,6 +40,10 @@ class ReferralSummary {
   final int monthsEarned;
   final int monthsPending;
   final int quotaRemaining;
+
+  /// Harga 1 bulan termurah/termahal (Rp) dari harga paket admin - nilai bonus.
+  final int monthValueMin;
+  final int monthValueMax;
   final List<ReferredBusiness> items;
 
   String get link => code.isEmpty ? '' : 'https://bookinaja.com/r/$code';
@@ -69,6 +75,8 @@ class ReferralSummary {
       monthsEarned: _i(j['months_earned']),
       monthsPending: _i(j['months_pending']),
       quotaRemaining: _i(j['quota_remaining']),
+      monthValueMin: _i(j['month_value_min']),
+      monthValueMax: _i(j['month_value_max']),
       items: j['items'] is List
           ? (j['items'] as List)
               .whereType<Map>()

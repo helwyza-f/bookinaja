@@ -57,6 +57,16 @@ type ReferredItem = {
 
 type OwnedTenant = { id: string; name: string; slug: string };
 
+const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
+
+// "Rp149.000–Rp349.000" dari harga paket (diatur admin) × jumlah bulan bonus.
+function bonusValue(min: number | undefined, max: number | undefined, months: number) {
+  const lo = (min || 0) * months;
+  const hi = (max || 0) * months;
+  if (!hi) return "";
+  return lo && lo !== hi ? `${rupiah(lo)}–${rupiah(hi)}` : rupiah(hi);
+}
+
 type Summary = {
   code: string;
   mode: "owner" | "tenant";
@@ -71,6 +81,8 @@ type Summary = {
   months_earned: number;
   months_pending: number;
   quota_remaining: number;
+  month_value_min?: number;
+  month_value_max?: number;
   items: ReferredItem[];
 };
 
@@ -122,12 +134,13 @@ export default function ReferralSettingsPage() {
   const shareText = useMemo(() => {
     if (!link) return "";
     const months = program?.referred_months || 1;
+    const upTo = summary?.month_value_max ? ` (senilai hingga ${rupiah(summary.month_value_max * months)})` : "";
     return (
       `Aku pakai Bookinaja buat booking online, kasir, dan laporan usaha. ` +
       `Coba deh, daftar lewat link ini atau pakai kode ${summary?.code}, ` +
-      `kamu dapat bonus ${months} bulan gratis saat berlangganan:\n${link}`
+      `kamu dapat ${months} bulan gratis${upTo} saat berlangganan:\n${link}`
     );
-  }, [link, program?.referred_months, summary?.code]);
+  }, [link, program?.referred_months, summary?.code, summary?.month_value_max]);
 
   const copy = async (text: string, label: string) => {
     try {
@@ -212,9 +225,15 @@ export default function ReferralSettingsPage() {
           Kalian berdua dapat {referrerMonths === referredMonths ? `${referrerMonths} bulan` : "bulan"} gratis
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-blue-100">
-          Saat bisnis yang kamu ajak mulai berlangganan, langgananmu diperpanjang {referrerMonths} bulan dan mereka
-          dapat bonus {referredMonths} bulan. Otomatis, tanpa pencairan.
+          Ajak pemilik usaha lain pakai Bookinaja. Begitu mereka berlangganan, langgananmu diperpanjang{" "}
+          {referrerMonths} bulan dan mereka juga dapat {referredMonths} bulan gratis.
         </p>
+        {bonusValue(summary?.month_value_min, summary?.month_value_max, referrerMonths) ? (
+          <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+            Bonusmu senilai {bonusValue(summary?.month_value_min, summary?.month_value_max, referrerMonths)} per bisnis,
+            sesuai paketmu
+          </p>
+        ) : null}
         {!program?.enabled ? (
           <p className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
             Program sedang dijeda, hadiah baru belum diberikan.
