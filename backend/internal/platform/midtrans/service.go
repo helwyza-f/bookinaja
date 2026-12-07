@@ -281,6 +281,10 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		}
 
 		if strings.HasPrefix(orderID, "sub-") {
+			// Kunci order & catat status sebelumnya: notifikasi settlement yang
+			// dikirim ulang Midtrans tidak boleh memperpanjang langganan lagi.
+			var prevStatus string
+			_ = tx.GetContext(ctx, &prevStatus, `SELECT status FROM billing_orders WHERE order_id = $1 FOR UPDATE`, orderID)
 			updated, err := s.repo.UpdateOrderFromMidtrans(ctx, tx, orderID, newStatus, txIDPtr, paymentTypePtr, payload)
 			if err != nil {
 				logCommon.ProcessingStatus = "failed"
@@ -294,7 +298,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {
 				return err
 			}
-			if updated.Status != "paid" || !isFinalStatus {
+			if updated.Status != "paid" || !isFinalStatus || prevStatus == "paid" {
 				return nil
 			}
 			now := time.Now().UTC()
