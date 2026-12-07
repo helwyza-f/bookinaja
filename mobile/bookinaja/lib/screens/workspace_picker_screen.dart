@@ -106,6 +106,57 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
     if (ok == true && mounted) context.read<AuthController>().logout();
   }
 
+  /// Hapus akun tanpa bisnis (syarat toko aplikasi): ketik email untuk konfirmasi.
+  Future<void> _confirmDelete() async {
+    final auth = context.read<AuthController>();
+    final email = auth.account?.email ?? '';
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          backgroundColor: BK.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+          title: Text('Hapus akun?', style: BKText.t17.copyWith(color: BK.crit)),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Akun dan data loginmu dihapus permanen dan tidak bisa dikembalikan.', style: BKText.bodyN),
+            const SizedBox(height: 12),
+            Text('Ketik $email untuk konfirmasi:', style: BKText.bodySmN.copyWith(color: BK.ink2)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              onChanged: (_) => setD(() {}),
+              decoration: InputDecoration(hintText: email, isDense: true),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal', style: TextStyle(color: BK.ink2))),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.crit),
+              onPressed: ctrl.text.trim().toLowerCase() == email.trim().toLowerCase() && email.isNotEmpty
+                  ? () => Navigator.pop(ctx, true)
+                  : null,
+              child: const Text('Hapus permanen'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final typed = ctrl.text.trim();
+    ctrl.dispose();
+    if (ok != true || !mounted) return;
+    try {
+      await auth.deleteAccountWithoutWorkspace(typed);
+      if (mounted) BkToast.success(context, 'Akun dihapus');
+    } on ApiException catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menghapus akun', subtitle: e.message);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menghapus akun', subtitle: '$e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
@@ -140,7 +191,10 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                     _autoOpenedEmpty = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) => _openCreate());
                   }
-                  return _EmptyState(onCreate: AppPolicy.inAppBusinessSignup ? _openCreate : null);
+                  return _EmptyState(
+                    onCreate: AppPolicy.inAppBusinessSignup ? _openCreate : null,
+                    onDelete: _confirmDelete,
+                  );
                 }
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
@@ -257,7 +311,8 @@ class _AddWorkspaceTile extends StatelessWidget {
 /// Empty state - belum punya workspace sama sekali.
 class _EmptyState extends StatelessWidget {
   final VoidCallback? onCreate;
-  const _EmptyState({required this.onCreate});
+  final VoidCallback onDelete;
+  const _EmptyState({required this.onCreate, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -292,6 +347,12 @@ class _EmptyState extends StatelessWidget {
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text('Buat workspace', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
             ),
+          ),
+          const SizedBox(height: 18),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: onDelete,
+            child: const Text('Hapus akun', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ]),
       ),

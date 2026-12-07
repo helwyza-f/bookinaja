@@ -320,6 +320,10 @@ class AuthRepository {
       });
 
   /// POST /app/account/phone - lengkapi No. WhatsApp akun (wajib utk akun bisnis).
+  /// Hapus akun TANPA bisnis (DELETE /app/account, konfirmasi email).
+  Future<void> deleteAccountWithoutWorkspace(String confirmEmail) =>
+      _api.delete('/app/account', body: {'confirm': confirmEmail});
+
   Future<void> updateAccountPhone(String phone) =>
       _api.post('/app/account/phone', body: {'phone': phone});
 

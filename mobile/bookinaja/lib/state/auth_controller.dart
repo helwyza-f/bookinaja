@@ -95,6 +95,12 @@ class AuthController extends ChangeNotifier {
   bool _needsPhone = false;
   bool get needsPhone => _needsPhone && isStaff;
 
+  /// Hapus akun yang belum punya bisnis lalu keluar.
+  Future<void> deleteAccountWithoutWorkspace(String confirmEmail) async {
+    await _repo.deleteAccountWithoutWorkspace(confirmEmail);
+    await logout();
+  }
+
   Future<void> saveAccountPhone(String phone) async {
     await _repo.updateAccountPhone(phone);
     _needsPhone = false;
