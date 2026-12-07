@@ -23,6 +23,7 @@ func NewHandler(db *sqlx.DB) *Handler { return &Handler{db: db} }
 type ReferredItem struct {
 	TenantID        uuid.UUID  `db:"tenant_id" json:"tenant_id"`
 	Name            string     `db:"name" json:"name"`
+	ViaName         string     `db:"via_name" json:"via_name"` // bisnis pengajak penerima bonus
 	Slug            string     `db:"slug" json:"slug"`
 	Source          string     `db:"source" json:"source"`
 	JoinedAt        time.Time  `db:"joined_at" json:"joined_at"`
