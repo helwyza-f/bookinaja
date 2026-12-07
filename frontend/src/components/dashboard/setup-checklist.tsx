@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, X, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, CheckCircle2, ConciergeBell, ListChecks, Rocket, Store, X, type LucideIcon } from "lucide-react";
+import api from "@/lib/api";
+import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { catalogLabels, selfOrderBoardLabel } from "@/lib/category-taxonomy";
 
 export type SetupStep = {
   id: string;
@@ -132,9 +136,9 @@ function StepRow({ step, subtle }: { step: SetupStep; subtle?: boolean }) {
 }
 
 /**
- * Kartu ringkas setup di Beranda - paritas mobile (_SetupCard dashboard.dart).
- * Satu baris: judul + "Lengkapi x/y langkah", ketuk → halaman Setup Bisnis
- * (/admin/onboarding). Detail langkah ada di halaman itu, bukan di Beranda.
+ * Kartu ringkas setup di Beranda - paritas penuh mobile (_SetupStatusCard
+ * dashboard.dart). Ketuk → /admin/onboarding. Kasir-saja: setelah setup
+ * beres, berubah jadi ajakan "Pesan di Meja/Mandiri" (bisa ditutup).
  */
 export function SetupCard({
   steps,
@@ -147,21 +151,83 @@ export function SetupCard({
   canPublish: boolean;
   isPublished: boolean;
 }) {
+  const { tenantCategory, tenantSlug, offersSelfOrder } = useAdminSession();
   const required = steps.filter((s) => s.required !== false);
   const done = required.filter((s) => s.complete).length;
   const total = required.length;
-  if (total === 0) return null;
-  if (posOnly ? done >= total : isPublished) return null;
+  const kasirSetupDone = posOnly && total > 0 && done >= total;
+  const nudgeKey = `bk_kasir_nudge_dismissed:${tenantSlug || ""}`;
 
-  const noun = /produk/i.test(steps.find((s) => s.id === "kasir_products")?.label || "") ? "produk" : "menu";
+  const [fnbLoaded, setFnbLoaded] = useState(false);
+  const [fnbPublished, setFnbPublished] = useState(false);
+  const [nudgeDismissed, setNudgeDismissed] = useState(false);
+
+  useEffect(() => {
+    setNudgeDismissed(window.localStorage.getItem(nudgeKey) === "1");
+  }, [nudgeKey]);
+
+  useEffect(() => {
+    if (!kasirSetupDone) return;
+    let alive = true;
+    api
+      .get("/admin/tenant/dinein-readiness")
+      .then((r) => {
+        if (!alive) return;
+        setFnbPublished(r.data?.published === true);
+        setFnbLoaded(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [kasirSetupDone]);
+
+  if (total === 0) return null;
+  if (posOnly) {
+    if (kasirSetupDone && (fnbPublished || !fnbLoaded || nudgeDismissed)) return null;
+  } else if (isPublished) {
+    return null;
+  }
+
+  if (offersSelfOrder !== false && kasirSetupDone && !fnbPublished) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border border-[#174ea6] bg-[#edf4ff] px-4 py-3.5 dark:bg-blue-500/10">
+        <Link href="/admin/settings/terima-pesanan" className="flex min-w-0 flex-1 items-center gap-3">
+          <ConciergeBell className="h-5 w-5 shrink-0 text-[#174ea6] dark:text-blue-300" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-slate-900 dark:text-white">
+              Kasir siap. Terima order dari customer?
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              Aktifkan &quot;{selfOrderBoardLabel(tenantCategory)}&quot; agar customer bisa pesan sendiri (QR/app).
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+        </Link>
+        <button
+          type="button"
+          aria-label="Tutup"
+          onClick={() => {
+            window.localStorage.setItem(nudgeKey, "1");
+            setNudgeDismissed(true);
+          }}
+          className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-white/60 hover:text-slate-600"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+
   const ready = !posOnly && canPublish;
+  const Icon = posOnly ? ListChecks : ready ? Rocket : Store;
   const title = posOnly
     ? "Selesaikan setup kasir"
     : ready
       ? "Siap terbit, bisnismu belum tayang"
       : "Bisnismu belum tayang";
   const subtitle = posOnly
-    ? `Lengkapi ${done}/${total} langkah: ${noun} & pembayaran`
+    ? `Lengkapi ${done}/${total} langkah: ${catalogLabels(tenantCategory).noun} & pembayaran`
     : ready
       ? "Terbitkan agar muncul ke pelanggan"
       : `Lengkapi ${done}/${total} langkah wajib untuk terbit`;
@@ -175,7 +241,7 @@ export function SetupCard({
           : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950"
       }`}
     >
-      <CheckCircle2 className="h-5 w-5 shrink-0 text-[#174ea6] dark:text-blue-300" />
+      <Icon className="h-5 w-5 shrink-0 text-[#174ea6] dark:text-blue-300" />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-bold text-slate-900 dark:text-white">{title}</div>
         <div className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</div>
