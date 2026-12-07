@@ -138,14 +138,14 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.alternate_email_rounded,
             title: 'Kontak & sosial',
-            sub: 'WhatsApp, telepon, email, Instagram & TikTok',
+            sub: 'WhatsApp, telepon, email & media sosial',
             onTap: () => _go(const BusinessContactScreen()),
           ),
           _tile(
             context,
             icon: Icons.dashboard_customize_outlined,
             title: 'Konten halaman',
-            sub: 'Tombol booking, media sosial lain, galeri & section',
+            sub: 'Tombol booking, galeri & section',
             onTap: () => _go(const BusinessIdentityScreen()),
           ),
           // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia

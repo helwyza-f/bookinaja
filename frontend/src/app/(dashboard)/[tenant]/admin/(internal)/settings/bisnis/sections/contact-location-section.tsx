@@ -4,7 +4,7 @@
 // TIDAK di sini (satu-satunya tempat: Info usaha).
 
 import { useState } from "react";
-import { AtSign } from "lucide-react";
+import { AtSign, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SectionShell } from "./section-shell";
@@ -17,7 +17,19 @@ type Draft = {
   instagram_url: string;
   tiktok_url: string;
   map_iframe_url: string;
+  socials: { platform: string; handle: string }[];
 };
+
+// Media sosial lain (paritas mobile business_contact_screen), maks 4.
+const PLATFORMS = [
+  { value: "facebook", label: "Facebook" },
+  { value: "x", label: "X (Twitter)" },
+  { value: "youtube", label: "YouTube" },
+  { value: "threads", label: "Threads" },
+  { value: "website", label: "Website" },
+  { value: "lainnya", label: "Lainnya" },
+];
+const platformLabel = (v?: string) => PLATFORMS.find((p) => p.value === v)?.label ?? "Lainnya";
 
 export function ContactLocationSection({ profile, saving, onSave }: SectionProps) {
   const fromProfile = (): Draft => ({
@@ -27,6 +39,9 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
     instagram_url: profile.instagram_url || "",
     tiktok_url: profile.tiktok_url || "",
     map_iframe_url: profile.map_iframe_url || "",
+    socials: (profile.socials || [])
+      .filter((x) => (x.handle || "").trim())
+      .map((x) => ({ platform: x.platform || "facebook", handle: x.handle || "" })),
   });
   const [draft, setDraft] = useState<Draft>(fromProfile);
   const [editing, setEditing] = useState(false);
@@ -46,7 +61,12 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
         setEditing(false);
       }}
       onSave={() => {
-        onSave({ ...draft });
+        onSave({
+          ...draft,
+          socials: draft.socials
+            .map((x) => ({ platform: x.platform, handle: x.handle.trim() }))
+            .filter((x) => x.handle),
+        });
         setEditing(false);
       }}
       view={
@@ -61,6 +81,11 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
             <Row label="Email bisnis" value={profile.business_email} />
             <Row label="Instagram" value={profile.instagram_url} />
             <Row label="TikTok" value={profile.tiktok_url} />
+            {(profile.socials || [])
+              .filter((x) => (x.handle || "").trim())
+              .map((x, i) => (
+                <Row key={i} label={platformLabel(x.platform)} value={x.handle} />
+              ))}
             <Row label="Google Maps embed" value={profile.map_iframe_url ? "Terpasang" : ""} />
           </div>
         </div>
@@ -82,6 +107,61 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
         <Field label="TikTok">
           <Input value={draft.tiktok_url} onChange={set("tiktok_url")} placeholder="https://tiktok.com/@…" />
         </Field>
+        <div className="md:col-span-2">
+          <Field label="Media sosial lain">
+            <div className="space-y-2">
+              {draft.socials.map((x, i) => (
+                <div key={i} className="flex gap-2">
+                  <select
+                    value={PLATFORMS.some((p) => p.value === x.platform) ? x.platform : "lainnya"}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        socials: draft.socials.map((y, j) => (j === i ? { ...y, platform: e.target.value } : y)),
+                      })
+                    }
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-white/5"
+                  >
+                    {PLATFORMS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    value={x.handle}
+                    placeholder="@username atau URL"
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        socials: draft.socials.map((y, j) => (j === i ? { ...y, handle: e.target.value } : y)),
+                      })
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label="Hapus"
+                    onClick={() => setDraft({ ...draft, socials: draft.socials.filter((_, j) => j !== i) })}
+                    className="shrink-0 rounded-lg px-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/5"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              {draft.socials.length < 4 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft({ ...draft, socials: [...draft.socials, { platform: "facebook", handle: "" }] })
+                  }
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--bookinaja-600)]"
+                >
+                  <Plus className="h-4 w-4" /> Tambah media sosial
+                </button>
+              ) : null}
+            </div>
+          </Field>
+        </div>
         <Field label="Google Maps embed (opsional)">
           <Input value={draft.map_iframe_url} onChange={set("map_iframe_url")} placeholder="URL embed Google Maps" />
         </Field>

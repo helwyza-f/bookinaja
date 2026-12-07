@@ -25,6 +25,7 @@ export type TenantProfile = {
   instagram_url: string;
   phone?: string;
   business_email?: string;
+  socials?: { platform?: string; handle?: string }[];
   tiktok_url: string;
   whatsapp_number: string;
   map_iframe_url: string;
