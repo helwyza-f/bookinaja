@@ -8,6 +8,28 @@ import { isAdminNavItemActive, navItemAllowedForCategory, settingsNavItems } fro
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { getAdminRouteGate } from "@/lib/admin-access";
 
+// Halaman setelan yang tak ada di settingsNavItems (dibuka dari hub Lainnya /
+// kartu lain). Dulu jatuh ke item pertama ("Akun · Profil & keamanan").
+const EXTRA_TITLES: Record<string, { label: string; hint: string }> = {
+  bisnis: { label: "Setelan Bisnis", hint: "Info usaha, tampilan & halaman publik" },
+  "bookinaja-pay": { label: "Bookinaja Pay", hint: "Terima pembayaran online" },
+  cancellation: { label: "Pembatalan", hint: "Aturan batal & refund" },
+  "cash-drawer": { label: "Laci Kas", hint: "Sesi kas & setoran" },
+  discovery: { label: "Jelajah", hint: "Tampil di direktori pelanggan" },
+  nota: { label: "Nota", hint: "Tampilan struk & printer" },
+  "page-builder": { label: "Page Builder", hint: "Urutan section, layout & pratinjau" },
+  "payment-gateway": { label: "Payment Gateway", hint: "Pembayaran otomatis" },
+  "payment-methods": { label: "Metode Pembayaran", hint: "Cara pelanggan bayar" },
+  "payment-policy": { label: "Kebijakan Pembayaran", hint: "DP, pelunasan & tenggat" },
+  "payment-setup": { label: "Atur Pembayaran", hint: "Langkah demi langkah" },
+  referral: { label: "Ajak Teman", hint: "Bonus langganan per bisnis" },
+};
+
+function extraTitleFor(pathname: string | null) {
+  const seg = (pathname || "").split("/settings/")[1]?.split("/")[0] || "";
+  return EXTRA_TITLES[seg] ?? { label: "Setelan", hint: "Atur halaman ini dari satu tempat." };
+}
+
 export function SettingsCenterFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, offersSelfOrder } = useAdminSession();
@@ -25,7 +47,7 @@ export function SettingsCenterFrame({ children }: { children: React.ReactNode })
   const activeItem = useMemo(
     () =>
       primaryItems.find((item) => isAdminNavItemActive(pathname, item.href, primaryHrefs)) ||
-      primaryItems[0],
+      extraTitleFor(pathname),
     [pathname, primaryHrefs, primaryItems],
   );
 
