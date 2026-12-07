@@ -72,6 +72,9 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   String _category = ''; // Bidang Usaha terpilih (kanonik)
   bool _customCategory = false; // true = pakai input "Lainnya"
   final _customCat = TextEditingController();
+  // Kode undangan (referral v2) - opsional, divalidasi backend saat dibuat.
+  final _refCtrl = TextEditingController();
+  bool _refRevealed = false;
   bool _busy = false;
   String? _error;
 
@@ -99,6 +102,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     _name.dispose();
     _slugCtrl.dispose();
     _customCat.dispose();
+    _refCtrl.dispose();
     _page.dispose();
     super.dispose();
   }
@@ -236,6 +240,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             // Kirim slug HANYA bila owner mengeditnya manual; jika tidak biarkan
             // backend menurunkan dari nama & auto-suffix bila bentrok.
             slug: _slugRevealed ? _slugCtrl.text.trim() : null,
+            referralCode: _refCtrl.text.trim().isEmpty ? null : _refCtrl.text.trim().toUpperCase(),
           );
       if (mounted) Navigator.of(context).pop(); // root beralih ke dashboard sendiri
     } catch (e) {
@@ -244,7 +249,11 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       setState(() => _busy = false);
       // Error bisa terjadi saat user di step mode → tampilkan toast (kelihatan
       // di step mana pun). Kalau soal alamat/slug, balik ke step 1 & re-check.
-      if (msg.toLowerCase().contains('slug') || msg.toLowerCase().contains('alamat')) {
+      if (msg.toLowerCase().contains('referral')) {
+        BkToast.error(context, 'Kode undangan tidak ditemukan', subtitle: 'Perbaiki atau kosongkan kodenya.');
+        setState(() => _refRevealed = true);
+        _goTo(0);
+      } else if (msg.toLowerCase().contains('slug') || msg.toLowerCase().contains('alamat')) {
         BkToast.error(context, 'Alamat sudah dipakai', subtitle: 'Pilih alamat lain lalu lanjut lagi.');
         _goTo(0);
         _slugEdited = true;
@@ -411,8 +420,52 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           const SizedBox(height: 8),
           _slugStatus(),
         ],
+        const SizedBox(height: 14),
+        _referralField(),
       ],
     );
+  }
+
+  /// Kode undangan opsional: tersembunyi di balik "Punya kode undangan?".
+  Widget _referralField() {
+    if (!_refRevealed) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _busy ? null : () => setState(() => _refRevealed = true),
+          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
+          icon: const Icon(Icons.card_giftcard_outlined, size: 16, color: BK.accent),
+          label: Text('Punya kode undangan?',
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('KODE UNDANGAN (OPSIONAL)',
+          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _refCtrl,
+        enabled: !_busy,
+        maxLength: 16,
+        textCapitalization: TextCapitalization.characters,
+        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.5),
+        decoration: InputDecoration(
+          hintText: 'Contoh: WHITEBOX',
+          counterText: '',
+          prefixIcon: const Icon(Icons.card_giftcard_outlined, size: 18, color: BK.ink3),
+          filled: true,
+          fillColor: BK.card,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text('Dapat bonus 1 bulan gratis saat kamu mulai berlangganan.', style: BKText.captionN),
+    ]);
   }
 
   /// Chip pilih Bidang Usaha (single-select).

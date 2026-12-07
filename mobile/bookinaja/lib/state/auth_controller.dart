@@ -515,12 +515,14 @@ class AuthController extends ChangeNotifier {
     String appMode = 'booking_pos',
     String? slug,
     String? businessCategory,
+    String? referralCode,
   }) async {
     final createdSlug = await _repo.createWorkspace(
       name,
       appMode: appMode,
       slug: slug,
       businessCategory: businessCategory,
+      referralCode: referralCode,
     );
     final list = await _repo.workspaces();
     _workspaces = AsyncValue.data(list);

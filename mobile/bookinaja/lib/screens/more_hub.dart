@@ -38,6 +38,7 @@ import 'google_calendar_screen.dart';
 import 'wa_sender_screen.dart';
 import 'receipt_settings_screen.dart';
 import 'help_support_screen.dart';
+import 'referral_screen.dart';
 
 // CRM Retensi disembunyikan sementara (belum matang). Nyalakan lagi = true.
 const bool kCrmRetentionVisible = false;
@@ -150,6 +151,15 @@ class MoreHubScreen extends StatelessWidget {
 
     // PERTUMBUHAN - tuas pendapatan: promo, loyalty, segmentasi, aturan harga.
     final pertumbuhan = <Widget>[
+      // Ajak teman (referral v2) - urusan langganan, owner saja.
+      if (owner)
+        _tile(
+          context,
+          Icons.card_giftcard_outlined,
+          'Ajak teman',
+          'Kalian berdua dapat 1 bulan gratis',
+          () => go(const ReferralScreen()),
+        ),
       // Promo di-edit rutin & berdampak langsung ke pendapatan.
       if (auth.can(Perm.promosRead))
         _tile(

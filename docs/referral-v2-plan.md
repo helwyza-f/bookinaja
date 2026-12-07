@@ -1,6 +1,6 @@
 # Referral v2: "Ajak teman, kalian berdua dapat 1 bulan gratis"
 
-Status: **backend + web + admin platform selesai (2026-12-07, migrasi 000192)**; mobile belum.
+Status: **backend + web + admin platform selesai & live di staging; mobile selesai (commit lokal, ikut AAB berikutnya)** (2026-12-07, migrasi 000192). Deep link `bookinaja://r/KODE` belum.
 Endpoint: owner `GET /admin/referral`, `POST /admin/referral/claim`, `PUT /admin/referral/code`; publik `GET /public/referral/:code`; platform `GET /platform/referrals`, `POST /platform/referrals/assign`, `PUT /platform/referrals/settings`.
 Pemicu: tenant Whitebox Studio Rental (prod) - mayoritas dari 48 pelanggannya
 adalah vendor (fotografer, MUA, vendor wisuda) yang cocok jadi tenant Bookinaja.

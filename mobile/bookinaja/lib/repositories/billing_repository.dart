@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/referral.dart';
 import '../models/subscription.dart';
 
 /// Langganan tenant (billing platform). Endpoint owner-only:
@@ -73,5 +74,24 @@ class BillingRepository {
   Future<String> getSubscriptionOrderStatus(String orderId) async {
     final res = await _api.get('/billing/orders/${Uri.encodeComponent(orderId)}/status');
     return res is Map ? '${res['status'] ?? ''}'.toLowerCase() : '';
+  }
+
+  // ---- Referral v2 ("Ajak teman"): GET/POST/PUT /admin/referral (owner-only).
+
+  Future<ReferralSummary> getReferral() async {
+    final res = await _api.get('/admin/referral');
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  /// Isi kode undangan belakangan (hanya bila belum punya pengajak).
+  Future<ReferralSummary> claimReferral(String code) async {
+    final res = await _api.post('/admin/referral/claim', body: {'code': code});
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  /// Ganti kode (sekali); kode lama tetap berlaku.
+  Future<ReferralSummary> updateReferralCode(String code) async {
+    final res = await _api.put('/admin/referral/code', body: {'code': code});
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 }
