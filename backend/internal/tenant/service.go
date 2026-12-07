@@ -3761,7 +3761,7 @@ func (s *Service) GetReferralSummary(ctx context.Context, id uuid.UUID) (map[str
 		return nil, errors.New("tenant tidak ditemukan")
 	}
 	// Kode v2 (dari nama bisnis) - endpoint lama ini tetap dipakai app versi lama.
-	if code, err := referral.EnsureCode(ctx, s.repo.db, id); err == nil {
+	if code, err := referral.CodeFor(ctx, s.repo.db, id); err == nil {
 		tenant.ReferralCode = code
 	}
 	summary, err := s.repo.ReferralSummary(ctx, id)

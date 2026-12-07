@@ -128,7 +128,12 @@ func codeTaken(ctx context.Context, q sqlx.QueryerContext, code string, except u
 	var taken bool
 	err := sqlx.GetContext(ctx, q, &taken, `
 		SELECT EXISTS (SELECT 1 FROM tenants WHERE UPPER(TRIM(referral_code)) = $1 AND id <> $2)
-		    OR EXISTS (SELECT 1 FROM referral_code_aliases WHERE code = $1 AND tenant_id <> $2)`,
+		    OR EXISTS (SELECT 1 FROM referral_code_aliases WHERE code = $1 AND tenant_id <> $2)
+		    OR EXISTS (
+		        SELECT 1 FROM referral_owners o
+		        WHERE o.code = $1 AND NOT EXISTS (
+		            SELECT 1 FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id
+		            WHERE m.account_id = o.account_id AND m.role = 'owner' AND w.tenant_id = $2))`,
 		code, except)
 	return taken, err
 }
@@ -251,7 +256,24 @@ func Resolve(ctx context.Context, q sqlx.QueryerContext, code string) (*Referrer
 		return nil, ErrInvalidCode
 	}
 	var r Referrer
+	// 1) Kode owner → bisnis penerima hadiah (atau bisnis owner mana pun).
 	err := sqlx.GetContext(ctx, q, &r, `
+		SELECT t.id, COALESCE(t.name, '') AS name, COALESCE(t.slug, '') AS slug,
+		       COALESCE(t.logo_url, '') AS logo_url, o.code
+		FROM referral_owners o
+		JOIN tenants t ON t.id = COALESCE(o.reward_tenant_id, (
+		    SELECT w.tenant_id FROM workspace_memberships m JOIN workspaces w ON w.id = m.workspace_id
+		    WHERE m.account_id = o.account_id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1))
+		WHERE o.code = $1
+		LIMIT 1`, code)
+	if err == nil {
+		return &r, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	// 2) Kode bisnis (lama) / alias.
+	err = sqlx.GetContext(ctx, q, &r, `
 		SELECT t.id, COALESCE(t.name, '') AS name, COALESCE(t.slug, '') AS slug,
 		       COALESCE(t.logo_url, '') AS logo_url, COALESCE(NULLIF(t.referral_code, ''), $1) AS code
 		FROM tenants t
@@ -375,7 +397,7 @@ type Reward struct {
 	ReferrerName     string
 	ReferredName     string
 	ReferrerMonths   int
-	ReferrerStatus   string // applied | pending | capped
+	ReferrerStatus   string // applied | pending | capped | repeat
 	ReferrerExtended bool   // periode pengajak sudah diperpanjang di transaksi ini
 }
 
@@ -417,6 +439,23 @@ func OnPaidSubscription(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID, or
 		return out, nil
 	}
 
+	// Bisnis penerima hadiah = pilihan owner pengajak (dibaca SEKARANG, bukan
+	// saat daftar); kuota dihitung atas semua bisnis owner tsb.
+	target, scope, err := rewardTarget(ctx, tx, att.Referrer)
+	if err != nil {
+		return out, err
+	}
+	if target != att.Referrer {
+		if err := tx.GetContext(ctx, &att.ReferrerName, `SELECT COALESCE(name, '') FROM tenants WHERE id = $1`, target); err != nil {
+			return out, err
+		}
+		att.Referrer = target
+	}
+	repeat, err := isRepeatOwner(ctx, tx, tenantID)
+	if err != nil {
+		return out, err
+	}
+
 	// Kunci baris pengajak: serialisasi hitung kuota & perpanjangan.
 	var ref struct {
 		Status string       `db:"status"`
@@ -430,12 +469,17 @@ func OnPaidSubscription(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID, or
 	var used int
 	if err := tx.GetContext(ctx, &used, `
 		SELECT COALESCE(SUM(months), 0) FROM referral_credits
-		WHERE referrer_tenant_id = $1 AND status IN ('applied', 'pending')
-		  AND created_at > NOW() - INTERVAL '12 months'`, att.Referrer); err != nil {
+		WHERE referrer_tenant_id = ANY($1) AND status IN ('applied', 'pending')
+		  AND created_at > NOW() - INTERVAL '12 months'`, pq.Array(scope)); err != nil {
 		return out, err
 	}
 	now := time.Now().UTC()
 	status := decideStatus(cfg, used, ref.Status, ref.End, now)
+	referrerMonths := cfg.ReferrerMonths
+	if repeat {
+		// Owner yang sama sudah pernah diajak lewat bisnis lain: bisnis tambahan.
+		status, referrerMonths = "repeat", 0
+	}
 
 	var creditID uuid.UUID
 	err = tx.GetContext(ctx, &creditID, `
@@ -445,15 +489,15 @@ func OnPaidSubscription(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID, or
 		        CASE WHEN $5 = 'applied' THEN $6 END)
 		ON CONFLICT (referred_tenant_id) DO NOTHING
 		RETURNING id`,
-		att.Referrer, tenantID, cfg.ReferrerMonths, cfg.ReferredMonths, status, orderID)
+		att.Referrer, tenantID, referrerMonths, cfg.ReferredMonths, status, orderID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return out, nil // hadiah sudah pernah diberikan
 	}
 	if err != nil {
 		return out, err
 	}
-	if status == "applied" && cfg.ReferrerMonths > 0 {
-		newEnd := ref.End.Time.AddDate(0, cfg.ReferrerMonths, 0)
+	if status == "applied" && referrerMonths > 0 {
+		newEnd := ref.End.Time.AddDate(0, referrerMonths, 0)
 		if _, err := tx.ExecContext(ctx, `UPDATE tenants SET subscription_current_period_end = $2 WHERE id = $1`, att.Referrer, newEnd); err != nil {
 			return out, err
 		}
@@ -463,7 +507,7 @@ func OnPaidSubscription(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID, or
 	out.ReferrerID = att.Referrer
 	out.ReferrerName = att.ReferrerName
 	out.ReferredName = att.ReferredName
-	out.ReferrerMonths = cfg.ReferrerMonths
+	out.ReferrerMonths = referrerMonths
 	out.ReferrerStatus = status
 	return out, nil
 }

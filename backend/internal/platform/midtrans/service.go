@@ -803,6 +803,8 @@ func (s *Service) notifyReferralReward(r referral.Reward) {
 		body = fmt.Sprintf("%s mulai berlangganan. Langgananmu diperpanjang %s gratis.", r.ReferredName, monthsText)
 	case "pending":
 		body = fmt.Sprintf("%s mulai berlangganan. Kamu dapat %s gratis, otomatis ditambahkan saat kamu berlangganan.", r.ReferredName, monthsText)
+	case "repeat":
+		body = fmt.Sprintf("%s (bisnis tambahan dari owner yang sudah kamu ajak) mulai berlangganan. Bonus pengajak hanya untuk owner baru.", r.ReferredName)
 	default:
 		body = fmt.Sprintf("%s mulai berlangganan lewat kode undanganmu. Kuota hadiah 12 bulan terakhir sudah penuh.", r.ReferredName)
 	}

@@ -494,6 +494,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						ownerAdmin.GET("/referral", cfg.ReferralHandler.TenantSummary)
 						ownerAdmin.POST("/referral/claim", cfg.ReferralHandler.Claim)
 						ownerAdmin.PUT("/referral/code", cfg.ReferralHandler.UpdateCode)
+						ownerAdmin.PUT("/referral/reward-tenant", cfg.ReferralHandler.UpdateRewardTenant)
 					}
 					ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")

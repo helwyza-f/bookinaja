@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 )
 
 type Handler struct{ db *sqlx.DB }
@@ -36,6 +37,9 @@ type ReferredItem struct {
 // Summary - isi halaman "Ajak teman" milik tenant.
 type Summary struct {
 	Code            string         `json:"code"`
+	Mode            string         `json:"mode"` // owner | tenant (tenant lama tanpa akun owner)
+	RewardTenant    *OwnedTenant   `json:"reward_tenant"`
+	RewardOptions   []OwnedTenant  `json:"reward_options"`
 	CanChangeCode   bool           `json:"can_change_code"`
 	Program         Settings       `json:"program"`
 	ReferredBy      *Referrer      `json:"referred_by"`
@@ -54,29 +58,57 @@ const referredItemsSQL = `
 	       LOWER(COALESCE(t.subscription_status, '')) AS subscription_status,
 	       LOWER(COALESCE(t.plan, '')) AS plan,
 	       c.status AS credit_status, c.months AS credit_months,
-	       c.created_at AS rewarded_at, c.applied_at
+	       c.created_at AS rewarded_at, c.applied_at,
+	       COALESCE(rt.name, '') AS via_name
 	FROM referral_attributions a
 	JOIN tenants t ON t.id = a.referred_tenant_id
 	LEFT JOIN referral_credits c ON c.referred_tenant_id = a.referred_tenant_id
-	WHERE a.referrer_tenant_id = $1
+	LEFT JOIN tenants rt ON rt.id = COALESCE(c.referrer_tenant_id, a.referrer_tenant_id)
+	WHERE a.referrer_tenant_id = ANY($1) OR c.referrer_tenant_id = ANY($1)
 	ORDER BY a.created_at DESC
 	LIMIT 500`
 
 func BuildSummary(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) (*Summary, error) {
-	code, err := EnsureCode(ctx, db, tenantID)
-	if err != nil {
-		return nil, err
-	}
 	cfg, err := LoadSettings(ctx, db)
 	if err != nil {
 		return nil, err
 	}
-	out := &Summary{Code: code, Program: cfg, Items: []ReferredItem{}}
-	var changed bool
-	if err := db.GetContext(ctx, &changed, `SELECT EXISTS (SELECT 1 FROM referral_code_aliases WHERE tenant_id = $1 AND reason = 'owner_change')`, tenantID); err != nil {
+	out := &Summary{Program: cfg, Items: []ReferredItem{}, RewardOptions: []OwnedTenant{}}
+	scope := []uuid.UUID{tenantID}
+	owner, isOwner, err := EnsureOwner(ctx, db, tenantID)
+	if err != nil {
 		return nil, err
 	}
-	out.CanChangeCode = !changed
+	if isOwner {
+		out.Mode = "owner"
+		out.Code = owner.Code
+		out.CanChangeCode = !owner.CodeChanged
+		owned, err := ownedTenants(ctx, db, owner.AccountID)
+		if err != nil {
+			return nil, err
+		}
+		out.RewardOptions = owned
+		for i := range owned {
+			if owner.RewardTenantID.Valid && owned[i].ID == owner.RewardTenantID.UUID {
+				out.RewardTenant = &owned[i]
+			}
+		}
+		if ids := tenantIDs(owned); len(ids) > 0 {
+			scope = ids
+		}
+	} else {
+		out.Mode = "tenant"
+		code, err := EnsureCode(ctx, db, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		out.Code = code
+		var changed bool
+		if err := db.GetContext(ctx, &changed, `SELECT EXISTS (SELECT 1 FROM referral_code_aliases WHERE tenant_id = $1 AND reason = 'owner_change')`, tenantID); err != nil {
+			return nil, err
+		}
+		out.CanChangeCode = !changed
+	}
 
 	var by Referrer
 	err = db.GetContext(ctx, &by, `
@@ -91,7 +123,7 @@ func BuildSummary(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) (*Summar
 	}
 	out.CanClaim = out.ReferredBy == nil && cfg.Enabled
 
-	if err := db.SelectContext(ctx, &out.Items, referredItemsSQL, tenantID); err != nil {
+	if err := db.SelectContext(ctx, &out.Items, referredItemsSQL, pq.Array(scope)); err != nil {
 		return nil, err
 	}
 	used := 0
@@ -112,7 +144,7 @@ func BuildSummary(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) (*Summar
 		case "pending":
 			out.MonthsPending += m
 		}
-		if *it.CreditStatus != "capped" && it.RewardedAt != nil && it.RewardedAt.After(yearAgo) {
+		if *it.CreditStatus != "capped" && *it.CreditStatus != "repeat" && it.RewardedAt != nil && it.RewardedAt.After(yearAgo) {
 			used += m
 		}
 	}
@@ -134,7 +166,8 @@ func errStatus(err error) int {
 	switch {
 	case errors.Is(err, ErrInvalidCode), errors.Is(err, ErrTenantNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrSelfReferral), errors.Is(err, ErrMutualReferral), errors.Is(err, ErrCodeFormat):
+	case errors.Is(err, ErrSelfReferral), errors.Is(err, ErrMutualReferral), errors.Is(err, ErrCodeFormat),
+		errors.Is(err, ErrNotOwnedTenant):
 		return http.StatusBadRequest
 	case errors.Is(err, ErrAlreadyReferred), errors.Is(err, ErrAlreadyRewarded),
 		errors.Is(err, ErrCodeTaken), errors.Is(err, ErrCodeChangeUsed), errors.Is(err, ErrProgramInactive):
@@ -218,7 +251,39 @@ func (h *Handler) UpdateCode(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Format tidak valid"})
 		return
 	}
-	if _, err := ChangeCode(c.Request.Context(), h.db, tID, req.Code); err != nil {
+	if err := ChangeOwnerCode(c.Request.Context(), h.db, tID, req.Code); err != nil {
+		respondErr(c, err)
+		return
+	}
+	s, err := BuildSummary(c.Request.Context(), h.db, tID)
+	if err != nil {
+		respondErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+// UpdateRewardTenant PUT /admin/referral/reward-tenant {tenant_id} - pilih
+// bisnis penerima bonus pengajak (owner multi-bisnis).
+func (h *Handler) UpdateRewardTenant(c *gin.Context) {
+	tID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	var req struct {
+		TenantID string `json:"tenant_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format tidak valid"})
+		return
+	}
+	target, err := uuid.Parse(strings.TrimSpace(req.TenantID))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Bisnis tidak valid"})
+		return
+	}
+	if err := SetRewardTenant(c.Request.Context(), h.db, tID, target); err != nil {
 		respondErr(c, err)
 		return
 	}
@@ -279,14 +344,16 @@ func (h *Handler) PlatformList(c *gin.Context) {
 	items := []PlatformItem{}
 	err := h.db.SelectContext(ctx, &items, `
 		SELECT a.referred_tenant_id AS referred_id, COALESCE(t.name, '') AS referred_name, COALESCE(t.slug, '') AS referred_slug,
-		       a.referrer_tenant_id AS referrer_id, COALESCE(r.name, '') AS referrer_name, COALESCE(r.referral_code, '') AS referrer_code,
+		       COALESCE(c.referrer_tenant_id, a.referrer_tenant_id) AS referrer_id, COALESCE(r.name, '') AS referrer_name,
+		       COALESCE((SELECT o.code FROM referral_owners o JOIN workspace_memberships m ON m.account_id = o.account_id AND m.role = 'owner'
+		                 JOIN workspaces w ON w.id = m.workspace_id WHERE w.tenant_id = r.id LIMIT 1), r.referral_code, '') AS referrer_code,
 		       a.source, a.assigned_by, a.created_at,
 		       LOWER(COALESCE(t.subscription_status, '')) AS subscription_status,
 		       c.status AS credit_status, c.months AS credit_months, c.created_at AS rewarded_at
 		FROM referral_attributions a
 		JOIN tenants t ON t.id = a.referred_tenant_id
-		JOIN tenants r ON r.id = a.referrer_tenant_id
 		LEFT JOIN referral_credits c ON c.referred_tenant_id = a.referred_tenant_id
+		JOIN tenants r ON r.id = COALESCE(c.referrer_tenant_id, a.referrer_tenant_id)
 		WHERE (LOWER(t.name) LIKE $1 OR LOWER(r.name) LIKE $1 OR LOWER(COALESCE(r.referral_code, '')) LIKE $1)
 		  AND ($2 = ''
 		       OR ($2 = 'unpaid' AND c.id IS NULL)
