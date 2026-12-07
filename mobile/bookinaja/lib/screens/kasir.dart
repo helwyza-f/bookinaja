@@ -65,6 +65,18 @@ class KasirScreen extends StatefulWidget with FullWidthPage {
 
 class _KasirScreenState extends State<KasirScreen> {
   bool _headerVisible = true;
+  // Tinggi header mengambang (cari + chip) diukur sungguhan - angka tetap
+  // _kGridTop bikin baris pertama ketutup saat ukuran teks HP diperbesar.
+  final _headerKey = GlobalKey();
+  double? _headerH;
+
+  void _measureHeader() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final h = _headerKey.currentContext?.size?.height;
+      if (h != null && h > 0 && h != _headerH) setState(() => _headerH = h);
+    });
+  }
 
   @override
   void initState() {
@@ -104,6 +116,7 @@ class _KasirScreenState extends State<KasirScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _measureHeader();
     final ctrl = context.watch<PosController>();
     final cash = context.watch<CashController>();
     final session = cash.session;
@@ -227,7 +240,10 @@ class _KasirScreenState extends State<KasirScreen> {
                 child: NotificationListener<UserScrollNotification>(
                   onNotification: _onUserScroll,
                   child: ctrl.visibleMenu.isEmpty
-                      ? StateView(
+                      ? Padding(
+                        // Jangan tertimpa header mengambang di HP pendek.
+                        padding: EdgeInsets.only(top: _headerH ?? _kGridTop(context)),
+                        child: StateView(
                           icon: Icons.restaurant_menu_rounded,
                           mascot: ctrl.query.isEmpty
                               ? MascotPose.working
@@ -247,14 +263,15 @@ class _KasirScreenState extends State<KasirScreen> {
                                       backgroundColor: BK.accent),
                                   onPressed: () => _addMenu(context),
                                   icon: const Icon(Icons.add),
-                                  label: const Text('Tambah menu'),
+                                  label: Text('Tambah ${labels.noun}'),
                                 )
                               : null,
-                        )
+                        ),
+                      )
                       : GridView.builder(
                           padding: EdgeInsets.fromLTRB(
                             16,
-                            _kGridTop(context),
+                            (_headerH ?? _kGridTop(context)) + 8,
                             16,
                             // +inset keyboard: saat mencari, keyboard naik &
                             // menutup bagian bawah grid - padding ini membuat
@@ -304,6 +321,7 @@ class _KasirScreenState extends State<KasirScreen> {
                       duration: const Duration(milliseconds: 160),
                       opacity: _headerVisible ? 1 : 0,
                       child: Container(
+                        key: _headerKey,
                         color: BK.bg,
                         child: _headerContent(context, ctrl),
                       ),
@@ -421,7 +439,8 @@ class _KasirScreenState extends State<KasirScreen> {
     );
   }
 
-  Widget _chips(PosController ctrl) => SizedBox(
+  // Chip disembunyikan bila kategori cuma satu (paritas web) - "Semua" sendirian tak berguna.
+  Widget _chips(PosController ctrl) => ctrl.categories.length <= 2 ? const SizedBox.shrink() : SizedBox(
     height: 38,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
@@ -1227,7 +1246,7 @@ class _CartBody extends StatelessWidget {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Ketuk “Tambah” di menu untuk mulai.',
+                    'Ketuk item di katalog untuk mulai.',
                     textAlign: TextAlign.center,
                     style: BKText.captionN,
                   ),
