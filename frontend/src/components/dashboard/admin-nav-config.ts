@@ -143,7 +143,7 @@ export const workspaceUtilityNavItems: WorkspaceUtilityNavItem[] = [
   { key: "upgrade", label: "Upgrade", icon: CreditCard, kind: "upgrade" },
   // Masuk "Lainnya" (dipakai sesekali, bukan harian):
   { key: "business", label: "Website", icon: BriefcaseBusiness, href: "/admin/brand", kind: "route", lainnya: true, hint: "Analitik, profil, tampilan & halaman" },
-  { key: "refer", label: "Refer & Earn", icon: Gift, href: "/admin/referral", kind: "route", lainnya: true, hint: "Ajak teman, dapat bonus" },
+  { key: "refer", label: "Ajak teman", icon: Gift, href: "/admin/referral", kind: "route", lainnya: true, hint: "Kalian berdua dapat 1 bulan gratis" },
   // Pinned paling bawah (pintu lanjutan):
   { key: "guide", label: "Bantuan", icon: LifeBuoy, href: "/admin/help", kind: "route" },
   { key: "settings", label: "Settings", icon: Settings, kind: "settings" },
