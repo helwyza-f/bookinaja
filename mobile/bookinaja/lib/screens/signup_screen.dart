@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/mascot.dart';
+import '../ui/signup_steps.dart';
 import '../ui/status.dart';
 import '../ui/toast.dart';
 import '../state/auth_controller.dart';
@@ -213,6 +214,9 @@ class _SignupScreenState extends State<SignupScreen> {
           ],
         ),
         fields: [
+          const SignupSteps(current: 'account'),
+          const SizedBox(height: 16),
+          const ReferralInviteBanner(),
           // Google = jalur tercepat: akun instan & pre-verified (tanpa tembok
           // verifikasi email). Ditaruh paling atas sebagai aksi utama.
           if (AppConfig.googleEnabled) ...[

@@ -83,6 +83,17 @@ class BillingRepository {
     return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
+  /// Info publik kode undangan (GET /public/referral/:code) untuk banner daftar.
+  Future<({String name, int months, int valueMax})?> lookupReferral(String code) async {
+    final res = await _api.get('/public/referral/${Uri.encodeComponent(code)}');
+    if (res is! Map) return null;
+    final name = '${res['name'] ?? ''}'.trim();
+    if (name.isEmpty) return null;
+    int n(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+    final m = n(res['referred_months']);
+    return (name: name, months: m > 0 ? m : 1, valueMax: n(res['month_value_max']));
+  }
+
   /// Isi kode undangan belakangan (hanya bila belum punya pengajak).
   Future<ReferralSummary> claimReferral(String code) async {
     final res = await _api.post('/admin/referral/claim', body: {'code': code});

@@ -101,9 +101,13 @@ class AuthController extends ChangeNotifier {
     await logout();
   }
 
+  /// Langkah WhatsApp dilalui di alur daftar ini (untuk stepper Bisnis).
+  bool usedPhoneStep = false;
+
   Future<void> saveAccountPhone(String phone) async {
     await _repo.updateAccountPhone(phone);
     _needsPhone = false;
+    usedPhoneStep = true;
     notifyListeners();
   }
   Workspace? get workspace => _workspace;
