@@ -1,3 +1,7 @@
+import 'package:url_launcher/url_launcher.dart';
+
+import 'config.dart';
+
 /// Kebijakan toko aplikasi - SAMA untuk Android & iOS (konsistensi).
 ///
 /// Pola "web untuk akuisisi & uang, app untuk operasional":
@@ -15,6 +19,17 @@ class AppPolicy {
 
   /// Boleh menampilkan harga paket & checkout langganan di dalam app.
   static const bool inAppSubscriptionPurchase = false;
+
+  /// Tampilkan link "Daftar di website" (buka browser ke halaman daftar web).
+  /// Link ke pendaftaran akun - BUKAN ke harga/pembayaran.
+  static const bool webSignupLink = true;
+
+  /// URL halaman daftar bisnis di web (ikut LINK_HOST → staging/prod).
+  static Uri get webSignupUri => Uri.parse('https://${AppConfig.linkHost}/signup?src=app');
+
+  /// Buka halaman daftar di browser luar.
+  static Future<void> openWebSignup() =>
+      launchUrl(webSignupUri, mode: LaunchMode.externalApplication);
 
   /// Teks netral (tanpa link) untuk calon owner.
   static const String businessSignupHint =

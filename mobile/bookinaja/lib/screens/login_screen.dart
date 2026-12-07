@@ -152,11 +152,23 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ],
         footer: !AppPolicy.inAppBusinessSignup
-            ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(AppPolicy.businessSignupHint,
-                    textAlign: TextAlign.center, style: BKText.bodySm.copyWith(color: BK.ink3, height: 1.4)),
-              )
+            ? (AppPolicy.webSignupLink
+                ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('Belum punya bisnis?', style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+                    TextButton(
+                      onPressed: AppPolicy.openWebSignup,
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Daftar di website', style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+                        SizedBox(width: 4),
+                        Icon(Icons.open_in_new_rounded, size: 15, color: BK.accent),
+                      ]),
+                    ),
+                  ])
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(AppPolicy.businessSignupHint,
+                        textAlign: TextAlign.center, style: BKText.bodySm.copyWith(color: BK.ink3, height: 1.4)),
+                  ))
             : Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

@@ -348,6 +348,22 @@ class _EmptyState extends StatelessWidget {
               label: Text('Buat workspace', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
             ),
           ),
+          if (onCreate == null && AppPolicy.webSignupLink) ...[
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                ),
+                onPressed: AppPolicy.openWebSignup,
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Text('Daftarkan bisnis di website', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: BK.crit),
