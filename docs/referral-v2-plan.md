@@ -1,6 +1,6 @@
 # Referral v2: "Ajak teman, kalian berdua dapat 1 bulan gratis"
 
-Status: **rancangan disetujui arah besarnya, belum dikerjakan** (2026-12-06).
+Status: **rancangan disetujui, semua keputusan terjawab (2026-12-07), siap dikerjakan**.
 Pemicu: tenant Whitebox Studio Rental (prod) - mayoritas dari 48 pelanggannya
 adalah vendor (fotografer, MUA, vendor wisuda) yang cocok jadi tenant Bookinaja.
 Rencana: minta Whitebox mereferalkan Bookinaja ke vendor-vendornya.
@@ -32,11 +32,15 @@ pencairan tunai = beban operasional, hanya pengajak yang untung, hadiah sekali, 
 
 Harga (prod, `platform_feature_settings.plan_pricing`): Starter Rp99.999/bln, Pro Rp199.999/bln.
 
-## Keputusan yang MASIH TERBUKA (tanyakan ke user dulu)
+## Keputusan tambahan (dijawab user 2026-12-07)
 
-1. Kredit pengajak saat ia **masih trial / langganan habis**: disimpan `pending` & dipakai saat ia
-   bayar (usulan) **atau** langsung perpanjang trial?
-2. Bentuk kode: dari nama bisnis, huruf besar (mis. `WHITEBOX`, boleh diubah owner 1x) **atau** acak (`BKN-7F3K`)?
+1. Kredit pengajak saat ia **masih trial / langganan habis** → disimpan `pending`, diterapkan
+   otomatis saat ia bayar langganan berikutnya.
+2. Kode **dari nama bisnis**, huruf besar (mis. `WHITEBOX`), boleh diubah owner 1x; kode lama tetap alias.
+3. Kode bisa dimasukkan **saat daftar** dan **belakangan dari dalam app** (menu Lainnya / Pengaturan
+   Referral), selama tenant **belum pernah punya pengajak**. Kode sendiri ditolak.
+4. **Admin platform bisa memasangkan (assign) pengajak** ke tenant atas permintaan pelanggan
+   (dicatat siapa admin yang memasang).
 
 ## Rancangan teknis
 
@@ -45,7 +49,9 @@ Harga (prod, `platform_feature_settings.plan_pricing`): Starter Rp99.999/bln, Pr
 - "Pembayaran pertama" = belum ada order langganan `paid` sebelum order ini.
 - Self-referral ditolak (workspace milik akun yang sama dengan pengajak).
 - Pengajak aktif → `subscription_current_period_end += 1 bulan`. Pengajak trial/habis → kredit `pending`
-  (lihat keputusan terbuka #1), diterapkan di pembayaran berikutnya.
+  diterapkan di pembayaran berikutnya.
+- Kode diisi belakangan / di-assign admin: hadiah dipicu oleh **pembayaran langganan pertama setelah
+  atribusi** (tenant yang sudah pernah bayar tetap bisa diajak; idempoten lewat `referred_tenant_id` UNIQUE).
 
 ### Database (migrasi berikutnya, saat ini terakhir 000191)
 - Pakai ulang `tenants.referral_code` & `tenants.referred_by_tenant_id`.
@@ -66,8 +72,10 @@ Harga (prod, `platform_feature_settings.plan_pricing`): Starter Rp99.999/bln, Pr
   grup ops via `opsnotify` ("Referral berhasil: X ← Whitebox").
 - Endpoint:
   - Tenant owner: `GET /admin/referral` → kode, link, ringkasan (diajak/trial/berlangganan/bulan didapat/sisa kuota), daftar ter-refer + status.
-  - Owner yang masih trial & belum pernah bayar: `POST /admin/referral/claim {code}` (isi kode belakangan).
+  - Owner yang belum punya pengajak: `POST /admin/referral/claim {code}` (isi kode belakangan; tolak kode sendiri / workspace akun yang sama).
   - Publik: `GET /public/referral/:code` → nama + logo pengajak (banner halaman daftar), 404 bila tak valid.
+  - Platform: `POST /platform/referrals/assign {tenant_id, code}` - pairing manual atas permintaan
+    pelanggan (simpan `assigned_by_admin_id`; boleh ganti pengajak selama kredit belum `applied`).
   - Platform: `GET /platform/referrals` (daftar + filter) & setelan program di `platform_feature_settings`
     key `referral_program` (aktif, bulan pengajak, bulan yang diajak, batas/tahun).
 - Test: atribusi, pembayaran pertama vs berikutnya, kredit pending, cap 12, idempoten (webhook ganda tak dobel), self-referral.
@@ -82,9 +90,9 @@ Harga (prod, `platform_feature_settings.plan_pricing`): Starter Rp99.999/bln, Pr
 ### Tampilan
 - Web `settings/referral/page.tsx` dirombak: kode besar, Salin link, **Bagikan ke WA** (pesan siap kirim),
   kartu ringkasan, daftar ter-refer + status. **Hapus** bagian penarikan/rekening.
-- Mobile: layar "Ajak teman" di menu Lainnya.
+- Mobile: layar "Ajak teman" di menu Lainnya, termasuk kolom "Punya kode undangan?" bila belum punya pengajak.
 - Halaman langganan/checkout: tampilkan "Bonus undangan: +1 bulan" / "Kredit referral: +N bulan".
-- Admin platform (`admin/`): halaman **Referral** menggantikan "Penarikan Referral" (daftar, statistik, form setelan).
+- Admin platform (`admin/`): halaman **Referral** menggantikan "Penarikan Referral" (daftar, statistik, form setelan, tombol **Pasangkan pengajak** per tenant).
 
 ### Urutan kerja & rilis
 1. Backend + migrasi + test.
