@@ -804,9 +804,15 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		return nil, err
 	}
 
+	var referralNote string
 	if referralCode != "" {
 		if _, err := referral.Attribute(ctx, s.repo.db, createdWorkspace.TenantID, referralCode, referral.SourceSignup, ""); err != nil {
 			log.Printf("[referral] atribusi saat daftar gagal tenant=%s: %v", createdWorkspace.TenantID, err)
+			if errors.Is(err, referral.ErrSelfReferral) {
+				referralNote = "Kode undangan tidak dipakai karena milik bisnismu sendiri."
+			} else {
+				referralNote = "Kode undangan belum terpasang. Coba isi lagi di menu Ajak teman."
+			}
 		}
 	}
 
@@ -831,6 +837,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		Membership:      *membership,
 		OnboardingState: *state,
 		Token:           scopedToken,
+		ReferralNote:    referralNote,
 	}, nil
 }
 

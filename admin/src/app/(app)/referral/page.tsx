@@ -208,7 +208,7 @@ function AssignDialog({
   onOpenChange: (v: boolean) => void;
   onDone: () => void;
 }) {
-  const { data: tenants } = useSWR(open ? "platform-tenants-for-referral" : null, getPlatformTenants);
+  const { data: tenants } = useSWR("platform-tenants-for-referral", getPlatformTenants, { revalidateOnFocus: false });
   const [search, setSearch] = useState("");
   const [tenantId, setTenantId] = useState("");
   const [code, setCode] = useState("");

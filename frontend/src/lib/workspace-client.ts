@@ -64,6 +64,7 @@ export async function createWorkspace(input: {
   const res = await api.post<{
     workspace: WorkspaceListItem;
     token?: string;
+    referral_note?: string;
   }>("/app/workspaces", input);
   // Backend mengembalikan token yang SUDAH ter-scope ke tenant/workspace baru.
   // Adopsi sebagai auth_token admin supaya endpoint /admin/* (mis. /admin/profile)
@@ -72,7 +73,7 @@ export async function createWorkspace(input: {
   if (res.data.token) {
     setAdminAuthCookie(res.data.token);
   }
-  return res.data.workspace;
+  return { ...res.data.workspace, referral_note: res.data.referral_note };
 }
 
 export async function getWorkspaceOnboarding(workspaceId: string) {

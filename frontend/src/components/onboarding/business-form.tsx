@@ -170,7 +170,14 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
       clearStoredSignupIntent();
       trackSignupStep("business");
       toast.success("Bisnis berhasil dibuat. Yuk lanjut setup.");
-      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
+      const target = getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard");
+      if (workspace.referral_note) {
+        // Beri waktu membaca alasan kode undangan tak terpasang sebelum pindah.
+        toast.warning(workspace.referral_note);
+        window.setTimeout(() => window.location.assign(target), 2500);
+      } else {
+        window.location.assign(target);
+      }
     } catch (error) {
       const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(message || "Bisnis belum berhasil dibuat.");
