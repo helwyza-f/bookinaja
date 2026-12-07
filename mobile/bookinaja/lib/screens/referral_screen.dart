@@ -202,10 +202,10 @@ class _ReferralScreenState extends State<ReferralScreen> {
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
-        backgroundColor: BK.card,
+        centerTitle: false,
+        backgroundColor: BK.bg,
         elevation: 0,
-        title: const Text('Ajak teman', style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
-        iconTheme: const IconThemeData(color: BK.ink),
+        title: const Text('Ajak teman', style: BKText.title),
       ),
       body: _loading && d == null
           ? const Center(child: CircularProgressIndicator())
