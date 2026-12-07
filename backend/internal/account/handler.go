@@ -431,3 +431,19 @@ func (h *Handler) DeleteAccount(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Akun dihapus"})
 }
+
+// RedeemLoginLink - POST /auth/link {"token"}: tukar link sekali pakai dari
+// email pengingat langganan dengan sesi akun.
+func (h *Handler) RedeemLoginLink(c *gin.Context) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.service.RedeemLoginLink(c.Request.Context(), req.Token)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	res.RefreshToken = h.issueRefresh(c, res.Account.ID)
+	c.JSON(http.StatusOK, res)
+}

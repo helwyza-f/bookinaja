@@ -9,6 +9,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 	if cfg.AccountHandler != nil {
 		r.POST("/auth/signup", cfg.AccountHandler.Signup)
 		r.POST("/auth/login", cfg.AccountHandler.Login)
+		r.POST("/auth/link", cfg.AccountHandler.RedeemLoginLink)
 		r.POST("/auth/google", cfg.AccountHandler.GoogleAuth)
 		r.POST("/auth/email/verify/request", cfg.AccountHandler.RequestEmailVerification)
 		r.POST("/auth/email/verify", cfg.AccountHandler.VerifyEmail)
