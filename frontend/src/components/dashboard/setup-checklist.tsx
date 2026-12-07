@@ -130,3 +130,57 @@ function StepRow({ step, subtle }: { step: SetupStep; subtle?: boolean }) {
     </div>
   );
 }
+
+/**
+ * Kartu ringkas setup di Beranda - paritas mobile (_SetupCard dashboard.dart).
+ * Satu baris: judul + "Lengkapi x/y langkah", ketuk → halaman Setup Bisnis
+ * (/admin/onboarding). Detail langkah ada di halaman itu, bukan di Beranda.
+ */
+export function SetupCard({
+  steps,
+  posOnly,
+  canPublish,
+  isPublished,
+}: {
+  steps: SetupStep[];
+  posOnly: boolean;
+  canPublish: boolean;
+  isPublished: boolean;
+}) {
+  const required = steps.filter((s) => s.required !== false);
+  const done = required.filter((s) => s.complete).length;
+  const total = required.length;
+  if (total === 0) return null;
+  if (posOnly ? done >= total : isPublished) return null;
+
+  const noun = /produk/i.test(steps.find((s) => s.id === "kasir_products")?.label || "") ? "produk" : "menu";
+  const ready = !posOnly && canPublish;
+  const title = posOnly
+    ? "Selesaikan setup kasir"
+    : ready
+      ? "Siap terbit, bisnismu belum tayang"
+      : "Bisnismu belum tayang";
+  const subtitle = posOnly
+    ? `Lengkapi ${done}/${total} langkah: ${noun} & pembayaran`
+    : ready
+      ? "Terbitkan agar muncul ke pelanggan"
+      : `Lengkapi ${done}/${total} langkah wajib untuk terbit`;
+
+  return (
+    <Link
+      href="/admin/onboarding"
+      className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 transition-colors ${
+        ready
+          ? "border-[#174ea6] bg-[#edf4ff] dark:bg-blue-500/10"
+          : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950"
+      }`}
+    >
+      <CheckCircle2 className="h-5 w-5 shrink-0 text-[#174ea6] dark:text-blue-300" />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-bold text-slate-900 dark:text-white">{title}</div>
+        <div className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</div>
+      </div>
+      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+    </Link>
+  );
+}

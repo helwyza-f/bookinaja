@@ -50,7 +50,7 @@ import {
   DEVICE_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import { SetupChecklist } from "@/components/dashboard/setup-checklist";
+import { SetupCard } from "@/components/dashboard/setup-checklist";
 import { GetAppCard } from "@/components/dashboard/get-app-card";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import { DASH_ROWS } from "./dashboard-tile";
@@ -129,6 +129,7 @@ type OnboardingSummaryResponse = {
     required?: boolean;
   }>;
   is_published?: boolean;
+  can_publish?: boolean;
   tour_done?: boolean;
 };
 
@@ -1020,13 +1021,13 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {ownerOnly && showOnboarding && onboardingSteps.length ? (
-        <SetupChecklist
+      {/* Kartu setup ringkas (paritas mobile) → detail di /admin/onboarding. */}
+      {ownerOnly && onboardingSteps.length ? (
+        <SetupCard
           steps={onboardingSteps}
-          onDismiss={() => {
-            if (onboardingDismissKey) window.localStorage.setItem(onboardingDismissKey, "1");
-            setShowOnboarding(false);
-          }}
+          posOnly={!bookingEnabled}
+          canPublish={Boolean(onboardingSummary?.can_publish)}
+          isPublished={Boolean(onboardingSummary?.is_published)}
         />
       ) : null}
       <GetAppCard />
