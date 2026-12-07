@@ -565,19 +565,20 @@ func MonthPriceRange(ctx context.Context, db sqlx.QueryerContext) (int64, int64)
 			plans = payload.Plans
 		}
 	}
-	if len(plans) == 0 {
-		return 149000, 349000 // = platformadmin.DefaultPlanPricing
-	}
+	// Fallback = harga yang BENAR-BENAR ditagih billing.priceFor bila admin
+	// belum mengatur plan_pricing (starter 99rb, pro 199rb).
+	defaults := map[string]int64{"starter": 99000, "pro": 199000}
 	var lo, hi int64
-	for _, p := range plans {
-		if p.Monthly <= 0 {
-			continue
+	for name, fallback := range defaults {
+		v := fallback
+		if p, ok := plans[name]; ok && p.Monthly > 0 {
+			v = p.Monthly
 		}
-		if lo == 0 || p.Monthly < lo {
-			lo = p.Monthly
+		if lo == 0 || v < lo {
+			lo = v
 		}
-		if p.Monthly > hi {
-			hi = p.Monthly
+		if v > hi {
+			hi = v
 		}
 	}
 	return lo, hi
