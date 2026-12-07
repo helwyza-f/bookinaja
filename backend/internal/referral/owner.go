@@ -126,7 +126,26 @@ func EnsureOwner(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) (*OwnerIn
 		return nil, true, err
 	}
 	if o == nil {
-		code, err := EnsureCode(ctx, db, tenantID)
+		// Sumber kode = bisnis yang kodenya paling "dipakai": pernah diubah owner
+		// (sudah dibagikan) > punya ajakan > bisnis yang sedang dibuka.
+		source := tenantID
+		var picked uuid.NullUUID
+		if err := db.GetContext(ctx, &picked, `
+			SELECT t.id
+			FROM workspace_memberships m
+			JOIN workspaces w ON w.id = m.workspace_id
+			JOIN tenants t ON t.id = w.tenant_id
+			WHERE m.account_id = $1 AND m.role = 'owner'
+			ORDER BY EXISTS (SELECT 1 FROM referral_code_aliases a WHERE a.tenant_id = t.id AND a.reason = 'owner_change') DESC,
+			         (SELECT COUNT(*) FROM referral_attributions ra WHERE ra.referrer_tenant_id = t.id) DESC,
+			         (t.id = $2) DESC
+			LIMIT 1`, acct, tenantID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, true, err
+		}
+		if picked.Valid {
+			source = picked.UUID
+		}
+		code, err := EnsureCode(ctx, db, source)
 		if err != nil {
 			return nil, true, err
 		}
@@ -137,8 +156,9 @@ func EnsureOwner(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID) (*OwnerIn
 				cand = fmt.Sprintf("%s%d", code, i)
 			}
 			_, err = db.ExecContext(ctx, `
-				INSERT INTO referral_owners (account_id, code, reward_tenant_id)
-				VALUES ($1, $2, $3) ON CONFLICT (account_id) DO NOTHING`, acct, cand, tenantID)
+				INSERT INTO referral_owners (account_id, code, reward_tenant_id, code_changed)
+				VALUES ($1, $2, $3, EXISTS (SELECT 1 FROM referral_code_aliases WHERE tenant_id = $4 AND reason = 'owner_change'))
+				ON CONFLICT (account_id) DO NOTHING`, acct, cand, tenantID, source)
 			if isUniqueViolation(err) && strings.Contains(err.Error(), "code") {
 				continue
 			}
