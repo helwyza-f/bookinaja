@@ -1161,7 +1161,7 @@ export function getOpsNotifySettings() {
   return safeGet<OpsNotifySettings>("/platform/ops-notify", {
     enabled: false,
     group_id: "",
-    events: { register: true, tenant: true, waba_inbound: true, server_alert: true },
+    events: { register: true, tenant: true, waba_inbound: true, server_alert: true, referral: true },
     waba_cooldown_minutes: 30,
   });
 }
