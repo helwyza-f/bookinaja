@@ -203,7 +203,7 @@ export default function ReferralSettingsPage() {
   const referredMonths = program?.referred_months || 1;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-3 pb-10">
+    <div className="mx-auto max-w-6xl space-y-3 px-3 pb-10 sm:px-0">
       <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#174ea6] to-[#0f3277] p-5 text-white shadow-sm sm:p-6">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-blue-100">
           <Gift className="h-4 w-4" /> Ajak teman
