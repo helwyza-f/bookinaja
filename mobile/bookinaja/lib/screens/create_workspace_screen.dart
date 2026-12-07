@@ -6,6 +6,7 @@ import '../ui/signup_steps.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 import '../data/pending_referral.dart';
+import '../repositories/billing_repository.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Buat workspace baru - wizard 2 langkah:
@@ -95,6 +96,10 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   // Kode undangan (referral v2) - opsional, divalidasi backend saat dibuat.
   final _refCtrl = TextEditingController();
   bool _refRevealed = false;
+  // Cek kode undangan live (paritas web): idle | checking | valid | invalid.
+  String _refStatus = 'idle';
+  String _refInfo = '';
+  Timer? _refDebounce;
   bool _busy = false;
   String? _error;
 
@@ -120,6 +125,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   @override
   void dispose() {
     _slugDebounce?.cancel();
+    _refDebounce?.cancel();
     _name.dispose();
     _slugCtrl.dispose();
     _customCat.dispose();
@@ -226,6 +232,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         return;
       }
       if (_slugRevealed && !_slugOk) return; // cek slug hanya bila dibuka manual
+      if (!_refOk) return; // kode undangan salah / masih dicek
       FocusScope.of(context).unfocus();
       _goTo(1);
     } else {
@@ -416,7 +423,58 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       _refCtrl.text = code;
       _refRevealed = true;
     });
+    _onRefChanged(code);
   }
+
+  /// Debounce 400ms → GET /public/referral/:code.
+  void _onRefChanged(String raw) {
+    _refDebounce?.cancel();
+    final code = PendingReferral.clean(raw);
+    if (code.length < 4) {
+      setState(() {
+        _refStatus = code.isEmpty ? 'idle' : 'invalid';
+        _refInfo = code.isEmpty ? '' : 'Kode minimal 4 karakter.';
+      });
+      return;
+    }
+    setState(() => _refStatus = 'checking');
+    _refDebounce = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final r = await context.read<BillingRepository>().lookupReferral(code);
+        if (!mounted || PendingReferral.clean(_refCtrl.text) != code) return;
+        if (r == null) {
+          setState(() {
+            _refStatus = 'invalid';
+            _refInfo = 'Kode tidak ditemukan. Cek lagi atau kosongkan.';
+          });
+          return;
+        }
+        final value = r.valueMax > 0 ? ' (senilai hingga ${_rp(r.valueMax * r.months)})' : '';
+        setState(() {
+          _refStatus = 'valid';
+          _refInfo = 'Diundang oleh ${r.name}. Kamu dapat ${r.months} bulan gratis$value saat mulai berlangganan.';
+        });
+      } catch (_) {
+        if (!mounted || PendingReferral.clean(_refCtrl.text) != code) return;
+        setState(() {
+          _refStatus = 'invalid';
+          _refInfo = 'Kode tidak ditemukan. Cek lagi atau kosongkan.';
+        });
+      }
+    });
+  }
+
+  static String _rp(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return 'Rp$b';
+  }
+
+  bool get _refOk => _refCtrl.text.trim().isEmpty || _refStatus == 'valid';
 
   /// Kode undangan opsional: tersembunyi di balik "Punya kode undangan?".
   Widget _referralField() {
@@ -441,11 +499,20 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         enabled: !_busy,
         maxLength: 16,
         textCapitalization: TextCapitalization.characters,
+        onChanged: _onRefChanged,
         style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.5),
         decoration: InputDecoration(
           hintText: 'Contoh: WHITEBOX',
           counterText: '',
           prefixIcon: const Icon(Icons.card_giftcard_outlined, size: 18, color: BK.ink3),
+          suffixIcon: switch (_refStatus) {
+            'checking' => const Padding(
+                padding: EdgeInsets.all(14),
+                child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+            'valid' => const Icon(Icons.check_circle_rounded, color: BK.live, size: 20),
+            'invalid' => const Icon(Icons.cancel_rounded, color: BK.crit, size: 20),
+            _ => null,
+          },
           filled: true,
           fillColor: BK.card,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -456,7 +523,15 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         ),
       ),
       const SizedBox(height: 6),
-      Text('Dapat bonus 1 bulan gratis saat kamu mulai berlangganan.', style: BKText.captionN),
+      if (_refStatus == 'valid' || _refStatus == 'invalid')
+        Text(_refInfo,
+            style: BKText.captionN.copyWith(
+              color: _refStatus == 'valid' ? BK.live : BK.crit,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ))
+      else
+        Text('Isi kode dari bisnis yang mengajakmu untuk dapat bonus bulan gratis.', style: BKText.captionN),
     ]);
   }
 
@@ -758,7 +833,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final canNext = _step == 0
-        ? (_hasName && (!_slugRevealed || (_slugOk && !_slugChecking)))
+        ? (_hasName && _refOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
         : _categoryOk;
     return AdaptivePage(
       maxWidth: 560,
