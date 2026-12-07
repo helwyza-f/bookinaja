@@ -69,8 +69,26 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   final _name = TextEditingController();
   final _slugCtrl = TextEditingController();
   final _page = PageController();
-  int _step = 0; // 0 = nama, 1 = mode
+  int _step = 0; // 0 = nama+alamat+kode undangan, 1 = bidang usaha+mode (paritas web)
   String _mode = 'booking_pos';
+  bool _modeTouched = false; // owner memilih mode sendiri → saran kategori berhenti
+
+  // Saran mode per bidang usaha (mirror web business-form `categories.mode`).
+  static const _categoryMode = {
+    'gaming_hub': 'booking_pos',
+    'creative_space': 'booking_only',
+    'sport_center': 'booking_pos',
+    'social_space': 'booking_only',
+    'cafe': 'pos_only',
+    'restaurant': 'pos_only',
+    'rumah_makan': 'pos_only',
+    'fast_food': 'pos_only',
+    'bakery': 'pos_only',
+    'kedai_minuman': 'pos_only',
+    'catering': 'pos_only',
+    'warung_kopi': 'pos_only',
+    'food_truck': 'pos_only',
+  };
   String _category = ''; // Bidang Usaha terpilih (kanonik)
   bool _customCategory = false; // true = pakai input "Lainnya"
   final _customCat = TextEditingController();
@@ -207,11 +225,11 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         setState(() => _error = 'Nama bisnis wajib diisi');
         return;
       }
-      if (!_categoryOk) return; // tombol nonaktif; jaga-jaga
       if (_slugRevealed && !_slugOk) return; // cek slug hanya bila dibuka manual
       FocusScope.of(context).unfocus();
       _goTo(1);
     } else {
+      if (!_categoryOk) return; // tombol nonaktif; jaga-jaga
       _submit();
     }
   }
@@ -308,15 +326,15 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        const Text('Beri nama bisnismu',
+        const Text('Apa nama usahamu?',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu, bisa diubah nanti.',
+        Text('Nama ini tampil di halaman booking & nota pelangganmu.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 26),
-        Text('NAMA BISNIS',
+        Text('NAMA USAHA',
             style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
         const SizedBox(height: 8),
         TextField(
@@ -348,47 +366,6 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 borderSide: const BorderSide(color: BK.crit, width: 1.6)),
           ),
         ),
-        const SizedBox(height: 24),
-        Text('BIDANG USAHA',
-            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in _categories) _catChip(c),
-            _customChip(),
-          ],
-        ),
-        if (_customCategory) ...[
-          const SizedBox(height: 10),
-          TextField(
-            controller: _customCat,
-            enabled: !_busy,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            textCapitalization: TextCapitalization.words,
-            style: BKText.bodyMd,
-            decoration: InputDecoration(
-              hintText: 'Ketik bidang usahamu (mis. Laundry, Barbershop)',
-              hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
-              filled: true,
-              fillColor: BK.card,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.r10),
-                borderSide: const BorderSide(color: BK.line),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.r10),
-                borderSide: const BorderSide(color: BK.line),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
-            style: BKText.captionN.copyWith(height: 1.35)),
         const SizedBox(height: 22),
         // Alamat halaman - disembunyikan default (auto dari nama). Owner boleh
         // buka "Ubah alamat" untuk set manual; backend auto-suffix bila bentrok.
@@ -492,6 +469,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           : () => setState(() {
                 _category = c.value;
                 _customCategory = false;
+                final suggested = _categoryMode[c.value];
+                if (!_modeTouched && suggested != null) _mode = suggested;
               }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -636,14 +615,58 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
         const SizedBox(height: 6),
-        const Text('Pilih cara kerja aplikasi',
+        const Text('Usahamu jenis apa?',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Setup & langkah persiapan menyesuaikan pilihan ini, bisa diubah nanti di Pengaturan.',
+        Text('Kami siapkan fitur yang cocok. Semua bisa diubah nanti di Pengaturan.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 24),
+        Text('BIDANG USAHA',
+            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in _categories) _catChip(c),
+            _customChip(),
+          ],
+        ),
+        if (_customCategory) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _customCat,
+            enabled: !_busy,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.words,
+            style: BKText.bodyMd,
+            decoration: InputDecoration(
+              hintText: 'Ketik bidang usahamu (mis. Laundry, Barbershop)',
+              hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
+              filled: true,
+              fillColor: BK.card,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r10),
+                borderSide: const BorderSide(color: BK.line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r10),
+                borderSide: const BorderSide(color: BK.line),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
+            style: BKText.captionN.copyWith(height: 1.35)),
+        const SizedBox(height: 22),
+        Text('FITUR YANG KAMU BUTUHKAN',
+            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+        const SizedBox(height: 10),
         for (final m in _modes) ...[
           _modeCard(m),
           const SizedBox(height: 8),
@@ -666,7 +689,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                         text: 'Setup Bisnis',
                         style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
                     TextSpan(
-                        text: ' untuk melengkapi kategori, kontak, resource, dan metode bayar, lalu terbitkan.'),
+                        text: ' untuk melengkapi kontak, resource, dan metode bayar, lalu terbitkan.'),
                   ],
                 ),
               ),
@@ -680,7 +703,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   Widget _modeCard(({String value, String label, String desc, IconData icon}) m) {
     final on = _mode == m.value;
     return GestureDetector(
-      onTap: _busy ? null : () => setState(() => _mode = m.value),
+      onTap: _busy
+          ? null
+          : () => setState(() {
+                _mode = m.value;
+                _modeTouched = true;
+              }),
       child: Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
@@ -730,8 +758,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final canNext = _step == 0
-        ? (_hasName && _categoryOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
-        : true;
+        ? (_hasName && (!_slugRevealed || (_slugOk && !_slugChecking)))
+        : _categoryOk;
     return AdaptivePage(
       maxWidth: 560,
       child: Scaffold(
@@ -745,7 +773,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: _busy ? null : _back,
         ),
-        title: Text('Workspace baru · ${_step + 1}/$_totalSteps',
+        title: Text('Bisnis baru · ${_step + 1}/$_totalSteps',
             style: BKText.t17),
       ),
       body: SafeArea(
