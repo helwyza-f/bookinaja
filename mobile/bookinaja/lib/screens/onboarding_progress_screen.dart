@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_basic_screen.dart';
 import 'business_contact_screen.dart';
+import 'business_profile_hub.dart';
 import 'business_info_screen.dart';
 import 'business_branding_screen.dart';
 import 'payment_setup_wizard_screen.dart' show PaymentSetupWizardScreen;
@@ -76,7 +77,22 @@ class _View extends StatelessWidget {
 
     Future<void> openThenReload(Widget? screen) async {
       if (screen == null) return;
-      await Navigator.of(context).push(adaptiveRoute(screen));
+      final nav = Navigator.of(context);
+      // Layar Profil Bisnis dibuka DI ATAS hub Profil Bisnis (paritas web yang
+      // membuka Setelan Bisnis di tab terkait): selesai isi → Kembali mendarat di
+      // hub, jadi owner tahu letak setelannya untuk diubah lagi nanti.
+      final viaHub = screen is BusinessInfoScreen ||
+          screen is BusinessBasicScreen ||
+          screen is BusinessContactScreen ||
+          screen is BusinessBrandingScreen;
+      if (viaHub) {
+        final hubClosed = nav.push(adaptiveRoute(const BusinessProfileHubScreen()));
+        await nav.push(adaptiveRoute(screen));
+        await c.load();
+        await hubClosed;
+      } else {
+        await nav.push(adaptiveRoute(screen));
+      }
       await c.load();
     }
 
