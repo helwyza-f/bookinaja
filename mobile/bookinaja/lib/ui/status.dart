@@ -67,18 +67,16 @@ class BkStatus {
     bool useMascot = true,
   }) {
     kind.feedback();
-    return showModalBottomSheet<T>(
-      context: context,
-      backgroundColor: BK.card,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 460),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
-      builder: (sheetCtx) => SafeArea(
+    // Tablet (sisi terpendek >= 600) → dialog di tengah; HP → bottom sheet.
+    final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+    Widget body(BuildContext sheetCtx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+          padding: EdgeInsets.fromLTRB(20, tablet ? 22 : 14, 20, 18),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
-            const SizedBox(height: 16),
+            if (!tablet) ...[
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r4))),
+              const SizedBox(height: 16),
+            ],
             _badge(kind, useMascot),
             const SizedBox(height: 14),
             Text(title, textAlign: TextAlign.center,
@@ -124,7 +122,25 @@ class BkStatus {
             ]),
           ]),
         ),
-      ),
+      );
+    if (tablet) {
+      return showDialog<T>(
+        context: context,
+        builder: (dCtx) => Dialog(
+          backgroundColor: BK.card,
+          insetPadding: const EdgeInsets.all(24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rLg)),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: body(dCtx)),
+        ),
+      );
+    }
+    return showModalBottomSheet<T>(
+      context: context,
+      backgroundColor: BK.card,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 460),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+      builder: body,
     );
   }
 
