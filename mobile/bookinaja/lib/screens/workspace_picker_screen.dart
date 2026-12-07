@@ -1,3 +1,4 @@
+import '../app_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/subscription_view.dart';
@@ -135,11 +136,11 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                 if (list.isEmpty) {
                   // Kosong → langsung tuntun buat workspace pertama (sekali,
                   // saat frame pertama), sambil tetap sediakan tombolnya.
-                  if (!_autoOpenedEmpty) {
+                  if (AppPolicy.inAppBusinessSignup && !_autoOpenedEmpty) {
                     _autoOpenedEmpty = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) => _openCreate());
                   }
-                  return _EmptyState(onCreate: _openCreate);
+                  return _EmptyState(onCreate: AppPolicy.inAppBusinessSignup ? _openCreate : null);
                 }
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
@@ -162,7 +163,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                       const SizedBox(height: 12),
                     ],
                     const SizedBox(height: 4),
-                    _AddWorkspaceTile(onTap: _openCreate),
+                    if (AppPolicy.inAppBusinessSignup) _AddWorkspaceTile(onTap: _openCreate),
                   ],
                 );
               },
@@ -255,7 +256,7 @@ class _AddWorkspaceTile extends StatelessWidget {
 
 /// Empty state - belum punya workspace sama sekali.
 class _EmptyState extends StatelessWidget {
-  final VoidCallback onCreate;
+  final VoidCallback? onCreate;
   const _EmptyState({required this.onCreate});
 
   @override
@@ -273,13 +274,13 @@ class _EmptyState extends StatelessWidget {
             child: const Icon(Icons.storefront_rounded, color: BK.accent, size: 40),
           ),
           const SizedBox(height: 20),
-          const Text('Mulai bisnis pertamamu', textAlign: TextAlign.center,
+          Text(onCreate != null ? 'Mulai bisnis pertamamu' : 'Belum ada bisnis di akun ini', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 8),
-          Text('Buat workspace untuk mengelola booking, jadwal, dan pembayaran dari satu tempat.',
+          Text(onCreate != null ? 'Buat workspace untuk mengelola booking, jadwal, dan pembayaran dari satu tempat.' : AppPolicy.businessSignupHint,
               textAlign: TextAlign.center, style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
-          const SizedBox(height: 24),
-          SizedBox(
+          if (onCreate != null) const SizedBox(height: 24),
+          if (onCreate != null) SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(

@@ -1,3 +1,5 @@
+import '../app_policy.dart';
+import 'web_managed_note.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -62,7 +64,9 @@ class FeatureGateWall extends StatelessWidget {
               style: BKText.bodyN.copyWith(height: 1.45, color: BK.ink2),
             ),
             const SizedBox(height: 24),
-            if (isOwner)
+            if (isOwner && !AppPolicy.inAppSubscriptionPurchase)
+              const WebManagedNote()
+            else if (isOwner)
               BKButton(
                 'Lihat paket $planLabel',
                 icon: Icons.workspace_premium_outlined,

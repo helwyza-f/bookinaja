@@ -1,7 +1,9 @@
+import '../app_policy.dart';
 import 'package:flutter/material.dart';
 import '../config.dart';
 import '../theme.dart';
 import '../ui/auth_kit.dart';
+import 'login_screen.dart';
 import 'signup_screen.dart';
 import 'customer/customer_auth_screen.dart';
 import 'customer/discover_screen.dart';
@@ -104,10 +106,12 @@ class LandingScreen extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: BK.ink3),
             // Arahkan ke DAFTAR bisnis (Signup: Google + email). Owner lama tinggal
             // ketuk "Masuk" di footer Signup - tak perlu dua pintu di Landing.
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SignupScreen())),
+            // Daftar bisnis hanya lewat web (AppPolicy) → di app cukup Masuk.
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => AppPolicy.inAppBusinessSignup ? const SignupScreen() : const LoginScreen())),
             icon: const Icon(Icons.store_mall_directory_outlined, size: 16),
-            label: const Text('Punya bisnis? Daftar / Masuk sebagai tenant', style: BKText.bodySm),
+            label: Text(AppPolicy.inAppBusinessSignup ? 'Punya bisnis? Daftar / Masuk sebagai tenant' : 'Punya bisnis? Masuk sebagai tenant',
+                style: BKText.bodySm),
           ),
         ],
       ),

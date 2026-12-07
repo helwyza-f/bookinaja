@@ -1,3 +1,4 @@
+import '../app_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -112,7 +113,7 @@ class LanggananHero extends StatelessWidget {
                 ),
                 onPressed: open,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(v.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(AppPolicy.inAppSubscriptionPurchase ? v.cta : 'Lihat langganan', style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(width: 6),
                   const Icon(Icons.arrow_forward, size: 16),
                 ]),
@@ -163,7 +164,7 @@ class _ActiveHero extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                 ),
                 onPressed: onTap,
-                child: Text(view.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(AppPolicy.inAppSubscriptionPurchase ? view.cta : 'Lihat langganan', style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
           ],
@@ -277,7 +278,7 @@ class _LifetimeHero extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
                     ),
                     onPressed: onTap,
-                    child: Text(view.cta, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(AppPolicy.inAppSubscriptionPurchase ? view.cta : 'Lihat langganan', style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

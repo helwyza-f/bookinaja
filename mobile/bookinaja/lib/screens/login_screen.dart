@@ -1,3 +1,4 @@
+import '../app_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config.dart';
@@ -150,7 +151,13 @@ class _LoginScreenState extends State<LoginScreen> {
             BkGoogleButton(loading: _googleBusy, onPressed: _google),
           ],
         ],
-        footer: Row(
+        footer: !AppPolicy.inAppBusinessSignup
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(AppPolicy.businessSignupHint,
+                    textAlign: TextAlign.center, style: BKText.bodySm.copyWith(color: BK.ink3, height: 1.4)),
+              )
+            : Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
