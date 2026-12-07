@@ -124,9 +124,15 @@ export default function BusinessSettingsPage() {
         api.get<TenantProfile>("/admin/profile"),
         api.get<OnboardingSummaryResponse>("/admin/tenant/onboarding-summary"),
       ]);
+      // Tema sumbernya page-builder (bukan /admin/profile).
+      const pbTheme = await api
+        .get("/admin/page-builder")
+        .then((r) => r.data?.theme)
+        .catch(() => undefined);
       setProfile({
         ...defaultTenantProfile,
         ...(profileRes.data || {}),
+        ...(pbTheme ? { theme: pbTheme } : {}),
       });
       setSummary(summaryRes.data || null);
     } catch {
@@ -145,6 +151,20 @@ export default function BusinessSettingsPage() {
     async (sectionKey: string, patch: Partial<TenantProfile>) => {
       setSavingKey(sectionKey);
       try {
+        // Tema disimpan di page-builder (PUT /admin/profile mengabaikan
+        // "theme") - paritas business_theme_screen mobile.
+        if (sectionKey === "theme" && patch.theme) {
+          const pb = (await api.get("/admin/page-builder")).data || {};
+          const theme = { ...(pb.theme || {}), ...patch.theme };
+          await api.put("/admin/page-builder", {
+            page: pb.page,
+            theme,
+            booking_form: pb.booking_form || {},
+          });
+          setProfile((p) => ({ ...p, theme }));
+          toast.success("Tema berhasil disimpan");
+          return;
+        }
         const nextProfile = { ...profile, ...patch };
         const res = await api.put("/admin/profile", nextProfile);
         setProfile({
