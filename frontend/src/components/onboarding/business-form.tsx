@@ -475,3 +475,19 @@ function ReferralField({
     </div>
   );
 }
+
+/** Banner "Diundang oleh X" untuk halaman daftar (langkah akun/WA). */
+export function ReferralInviteBanner({ code }: { code: string }) {
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+  const lookup = useReferralLookup(clean);
+  if (lookup.status !== "valid") return null;
+  return (
+    <div className="mb-5 flex items-start gap-2.5 rounded-2xl bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
+      <Gift className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+      <span>
+        Kamu diundang oleh <b>{lookup.name}</b>. Dapat bonus {lookup.months || 1} bulan gratis saat mulai
+        berlangganan.
+      </span>
+    </div>
+  );
+}

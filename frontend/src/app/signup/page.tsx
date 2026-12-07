@@ -11,7 +11,7 @@ import { BookinajaAuthLogo } from "@/components/auth/bookinaja-auth-logo";
 import { CompactGoogleButton } from "@/components/auth/compact-google-button";
 import { PasswordInput } from "@/components/auth/password-input";
 import { WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
-import { BusinessForm, REFERRAL_STORAGE_KEY } from "@/components/onboarding/business-form";
+import { BusinessForm, REFERRAL_STORAGE_KEY, ReferralInviteBanner } from "@/components/onboarding/business-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -165,6 +165,10 @@ function SignupWizard() {
                   );
                 })}
               </ol>
+            ) : null}
+
+            {(step === "account" || step === "whatsapp") && signupIntent.ref ? (
+              <ReferralInviteBanner code={signupIntent.ref} />
             ) : null}
 
             {step === "checking" ? (
