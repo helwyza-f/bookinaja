@@ -1149,7 +1149,7 @@ export function getPlatformTenantInsight(tenantId: string) {
 }
 
 // Notifikasi grup WhatsApp tim (Fonnte): registrasi, tenant baru, chat WABA.
-export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound" | "server_alert";
+export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound" | "server_alert" | "referral";
 export type OpsNotifySettings = {
   enabled: boolean;
   group_id: string;
