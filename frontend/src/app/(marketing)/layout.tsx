@@ -6,6 +6,8 @@ import { getCookie } from "cookies-next";
 import { Button } from "@/components/ui/button";
 import {
   BriefcaseBusiness,
+  CalendarDays,
+  ShoppingCart,
   MessageCircle,
   Phone,
   MapPin,
@@ -384,18 +386,20 @@ export default function MarketingLayout({
                 </div>
               ) : (
                 <>
-                  <Link href="/login" className="hidden sm:block">
-                    <Button className="rounded-xl md:rounded-2xl bg-blue-600 px-5 md:px-6 h-10 md:h-11 font-semibold text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20 active:scale-95 transition-all text-[10px] md:text-xs uppercase italic tracking-[0.12em] border-b-4 border-blue-800 active:border-b-0">
-                      Mulai
+                  <Link href="/login" className="hidden px-2 text-sm font-semibold text-foreground/80 hover:text-foreground sm:block">
+                    Masuk
+                  </Link>
+                  <Link href="/signup?trial=1" className="hidden sm:block">
+                    <Button className="rounded-xl md:rounded-2xl bg-blue-600 px-5 md:px-6 h-10 md:h-11 font-bold text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20 active:scale-95 transition-all text-xs md:text-sm">
+                      Coba Gratis
                     </Button>
                   </Link>
-
                   <Link href="/user/me" className="hidden sm:block">
                     <Button
                       variant="outline"
-                      className="rounded-xl md:rounded-2xl px-5 md:px-6 h-10 md:h-11 font-bold uppercase italic tracking-[0.12em] text-[10px] md:text-xs text-foreground"
+                      className="rounded-xl md:rounded-2xl px-4 md:px-5 h-10 md:h-11 font-semibold text-xs md:text-sm text-foreground"
                     >
-                      Customer
+                      Pelanggan
                     </Button>
                   </Link>
                 </>
@@ -418,16 +422,48 @@ export default function MarketingLayout({
         {/* Mobile Menu Dropdown */}
         <div
           className={cn(
-            "lg:hidden absolute top-20 left-4 right-4 max-h-[calc(100svh-6rem)] overflow-y-auto rounded-[1.5rem] border border-border bg-background/98 p-5 shadow-[0_26px_80px_rgba(15,23,42,0.22)] transition-all duration-500 origin-top backdrop-blur-2xl dark:bg-[#07070d]/98",
+            "lg:hidden absolute top-20 left-4 right-4 flex max-h-[calc(100svh-6rem)] flex-col overflow-hidden rounded-[1.5rem] border border-border bg-background/98 shadow-[0_26px_80px_rgba(15,23,42,0.22)] transition-all duration-300 origin-top backdrop-blur-2xl dark:bg-[#07070d]/98",
             isMobileMenuOpen
               ? "scale-y-100 opacity-100 visible translate-y-0"
               : "scale-y-95 opacity-0 invisible -translate-y-4",
           )}
         >
-          <nav className="flex flex-col gap-3">
-            {navLinks.map((link) =>
-              link.children ? (
-                <div key={link.name} className="border-b border-border/50 pb-4">
+          <nav className="flex-1 overflow-y-auto px-3 py-2">
+            {navLinks.map((link) => {
+              if (!link.children) {
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onClick={closeMobileMenu}
+                    className="flex h-12 items-center rounded-xl px-3 text-[15px] font-semibold text-foreground transition hover:bg-secondary"
+                  >
+                    {link.name}
+                  </Link>
+                );
+              }
+              const open = openMobileSubmenu === link.name;
+              const isSolusi = link.name === "Solusi";
+              const groups = isSolusi
+                ? [
+                    {
+                      title: "Booking & reservasi",
+                      icon: CalendarDays,
+                      items: useCases
+                        .filter((u) => u.signupMode !== "pos_only")
+                        .map((u) => ({ name: u.eyebrow, href: `/${u.slug}` })),
+                    },
+                    {
+                      title: "Kasir / POS",
+                      icon: ShoppingCart,
+                      items: useCases
+                        .filter((u) => u.signupMode === "pos_only")
+                        .map((u) => ({ name: u.eyebrow, href: `/${u.slug}` })),
+                    },
+                  ]
+                : [{ title: "", icon: null, items: link.children }];
+              return (
+                <div key={link.name}>
                   <button
                     type="button"
                     onClick={() =>
@@ -435,122 +471,110 @@ export default function MarketingLayout({
                         current === link.name ? null : link.name,
                       )
                     }
-                    className="flex w-full items-center justify-between py-3 text-left text-xs font-semibold uppercase tracking-[0.2em] text-foreground/80 italic"
+                    aria-expanded={open}
+                    className={cn(
+                      "flex h-12 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary",
+                      open && "bg-secondary",
+                    )}
                   >
-                    <span>{link.name}</span>
+                    {link.name}
                     <ChevronDown
                       className={cn(
-                        "h-4 w-4 transition-transform",
-                        openMobileSubmenu === link.name && "rotate-180",
+                        "h-4 w-4 text-muted-foreground transition-transform",
+                        open && "rotate-180",
                       )}
                     />
                   </button>
-                  <div
-                    className={cn(
-                      "grid overflow-hidden transition-all duration-300",
-                      openMobileSubmenu === link.name
-                        ? "max-h-80 gap-2 opacity-100"
-                        : "max-h-0 gap-0 opacity-0",
-                    )}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={closeMobileMenu}
-                      className="rounded-2xl bg-secondary/60 px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
-                    >
-                      Semua demo
-                    </Link>
-                    {link.children.map((child) => (
+                  {open && (
+                    <div className="space-y-3 px-3 pb-3 pt-2">
+                      {groups.map((g) => (
+                        <div key={g.title || link.name}>
+                          {g.title && (
+                            <p className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                              {g.icon && <g.icon className="h-3.5 w-3.5" />}
+                              {g.title}
+                            </p>
+                          )}
+                          <div className="grid">
+                            {g.items.map((child) => (
+                              <Link
+                                key={child.href}
+                                href={child.href}
+                                onClick={closeMobileMenu}
+                                className="rounded-lg py-2 pl-5 pr-2 text-sm font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                              >
+                                {child.name}
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
                       <Link
-                        key={child.href}
-                        href={child.href}
+                        href={link.href}
                         onClick={closeMobileMenu}
-                        className="rounded-2xl bg-secondary/60 px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+                        className="inline-flex items-center gap-1 pl-5 text-sm font-semibold text-blue-600 dark:text-blue-400"
                       >
-                        {child.name}
+                        {isSolusi ? "Lihat semua solusi" : "Lihat semua demo"} →
                       </Link>
-                    ))}
-                  </div>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <Link
-                  key={link.name}
-                  href={link.href}
-                  onClick={closeMobileMenu}
-                  className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/80 py-3 border-b border-border/50 italic"
-                >
-                  {link.name}
-                </Link>
-              ),
-            )}
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-border bg-background/95 p-4 dark:bg-[#07070d]/95">
             {accountSession ? (
-              <div className="space-y-3 pt-2">
-                <div className="rounded-2xl bg-secondary/60 p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                    Akun owner
-                  </p>
-                  <p className="mt-2 truncate text-sm font-bold text-foreground">
+              <div className="space-y-2">
+                <p className="truncate px-1 text-xs font-medium text-muted-foreground">
+                  Masuk sebagai{" "}
+                  <span className="font-semibold text-foreground">
                     {accountSession.account.name || accountSession.account.email}
-                  </p>
-                  <p className="truncate text-xs font-medium text-muted-foreground">
-                    {accountSession.account.email}
-                  </p>
-                </div>
-                <Link
-                  href={ownerEntryHref}
-                  onClick={closeMobileMenu}
-                >
-                  <Button className="w-full h-12 rounded-[1.25rem] bg-blue-600 font-semibold text-white uppercase italic tracking-[0.14em] shadow-lg shadow-blue-500/20 border-b-4 border-blue-800">
-                    Dashboard
+                  </span>
+                </p>
+                <Link href={ownerEntryHref} onClick={closeMobileMenu} className="block">
+                  <Button className="h-12 w-full rounded-xl bg-blue-600 text-[15px] font-bold text-white hover:bg-blue-700">
+                    Buka Dashboard
                   </Button>
                 </Link>
-                <Link
-                  href="/user/me"
-                  onClick={closeMobileMenu}
-                >
-                  <Button
-                    variant="outline"
-                    className="w-full h-12 rounded-[1.25rem] font-semibold uppercase italic tracking-[0.14em]"
+                <div className="flex items-center justify-between px-1 pt-1 text-sm">
+                  <Link href="/user/me" onClick={closeMobileMenu} className="font-semibold text-muted-foreground hover:text-foreground">
+                    Portal pelanggan
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleOwnerLogout();
+                      closeMobileMenu();
+                    }}
+                    className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground hover:text-red-600"
                   >
-                    Customer
-                  </Button>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleOwnerLogout();
-                    closeMobileMenu();
-                  }}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-[1.25rem] text-xs font-semibold uppercase italic tracking-[0.14em] text-muted-foreground transition hover:bg-red-500/10 hover:text-red-600"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Keluar Owner
-                </button>
+                    <LogOut className="h-4 w-4" />
+                    Keluar
+                  </button>
+                </div>
               </div>
             ) : (
-              <>
-                <Link
-                  href="/login"
-                  onClick={closeMobileMenu}
-                >
-                  <Button className="w-full h-12 rounded-[1.25rem] bg-blue-600 font-semibold text-white uppercase italic tracking-[0.14em] shadow-lg shadow-blue-500/20 border-b-4 border-blue-800">
-                    Mulai
+              <div className="space-y-3">
+                <Link href="/signup?trial=1" onClick={closeMobileMenu} className="block">
+                  <Button className="h-12 w-full rounded-xl bg-blue-600 text-[15px] font-bold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-700">
+                    Coba Gratis 30 Hari
                   </Button>
                 </Link>
-                <Link
-                  href="/user/me"
-                  onClick={closeMobileMenu}
-                >
-                  <Button
-                    variant="outline"
-                    className="w-full h-12 rounded-[1.25rem] font-semibold uppercase italic tracking-[0.14em]"
-                  >
-                    Customer
-                  </Button>
-                </Link>
-              </>
+                <div className="flex items-center justify-between px-1 text-sm">
+                  <span className="text-muted-foreground">
+                    Sudah punya akun?{" "}
+                    <Link href="/login" onClick={closeMobileMenu} className="font-bold text-blue-600 dark:text-blue-400">
+                      Masuk
+                    </Link>
+                  </span>
+                  <Link href="/user/me" onClick={closeMobileMenu} className="font-semibold text-muted-foreground hover:text-foreground">
+                    Login pelanggan
+                  </Link>
+                </div>
+              </div>
             )}
-          </nav>
+          </div>
         </div>
       </header>
 
