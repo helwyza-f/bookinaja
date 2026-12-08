@@ -1924,7 +1924,7 @@ const steps: Array<{ title: string; desc: string; icon: LucideIcon }> = [
 function HowItWorks() {
   const [ref, visible] = useReveal();
   return (
-    <section ref={ref} className="relative z-10 w-full px-4 py-16 sm:px-6">
+    <section data-cta="how_it_works" ref={ref} className="relative z-10 w-full px-4 py-16 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div style={revealStyle(visible)}>
           <SectionHeader
@@ -2112,7 +2112,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
   });
 
   return (
-    <section
+    <section data-cta="pricing"
       id="pricing"
       ref={ref}
       className="relative z-10 w-full px-4 py-16 sm:px-6"
@@ -2348,7 +2348,7 @@ function Faq() {
   ];
 
   return (
-    <section
+    <section data-cta="faq"
       id="faq"
       ref={ref}
       className="relative z-10 w-full px-4 py-16 sm:px-6"
@@ -2405,7 +2405,7 @@ function FinalCta() {
   const [ref, visible] = useReveal();
 
   return (
-    <section
+    <section data-cta="final_cta"
       ref={ref}
       className="relative z-10 w-full px-4 pb-20 pt-8 sm:px-6 sm:pb-24"
     >

@@ -33,7 +33,7 @@ export function WhatsAppFab({ hidden = false }: { hidden?: boolean }) {
   if (hidden) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-[200] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    <div data-cta="wa_fab" className="fixed bottom-5 right-5 z-[200] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
       <div
         className={`w-[min(300px,calc(100vw-2.5rem))] origin-bottom-right rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.35)] transition-all duration-300 dark:border-white/10 dark:bg-slate-900 ${
           open ? "visible scale-100 opacity-100" : "invisible scale-90 opacity-0"

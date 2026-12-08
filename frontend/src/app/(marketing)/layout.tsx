@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { DISCOVERY_PUBLIC_ENABLED } from "@/lib/feature-flags";
 import { demoSectors } from "./demos/demo-data";
 import { WhatsAppFab } from "./whatsapp-fab";
+import { MarketingClickTracker } from "./click-tracker";
 import { useCases } from "./_use-case/data";
 import {
   BOOKINAJA_LEGAL_NAME,
@@ -598,6 +599,7 @@ export default function MarketingLayout({
       <main className="flex-1 w-full bg-background">{children}</main>
 
       <WhatsAppFab hidden={isMobileMenuOpen} />
+      <MarketingClickTracker />
 
       {/* --- FOOTER --- */}
       <footer className="relative z-10 border-t border-border/70 bg-background pt-12 pb-8">

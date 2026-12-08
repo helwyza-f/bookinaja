@@ -182,3 +182,21 @@ export function trackCompleteRegistration(): string {
 export function trackSignupStep(step: "account" | "whatsapp" | "business"): void {
   gtag("event", "signup_step", { step });
 }
+
+// --- Event konversi marketing (landing & halaman solusi) ---
+// Dipasang lewat satu listener klik global (lihat MarketingClickTracker), jadi
+// tombol baru otomatis ikut terlacak selama href-nya /signup atau WhatsApp.
+// `location` diambil dari atribut data-cta terdekat (hero, navbar, dst).
+
+export function trackCtaTrialClick(location: string): void {
+  gtag("event", "cta_trial_click", { location, page_path: window.location.pathname });
+}
+
+export function trackWhatsAppClick(location: string): void {
+  gtag("event", "whatsapp_click", { location, page_path: window.location.pathname });
+  gtag("event", "generate_lead", { method: "whatsapp", location });
+}
+
+export function trackDemoComplete(demo: "booking" | "kasir"): void {
+  gtag("event", "demo_complete", { demo });
+}

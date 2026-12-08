@@ -126,7 +126,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
 
       <div className="relative z-10 mx-auto max-w-6xl px-5 md:px-6">
         {/* Hero */}
-        <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+        <section data-cta="hero" className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <Badge
               variant="outline"
@@ -184,7 +184,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
         </section>
 
         {niche && (
-          <section className="mt-24">
+          <section data-cta="niche_timeline" className="mt-24">
             <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
               Contoh alur kerja
             </p>
@@ -337,7 +337,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
         <RelatedLinks uc={uc} />
 
         {/* Final CTA */}
-        <section className="mt-16 overflow-hidden rounded-3xl bg-[#070b1a] p-8 text-white md:p-12">
+        <section data-cta="final_cta" className="mt-16 overflow-hidden rounded-3xl bg-[#070b1a] p-8 text-white md:p-12">
           <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
             <div>
               <h2 className="max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-white">

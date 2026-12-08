@@ -1,5 +1,6 @@
 "use client";
 
+import { trackDemoComplete } from "@/lib/tracking";
 import { applyPlanPricing, type PlanPricingOverrides } from "@/lib/pricing";
 
 // Section landing v2 (revamp konversi): hero berbasis hasil, selektor niche,
@@ -70,7 +71,7 @@ function useStarterLabel(overrides?: PlanPricingOverrides) {
 export function HeroV2({ overrides }: { overrides?: PlanPricingOverrides }) {
   const starterLabel = useStarterLabel(overrides);
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 pb-10 pt-40 sm:px-6 md:pt-44">
+    <section data-cta="hero" className="mx-auto w-full max-w-7xl px-4 pb-10 pt-40 sm:px-6 md:pt-44">
       <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="space-y-7 text-center lg:text-left">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
@@ -281,7 +282,10 @@ function KasirDemo() {
       <button
         type="button"
         disabled={!total}
-        onClick={() => setPaid(true)}
+        onClick={() => {
+          setPaid(true);
+          trackDemoComplete("kasir");
+        }}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
       >
         <Wallet className="h-4 w-4" />
@@ -303,7 +307,7 @@ export function InteractiveBookingDemo() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-md">
+    <div data-cta="demo" className="relative mx-auto w-full max-w-md">
       <div className="absolute -inset-6 -z-10 rounded-[3rem] bg-blue-500/20 blur-3xl" />
       <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_40px_100px_-50px_rgba(15,23,42,0.6)] dark:border-white/10 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-white/10">
@@ -398,7 +402,10 @@ export function InteractiveBookingDemo() {
             <button
               type="button"
               disabled={!slot}
-              onClick={() => setPaid(true)}
+              onClick={() => {
+                setPaid(true);
+                trackDemoComplete("booking");
+              }}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-black text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
             >
               <Wallet className="h-4 w-4" />
@@ -558,7 +565,7 @@ export function Comparison({ overrides }: { overrides?: PlanPricingOverrides }) 
       <X className="mx-auto h-5 w-5 text-slate-300 dark:text-slate-600" />
     );
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6">
+    <section data-cta="comparison" className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6">
       <h2 className="text-center text-3xl font-black tracking-[-0.04em] text-slate-950 dark:text-white sm:text-5xl">
         Kenapa bukan aplikasi kasir biasa?
       </h2>
