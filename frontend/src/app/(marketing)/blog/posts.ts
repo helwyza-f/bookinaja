@@ -1423,7 +1423,7 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: "aplikasi-kasir-barbershop",
-    title: "Aplikasi Kasir Barbershop: Booking Kapster Booking Kapster, Komisi & Produk dalam Satu Nota Produk dalam Satu Nota",
+    title: "Aplikasi Kasir Barbershop: Booking Kapster & Produk dalam Satu Nota",
     description:
       "Fitur aplikasi kasir barbershop yang dibutuhkan: reservasi per kapster, kasir layanan dan produk, data pelanggan, loyalti, dan laporan harian.",
     keywords: [
