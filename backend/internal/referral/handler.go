@@ -37,24 +37,24 @@ type ReferredItem struct {
 
 // Summary - isi halaman "Ajak teman" milik tenant.
 type Summary struct {
-	Code            string         `json:"code"`
-	Mode            string         `json:"mode"` // owner | tenant (tenant lama tanpa akun owner)
-	RewardTenant    *OwnedTenant   `json:"reward_tenant"`
-	RewardOptions   []OwnedTenant  `json:"reward_options"`
-	CanChangeCode   bool           `json:"can_change_code"`
-	Program         Settings       `json:"program"`
-	ReferredBy      *Referrer      `json:"referred_by"`
-	CanClaim        bool           `json:"can_claim"`
-	TotalReferred   int            `json:"total_referred"`
-	TotalSubscribed int            `json:"total_subscribed"`
-	MonthsEarned    int            `json:"months_earned"`
-	MonthsPending   int            `json:"months_pending"`
-	QuotaRemaining  int            `json:"quota_remaining"`
+	Code            string        `json:"code"`
+	Mode            string        `json:"mode"` // owner | tenant (tenant lama tanpa akun owner)
+	RewardTenant    *OwnedTenant  `json:"reward_tenant"`
+	RewardOptions   []OwnedTenant `json:"reward_options"`
+	CanChangeCode   bool          `json:"can_change_code"`
+	Program         Settings      `json:"program"`
+	ReferredBy      *Referrer     `json:"referred_by"`
+	CanClaim        bool          `json:"can_claim"`
+	TotalReferred   int           `json:"total_referred"`
+	TotalSubscribed int           `json:"total_subscribed"`
+	MonthsEarned    int           `json:"months_earned"`
+	MonthsPending   int           `json:"months_pending"`
+	QuotaRemaining  int           `json:"quota_remaining"`
 	// Harga 1 bulan termurah & termahal (Rupiah) dari plan_pricing - untuk
 	// menampilkan nilai bonus secara dinamis ("senilai Rp…").
 	MonthValueMin int64          `json:"month_value_min"`
 	MonthValueMax int64          `json:"month_value_max"`
-	Items           []ReferredItem `json:"items"`
+	Items         []ReferredItem `json:"items"`
 }
 
 const referredItemsSQL = `
@@ -429,3 +429,36 @@ func (h *Handler) PlatformUpdateSettings(c *gin.Context) {
 }
 
 func isNoRows(err error) bool { return errors.Is(err, sql.ErrNoRows) }
+
+// PublicCodeBySlug GET /public/referral-by-slug/:slug - kode referral bisnis untuk
+// tautan kecil "Dibuat dengan Bookinaja" di halaman publik tenant, supaya pendaftar
+// dari halaman itu otomatis tercatat sebagai rujukan bisnis tsb.
+func (h *Handler) PublicCodeBySlug(c *gin.Context) {
+	ctx := c.Request.Context()
+	cfg, err := LoadSettings(ctx, h.db)
+	if err != nil {
+		respondErr(c, err)
+		return
+	}
+	if !cfg.Enabled {
+		c.JSON(http.StatusNotFound, gin.H{"error": ErrProgramInactive.Error()})
+		return
+	}
+	var tenantID uuid.UUID
+	slug := strings.ToLower(strings.TrimSpace(c.Param("slug")))
+	if err := h.db.GetContext(ctx, &tenantID, `SELECT id FROM tenants WHERE LOWER(slug) = $1 LIMIT 1`, slug); err != nil {
+		if isNoRows(err) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "tenant not found"})
+			return
+		}
+		respondErr(c, err)
+		return
+	}
+	code, err := CodeFor(ctx, h.db, tenantID)
+	if err != nil || code == "" {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no referral code"})
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=3600")
+	c.JSON(http.StatusOK, gin.H{"code": code})
+}

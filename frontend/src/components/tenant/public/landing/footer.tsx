@@ -14,6 +14,7 @@ import Link from "next/link";
 import type { BuilderProfile } from "@/lib/page-builder";
 import { getCentralAdminAuthUrl } from "@/lib/tenant";
 import { getLandingPresetTone } from "./theme-preset";
+import { madeWithHref } from "@/components/tenant/public/made-with-bookinaja";
 
 // Custom Brand Icons
 const InstagramIcon = ({ className }: { className?: string }) => (
@@ -484,22 +485,20 @@ export function TenantFooter({
 
         {/* --- DYNAMIC BOTTOM BAR --- */}
         <div className={cn("mt-20 flex flex-col items-start justify-between gap-4 border-t pt-8 md:flex-row md:items-center", footerDividerClass)}>
-          {/* Badge referral: tiap halaman tenant jadi saluran akuisisi
-              (UTM per tenant supaya sumber lead terlacak). */}
-          <a
-            href={`https://bookinaja.com/?utm_source=tenant_page&utm_medium=footer_badge&utm_campaign=${encodeURIComponent(profile.slug || "tenant")}`}
-            target="_blank"
-            rel="noopener"
-            className={cn("group flex flex-wrap items-center gap-x-2 gap-y-1 text-xs", lowContrastTextClass)}
-          >
-            <span className="flex items-center gap-2 font-bold uppercase tracking-[0.18em] text-[10px]">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: primaryColor }} />
-              Booking via Bookinaja
-            </span>
-            <span className="font-semibold underline-offset-2 group-hover:underline">
-              · Punya usaha? Buat halaman booking gratis →
-            </span>
-          </a>
+          {/* Badge referral lowkey: tautan bawa kode referral bisnis ini
+              (/r/t/<slug>) supaya pendaftar dari sini jadi rujukan bisnisnya. */}
+          <p className={cn("text-xs", lowContrastTextClass)}>
+            Dibuat dengan{" "}
+            <a
+              href={madeWithHref(profile.slug)}
+              target="_blank"
+              rel="noopener"
+              data-cta="made_with_footer"
+              className="font-semibold underline-offset-2 hover:underline"
+            >
+              Bookinaja
+            </a>
+          </p>
 
           <div className={cn("flex items-center gap-5 text-[10px] font-bold uppercase tracking-[0.18em]", lowContrastTextClass)}>
             {/* Legal milik tenant (fallback ke kebijakan platform bila belum diisi).

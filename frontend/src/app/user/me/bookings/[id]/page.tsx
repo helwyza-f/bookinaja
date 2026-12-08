@@ -58,6 +58,7 @@ import {
   BOOKING_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
+import { MadeWithBookinaja } from "@/components/tenant/public/made-with-bookinaja";
 
 export default function CustomerBookingDetail() {
   const params = useParams();
@@ -1323,6 +1324,8 @@ export default function CustomerBookingDetail() {
         >
           Simpan sebagai PDF
         </Button>
+
+        <MadeWithBookinaja slug={booking?.tenant_slug} variant="booking" className="pt-2" />
       </div>
 
       <Dialog open={cancelOpen} onOpenChange={(o) => !cancelling && setCancelOpen(o)}>
