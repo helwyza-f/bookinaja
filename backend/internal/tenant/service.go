@@ -2986,6 +2986,18 @@ func (s *Service) GetReferralPayoutSettings(ctx context.Context, tenantID uuid.U
 // payment gateway terverifikasi (gatewayUsable). Cash TIDAK dihitung karena
 // bukan jalur online. Dipakai gerbang publikasi & checklist onboarding agar
 // tidak "hijau" hanya karena cash aktif dari default.
+// paymentBlocksPublish: pembayaran online hanya MEMBLOKIR terbit bila tenant
+// berniat menagih di muka (DP/bayar dulu) tapi belum punya jalur online. Bisnis
+// "bayar di tempat" boleh tayang tanpa QRIS/transfer supaya owner baru cepat
+// dapat booking pertama; langkah pembayaran tetap tampil sebagai saran.
+func (s *Service) paymentBlocksPublish(ctx context.Context, tenantID uuid.UUID) bool {
+	status, err := s.PaymentSetupStatus(ctx, tenantID)
+	if err != nil || status == nil {
+		return true
+	}
+	return status.NeedsSetup
+}
+
 func (s *Service) paymentReadyForPublish(ctx context.Context, tenantID uuid.UUID) bool {
 	status, err := s.PaymentSetupStatus(ctx, tenantID)
 	if err != nil || status == nil {
@@ -3003,6 +3015,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// yang menghitung metode apa pun (termasuk cash) sebagai siap.
 	paymentReady := s.paymentReadyForPublish(ctx, tenantID)
 	snapshot.PaymentReady = paymentReady
+	paymentBlocks := s.paymentBlocksPublish(ctx, tenantID)
 
 	mode := s.tenantAppMode(ctx, tenantID)
 	catalogStep := TenantOnboardingStep{
@@ -3056,7 +3069,9 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Description: "Deskripsi singkat usaha dan nomor WhatsApp yang bisa dihubungi pelanggan.",
 			Href:        "/admin/settings/bisnis",
 			Complete:    snapshot.HasBusinessIdentity && snapshot.HasBusinessContact,
-			Required:    true,
+			// Opsional: halaman tetap tampil (fallback nama/kategori) tanpa
+			// tagline/deskripsi. Jangan menghambat owner baru untuk terbit.
+			Required: false,
 		})
 	}
 	// Visual (logo/banner) wajib SEMUA mode: booking & katalog sama-sama halaman
@@ -3067,7 +3082,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 		Description: "Unggah logo atau foto tempat supaya halaman booking-mu terlihat meyakinkan.",
 		Href:        "/admin/settings/bisnis",
 		Complete:    snapshot.HasVisualIdentity,
-		Required:    true,
+		// Opsional: banyak owner baru belum punya logo; jangan blokir terbit.
+		Required: false,
 	})
 	steps = append(steps, catalogStep)
 	// Gerbang pembayaran online hanya wajib untuk mode yang bertransaksi online
@@ -3075,6 +3091,8 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 	// (order online diatur terpisah lewat fnb_published) → payment tak memblokir.
 	// Selaras dengan [TenantPublishReadiness].
 	paymentRequired := NormalizeAppMode(mode) != AppModePosOnly
+	// Wajib hanya bila menagih di muka tanpa jalur online (lihat paymentBlocksPublish).
+	paymentStepRequired := paymentRequired && paymentBlocks
 	// Step pembayaran hanya di onboarding mode booking (transaksi online dari
 	// halaman). pos_only TAK menampilkannya: kasir walk-in cukup cash, dan
 	// kesiapan bayar untuk "terima pesanan customer" di-enforce saat toggle itu
@@ -3087,7 +3105,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 			Description: "Pilih QRIS, transfer, atau gateway supaya pelanggan bisa bayar saat booking.",
 			Href:        "/admin/settings/payment-methods",
 			Complete:    snapshot.PaymentReady,
-			Required:    paymentRequired,
+			Required:    paymentStepRequired,
 		})
 	}
 
@@ -3145,7 +3163,7 @@ func (s *Service) GetTenantOnboardingSummary(ctx context.Context, tenantID uuid.
 
 	canPublish := landingProfileReady(snapshot, mode) &&
 		catalogReady(mode, snapshot) &&
-		(!paymentRequired || snapshot.PaymentReady) &&
+		!paymentStepRequired &&
 		emailVerified
 
 	return &TenantOnboardingSummary{
@@ -3191,17 +3209,13 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	var blocking []string
 	// Identitas wajib semua mode (landing/etalase harus lengkap). Lokasi peta
 	// hanya memblokir mode booking. Kategori & visual wajib semua mode.
-	if identityRequired(mode) && !(snapshot.HasBusinessIdentity && snapshot.HasBusinessContact) {
-		blocking = append(blocking, "identity")
-	}
+	// Identitas (tagline/deskripsi/kontak) & visual (logo) kini OPSIONAL - halaman
+	// tetap tampil dengan fallback; owner baru tak tertahan sebelum booking pertama.
 	if locationRequired(mode) && !snapshot.HasLocation {
 		blocking = append(blocking, "location")
 	}
 	if !snapshot.HasCategory {
 		blocking = append(blocking, "category")
-	}
-	if !snapshot.HasVisualIdentity {
-		blocking = append(blocking, "visual")
 	}
 	// Kesiapan katalog tergantung Mode Aplikasi: pos_only butuh produk kasir,
 	// selain itu butuh resource booking + paket harga. Lihat [catalogReady].
@@ -3211,7 +3225,7 @@ func (s *Service) TenantPublishReadiness(ctx context.Context, tenantID uuid.UUID
 	// Gerbang pembayaran online hanya untuk mode yang bertransaksi online
 	// (booking). Etalase katalog kasir tak menerima order online dari halaman ini
 	// → tak butuh jalur bayar. Lihat [paymentReadyForPublish].
-	if NormalizeAppMode(mode) != AppModePosOnly && !s.paymentReadyForPublish(ctx, tenantID) {
+	if NormalizeAppMode(mode) != AppModePosOnly && s.paymentBlocksPublish(ctx, tenantID) {
 		blocking = append(blocking, "payments")
 	}
 	// Verifikasi email owner wajib sebelum menayangkan bisnis (semua mode).
@@ -3263,10 +3277,8 @@ func locationRequired(mode string) bool {
 func landingProfileReady(snap *tenantOnboardingSnapshot, mode string) bool {
 	// Kategori & visual wajib semua mode. Identitas + kontak + lokasi hanya untuk
 	// mode booking (etalase booking). Selaras dgn [TenantPublishReadiness].
-	if !(snap.HasCategory && snap.HasVisualIdentity) {
-		return false
-	}
-	if identityRequired(mode) && !(snap.HasBusinessIdentity && snap.HasBusinessContact) {
+	// Identitas & visual opsional (lihat TenantPublishReadiness).
+	if !snap.HasCategory {
 		return false
 	}
 	if locationRequired(mode) && !snap.HasLocation {
