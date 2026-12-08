@@ -847,6 +847,355 @@ export const blogPosts: BlogPost[] = [
     ctaHref: "/aplikasi-booking-salon",
     ctaLabel: "Lihat aplikasi booking salon",
   },
+  {
+    slug: "majoo-vs-bookinaja",
+    title: "Majoo vs Bookinaja: Mana yang Cocok untuk Bisnismu? (2026)",
+    description:
+      "Perbandingan Majoo dan Bookinaja: harga, fitur kasir, booking online, DP, dan jenis bisnis yang paling cocok. Panduan jujur untuk memilih aplikasi.",
+    keywords: [
+      "majoo vs bookinaja",
+      "alternatif majoo",
+      "harga majoo",
+      "aplikasi kasir selain majoo",
+      "majoo untuk booking",
+    ],
+    datePublished: "2026-12-08",
+    readingMinutes: 6,
+    excerpt:
+      "Majoo kuat untuk kasir F&B dan retail multi-outlet. Bookinaja dibuat untuk bisnis yang hidup dari jadwal: booking, DP, dan kasir di satu aplikasi.",
+    body: [
+      {
+        type: "p",
+        text: "Majoo adalah salah satu aplikasi kasir (POS) paling dikenal di Indonesia. Bookinaja adalah aplikasi booking dan kasir untuk bisnis berbasis jadwal seperti studio, rental, lapangan, salon, dan cafe. Keduanya bagus, tetapi untuk kebutuhan yang berbeda. Artikel ini membantu kamu memilih dengan jujur.",
+      },
+      { type: "h2", text: "Ringkasan singkat" },
+      {
+        type: "ul",
+        items: [
+          "Pilih Majoo jika bisnismu murni kasir F&B atau retail dengan banyak outlet dan butuh ekosistem lengkap (payroll, akuntansi, marketplace).",
+          "Pilih Bookinaja jika bisnismu menjual waktu atau slot: pelanggan perlu booking jadwal, bayar DP, lalu kamu juga butuh kasir untuk penjualan di tempat.",
+          "Jika kamu cafe kecil yang hanya butuh kasir, keduanya bisa; bandingkan harga dan kemudahan pakai.",
+        ],
+      },
+      { type: "h2", text: "Perbandingan harga" },
+      {
+        type: "p",
+        text: "Per Desember 2026, paket Majoo dimulai dari sekitar Rp249.000 per outlet per bulan (Starter), naik ke Advance dan Prime untuk fitur yang lebih lengkap, belum termasuk PPN, dan beberapa fitur tersedia sebagai add-on terpisah. Harga bisa berubah, jadi selalu cek halaman harga resmi Majoo.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja dimulai dari Rp99.999 per bulan (Starter) dan Rp199.999 per bulan (Pro), dengan harga tahunan yang lebih hemat (Pro Rp1.999.999 per tahun). Semua fitur Pro bisa dicoba gratis 30 hari tanpa kartu kredit.",
+      },
+      { type: "h2", text: "Booking online & DP" },
+      {
+        type: "p",
+        text: "Inilah perbedaan terbesar. Majoo berfokus pada transaksi kasir. Bookinaja dibangun dari jadwal: setiap unit (ruang studio, lapangan, konsol PS, kursi salon) punya kalender sendiri, pelanggan memesan lewat link booking, membayar DP, dan slot langsung terkunci sehingga tidak ada dobel booking.",
+      },
+      {
+        type: "ul",
+        items: [
+          "Link booking untuk bio Instagram dan WhatsApp",
+          "DP otomatis dan pelunasan di kasir",
+          "Paket durasi (1 jam, 2 jam, setengah hari) dan harga jam sibuk",
+          "Pengingat WhatsApp untuk mengurangi no-show",
+        ],
+      },
+      { type: "h2", text: "Kasir, stok, dan laporan" },
+      {
+        type: "p",
+        text: "Untuk kasir harian, keduanya menyediakan pencatatan penjualan, metode bayar termasuk QRIS, laporan penjualan, dan tutup shift. Bookinaja Pro menambahkan stok dan resep (bahan terpotong otomatis), akun staf dengan hak akses, serta loyalti kartu stempel. Majoo unggul untuk kebutuhan operasional skala besar seperti multi-outlet kompleks dan modul HR.",
+      },
+      { type: "h2", text: "Jenis bisnis yang paling cocok" },
+      {
+        type: "ul",
+        items: [
+          "Studio foto, rental kamera, rental PS, lapangan futsal/badminton, ruang meeting: Bookinaja",
+          "Salon, barbershop, dan klinik dengan reservasi: Bookinaja",
+          "Cafe dengan reservasi meja atau ruang acara: Bookinaja",
+          "Restoran atau retail multi-cabang yang hanya butuh kasir dan ekosistem ERP: Majoo",
+        ],
+      },
+      { type: "h2", text: "Kesimpulan" },
+      {
+        type: "p",
+        text: "Tidak ada aplikasi yang terbaik untuk semua bisnis. Kalau pendapatanmu bergantung pada jadwal dan kamu lelah membalas chat booking satu per satu, Bookinaja dirancang untuk itu, dengan harga yang lebih ringan untuk UMKM. Coba gratis 30 hari dan bandingkan sendiri alurnya.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah Bookinaja lebih murah dari Majoo?",
+        a: "Untuk paket awal, ya. Bookinaja mulai Rp99.999 per bulan, sedangkan Majoo mulai sekitar Rp249.000 per outlet per bulan (per Desember 2026, belum PPN). Bandingkan juga fitur yang kamu butuhkan, bukan hanya harga.",
+      },
+      {
+        q: "Bisakah pindah dari Majoo ke Bookinaja?",
+        a: "Bisa. Data produk dan pelanggan bisa disiapkan ulang saat setup, dan tim Bookinaja membantu proses awal lewat WhatsApp.",
+      },
+      {
+        q: "Apakah Bookinaja punya aplikasi Android?",
+        a: "Ya. Bookinaja bisa dipakai lewat web dan aplikasi Android untuk owner dan staf.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking",
+    ctaLabel: "Lihat fitur booking Bookinaja",
+  },
+  {
+    slug: "aplikasi-kasir-terbaik-umkm",
+    title: "Aplikasi Kasir Terbaik untuk UMKM 2026: Perbandingan Harga & Fitur",
+    description:
+      "Perbandingan aplikasi kasir (POS) populer di Indonesia: Majoo, Moka, Pawoon, Olsera, Qasir, dan Bookinaja. Harga, kelebihan, dan cocok untuk bisnis apa.",
+    keywords: [
+      "aplikasi kasir terbaik",
+      "aplikasi kasir umkm",
+      "perbandingan aplikasi kasir",
+      "aplikasi pos terbaik indonesia",
+      "harga aplikasi kasir",
+    ],
+    datePublished: "2026-12-08",
+    readingMinutes: 7,
+    excerpt:
+      "Majoo, Moka, Pawoon, Olsera, Qasir, atau Bookinaja? Ini perbandingan harga dan kecocokannya supaya kamu tidak salah pilih.",
+    body: [
+      {
+        type: "p",
+        text: "Memilih aplikasi kasir bukan soal mana yang paling terkenal, tetapi mana yang paling cocok dengan cara bisnismu berjalan. Berikut ringkasan aplikasi kasir populer di Indonesia. Harga per Desember 2026 dan bisa berubah, jadi cek situs resmi masing-masing sebelum memutuskan.",
+      },
+      { type: "h2", text: "1. Majoo" },
+      {
+        type: "p",
+        text: "Ekosistem lengkap untuk F&B dan retail: kasir, inventori, CRM, hingga payroll di paket atas. Mulai sekitar Rp249.000 per outlet per bulan. Cocok untuk bisnis yang sudah punya beberapa outlet dan butuh modul operasional lengkap.",
+      },
+      { type: "h2", text: "2. Moka POS" },
+      {
+        type: "p",
+        text: "Aplikasi kasir yang mapan dengan laporan dan manajemen outlet yang matang. Paket Basic sekitar Rp299.000 per outlet per bulan. Cocok untuk cafe dan restoran yang menginginkan sistem kasir yang stabil.",
+      },
+      { type: "h2", text: "3. Pawoon" },
+      {
+        type: "p",
+        text: "Punya paket gratis dengan batasan, lalu paket berbayar untuk fitur lebih lengkap. Pilihan yang masuk akal untuk usaha yang baru mulai mencatat penjualan.",
+      },
+      { type: "h2", text: "4. Olsera" },
+      {
+        type: "p",
+        text: "Dibayar tahunan dengan harga per bulan yang relatif terjangkau, mulai sekitar Rp107.000 per bulan bila dihitung dari paket tahunan. Cocok untuk toko dan F&B yang ingin kasir plus toko online.",
+      },
+      { type: "h2", text: "5. Qasir" },
+      {
+        type: "p",
+        text: "Punya versi gratis yang cukup untuk warung dan toko kecil, dengan paket Pro untuk fitur tambahan. Cocok untuk usaha mikro yang ingin mulai dengan biaya minimal.",
+      },
+      { type: "h2", text: "6. Bookinaja" },
+      {
+        type: "p",
+        text: "Satu-satunya di daftar ini yang menggabungkan booking online dengan kasir dalam satu aplikasi. Pelanggan memesan jadwal dan membayar DP lewat link booking, lalu pelunasan dan penjualan tambahan tercatat di kasir. Mulai Rp99.999 per bulan, coba gratis 30 hari.",
+      },
+      { type: "h2", text: "Cara memilih" },
+      {
+        type: "ul",
+        items: [
+          "Hanya butuh catat penjualan dan stok sederhana: mulai dari versi gratis (Qasir, Pawoon).",
+          "F&B atau retail multi-outlet dengan kebutuhan ERP: Majoo atau Moka.",
+          "Bisnis yang menjual jadwal (studio, rental, lapangan, salon, rental PS): Bookinaja.",
+          "Selalu manfaatkan masa trial dan coba alur harian yang sesungguhnya sebelum membayar.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Aplikasi kasir mana yang gratis?",
+        a: "Qasir dan Pawoon menyediakan versi gratis dengan batasan fitur. Bookinaja menyediakan trial gratis 30 hari dengan semua fitur Pro.",
+      },
+      {
+        q: "Aplikasi kasir mana yang ada fitur booking?",
+        a: "Bookinaja menggabungkan booking online, DP, dan kasir dalam satu aplikasi, sehingga cocok untuk bisnis berbasis jadwal.",
+      },
+    ],
+    ctaHref: "/aplikasi-kasir",
+    ctaLabel: "Lihat aplikasi kasir Bookinaja",
+  },
+  {
+    slug: "alternatif-moka-pos",
+    title: "Alternatif Moka POS yang Lebih Hemat untuk UMKM",
+    description:
+      "Mencari alternatif Moka POS? Bandingkan harga dan fitur, terutama jika bisnismu juga butuh booking online dan DP selain kasir.",
+    keywords: [
+      "alternatif moka pos",
+      "moka pos vs bookinaja",
+      "harga moka pos",
+      "aplikasi kasir murah",
+    ],
+    datePublished: "2026-12-08",
+    readingMinutes: 5,
+    excerpt:
+      "Moka POS solid untuk kasir, tapi bukan untuk semua bisnis. Ini alternatif yang lebih hemat, terutama untuk bisnis yang menerima booking.",
+    body: [
+      {
+        type: "p",
+        text: "Moka POS adalah aplikasi kasir yang mapan dan banyak dipakai cafe dan restoran. Paket Basic-nya sekitar Rp299.000 per outlet per bulan (per Desember 2026). Untuk UMKM yang baru berkembang, biaya ini cukup terasa, apalagi bila fitur yang dibutuhkan justru booking jadwal.",
+      },
+      { type: "h2", text: "Kapan perlu mencari alternatif?" },
+      {
+        type: "ul",
+        items: [
+          "Biaya bulanan terasa berat untuk satu outlet kecil.",
+          "Pelanggan sering booking lewat chat dan kamu masih mencatat jadwal manual.",
+          "Kamu butuh DP sebelum pelanggan datang untuk mengurangi no-show.",
+          "Kamu ingin satu aplikasi untuk jadwal, kasir, dan laporan.",
+        ],
+      },
+      { type: "h2", text: "Bookinaja sebagai alternatif" },
+      {
+        type: "p",
+        text: "Bookinaja menggabungkan booking online dan kasir. Pelanggan memilih jadwal dan membayar DP lewat link booking, slot terkunci otomatis, lalu pelunasan dan penjualan tambahan dicatat di kasir. Paket Pro mencakup stok dan resep, akun staf, loyalti, dan harga jam sibuk, mulai Rp199.999 per bulan atau Rp1.999.999 per tahun.",
+      },
+      { type: "h2", text: "Kapan tetap pakai Moka?" },
+      {
+        type: "p",
+        text: "Jika bisnismu restoran dengan banyak outlet, tidak menerima booking, dan sudah nyaman dengan ekosistem Moka, tidak ada alasan kuat untuk pindah. Alternatif masuk akal ketika kebutuhanmu berbeda, bukan sekadar karena lebih murah.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah Bookinaja bisa dipakai cafe tanpa booking?",
+        a: "Bisa. Pilih mode Kasir saja saat daftar; fitur booking bisa dinyalakan kapan saja nanti.",
+      },
+      {
+        q: "Apakah ada biaya per outlet?",
+        a: "Harga Bookinaja dihitung per akun bisnis. Hubungi tim untuk kebutuhan banyak cabang.",
+      },
+    ],
+    ctaHref: "/aplikasi-kasir-cafe",
+    ctaLabel: "Lihat aplikasi kasir cafe",
+  },
+  {
+    slug: "aplikasi-booking-lapangan-futsal-badminton",
+    title: "Aplikasi Booking Lapangan Futsal & Badminton: Fitur Wajib & Cara Mulai",
+    description:
+      "Panduan memilih aplikasi booking lapangan futsal, badminton, dan mini soccer: jadwal per lapangan, DP online, anti dobel booking, dan laporan okupansi.",
+    keywords: [
+      "aplikasi booking lapangan futsal",
+      "aplikasi booking badminton",
+      "sistem booking lapangan online",
+      "booking lapangan mini soccer",
+      "aplikasi sewa lapangan",
+    ],
+    datePublished: "2026-12-08",
+    readingMinutes: 5,
+    excerpt:
+      "Masih terima booking lapangan lewat chat dan buku tulis? Ini fitur yang wajib ada di aplikasi booking lapangan dan cara memulainya.",
+    body: [
+      {
+        type: "p",
+        text: "Sebagian besar pengelola lapangan futsal dan badminton masih menerima booking lewat WhatsApp dan mencatatnya di buku. Hasilnya: jadwal bentrok, tim tidak datang padahal slot sudah ditahan, dan pemilik sulit tahu jam mana yang paling menguntungkan.",
+      },
+      { type: "h2", text: "Fitur wajib aplikasi booking lapangan" },
+      {
+        type: "ul",
+        items: [
+          "Jadwal per lapangan dan per jam yang bisa dilihat pelanggan.",
+          "Booking mandiri lewat link, tanpa harus chat admin.",
+          "DP online; slot terkunci begitu DP dibayar.",
+          "Harga berbeda untuk jam sibuk (malam dan akhir pekan) dan jam sepi.",
+          "Laporan okupansi dan pendapatan per lapangan.",
+          "Kasir untuk minuman, sewa sepatu, atau raket di lokasi.",
+        ],
+      },
+      { type: "h2", text: "Cara mulai dalam satu hari" },
+      {
+        type: "ul",
+        items: [
+          "Daftarkan setiap lapangan sebagai unit dengan jam operasionalnya.",
+          "Buat paket durasi (1 jam, 2 jam) dan harga jam sibuk.",
+          "Atur besaran DP, misalnya 50%.",
+          "Pasang link booking di bio Instagram, Google Maps, dan status WhatsApp.",
+          "Arahkan pelanggan lama: mulai sekarang booking lewat link.",
+        ],
+      },
+      { type: "h2", text: "Kenapa DP penting untuk lapangan" },
+      {
+        type: "p",
+        text: "Tim yang batal mendadak di jam ramai adalah kerugian langsung. DP membuat booking lebih serius dan slot yang terisi lebih pasti. Dengan pembayaran online, pemilik tidak perlu lagi menagih satu per satu.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan semua fitur di atas dalam satu aplikasi: jadwal per lapangan, booking dan DP online, harga jam sibuk, kasir, serta laporan. Bisa dicoba gratis 30 hari.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah pelanggan perlu install aplikasi?",
+        a: "Tidak. Pelanggan cukup membuka link booking di browser HP.",
+      },
+      {
+        q: "Bisa untuk banyak lapangan sekaligus?",
+        a: "Bisa. Setiap lapangan punya jadwal sendiri, dan paket Pro mendukung unit tanpa batas.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-lapangan",
+    ctaLabel: "Lihat aplikasi booking lapangan",
+  },
+  {
+    slug: "aplikasi-rental-ps-playstation",
+    title: "Aplikasi Rental PS: Kelola Booking, Sesi Main & Kasir Jadi Satu",
+    description:
+      "Cara mengelola rental PlayStation dengan aplikasi: booking per konsol, sesi main per jam, DP online, kasir snack, dan laporan pendapatan per unit.",
+    keywords: [
+      "aplikasi rental ps",
+      "aplikasi rental playstation",
+      "billing rental ps",
+      "booking rental ps online",
+      "sistem rental ps",
+    ],
+    datePublished: "2026-12-08",
+    readingMinutes: 5,
+    excerpt:
+      "Rental PS ramai di malam dan akhir pekan, tapi sering kacau soal jadwal dan pembayaran. Ini cara merapikannya dengan satu aplikasi.",
+    body: [
+      {
+        type: "p",
+        text: "Rental PlayStation punya pola yang khas: ramai di malam hari dan akhir pekan, pelanggan suka booking konsol tertentu, ada yang main per jam, ada yang paket, dan di saat yang sama ada penjualan snack dan minuman. Tanpa sistem, pemilik sulit tahu berapa pendapatan tiap konsol.",
+      },
+      { type: "h2", text: "Masalah umum rental PS" },
+      {
+        type: "ul",
+        items: [
+          "Konsol favorit dibooking dobel di jam yang sama.",
+          "Pelanggan booking lewat chat lalu tidak datang.",
+          "Perpanjangan waktu main tidak tercatat rapi.",
+          "Penjualan snack terpisah dari pendapatan sewa.",
+        ],
+      },
+      { type: "h2", text: "Fitur yang dibutuhkan" },
+      {
+        type: "ul",
+        items: [
+          "Setiap konsol atau ruang (reguler, VIP) sebagai unit dengan jadwal sendiri.",
+          "Paket main per jam dan paket malam atau akhir pekan.",
+          "Booking online dengan DP untuk jam ramai.",
+          "Walk-in tetap bisa dicatat di slot kosong.",
+          "Kasir untuk snack dan minuman di nota yang sama.",
+          "Laporan pendapatan per konsol dan jam paling ramai.",
+        ],
+      },
+      { type: "h2", text: "Pakai Bookinaja untuk rental PS" },
+      {
+        type: "p",
+        text: "Bookinaja sudah dipakai bisnis rental PS untuk menerima booking online per konsol, DP, kasir snack, dan laporan harian. Pelanggan memesan lewat link di Instagram atau WhatsApp, dan pemilik memantau semuanya dari HP lewat aplikasi Android.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Bisa membedakan harga konsol PS4, PS5, atau ruang VIP?",
+        a: "Bisa. Setiap unit punya paket dan harga sendiri, termasuk harga jam sibuk di paket Pro.",
+      },
+      {
+        q: "Bagaimana dengan pelanggan yang datang langsung?",
+        a: "Admin tetap bisa mencatat walk-in di konsol yang sedang kosong, jadi jadwal tetap satu.",
+      },
+    ],
+    ctaHref: "/booking-gaming",
+    ctaLabel: "Lihat aplikasi rental PS",
+  },
 ];
 
 export const blogSlugs = blogPosts.map((p) => p.slug);

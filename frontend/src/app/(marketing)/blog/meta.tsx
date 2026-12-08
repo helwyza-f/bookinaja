@@ -57,6 +57,11 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "cara-membuat-link-booking-online": "operasional",
   "cara-mengurangi-no-show-pelanggan": "operasional",
   "sistem-reservasi-salon-barbershop": "operasional",
+  "majoo-vs-bookinaja": "kasir",
+  "aplikasi-kasir-terbaik-umkm": "kasir",
+  "alternatif-moka-pos": "kasir",
+  "aplikasi-booking-lapangan-futsal-badminton": "studio",
+  "aplikasi-rental-ps-playstation": "studio",
 };
 
 // Foto sampul (Unsplash License, hotlink images.unsplash.com) + kredit.
