@@ -1196,6 +1196,341 @@ export const blogPosts: BlogPost[] = [
     ctaHref: "/booking-gaming",
     ctaLabel: "Lihat aplikasi rental PS",
   },
+  {
+    slug: "aplikasi-kasir-gratis-vs-berbayar",
+    title: "Aplikasi Kasir Gratis vs Berbayar: Mana yang Layak untuk UMKM?",
+    description:
+      "Kelebihan dan batasan aplikasi kasir gratis dibanding berbayar, biaya tersembunyi yang perlu diwaspadai, dan kapan sebaiknya mulai berlangganan.",
+    keywords: [
+      "aplikasi kasir gratis",
+      "aplikasi kasir gratis vs berbayar",
+      "aplikasi kasir umkm gratis",
+      "aplikasi pos gratis",
+    ],
+    datePublished: "2026-12-09",
+    readingMinutes: 5,
+    excerpt:
+      "Versi gratis menarik untuk mulai, tapi tidak selalu paling hemat. Ini cara menilai kapan gratis cukup dan kapan perlu berbayar.",
+    body: [
+      {
+        type: "p",
+        text: "Banyak aplikasi kasir menawarkan versi gratis. Untuk usaha yang baru mulai mencatat penjualan, ini pilihan yang masuk akal. Tetapi seiring bisnis tumbuh, batasan versi gratis sering justru membuat operasional lebih lambat.",
+      },
+      { type: "h2", text: "Kapan versi gratis sudah cukup" },
+      {
+        type: "ul",
+        items: [
+          "Transaksi harian masih sedikit dan dikelola sendiri.",
+          "Tidak perlu akun staf dengan hak akses berbeda.",
+          "Belum butuh stok bahan baku, resep, atau laporan mendalam.",
+          "Tidak menerima booking atau DP dari pelanggan.",
+        ],
+      },
+      { type: "h2", text: "Batasan yang biasanya muncul" },
+      {
+        type: "ul",
+        items: [
+          "Batas jumlah produk, transaksi, atau perangkat.",
+          "Laporan terbatas, misalnya hanya ringkasan harian.",
+          "Tanpa akun staf, sehingga semua orang memakai akun owner.",
+          "Fitur penting dijual terpisah sebagai add-on.",
+        ],
+      },
+      { type: "h2", text: "Hitung biaya sebenarnya" },
+      {
+        type: "p",
+        text: "Biaya aplikasi bukan hanya harga langganan. Hitung juga waktu yang habis untuk mencatat manual, selisih kas karena tidak ada tutup shift, dan pendapatan yang hilang karena no-show tanpa DP. Sering kali, aplikasi berbayar seharga satu atau dua transaksi per hari sudah menutup kerugian itu.",
+      },
+      { type: "h2", text: "Jalan tengah: coba berbayar secara gratis" },
+      {
+        type: "p",
+        text: "Alternatifnya, pakai masa trial aplikasi berbayar dengan alur harian yang sesungguhnya. Bookinaja memberi 30 hari gratis dengan semua fitur Pro tanpa kartu kredit, lalu mulai Rp99.999 per bulan bila ingin lanjut.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah data hilang jika trial selesai dan belum berlangganan?",
+        a: "Di Bookinaja tidak. Data tetap tersimpan dan booking yang berjalan tetap bisa diselesaikan; fitur otomatis nonaktif sampai memilih paket.",
+      },
+    ],
+    ctaHref: "/pricing",
+    ctaLabel: "Lihat harga Bookinaja",
+  },
+  {
+    slug: "aplikasi-booking-online-gratis",
+    title: "Aplikasi Booking Online untuk Usaha: Gratis, Murah, atau Bikin Sendiri?",
+    description:
+      "Perbandingan pilihan sistem booking online untuk usaha: Google Form, bikin website sendiri, atau aplikasi booking khusus dengan DP dan anti dobel booking.",
+    keywords: [
+      "aplikasi booking online gratis",
+      "sistem booking online",
+      "membuat booking online",
+      "aplikasi reservasi online",
+      "booking online untuk usaha",
+    ],
+    datePublished: "2026-12-09",
+    readingMinutes: 6,
+    excerpt:
+      "Google Form gratis, website custom mahal, aplikasi booking di tengah. Ini untung rugi masing-masing pilihan.",
+    body: [
+      {
+        type: "p",
+        text: "Saat chat booking mulai kewalahan, pemilik usaha biasanya punya tiga pilihan: memakai formulir gratis, membuat website booking sendiri, atau berlangganan aplikasi booking. Masing-masing punya untung rugi.",
+      },
+      { type: "h2", text: "1. Google Form atau formulir gratis" },
+      {
+        type: "p",
+        text: "Gratis dan cepat dibuat, tetapi formulir tidak tahu jadwal mana yang sudah terisi. Dua pelanggan bisa memilih jam yang sama, dan admin tetap harus mengonfirmasi satu per satu. Tidak ada DP otomatis.",
+      },
+      { type: "h2", text: "2. Bikin website booking sendiri" },
+      {
+        type: "p",
+        text: "Bisa disesuaikan sepenuhnya, tetapi biaya pembuatan dan perawatannya besar: server, keamanan pembayaran, perbaikan bug, dan update. Cocok untuk bisnis besar dengan tim IT.",
+      },
+      { type: "h2", text: "3. Aplikasi booking khusus" },
+      {
+        type: "p",
+        text: "Pilihan paling praktis untuk UMKM: jadwal real-time, slot terkunci otomatis setelah DP, pengingat WhatsApp, dan laporan. Biayanya berlangganan bulanan tanpa perlu tim IT.",
+      },
+      { type: "h2", text: "Fitur yang perlu dicek" },
+      {
+        type: "ul",
+        items: [
+          "Kalender per unit (ruang, lapangan, kursi, alat).",
+          "DP online dan slot terkunci otomatis.",
+          "Link booking yang bisa dipasang di Instagram dan WhatsApp.",
+          "Admin tetap bisa mencatat walk-in.",
+          "Kasir untuk pelunasan dan penjualan tambahan.",
+        ],
+      },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan semuanya dalam satu aplikasi dan bisa dicoba gratis 30 hari. Halaman booking bisnismu langsung jadi tanpa perlu membuat website.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah ada aplikasi booking yang benar-benar gratis selamanya?",
+        a: "Ada beberapa, umumnya dengan batasan fitur seperti tanpa DP otomatis. Bookinaja menyediakan trial 30 hari gratis dengan semua fitur, lalu berbayar mulai Rp99.999 per bulan.",
+      },
+      {
+        q: "Apakah saya perlu punya website?",
+        a: "Tidak. Bookinaja otomatis membuatkan halaman bisnis dan link booking yang bisa dibagikan.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking",
+    ctaLabel: "Lihat aplikasi booking",
+  },
+  {
+    slug: "aplikasi-rental-kamera",
+    title: "Aplikasi Rental Kamera: Atur Jadwal Sewa, DP & Jaminan Tanpa Ribet",
+    description:
+      "Cara mengelola bisnis rental kamera dan lensa dengan aplikasi: jadwal sewa per unit, DP online, paket harian, dan laporan unit paling laku.",
+    keywords: [
+      "aplikasi rental kamera",
+      "sistem rental kamera",
+      "booking rental kamera online",
+      "software rental alat",
+    ],
+    datePublished: "2026-12-09",
+    readingMinutes: 5,
+    excerpt:
+      "Kamera yang sama disewa dua orang di tanggal yang sama? Ini cara mencegahnya dan merapikan bisnis rental kamera.",
+    body: [
+      {
+        type: "p",
+        text: "Bisnis rental kamera dan lensa bergantung pada satu hal: unit yang tepat tersedia di tanggal yang tepat. Tanpa sistem, risiko dobel sewa, unit telat kembali, dan DP yang tidak tercatat sangat tinggi.",
+      },
+      { type: "h2", text: "Cara merapikan rental kamera" },
+      {
+        type: "ul",
+        items: [
+          "Daftarkan setiap kamera dan lensa sebagai unit dengan jadwal sendiri.",
+          "Buat paket sewa: 12 jam, 1 hari, 3 hari, mingguan.",
+          "Wajibkan DP saat booking supaya unit tidak ditahan tanpa kepastian.",
+          "Catat pengambilan dan pengembalian di sistem, bukan di buku.",
+          "Gunakan laporan untuk melihat unit paling laku dan yang jarang disewa.",
+        ],
+      },
+      { type: "h2", text: "Booking mandiri lewat link" },
+      {
+        type: "p",
+        text: "Pelanggan cukup membuka link, memilih unit dan tanggal yang masih kosong, lalu membayar DP. Begitu DP masuk, unit otomatis tidak bisa disewa orang lain di rentang tanggal itu.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja mendukung alur ini untuk rental kamera, alat outdoor, sound system, hingga kostum, lengkap dengan kasir untuk pelunasan dan biaya tambahan.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Bisa sewa beberapa unit sekaligus dalam satu pesanan?",
+        a: "Pelanggan dapat membuat booking untuk unit yang dibutuhkan, dan admin bisa menambah item di kasir saat pelunasan.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-rental",
+    ctaLabel: "Lihat aplikasi rental",
+  },
+  {
+    slug: "sistem-booking-ruang-meeting",
+    title: "Sistem Booking Ruang Meeting & Coworking: Jadwal Rapi, Tanpa Bentrok",
+    description:
+      "Panduan sistem booking ruang meeting, coworking, dan ruang acara: pemesanan per jam, DP, harga jam sibuk, dan laporan okupansi.",
+    keywords: [
+      "sistem booking ruang meeting",
+      "aplikasi booking ruang meeting",
+      "booking coworking space",
+      "sewa ruang meeting per jam",
+    ],
+    datePublished: "2026-12-09",
+    readingMinutes: 5,
+    excerpt:
+      "Ruang meeting yang laku adalah ruang yang mudah dipesan. Ini cara membuat pemesanannya mandiri dan bebas bentrok.",
+    body: [
+      {
+        type: "p",
+        text: "Coworking space, cafe dengan ruang meeting, dan penyedia ruang acara sering kehilangan pesanan karena calon penyewa harus menunggu konfirmasi admin. Sistem booking online membuat pemesanan bisa dilakukan kapan saja.",
+      },
+      { type: "h2", text: "Elemen sistem booking ruang yang baik" },
+      {
+        type: "ul",
+        items: [
+          "Setiap ruang punya kapasitas, fasilitas, dan jadwal sendiri.",
+          "Pemesanan per jam atau paket setengah hari dan seharian.",
+          "DP atau pembayaran penuh di muka untuk acara.",
+          "Harga berbeda untuk jam kerja dan akhir pekan.",
+          "Tambahan seperti snack atau proyektor dicatat di kasir.",
+        ],
+      },
+      { type: "h2", text: "Pantau okupansi" },
+      {
+        type: "p",
+        text: "Laporan okupansi menunjukkan ruang dan jam yang paling diminati. Dari situ kamu bisa menyesuaikan harga, membuat promo jam sepi, atau menambah ruang.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menangani semua itu dalam satu aplikasi: halaman booking, DP online, harga fleksibel, kasir, dan laporan.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Bisa menampilkan foto dan fasilitas tiap ruang?",
+        a: "Bisa. Setiap unit punya deskripsi dan foto yang tampil di halaman booking.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-ruang-meeting",
+    ctaLabel: "Lihat aplikasi booking ruang meeting",
+  },
+  {
+    slug: "aplikasi-kasir-barbershop",
+    title: "Aplikasi Kasir Barbershop: Booking Kapster Booking Kapster, Komisi & Produk dalam Satu Nota Produk dalam Satu Nota",
+    description:
+      "Fitur aplikasi kasir barbershop yang dibutuhkan: reservasi per kapster, kasir layanan dan produk, data pelanggan, loyalti, dan laporan harian.",
+    keywords: [
+      "aplikasi kasir barbershop",
+      "aplikasi barbershop",
+      "booking barbershop online",
+      "aplikasi salon dan barbershop",
+    ],
+    datePublished: "2026-12-09",
+    readingMinutes: 5,
+    excerpt:
+      "Barbershop butuh lebih dari kasir biasa: jadwal per kapster, layanan berdurasi, dan pelanggan langganan. Ini fitur yang wajib ada.",
+    body: [
+      {
+        type: "p",
+        text: "Barbershop menjual dua hal sekaligus: waktu kapster dan produk. Aplikasi kasir biasa hanya mencatat produk, sehingga jadwal tetap diatur lewat chat dan antrian sering tidak jelas.",
+      },
+      { type: "h2", text: "Fitur yang wajib ada" },
+      {
+        type: "ul",
+        items: [
+          "Reservasi online per kapster atau per kursi.",
+          "Durasi layanan otomatis (potong, cukur, creambath).",
+          "Walk-in tetap bisa dicatat di slot kosong.",
+          "Kasir untuk layanan dan produk seperti pomade di satu nota.",
+          "Data pelanggan dan riwayat kunjungan.",
+          "Kartu stempel digital untuk pelanggan langganan.",
+        ],
+      },
+      { type: "h2", text: "Kenapa loyalti penting untuk barbershop" },
+      {
+        type: "p",
+        text: "Pelanggan barbershop cenderung kembali setiap 3 sampai 5 minggu. Kartu stempel, misalnya potong ke-10 gratis, memberi alasan untuk tidak pindah ke tempat lain.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menggabungkan reservasi, kasir, data pelanggan, dan kartu stempel digital. Pelanggan bisa reservasi lewat link di Instagram, dan kasir mencatat layanan serta produk sekaligus.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Bisa dipakai lebih dari satu kapster?",
+        a: "Bisa. Setiap kapster atau kursi punya jadwal sendiri, dan paket Pro mendukung akun staf dengan hak akses.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-salon",
+    ctaLabel: "Lihat aplikasi booking salon & barbershop",
+  },
+  {
+    slug: "cara-promosi-bisnis-rental-di-instagram",
+    title: "Cara Promosi Rental PS, Lapangan & Studio di Instagram yang Menghasilkan Booking",
+    description:
+      "Strategi promosi bisnis berbasis booking di Instagram: konten yang efektif, link booking di bio, promo jam sepi, dan cara mengukur hasilnya.",
+    keywords: [
+      "cara promosi rental ps",
+      "promosi lapangan futsal di instagram",
+      "cara promosi studio foto",
+      "promosi bisnis rental",
+    ],
+    datePublished: "2026-12-09",
+    readingMinutes: 6,
+    excerpt:
+      "Followers tidak membayar tagihan, booking yang membayar. Ini cara membuat Instagram bisnis rental benar-benar mendatangkan pesanan.",
+    body: [
+      {
+        type: "p",
+        text: "Banyak bisnis rental PS, lapangan, dan studio aktif di Instagram tetapi bingung kenapa followers tidak berubah jadi booking. Biasanya masalahnya ada di dua hal: konten tidak menjawab kebutuhan calon pelanggan, dan proses booking setelah tertarik terlalu ribet.",
+      },
+      { type: "h2", text: "1. Permudah langkah setelah tertarik" },
+      {
+        type: "p",
+        text: "Pasang link booking langsung di bio, bukan nomor WhatsApp saja. Calon pelanggan yang tertarik jam 11 malam bisa langsung melihat jadwal kosong dan membayar DP tanpa menunggu admin membalas.",
+      },
+      { type: "h2", text: "2. Konten yang menjawab pertanyaan" },
+      {
+        type: "ul",
+        items: [
+          "Tur singkat tempat: konsol, ruang, lapangan, fasilitas.",
+          "Harga dan paket yang jelas, termasuk jam sepi yang lebih murah.",
+          "Jadwal kosong minggu ini lewat story.",
+          "Momen pelanggan (dengan izin): tim futsal, sesi foto, turnamen kecil.",
+        ],
+      },
+      { type: "h2", text: "3. Promo untuk mengisi jam sepi" },
+      {
+        type: "p",
+        text: "Gunakan harga berbeda untuk jam sepi, lalu promosikan secara spesifik: \"Siang hari kerja lebih hemat\". Promo yang menyasar jam sepi menambah pendapatan tanpa mengganggu jam ramai.",
+      },
+      { type: "h2", text: "4. Ukur hasilnya" },
+      {
+        type: "p",
+        text: "Lihat berapa booking yang masuk lewat link setiap minggu dan jam mana yang terisi setelah promo. Laporan booking membantu menilai konten mana yang benar-benar menghasilkan.",
+      },
+      {
+        type: "p",
+        text: "Dengan Bookinaja, link booking bisnismu siap dipasang di bio Instagram, lengkap dengan DP otomatis, harga jam sibuk, dan laporan booking.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Lebih baik link WhatsApp atau link booking di bio?",
+        a: "Link booking, karena pelanggan bisa memesan dan membayar DP sendiri kapan saja. WhatsApp tetap bisa dicantumkan untuk pertanyaan.",
+      },
+    ],
+    ctaHref: "/blog/cara-membuat-link-booking-online",
+    ctaLabel: "Cara membuat link booking online",
+  },
 ];
 
 export const blogSlugs = blogPosts.map((p) => p.slug);

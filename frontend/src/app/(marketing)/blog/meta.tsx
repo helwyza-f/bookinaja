@@ -62,6 +62,12 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "alternatif-moka-pos": "kasir",
   "aplikasi-booking-lapangan-futsal-badminton": "studio",
   "aplikasi-rental-ps-playstation": "studio",
+  "aplikasi-kasir-gratis-vs-berbayar": "kasir",
+  "aplikasi-booking-online-gratis": "operasional",
+  "aplikasi-rental-kamera": "studio",
+  "sistem-booking-ruang-meeting": "operasional",
+  "aplikasi-kasir-barbershop": "kasir",
+  "cara-promosi-bisnis-rental-di-instagram": "operasional",
 };
 
 // Foto sampul (Unsplash License, hotlink images.unsplash.com) + kredit.
