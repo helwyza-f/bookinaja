@@ -26,6 +26,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DISCOVERY_PUBLIC_ENABLED } from "@/lib/feature-flags";
 import { demoSectors } from "./demos/demo-data";
+import { WhatsAppFab } from "./whatsapp-fab";
 import { useCases } from "./_use-case/data";
 import {
   BOOKINAJA_LEGAL_NAME,
@@ -521,6 +522,20 @@ export default function MarketingLayout({
                 </div>
               );
             })}
+            {mounted && (
+              <button
+                type="button"
+                onClick={() => setTheme(currentTheme === "dark" ? "light" : "dark")}
+                className="flex h-12 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary"
+              >
+                {currentTheme === "dark" ? "Mode terang" : "Mode gelap"}
+                {currentTheme === "dark" ? (
+                  <Sun className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <Moon className="h-4 w-4 text-muted-foreground" />
+                )}
+              </button>
+            )}
           </nav>
 
           <div className="border-t border-border bg-background/95 p-4 dark:bg-[#07070d]/95">
@@ -582,20 +597,7 @@ export default function MarketingLayout({
       {/* Karena header fixed, main content akan otomatis naik ke atas (0,0) */}
       <main className="flex-1 w-full bg-background">{children}</main>
 
-      {/* --- FLOATING THEME TOGGLE (MOBILE ONLY) --- */}
-      {mounted && currentTheme && (
-        <button
-          onClick={() => setTheme(currentTheme === "dark" ? "light" : "dark")}
-          aria-label={currentTheme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-          className="md:hidden fixed bottom-6 right-6 z-[200] flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-[0_10px_30px_rgba(59,130,246,0.5)] active:scale-90 transition-all border-4 border-background/20"
-        >
-          {currentTheme === "dark" ? (
-            <Sun className="h-6 w-6" />
-          ) : (
-            <Moon className="h-6 w-6" />
-          )}
-        </button>
-      )}
+      <WhatsAppFab hidden={isMobileMenuOpen} />
 
       {/* --- FOOTER --- */}
       <footer className="relative z-10 border-t border-border/70 bg-background pt-12 pb-8">
