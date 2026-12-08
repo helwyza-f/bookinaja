@@ -51,6 +51,7 @@ import {
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
 import { SetupCard } from "@/components/dashboard/setup-checklist";
+import { QuickStartTemplates } from "@/components/dashboard/quick-start-templates";
 import { GetAppCard } from "@/components/dashboard/get-app-card";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import { DASH_ROWS } from "./dashboard-tile";
@@ -272,6 +273,8 @@ export default function DashboardPage() {
   const {
     user: sessionUser,
     appMode,
+    tenantCategory,
+    tenantSlug,
     kasirEnabled,
     tenantName,
     currentWorkspace,
@@ -1021,6 +1024,27 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Mulai cepat: isi katalog pertama dari contoh per bidang usaha, hanya
+          selama langkah katalog onboarding (unit+harga / menu) belum beres. */}
+      {(() => {
+        const catalog = onboardingSteps.find(
+          (s) => s.id === "resources" || s.id === "kasir_products",
+        );
+        if (!ownerOnly || !catalog || catalog.complete || catalog.required === false) return null;
+        return (
+          <QuickStartTemplates
+            mode={catalog.id === "resources" ? "unit" : "menu"}
+            category={tenantCategory}
+            slug={tenantSlug}
+            onDone={() => {
+              void api
+                .get("/admin/tenant/onboarding-summary")
+                .then((res) => setOnboardingSummary(res.data || null))
+                .catch(() => undefined);
+            }}
+          />
+        );
+      })()}
       {/* Kartu setup ringkas (paritas mobile) → detail di /admin/onboarding. */}
       {ownerOnly && onboardingSteps.length ? (
         <SetupCard
