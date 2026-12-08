@@ -43,7 +43,9 @@ const wrap=document.getElementById('wrap');
 const copy={
  kasir:{t:'Kasir & Booking<br><em>dalam Satu Aplikasi</em>',c:'Coba Gratis 30 Hari'},
  booking:{t:'Pelanggan Booking<br><em>Sendiri 24 Jam</em>',c:'DP Otomatis + QRIS'},
- laporan:{t:'Omzet & Stok<br><em>Terpantau Langsung</em>',c:'Tanpa Kartu Kredit'}
+ laporan:{t:'Omzet & Stok<br><em>Terpantau Langsung</em>',c:'Tanpa Kartu Kredit'},
+ ps:{t:'Aplikasi Rental PS<br><em>Jam Main & Jajan Beres</em>',c:'Gratis 30 Hari'},
+ cafe:{t:'Kasir Cafe<br><em>Cepat di Jam Ramai</em>',c:'Terima QRIS & Tunai'}
 }[v];
 const fs=fmt==='land'?base*0.105:fmt==='sq'?base*0.085:base*0.09;
 if(fmt!=='land'){wrap.style.flexDirection='column';wrap.style.gap='3%'}
@@ -80,12 +82,28 @@ const laporanUI=`<div class="topbar"><span>Laporan</span><span class="pill">Ming
 <div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><div class="muted">Omzet</div><div style="font-weight:800">Rp8,4 jt</div><div style="color:#16a34a;font-size:.75em;font-weight:700">▲ 18%</div></div><div class="card"><div class="muted">Transaksi</div><div style="font-weight:800">312</div><div style="color:#16a34a;font-size:.75em;font-weight:700">▲ 9%</div></div></div>
 <div class="card" style="flex:1;display:flex;align-items:flex-end;gap:6px;padding:12px 12px 8px">${heights.map(h=>`<div style="flex:1;height:100%;display:flex;align-items:flex-end"><div class="bar" style="height:${h}%"></div></div>`).join('')}</div>
 <div class="card"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Stok Susu UHT</span><span style="color:#dc2626">Sisa 3</span></div></div></div>`;
-const ui={kasir:kasirUI,booking:bookingUI,laporan:laporanUI}[v];
+const units=[['PS5 · 1','Main','01:24',1],['PS5 · 2','Main','00:12',1],['PS4 · 3','Kosong','-',0],['PS5 VIP','Booking 19:00','DP',2]];
+const psUI=`<div class="topbar"><span>Unit Rental PS</span><span class="pill">Hari ini</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:8px">
+${units.map(([n,s,t,k])=>`<div class="slot" style="background:${k===1?'#0f63f6;color:#fff':k===2?'#fef3c7;color:#92400e':'#fff;border:1px solid #e5e9f0'}"><span>${n}</span><span>${s} · ${t}</span></div>`).join('')}
+<div class="card"><div class="muted">Unit 1 · tagihan</div><div style="display:flex;justify-content:space-between;font-weight:600"><span>Main 2 jam</span><span>Rp30.000</span></div><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mie + Es Teh</span><span>Rp18.000</span></div></div>
+<div class="card" style="margin-top:auto"><div style="display:flex;justify-content:space-between;font-weight:800"><span>Total</span><span>Rp48.000</span></div></div>
+<div class="btn">+1 Jam · Bayar</div></div>`;
+const cprods=['Kopi Susu Aren','Americano','Matcha Latte','Croissant'];
+const cafeUI=`<div class="topbar"><span>Kasir Cafe</span><span class="pill">Shift Pagi</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:10px">
+<div class="grid" style="grid-template-columns:1fr 1fr">${cprods.map((p,i)=>`<div class="prod"><div class="img" style="background:${prodColors[i]}"></div>${p}<div class="muted">Rp${[22,18,25,20][i]}.000</div></div>`).join('')}</div>
+<div class="card"><div class="muted">Add-on</div><div style="font-weight:600">Extra shot · Less sugar</div></div>
+<div class="card" style="margin-top:auto"><div style="display:flex;justify-content:space-between;font-weight:700"><span>Total (3 item)</span><span>Rp65.000</span></div></div>
+<div class="btn">Bayar QRIS</div></div>`;
+const ui={kasir:kasirUI,booking:bookingUI,laporan:laporanUI,ps:psUI,cafe:cafeUI}[v];
 st.innerHTML=phone(ui,f);
 const floats={
  kasir:[['#16a34a','✓','Pembayaran diterima']],
  booking:[['#0f63f6','🔔','Booking baru masuk']],
- laporan:[['#f59e0b','↑','Omzet naik 18%']]
+ laporan:[['#f59e0b','↑','Omzet naik 18%']],
+ ps:[['#0f63f6','⏱','Unit 1 tambah 1 jam']],
+ cafe:[['#16a34a','✓','QRIS Rp65.000 masuk']]
 }[v];
 floats.forEach(([c,i,t])=>{const d=document.createElement('div');d.className='float';d.style.fontSize=f*1.05+'px';
 d.innerHTML=`<div class="ic" style="background:${c};width:${f*2.2}px;height:${f*2.2}px">${i}</div>${t}`;
