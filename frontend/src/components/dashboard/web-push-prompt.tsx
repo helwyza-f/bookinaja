@@ -5,13 +5,18 @@ import { BellRing, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { enableWebPush, getWebPushConfig, refreshWebPush, webPushSupported } from "@/lib/web-push";
 
-const SNOOZE_KEY = "bookinaja_web_push_snooze_until";
+const SNOOZE_KEYS = {
+  admin: "bookinaja_web_push_snooze_until",
+  customer: "bookinaja_customer_web_push_snooze_until",
+} as const;
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Kartu "Nyalakan notifikasi?" di pojok kiri bawah dashboard. Muncul hanya
 // bila browser mendukung, backend sudah dikonfigurasi, izin belum diputuskan,
 // dan tidak sedang di-tunda. Kalau izin sudah ada, token disegarkan diam-diam.
-export function WebPushPrompt() {
+export function WebPushPrompt({ audience = "admin" }: { audience?: "admin" | "customer" } = {}) {
+  const SNOOZE_KEY = SNOOZE_KEYS[audience];
+  const isCustomer = audience === "customer";
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +39,7 @@ export function WebPushPrompt() {
       alive = false;
       clearTimeout(t);
     };
-  }, []);
+  }, [SNOOZE_KEY]);
 
   if (!visible) return null;
 
@@ -48,7 +53,11 @@ export function WebPushPrompt() {
     try {
       const ok = await enableWebPush();
       if (ok) {
-        toast.success("Notifikasi aktif. Booking & pembayaran baru akan muncul walau tab ditutup.");
+        toast.success(
+          isCustomer
+            ? "Notifikasi aktif. Kabar booking & pembayaranmu akan muncul walau tab ditutup."
+            : "Notifikasi aktif. Booking & pembayaran baru akan muncul walau tab ditutup.",
+        );
         setVisible(false);
       } else if (Notification.permission === "denied") {
         toast.error("Izin notifikasi ditolak. Aktifkan lewat ikon gembok di address bar browser.");
@@ -64,7 +73,7 @@ export function WebPushPrompt() {
   };
 
   return (
-    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 z-[80] w-auto sm:left-auto sm:w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950">
+    <div className={`fixed ${isCustomer ? "top-[max(1rem,env(safe-area-inset-top))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]"} left-4 right-4 z-[80] w-auto sm:left-auto sm:w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-950`}>
       <button
         type="button"
         onClick={snooze}
@@ -80,7 +89,9 @@ export function WebPushPrompt() {
         <div className="min-w-0 flex-1 pr-4">
           <div className="text-sm font-semibold text-slate-950 dark:text-white">Nyalakan notifikasi?</div>
           <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Booking baru dan pembayaran masuk langsung muncul di layar, walau tab dashboard sedang ditutup.
+            {isCustomer
+              ? "Dapat kabar saat booking dikonfirmasi, pembayaran diverifikasi, dan sesi mau mulai."
+              : "Booking baru dan pembayaran masuk langsung muncul di layar, walau tab dashboard sedang ditutup."}
           </p>
           <div className="mt-3 flex gap-2">
             <button

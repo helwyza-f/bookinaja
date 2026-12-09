@@ -20,6 +20,12 @@ if (config.apiKey && config.projectId) {
 
 function targetPath(data) {
   if (!data) return "/admin/dashboard";
+  // Notifikasi untuk customer → portal customer.
+  if (data.audience === "customer") {
+    if (data.booking_id) return "/user/me/bookings/" + data.booking_id;
+    if (data.order_id) return "/user/me/orders/" + data.order_id;
+    return "/user/me";
+  }
   if (data.booking_id) return "/admin/bookings/" + data.booking_id;
   if (data.order_id) return "/admin/kasir/pesanan/" + data.order_id;
   return "/admin/notifications";
