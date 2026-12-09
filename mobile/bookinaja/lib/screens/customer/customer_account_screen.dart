@@ -4,12 +4,116 @@ import 'package:provider/provider.dart';
 import '../../theme.dart';
 import '../../ui/error_text.dart';
 import '../../ui/toast.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../state/auth_controller.dart';
+import '../../ui/google_auth_service.dart';
 
 /// Kelola akun customer: edit profil (nama/email), ganti password, ganti nomor
 /// WhatsApp (OTP). Semua aksi lewat [AuthController] yang membungkus repo auth.
-class CustomerAccountScreen extends StatelessWidget {
+class CustomerAccountScreen extends StatefulWidget {
   const CustomerAccountScreen({super.key});
+  @override
+  State<CustomerAccountScreen> createState() => _CustomerAccountScreenState();
+}
+
+class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
+  bool _emailVerified = false;
+  bool _hasGoogle = false;
+  bool _hasPassword = true;
+  bool _uploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final d = await context.read<AuthController>().customerSettings();
+      final cust = d['customer'] is Map ? d['customer'] as Map : const {};
+      final methods = (d['identity_methods'] as List?)?.map((e) => '$e').toList() ?? const <String>[];
+      if (!mounted) return;
+      setState(() {
+        _emailVerified = '${cust['email_verified_at'] ?? ''}'.isNotEmpty;
+        _hasGoogle = methods.contains('google');
+        _hasPassword = d['has_password'] != false;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pickAvatar() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 800);
+    if (x == null || !mounted) return;
+    setState(() => _uploading = true);
+    try {
+      await context.read<AuthController>().uploadCustomerAvatar(x.path);
+      if (mounted) BkToast.success(context, 'Foto diperbarui');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal upload foto', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _linkGoogle() async {
+    if (_hasGoogle) return;
+    try {
+      final token = await GoogleAuthService.signInIdToken();
+      if (token == null || !mounted) return;
+      await context.read<AuthController>().linkCustomerGoogle(token);
+      if (!mounted) return;
+      setState(() => _hasGoogle = true);
+      BkToast.success(context, 'Google terhubung');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menghubungkan Google', subtitle: '$e');
+    }
+  }
+
+  void _forgotPasswordSheet(BuildContext context) {
+    final auth = context.read<AuthController>();
+    final phone = auth.customer?.phone ?? '';
+    if (phone.isEmpty) {
+      BkToast.error(context, 'Tambah nomor WhatsApp dulu');
+      return;
+    }
+    _sheet(
+      context,
+      title: 'Reset password',
+      fields: [Text('Kode OTP akan dikirim ke WhatsApp $phone.', style: BKText.bodySm.copyWith(color: BK.ink3))],
+      onSubmit: () async {
+        await auth.requestCustomerPasswordReset(phone);
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted) _resetVerifySheet(this.context, phone);
+        });
+      },
+      success: 'Kode dikirim ke WhatsApp',
+    );
+  }
+
+  void _resetVerifySheet(BuildContext context, String phone) {
+    final auth = context.read<AuthController>();
+    final codeCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    _sheet(
+      context,
+      title: 'Masukkan kode',
+      fields: [
+        _field(codeCtrl, 'Kode OTP 6 digit', keyboard: TextInputType.number),
+        _field(newCtrl, 'Password baru', obscure: true),
+      ],
+      validate: () {
+        if (codeCtrl.text.trim().length < 4) return 'Kode OTP belum lengkap.';
+        if (newCtrl.text.length < 6) return 'Password baru minimal 6 karakter.';
+        return null;
+      },
+      onSubmit: () async {
+        await auth.verifyCustomerPasswordReset(phone: phone, code: codeCtrl.text.trim(), newPassword: newCtrl.text);
+        if (mounted) setState(() => _hasPassword = true);
+      },
+      success: 'Password diperbarui',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,15 +129,81 @@ class CustomerAccountScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Row(children: [
+            GestureDetector(
+              onTap: _uploading ? null : _pickAvatar,
+              child: Stack(children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: BK.accent,
+                  backgroundImage: (c?.avatarUrl.isNotEmpty ?? false) ? NetworkImage(c!.avatarUrl) : null,
+                  child: (c?.avatarUrl.isEmpty ?? true)
+                      ? Text((c?.name.isNotEmpty ?? false) ? c!.name[0].toUpperCase() : 'C',
+                          style: BKText.h2.copyWith(color: BK.card))
+                      : null,
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(color: BK.card, shape: BoxShape.circle, border: Border.all(color: BK.bg, width: 2)),
+                    child: _uploading
+                        ? const Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.photo_camera_outlined, size: 13, color: BK.ink2),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c?.name ?? 'Customer', maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
+                GestureDetector(
+                  onTap: _uploading ? null : _pickAvatar,
+                  child: Text('Ganti foto', style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+                ),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 24),
           _group('Akun', [
             _row('Nama', c?.name ?? '-', () => _editProfileSheet(context)),
-            _row('Email', (c?.email.isNotEmpty ?? false) ? c!.email : 'Tambah email', () => _editProfileSheet(context)),
+            _row('Email', (c?.email.isNotEmpty ?? false) ? c!.email : 'Tambah email', () => _editProfileSheet(context),
+                hint: (c?.email.isNotEmpty ?? false) ? (_emailVerified ? 'Terverifikasi' : 'Belum verifikasi') : null,
+                ok: _emailVerified),
             _row('WhatsApp', (c?.phone.isNotEmpty ?? false) ? c!.phone : 'Tambah nomor', () => _changePhoneSheet(context)),
+            _row('Google', _hasGoogle ? 'Terhubung' : 'Hubungkan', _linkGoogle,
+                hint: _hasGoogle ? 'Bisa masuk pakai Google' : null, ok: true),
           ]),
           const SizedBox(height: 22),
           _group('Keamanan', [
-            _row('Password', 'Ganti', () => _changePasswordSheet(context)),
+            _row('Password', _hasPassword ? 'Ganti' : 'Buat password',
+                () => _hasPassword ? _changePasswordSheet(context) : _forgotPasswordSheet(context)),
+            _row('Lupa password', 'Reset via WA', () => _forgotPasswordSheet(context)),
           ]),
+          const SizedBox(height: 22),
+          Material(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.radius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                context.read<AuthController>().logout();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.logout_rounded, size: 18, color: BK.crit),
+                  const SizedBox(width: 8),
+                  Text('Keluar', style: BKText.body.copyWith(color: BK.crit, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ),
+          ),
           const SizedBox(height: 26),
           Padding(
             padding: EdgeInsets.only(left: 4, bottom: 8),
@@ -185,7 +355,7 @@ class CustomerAccountScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _row(String label, String value, VoidCallback onTap) => InkWell(
+  Widget _row(String label, String value, VoidCallback onTap, {String? hint, bool ok = true}) => InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
@@ -193,11 +363,19 @@ class CustomerAccountScreen extends StatelessWidget {
             Text(label, style: BKText.body.copyWith(color: BK.ink, fontWeight: FontWeight.w600)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.body.copyWith(color: BK.ink3)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(value,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.body.copyWith(color: BK.ink3)),
+                if (hint != null)
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Container(width: 6, height: 6, decoration: BoxDecoration(color: ok ? BK.live : BK.pend, shape: BoxShape.circle)),
+                    const SizedBox(width: 5),
+                    Text(hint, style: BKText.captionN.copyWith(color: BK.ink3)),
+                  ]),
+              ]),
             ),
             const SizedBox(width: 6),
             const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
