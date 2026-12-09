@@ -703,6 +703,10 @@ class _DetailView extends StatelessWidget {
           ),
         ],
 
+        if (d.customerNote.isNotEmpty) ...[
+          _sectionLabel('Pesan pelanggan'),
+          _customerNoteCard(d.customerNote),
+        ],
         _sectionLabel('Catatan internal'),
         // Tampil bila ada jawaban, atau admin bisa mengisi (tenant punya pertanyaan).
         BookingAnswersCard(
@@ -870,6 +874,21 @@ class _DetailView extends StatelessWidget {
 
   // Paritas kartu web: edit hanya dgn izin bookings.update; seluruh kartu
   // bisa ditap (bukan cuma ikon pensil).
+  Widget _customerNoteCard(String note) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: BK.pendSoft,
+          borderRadius: BorderRadius.circular(BK.r16),
+          border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.chat_bubble_outline_rounded, size: 17, color: BK.pend),
+          const SizedBox(width: 10),
+          Expanded(child: Text(note, style: BKText.bodyMdN.copyWith(color: BK.ink, height: 1.4))),
+        ]),
+      );
+
   Widget _notesCard(BuildContext context, BookingDetail d, bool disabled) {
     final canEdit = context.read<AuthController>().can(Perm.bookingsUpdate) && !disabled;
     final empty = d.internalNote.isEmpty;

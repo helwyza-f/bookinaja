@@ -966,6 +966,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		LastStatusChangedAt: lastStatusChangedAt,
 		HoldUntil:           holdUntil,
 		FormAnswers:         formAnswers,
+		CustomerNote:        cleanCustomerNote(req.CustomerNote),
 		CreatedAt:           time.Now().UTC(),
 	}
 
@@ -1014,6 +1015,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			body := custName
 			if resName := strings.TrimSpace(resDetail.Name); resName != "" {
 				body += " · " + resName
+			}
+			if newBooking.CustomerNote != nil {
+				body += " · Ada pesan: " + truncateRunes(*newBooking.CustomerNote, 60)
 			}
 			data := map[string]string{"type": "booking.created", "booking_id": newBooking.ID.String()}
 			go s.staffNotifier.NotifyTenantStaff(context.Background(), tID.String(), "", "Booking baru", body, data)
@@ -3105,4 +3109,22 @@ func (s *Service) SetLoyaltyRewardForCustomer(ctx context.Context, bookingID, te
 		return nil, err
 	}
 	return s.GetDetailForCustomer(ctx, bookingID, detail.TenantID.String(), customerID)
+}
+
+// cleanCustomerNote: rapikan pesan customer (trim, maks 500 karakter); kosong → nil.
+func cleanCustomerNote(note string) *string {
+	n := strings.TrimSpace(note)
+	if n == "" {
+		return nil
+	}
+	n = truncateRunes(n, 500)
+	return &n
+}
+
+func truncateRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
 }

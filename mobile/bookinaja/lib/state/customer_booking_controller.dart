@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../models/booking_question.dart';
 import '../models/catalog.dart';
 import '../models/discovery.dart';
 import '../repositories/customer_reservation_repository.dart';
@@ -31,6 +32,35 @@ class CustomerBookingController extends ChangeNotifier {
     // booking dari peek jadi kosong ketika paket >1.)
     if (packages.isNotEmpty) pkg = packages.first;
     unawaited(_loadPoints());
+    unawaited(_loadQuestions());
+  }
+
+  // Pertanyaan booking tenant (null = belum/ gagal dimuat → tak dikirim,
+  // server tak menegakkan wajib) + jawaban + pesan bebas customer.
+  List<BookingQuestion>? _questions;
+  List<BookingQuestion> get questions => _questions ?? const [];
+  Map<String, AnswerDraft> answers = {};
+  bool showQuestionErrors = false;
+  String customerNote = '';
+
+  Future<void> _loadQuestions() async {
+    _questions = await _repo.fetchBookingQuestions(resource.id);
+    notifyListeners();
+  }
+
+  void setAnswers(Map<String, AnswerDraft> next) {
+    answers = next;
+    notifyListeners();
+  }
+
+  /// Label pertanyaan wajib pertama yang belum diisi (nyalakan tanda error).
+  String? checkQuestions() {
+    final m = missingRequiredAnswer(questions, answers);
+    if (m != null) {
+      showQuestionErrors = true;
+      notifyListeners();
+    }
+    return m;
   }
   final CustomerReservationRepository _repo;
   final TenantProfile tenant;
@@ -523,6 +553,8 @@ class CustomerBookingController extends ChangeNotifier {
         promoCode: (promo?.valid ?? false) ? promoCodeApplied : '',
         loyaltyPoints: hasPoints ? pointsToRedeem : 0,
         loyaltyReward: hasReward,
+        formAnswers: _questions == null ? null : answersPayload(questions, answers),
+        customerNote: customerNote,
       );
       submitting = false;
       notifyListeners();

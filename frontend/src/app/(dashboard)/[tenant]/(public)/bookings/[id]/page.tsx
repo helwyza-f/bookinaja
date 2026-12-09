@@ -20,6 +20,7 @@ import { id as idLocale } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -182,6 +183,8 @@ export default function ResourceBookingDetail() {
   const [custName, setCustName] = useState("");
   // Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan").
   const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
+  // Pesan/request khusus customer untuk bisnis (opsional).
+  const [custNote, setCustNote] = useState("");
   const [qShowErrors, setQShowErrors] = useState(false);
   const { questions: bookingQuestions, loaded: questionsLoaded } = useBookingQuestions(
     params?.id ? `/public/booking-questions?resource_id=${params.id}` : null,
@@ -870,6 +873,7 @@ export default function ResourceBookingDetail() {
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
         ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
         ...(questionsLoaded ? { form_answers: answersPayload(bookingQuestions, qAnswers) } : {}),
+        ...(custNote.trim() ? { customer_note: custNote.trim() } : {}),
       };
 
       const res = await api.post("/public/bookings", payload);
@@ -1637,6 +1641,24 @@ export default function ResourceBookingDetail() {
                     showErrors={qShowErrors}
                   />
                 ) : null}
+                <div className="mt-6 space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                      Pesan untuk bisnis <span className="normal-case tracking-normal opacity-70">(opsional)</span>
+                    </Label>
+                    {custNote.length > 400 ? (
+                      <span className="text-[10px] text-slate-400">{custNote.length}/500</span>
+                    ) : null}
+                  </div>
+                  <Textarea
+                    value={custNote}
+                    onChange={(e) => setCustNote(e.target.value.slice(0, 500))}
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Request khusus atau info tambahan, mis. datang 10 menit lebih awal, untuk acara ulang tahun…"
+                    className="min-h-[88px] rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-base shadow-inner dark:border-white/5 dark:bg-black"
+                  />
+                </div>
               </div>
             </section>
           )}

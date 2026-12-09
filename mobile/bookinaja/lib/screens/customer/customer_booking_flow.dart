@@ -19,6 +19,7 @@ import 'customer_auth_screen.dart';
 import '../../ui/analytics.dart';
 import '../../ui/active_pricing_banner.dart';
 import '../../ui/responsive.dart';
+import '../../widgets/booking_questions_fields.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -45,6 +46,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   late final CustomerBookingController _c;
   final _promo = TextEditingController();
   final _points = TextEditingController();
+  final _note = TextEditingController();
   final _dateScroll = ScrollController();
 
   static const double _dateItemExtent = 62 + 8; // lebar chip + separator
@@ -137,6 +139,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
   void dispose() {
     _promo.dispose();
     _points.dispose();
+    _note.dispose();
     _dateScroll.dispose();
     _c.dispose();
     super.dispose();
@@ -253,7 +256,39 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     );
   }
 
+  Widget _noteField(CustomerBookingController c) => TextField(
+        controller: _note,
+        minLines: 2,
+        maxLines: 4,
+        maxLength: 500,
+        textCapitalization: TextCapitalization.sentences,
+        onChanged: (v) => c.customerNote = v,
+        style: BKText.bodyMdN,
+        decoration: InputDecoration(
+          hintText: 'Request khusus atau info tambahan, mis. datang 10 menit lebih awal, untuk acara ulang tahun…',
+          hintStyle: BKText.bodySm.copyWith(color: BK.ink3),
+          hintMaxLines: 3,
+          filled: true,
+          fillColor: BK.card,
+          counterText: '',
+          contentPadding: const EdgeInsets.all(14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            borderSide: const BorderSide(color: BK.line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(BK.rSm),
+            borderSide: const BorderSide(color: BK.line),
+          ),
+        ),
+      );
+
   Future<void> _submit() async {
+    final missing = _c.checkQuestions();
+    if (missing != null) {
+      BkToast.warning(context, 'Lengkapi dulu: $missing');
+      return;
+    }
     var cust = context.read<AuthController>().customer;
     if (cust == null) {
       // Guest boleh menyusun booking sampai sini; login digate di titik commit
@@ -396,6 +431,20 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                                 _label('ADD-ON'),
                                 _addonsRow(c),
                               ],
+                              if (c.questions.isNotEmpty) ...[
+                                _label('PERTANYAAN BOOKING'),
+                                BKCard(
+                                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                                  child: BookingQuestionsFields(
+                                    questions: c.questions,
+                                    value: c.answers,
+                                    onChanged: c.setAnswers,
+                                    showErrors: c.showQuestionErrors,
+                                  ),
+                                ),
+                              ],
+                              _label('PESAN UNTUK BISNIS (OPSIONAL)'),
+                              _noteField(c),
                               _label('PROMO (OPSIONAL)'),
                               _promoRow(c),
                               if (c.rewardReady && !c.hasPoints && !(c.promo?.valid ?? false)) ...[

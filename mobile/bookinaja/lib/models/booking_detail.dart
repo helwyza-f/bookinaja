@@ -322,6 +322,7 @@ class BookingDetail {
   final bool enableFnb;
   final bool enableAddons;
   final String internalNote;
+  final String customerNote; // pesan/request khusus dari customer saat booking
   // Jawaban pertanyaan booking kustom (snapshot label + jawaban).
   final List<FormAnswer> formAnswers;
   final int rescheduleCount;
@@ -402,6 +403,7 @@ class BookingDetail {
     this.enableFnb = true,
     this.enableAddons = true,
     this.internalNote = '',
+    this.customerNote = '',
     this.formAnswers = const [],
     this.rescheduleCount = 0,
     this.needsRefund = false,
@@ -584,6 +586,7 @@ class BookingDetail {
           ? (j['controller_features'] as Map)['enable_addons'] != false
           : true,
       internalNote: '${j['internal_note'] ?? ''}',
+      customerNote: '${j['customer_note'] ?? ''}'.trim(),
       formAnswers: FormAnswer.listFrom(j['form_answers']),
       rescheduleCount: (j['reschedule_count'] is num) ? (j['reschedule_count'] as num).toInt() : 0,
       needsRefund: j['needs_refund'] == true,

@@ -719,7 +719,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			base_subtotal, pricing_rule_discount, pricing_rule_snapshot, loyalty_points_used,
 			loyalty_reward_value, loyalty_reward_card_id,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
-			session_activated_at, last_status_changed_at, hold_until, form_answers, created_at
+			session_activated_at, last_status_changed_at, hold_until, form_answers, customer_note, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
@@ -727,7 +727,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot, :loyalty_points_used,
 			:loyalty_reward_value, :loyalty_reward_card_id,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
-			:session_activated_at, :last_status_changed_at, :hold_until, :form_answers, :created_at
+			:session_activated_at, :last_status_changed_at, :hold_until, :form_answers, :customer_note, :created_at
 		)`
 
 	_, err = tx.NamedExecContext(ctx, queryBooking, b)
