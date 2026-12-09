@@ -1218,7 +1218,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              has ? d.customerNote : 'Belum ada pesan. Tambahkan request khusus atau info untuk bisnis.',
+              has ? d.customerNote : 'Belum ada pesan',
               style: BKText.bodyMdN.copyWith(color: has ? BK.ink : BK.ink3, height: 1.4),
             ),
           ),
@@ -1247,7 +1247,7 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
           maxLength: 500,
           textCapitalization: TextCapitalization.sentences,
           decoration: const InputDecoration(
-            hintText: 'mis. datang 10 menit lebih awal, untuk acara ulang tahun',
+            hintText: 'mis. datang lebih awal',
             border: OutlineInputBorder(),
           ),
         ),

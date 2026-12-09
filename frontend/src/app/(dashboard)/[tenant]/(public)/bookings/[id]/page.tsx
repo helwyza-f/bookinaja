@@ -1655,7 +1655,7 @@ export default function ResourceBookingDetail() {
                     onChange={(e) => setCustNote(e.target.value.slice(0, 500))}
                     rows={3}
                     maxLength={500}
-                    placeholder="Request khusus atau info tambahan, mis. datang 10 menit lebih awal, untuk acara ulang tahun…"
+                    placeholder="mis. datang lebih awal"
                     className="min-h-[88px] rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-base shadow-inner dark:border-white/5 dark:bg-black"
                   />
                 </div>

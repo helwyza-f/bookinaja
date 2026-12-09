@@ -878,7 +878,7 @@ export default function CustomerBookingDetail() {
                       note ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500",
                     )}
                   >
-                    {note || "Belum ada pesan. Tambahkan request khusus atau info untuk bisnis."}
+                    {note || "Belum ada pesan"}
                   </p>
                 </div>
                 {canEditNote ? (
@@ -1427,7 +1427,7 @@ export default function CustomerBookingDetail() {
             onChange={(e) => setNoteDraft(e.target.value.slice(0, 500))}
             maxLength={500}
             rows={4}
-            placeholder="mis. datang 10 menit lebih awal, untuk acara ulang tahun"
+            placeholder="mis. datang lebih awal"
             className="rounded-2xl"
           />
           <DialogFooter className="gap-2 sm:gap-2">

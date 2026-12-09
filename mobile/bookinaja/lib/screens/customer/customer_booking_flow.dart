@@ -265,9 +265,8 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
         onChanged: (v) => c.customerNote = v,
         style: BKText.bodyMdN,
         decoration: InputDecoration(
-          hintText: 'Request khusus atau info tambahan, mis. datang 10 menit lebih awal, untuk acara ulang tahun…',
+          hintText: 'mis. datang lebih awal',
           hintStyle: BKText.bodySm.copyWith(color: BK.ink3),
-          hintMaxLines: 3,
           filled: true,
           fillColor: BK.card,
           counterText: '',
