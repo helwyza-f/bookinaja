@@ -92,8 +92,8 @@ export default function UserVerifyClient() {
   }, [accessKind, nextStep, router, searchParams]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
-      <Card className="w-full max-w-md rounded-[2rem] border-white/10 bg-white/5 p-8">
+    <div className="flex min-h-dvh items-center justify-center bg-slate-950 px-4 text-white">
+      <Card className="w-full max-w-md rounded-2xl border-white/10 bg-white/5 p-8">
         <div className="flex flex-col items-center gap-5 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-500/10 text-blue-400">
             <Loader2 className="h-8 w-8 animate-spin" />

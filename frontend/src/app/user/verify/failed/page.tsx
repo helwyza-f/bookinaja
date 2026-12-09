@@ -8,8 +8,8 @@ export default function UserVerifyFailedPage({
   searchParams?: { reason?: string };
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
-      <Card className="w-full max-w-md rounded-[2rem] border-white/10 bg-white/5 p-8">
+    <div className="flex min-h-dvh items-center justify-center bg-slate-950 px-4 text-white">
+      <Card className="w-full max-w-md rounded-2xl border-white/10 bg-white/5 p-8">
         <div className="space-y-4 text-center">
           <div className="text-[9px] font-black uppercase tracking-[0.35em] text-red-300">
             Booking verification failed

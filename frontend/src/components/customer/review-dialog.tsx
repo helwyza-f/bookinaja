@@ -64,7 +64,7 @@ export function ReviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !submitting && onOpenChange(o)}>
-      <DialogContent className="rounded-3xl sm:max-w-md">
+      <DialogContent className="rounded-2xl sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{initialRating > 0 ? "Ubah ulasan" : "Beri ulasan"}</DialogTitle>
           <DialogDescription>

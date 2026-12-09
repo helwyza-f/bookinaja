@@ -173,7 +173,7 @@ export default function UserDashboardPage() {
   return (
     <div className="space-y-4">
       {summaryUnavailable ? (
-        <section className="rounded-3xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
           Ringkasan akun belum berhasil dimuat, tapi discovery tetap kami tampilkan dulu. Coba refresh lagi sebentar setelah backend summary normal.
         </section>
       ) : null}
@@ -314,7 +314,7 @@ export default function UserDashboardPage() {
               </h2>
             </div>
           {activeBookings.length ? (
-            <Button asChild variant="ghost" className="h-10 rounded-2xl px-3">
+            <Button asChild variant="ghost" className="h-10 rounded-xl px-3">
               <Link href="/user/me/active">Lihat semua</Link>
             </Button>
           ) : null}
@@ -326,7 +326,7 @@ export default function UserDashboardPage() {
               <Link
                 key={booking.id}
                 href={`/user/me/bookings/${booking.id}`}
-                className="min-w-[240px] flex-none rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#10141f]"
+                className="min-w-[240px] flex-none rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#10141f]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge className="rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200">
@@ -373,7 +373,7 @@ export default function UserDashboardPage() {
               <Link
                 key={order.id}
                 href={`/user/me/orders/${order.id}`}
-                className="rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 dark:border-white/10 dark:bg-[#0b0f19] dark:hover:border-white/20"
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300 dark:border-white/10 dark:bg-[#0b0f19] dark:hover:border-white/20"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -414,10 +414,10 @@ export default function UserDashboardPage() {
 function DashboardSkeleton() {
   return (
     <div className="space-y-4">
-      <Skeleton className="h-32 rounded-[1.75rem]" />
-      <Skeleton className="h-32 rounded-[1.75rem]" />
-      <Skeleton className="h-64 rounded-[1.75rem]" />
-      <Skeleton className="h-60 rounded-[1.75rem]" />
+      <Skeleton className="h-32 rounded-2xl" />
+      <Skeleton className="h-32 rounded-2xl" />
+      <Skeleton className="h-64 rounded-2xl" />
+      <Skeleton className="h-60 rounded-2xl" />
     </div>
   );
 }

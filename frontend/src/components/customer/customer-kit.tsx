@@ -30,7 +30,7 @@ export function BkCard({
         ? "border-[#F5730A]/40 bg-[#FDEEDD]/60 dark:border-[#F5730A]/30 dark:bg-[#F5730A]/10"
         : "border-[#E2E6EE] bg-white dark:border-white/10 dark:bg-[#0b0f19]";
   return (
-    <div className={cn("rounded-[1.2rem] border p-4", toneClass, className)}>{children}</div>
+    <div className={cn("rounded-xl border p-4", toneClass, className)}>{children}</div>
   );
 }
 
@@ -132,7 +132,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[1.2rem] border border-dashed border-[#E2E6EE] bg-white px-4 py-7 text-center dark:border-white/10 dark:bg-[#0b0f19]">
+    <div className="rounded-xl border border-dashed border-[#E2E6EE] bg-white px-4 py-7 text-center dark:border-white/10 dark:bg-[#0b0f19]">
       <p className={cn("text-[13px] leading-6", ink2)}>{title}</p>
       {action ? <div className="mt-3 flex justify-center">{action}</div> : null}
     </div>

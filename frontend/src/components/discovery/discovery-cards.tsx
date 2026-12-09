@@ -125,7 +125,7 @@ export function DiscoverySpotlightCard({
       : "from-blue-500/22 via-blue-300/8 to-transparent";
 
   return (
-    <Card className="overflow-hidden rounded-[1.5rem] border-0 bg-slate-950 text-white shadow-[0_18px_48px_rgba(15,23,42,0.14)]">
+    <Card className="overflow-hidden rounded-2xl border-0 bg-slate-950 text-white shadow-[0_18px_48px_rgba(15,23,42,0.14)]">
       <CardContent className="relative p-0">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-45"
@@ -417,7 +417,7 @@ export function DiscoveryCompactCard({
   const tagline = isPost ? "" : getDiscoveryItemTitle(tenant);
   const showTagline = Boolean(tagline) && tagline !== displayTitle;
   return (
-    <Card className="group overflow-hidden rounded-[1.5rem] border border-slate-200 !bg-white !py-0 !text-slate-950 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_40px_-20px_rgba(15,31,74,0.35)] dark:!bg-white dark:!text-slate-950">
+    <Card className="group overflow-hidden rounded-2xl border border-slate-200 !bg-white !py-0 !text-slate-950 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_40px_-20px_rgba(15,31,74,0.35)] dark:!bg-white dark:!text-slate-950">
       <CardContent className="p-0">
         <a href={href} onClick={onClick} className="block">
           {/* Foto hero + overlay badge & footer */}

@@ -675,9 +675,9 @@ export default function UserSettingsPage() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-40 rounded-[1.75rem]" />
-        <Skeleton className="h-48 rounded-[1.75rem]" />
-        <Skeleton className="h-64 rounded-[1.75rem]" />
+        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
       </div>
     );
   }
@@ -799,11 +799,11 @@ export default function UserSettingsPage() {
                   <Input
                     value={profileName}
                     onChange={(event) => setProfileName(event.target.value)}
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
 
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -849,7 +849,7 @@ export default function UserSettingsPage() {
                           type="button"
                           onClick={handleGoogleLinkFallback}
                           disabled={googleLinking}
-                          className="h-11 w-full rounded-2xl"
+                          className="h-11 w-full rounded-xl"
                         >
                           {googleLinking ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -884,11 +884,11 @@ export default function UserSettingsPage() {
                     value={profileEmail}
                     onChange={(event) => setProfileEmail(event.target.value)}
                     placeholder="nama@email.com"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
 
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -930,18 +930,18 @@ export default function UserSettingsPage() {
 
                   <div className="mt-4 flex gap-2">
                     {emailVerified ? (
-                      <div className="flex h-11 flex-1 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                      <div className="flex h-11 flex-1 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
                         Email siap dipakai
                       </div>
                     ) : emailChanged ? (
-                      <div className="flex h-11 flex-1 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 px-4 text-sm font-medium text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+                      <div className="flex h-11 flex-1 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-4 text-sm font-medium text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
                         Simpan profil dulu
                       </div>
                     ) : (
                       <Button
                         type="button"
                         disabled={!hasEffectiveEmail || verificationSending}
-                        className="h-11 flex-1 rounded-2xl"
+                        className="h-11 flex-1 rounded-xl"
                         onClick={handleRequestEmailVerification}
                       >
                         {verificationSending ? (
@@ -960,7 +960,7 @@ export default function UserSettingsPage() {
                 <Button
                   type="submit"
                   disabled={profileSaving}
-                  className="h-12 rounded-2xl"
+                  className="h-12 rounded-xl"
                 >
                   {profileSaving ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -984,7 +984,7 @@ export default function UserSettingsPage() {
               </SheetHeader>
 
               <div className="space-y-4 px-4 md:px-6">
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
                   Kalau lupa password lama, pakai jalur recovery lewat email
                   atau OTP WhatsApp dari menu keamanan.
                 </div>
@@ -998,7 +998,7 @@ export default function UserSettingsPage() {
                     value={currentPassword}
                     onChange={(event) => setCurrentPassword(event.target.value)}
                     placeholder="Masukkan password lama"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
 
@@ -1011,7 +1011,7 @@ export default function UserSettingsPage() {
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
 
@@ -1024,7 +1024,7 @@ export default function UserSettingsPage() {
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     placeholder="Ketik ulang password baru"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
               </div>
@@ -1034,7 +1034,7 @@ export default function UserSettingsPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-12 flex-1 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 flex-1 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                     onClick={openRecoverySheet}
                   >
                     Lupa password
@@ -1042,7 +1042,7 @@ export default function UserSettingsPage() {
                   <Button
                     type="submit"
                     disabled={passwordSaving}
-                    className="h-12 flex-1 rounded-2xl"
+                    className="h-12 flex-1 rounded-xl"
                   >
                     {passwordSaving ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1068,7 +1068,7 @@ export default function UserSettingsPage() {
 
               <div className="space-y-4 px-4 md:px-6">
                 <div className="grid gap-3">
-                  <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -1102,7 +1102,7 @@ export default function UserSettingsPage() {
                         disabled={
                           !hasEmail || !emailVerified || resetEmailSending
                         }
-                        className="h-12 flex-1 rounded-2xl"
+                        className="h-12 flex-1 rounded-xl"
                         onClick={handleRequestResetPasswordEmail}
                       >
                         {resetEmailSending ? (
@@ -1117,7 +1117,7 @@ export default function UserSettingsPage() {
                           type="button"
                           variant="outline"
                           disabled={!hasEmail || verificationSending}
-                          className="h-12 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                          className="h-12 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                           onClick={handleRequestEmailVerification}
                         >
                           {verificationSending ? (
@@ -1129,7 +1129,7 @@ export default function UserSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                       Reset via OTP WhatsApp
                     </div>
@@ -1144,7 +1144,7 @@ export default function UserSettingsPage() {
                 </div>
 
                 {resetStep === "request" ? (
-                  <div className="space-y-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                     <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
                       Kirim OTP reset dulu ke WhatsApp kamu. Setelah kode masuk,
                       lanjut verifikasi dan tentukan password baru.
@@ -1152,7 +1152,7 @@ export default function UserSettingsPage() {
                     <Button
                       type="button"
                       disabled={resetSending}
-                      className="h-12 w-full rounded-2xl"
+                      className="h-12 w-full rounded-xl"
                       onClick={handleRequestResetPassword}
                     >
                       {resetSending ? (
@@ -1180,7 +1180,7 @@ export default function UserSettingsPage() {
                           setResetCode(event.target.value.replace(/\D/g, ""))
                         }
                         placeholder="Masukkan OTP"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1195,7 +1195,7 @@ export default function UserSettingsPage() {
                           setResetPassword(event.target.value)
                         }
                         placeholder="Minimal 6 karakter"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1210,7 +1210,7 @@ export default function UserSettingsPage() {
                           setResetConfirmPassword(event.target.value)
                         }
                         placeholder="Ketik ulang password baru"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1218,7 +1218,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-12 flex-1 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 flex-1 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                         onClick={() => setResetStep("request")}
                       >
                         Ulang kirim OTP
@@ -1226,7 +1226,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="submit"
                         disabled={resetVerifying}
-                        className="h-12 flex-1 rounded-2xl"
+                        className="h-12 flex-1 rounded-xl"
                       >
                         {resetVerifying ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1253,7 +1253,7 @@ export default function UserSettingsPage() {
               </SheetHeader>
 
               <div className="space-y-4 px-4 md:px-6">
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                     Nomor sekarang
                   </div>
@@ -1275,14 +1275,14 @@ export default function UserSettingsPage() {
                           setNewPhone(event.target.value.replace(/\D/g, ""))
                         }
                         placeholder="08xxxxxxxxxx"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
                     <Button
                       type="button"
                       disabled={phoneSending}
-                      className="h-12 w-full rounded-2xl"
+                      className="h-12 w-full rounded-xl"
                       onClick={handleRequestPhoneChange}
                     >
                       {phoneSending ? (
@@ -1298,7 +1298,7 @@ export default function UserSettingsPage() {
                     onSubmit={handleVerifyPhoneChange}
                     className="space-y-4"
                   >
-                    <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200">
+                    <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200">
                       OTP sudah dikirim ke{" "}
                       <span className="font-semibold">{newPhone}</span>.
                     </div>
@@ -1315,7 +1315,7 @@ export default function UserSettingsPage() {
                           setPhoneCode(event.target.value.replace(/\D/g, ""))
                         }
                         placeholder="Masukkan OTP"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1323,7 +1323,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-12 flex-1 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 flex-1 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                         onClick={() => setPhoneStep("request")}
                       >
                         Ubah nomor
@@ -1331,7 +1331,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="submit"
                         disabled={phoneVerifying}
-                        className="h-12 flex-1 rounded-2xl"
+                        className="h-12 flex-1 rounded-xl"
                       >
                         {phoneVerifying ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />

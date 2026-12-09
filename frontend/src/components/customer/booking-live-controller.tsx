@@ -310,7 +310,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
               },
             });
           }}
-          className="h-12 w-full rounded-2xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
+          className="h-12 w-full rounded-xl bg-slate-950 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-white/90"
         >
           <ReceiptText className="mr-2 h-4 w-4" />
           {completeLabel}
@@ -325,7 +325,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
       >
         <div className="space-y-4 p-4">
           {extendPackages.length === 0 ? (
-            <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
+            <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
               Pilih tambahan durasi. Sistem akan langsung menambah billing booking customer.
             </div>
           ) : null}
@@ -362,7 +362,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
                   type="button"
                   onClick={() => setSelectedExtend(count)}
                   className={cn(
-                    "rounded-[1.25rem] border px-4 py-4 text-left",
+                    "rounded-xl border px-4 py-4 text-left",
                     selectedExtend === count
                       ? "border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-500/10"
                       : "border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]",
@@ -379,7 +379,7 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
             })}
           </div>
           <Button
-            className="h-12 w-full rounded-2xl bg-blue-600 text-white hover:bg-blue-500"
+            className="h-12 w-full rounded-xl bg-blue-600 text-white hover:bg-blue-500"
             onClick={() => {
               openConfirm({
                 kind: "extend",
@@ -507,7 +507,7 @@ function ConfirmSheet({
       <div className="space-y-4 p-4">
           <div
             className={cn(
-              "rounded-[1.25rem] border px-4 py-3 text-sm leading-6",
+              "rounded-xl border px-4 py-3 text-sm leading-6",
               tone === "blue" && "border-blue-100 bg-blue-50 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100",
               tone === "orange" && "border-orange-100 bg-orange-50 text-orange-900 dark:border-orange-500/20 dark:bg-orange-500/10 dark:text-orange-100",
               tone === "emerald" && "border-emerald-100 bg-emerald-50 text-emerald-900 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100",
@@ -520,7 +520,7 @@ function ConfirmSheet({
           <Button
             type="button"
             variant="outline"
-            className="h-12 rounded-2xl"
+            className="h-12 rounded-xl"
             onClick={onClose}
             disabled={submitting}
           >
@@ -529,7 +529,7 @@ function ConfirmSheet({
           <Button
             type="button"
             className={cn(
-              "h-12 rounded-2xl text-white",
+              "h-12 rounded-xl text-white",
               tone === "blue" && "bg-blue-600 hover:bg-blue-500",
               tone === "orange" && "bg-orange-500 hover:bg-orange-400",
               tone === "emerald" && "bg-emerald-600 hover:bg-emerald-500",
@@ -580,7 +580,7 @@ function ActionTile({
       variant="outline"
       onClick={onClick}
       className={cn(
-        "h-auto rounded-[1.25rem] text-left",
+        "h-auto rounded-xl text-left",
         // Compact: ikon + label sebaris (ringkas, paritas mobile). Default: tile tinggi.
         compact ? "min-h-[56px] flex-row items-center gap-2.5 px-3 py-2.5" : "min-h-[82px] flex-col items-start justify-between px-3 py-3",
         filled
@@ -721,14 +721,14 @@ function CatalogSheet({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Cari item..."
-              className="h-12 rounded-2xl border-slate-200 bg-slate-50 pl-11 dark:border-white/10 dark:bg-white/[0.04]"
+              className="h-12 rounded-xl border-slate-200 bg-slate-50 pl-11 dark:border-white/10 dark:bg-white/[0.04]"
             />
           </div>
         ) : (
           <Button
             type="button"
             variant="outline"
-            className="h-11 rounded-2xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200"
+            className="h-11 rounded-xl border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200"
             onClick={() => setSearchOpen(true)}
           >
             <Search className="mr-2 h-4 w-4" />
@@ -736,12 +736,12 @@ function CatalogSheet({
           </Button>
         )}
 
-        <div className="max-h-[46vh] space-y-3 overflow-y-auto pr-1">
+        <div className="max-h-[46dvh] space-y-3 overflow-y-auto pr-1">
           {items.length ? (
             items.map((item) => (
               <div
                 key={item.id}
-                className="rounded-[1.25rem] border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]"
+                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -796,14 +796,14 @@ function CatalogSheet({
               </div>
             ))
           ) : (
-            <div className="rounded-[1.25rem] border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+            <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
               {emptyLabel}
             </div>
           )}
         </div>
 
         {cartItems.some((l) => l.option_labels?.length) ? (
-          <div className="space-y-1 rounded-[1.25rem] border border-slate-200 px-4 py-3 text-xs dark:border-white/10">
+          <div className="space-y-1 rounded-xl border border-slate-200 px-4 py-3 text-xs dark:border-white/10">
             {cartItems.map((l) => (
               <div key={`${l.id}-${(l.choice_ids || []).join(",")}`} className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
                 <span className="min-w-0">
@@ -817,7 +817,7 @@ function CatalogSheet({
         ) : null}
 
         {cartItems.length ? (
-          <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
             <div className="flex items-center justify-between text-sm">
               <span className="text-slate-500 dark:text-slate-400">{totalLabel}</span>
               <span className="font-semibold text-slate-950 dark:text-white">
@@ -830,7 +830,7 @@ function CatalogSheet({
         <Button
           disabled={cartItems.length === 0}
           className={cn(
-            "h-12 w-full rounded-2xl text-white",
+            "h-12 w-full rounded-xl text-white",
             accent === "orange" ? "bg-orange-500 hover:bg-orange-400" : "bg-emerald-600 hover:bg-emerald-500",
           )}
           onClick={onSubmit}

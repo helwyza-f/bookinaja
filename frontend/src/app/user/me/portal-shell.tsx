@@ -60,7 +60,7 @@ export function CustomerPortalShell({ children }: { children: React.ReactNode })
   const isDark = resolvedTheme === "dark";
 
   return (
-    <div className="min-h-screen bg-[#EEF1F6] text-[#0D1526] transition-colors dark:bg-[#060911] dark:text-white">
+    <div className="min-h-dvh bg-[#EEF1F6] text-[#0D1526] transition-colors dark:bg-[#060911] dark:text-white">
       {/* Header ringkas */}
       <div className="sticky top-0 z-40 border-b border-[#E2E6EE] bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#060911]/90">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">

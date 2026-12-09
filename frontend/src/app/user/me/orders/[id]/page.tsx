@@ -194,8 +194,8 @@ export default function CustomerOrderDetailPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-2xl space-y-3">
-        <div className="h-24 animate-pulse rounded-[1.2rem] bg-slate-200/70 dark:bg-white/5" />
-        <div className="h-72 animate-pulse rounded-[1.2rem] bg-slate-200/70 dark:bg-white/5" />
+        <div className="h-24 animate-pulse rounded-xl bg-slate-200/70 dark:bg-white/5" />
+        <div className="h-72 animate-pulse rounded-xl bg-slate-200/70 dark:bg-white/5" />
       </div>
     );
   }

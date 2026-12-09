@@ -61,7 +61,7 @@ export function MyPlaceCard({ place, loyalty }: { place: MyPlace; loyalty?: Plac
   const href = getTenantUrl(place.slug);
   return (
     <div
-      className="relative overflow-hidden rounded-3xl text-white shadow-lg"
+      className="relative overflow-hidden rounded-2xl text-white shadow-lg"
       style={{ backgroundColor: brand }}
     >
       {place.banner_url ? (
@@ -115,7 +115,7 @@ export function MyPlaceCard({ place, loyalty }: { place: MyPlace; loyalty?: Plac
         ) : null}
         <a
           href={href}
-          className="flex h-11 items-center justify-center rounded-2xl bg-white text-sm font-bold shadow"
+          className="flex h-11 items-center justify-center rounded-xl bg-white text-sm font-bold shadow"
           style={{ color: brand }}
         >
           Booking lagi
