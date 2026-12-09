@@ -30,6 +30,7 @@ import {
   Settings,
   UserRound,
   Server,
+  Gift,
 } from "lucide-react";
 import {
   Sidebar,
@@ -84,7 +85,8 @@ const groups: { label: string; items: NavItem[] }[] = [
       { title: "Transaksi", url: "/transactions", icon: Receipt },
       { title: "Pembayaran Langganan", url: "/subscription-payments", icon: CreditCard },
       { title: "Bookinaja Pay", url: "/bookinaja-pay", icon: QrCode },
-      { title: "Penarikan Referral", url: "/referral-withdrawals", icon: Wallet },
+      { title: "Referral", url: "/referral", icon: Gift },
+      { title: "Penarikan Referral (lama)", url: "/referral-withdrawals", icon: Wallet },
     ],
   },
   {

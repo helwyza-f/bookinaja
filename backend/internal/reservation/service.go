@@ -966,6 +966,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		LastStatusChangedAt: lastStatusChangedAt,
 		HoldUntil:           holdUntil,
 		FormAnswers:         formAnswers,
+		CustomerNote:        cleanCustomerNote(req.CustomerNote),
 		CreatedAt:           time.Now().UTC(),
 	}
 
@@ -1014,6 +1015,9 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 			body := custName
 			if resName := strings.TrimSpace(resDetail.Name); resName != "" {
 				body += " · " + resName
+			}
+			if newBooking.CustomerNote != nil {
+				body += " · Ada pesan: " + truncateRunes(*newBooking.CustomerNote, 60)
 			}
 			data := map[string]string{"type": "booking.created", "booking_id": newBooking.ID.String()}
 			go s.staffNotifier.NotifyTenantStaff(context.Background(), tID.String(), "", "Booking baru", body, data)
@@ -2242,6 +2246,16 @@ func (s *Service) annotateCustomerCancel(ctx context.Context, detail *BookingDet
 	}
 	detail.CancelRequireReason = policy.RequireReason
 	detail.CanCustomerCancel = evaluateCustomerCancel(policy, detail.Status, detail.StartTime, detail.PaidAmount)
+	// Info utk UI: tombol batal hilang karena batas waktu (bukan karena dimatikan).
+	if !detail.CanCustomerCancel && policy.CutoffHours > 0 {
+		relaxed := policy
+		relaxed.CutoffHours = 0
+		if evaluateCustomerCancel(relaxed, detail.Status, detail.StartTime, detail.PaidAmount) {
+			detail.CancelCutoffPassed = true
+			detail.CancelCutoffHours = policy.CutoffHours
+			detail.TenantWhatsapp = s.repo.TenantWhatsapp(ctx, detail.TenantID)
+		}
+	}
 	detail.CanCustomerReschedule = evaluateCustomerReschedule(policy, detail.Status, detail.StartTime)
 }
 
@@ -3105,4 +3119,55 @@ func (s *Service) SetLoyaltyRewardForCustomer(ctx context.Context, bookingID, te
 		return nil, err
 	}
 	return s.GetDetailForCustomer(ctx, bookingID, detail.TenantID.String(), customerID)
+}
+
+// cleanCustomerNote: rapikan pesan customer (trim, maks 500 karakter); kosong → nil.
+func cleanCustomerNote(note string) *string {
+	n := strings.TrimSpace(note)
+	if n == "" {
+		return nil
+	}
+	n = truncateRunes(n, 500)
+	return &n
+}
+
+func truncateRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
+}
+
+// UpdateCustomerNoteForCustomer: customer mengubah/menghapus pesan untuk bisnis.
+// Hanya selama booking masih berjalan (belum selesai/batal).
+func (s *Service) UpdateCustomerNoteForCustomer(ctx context.Context, bookingID, tenantID, customerID, note string) (string, error) {
+	detail, err := s.GetDetailForCustomer(ctx, bookingID, tenantID, customerID)
+	if err != nil {
+		return "", errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	switch strings.ToLower(strings.TrimSpace(detail.Status)) {
+	case "completed", "cancelled", "no_show":
+		return "", errors.New("pesan tidak bisa diubah, booking sudah selesai atau dibatalkan")
+	}
+	clean := cleanCustomerNote(note)
+	name := strings.TrimSpace(detail.CustomerName)
+	if name == "" {
+		name = "Pelanggan"
+	}
+	if err := s.repo.UpdateCustomerNote(ctx, detail.ID, detail.TenantID, clean, name); err != nil {
+		return "", err
+	}
+	if s.staffNotifier != nil {
+		body := name + " memperbarui pesan booking"
+		if clean != nil {
+			body += ": " + truncateRunes(*clean, 60)
+		}
+		data := map[string]string{"type": "booking.customer_note_updated", "booking_id": detail.ID.String()}
+		go s.staffNotifier.NotifyTenantStaff(context.Background(), detail.TenantID.String(), "", "Pesan pelanggan", body, data)
+	}
+	if clean == nil {
+		return "", nil
+	}
+	return *clean, nil
 }

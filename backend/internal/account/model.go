@@ -272,4 +272,6 @@ type CreateWorkspaceResponse struct {
 	// /admin/profile) langsung jalan tanpa perlu switch/relogin. Token akun
 	// (Google/email) tidak membawa tenant_id sehingga profil 404 tanpa ini.
 	Token string `json:"token,omitempty"`
+	// Kode undangan dikirim tapi tidak dipasang (mis. kode bisnis sendiri).
+	ReferralNote string `json:"referral_note,omitempty"`
 }

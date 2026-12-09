@@ -42,6 +42,7 @@ import {
   XCircle,
   Gift,
   X,
+  MessageSquareText,
 } from "lucide-react";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -216,6 +217,7 @@ type BookingDetail = {
   orders?: BookingOrder[];
   events?: BookingEvent[];
   internal_note?: string;
+  customer_note?: string | null;
   form_answers?: BookingFormAnswer[];
   resource_id?: string;
   reschedule_count?: number;
@@ -454,6 +456,8 @@ function timelineMeta(title: string): { icon: LucideIcon; className: string } {
   if (has("dikurangi", "dihapus")) return { icon: MinusCircle, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
   if (has("ditambah", "tambahan", "add-on", "menu")) return { icon: PlusCircle, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
   if (has("perpanj")) return { icon: TimerReset, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("diverifikasi")) return { icon: BadgeCheck, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("bukti")) return { icon: Banknote, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
   if (has("lunas", "bayar", "pembayaran")) return { icon: Wallet, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
   if (has("mulai")) return { icon: Play, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
   if (has("selesai", "akhir")) return { icon: CheckCircle2, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
@@ -2190,6 +2194,21 @@ export function BookingDetailView({
             ]}
           />
         </div>
+
+        {/* Pesan/request khusus dari customer saat booking. */}
+        {String(booking.customer_note || "").trim() ? (
+          <div className="flex gap-3 rounded-xl border border-amber-300/60 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+            <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                Pesan pelanggan
+              </div>
+              <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-800 dark:text-slate-100">
+                {String(booking.customer_note).trim()}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {/* Jawaban pertanyaan booking (mis. Jenis Pemotretan). */}
         <BookingAnswersCard

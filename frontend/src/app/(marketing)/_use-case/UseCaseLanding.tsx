@@ -29,6 +29,7 @@ import { applyPlanPricing, fetchPlanPricing } from "@/lib/pricing";
 import { getUseCase, type UseCase } from "./data";
 import { HeroMockup } from "./mockups";
 import { SOLUTIONS } from "./solutions";
+import { NICHE } from "./niche";
 
 const FEATURE_ICONS: [RegExp, LucideIcon][] = [
   [/qr/i, QrCode],
@@ -93,6 +94,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
     `Halo Bookinaja, saya tertarik dengan ${uc.eyebrow.toLowerCase()} untuk bisnis saya.`,
   );
   const fixes = SOLUTIONS[uc.slug];
+  const niche = NICHE[uc.slug];
   const starter = applyPlanPricing(await fetchPlanPricing()).find(
     (p) => p.key === "starter",
   );
@@ -112,7 +114,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
   ];
 
   return (
-    <main className="blog-scope relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-28">
+    <main className="blog-scope relative min-h-screen overflow-hidden bg-background pb-16 pt-40 md:pt-36">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -124,7 +126,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
 
       <div className="relative z-10 mx-auto max-w-6xl px-5 md:px-6">
         {/* Hero */}
-        <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+        <section data-cta="hero" className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <Badge
               variant="outline"
@@ -134,15 +136,15 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
               {uc.eyebrow}
             </Badge>
             <h1 className="mt-5 [--fs:2.25rem] md:[--fs:3rem] text-foreground">
-              {uc.h1}
+              {niche?.h1 ?? uc.h1}
             </h1>
             <p className="mt-4 text-lg leading-8 text-slate-600 dark:text-slate-300">
-              {uc.subhead}
+              {niche?.subhead ?? uc.subhead}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href={signupHref}>
                 <Button className="h-12 w-full rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto">
-                  Coba Gratis
+                  Coba Gratis 30 Hari
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
@@ -180,6 +182,51 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
           </div>
           <HeroMockup mode={uc.signupMode} />
         </section>
+
+        {niche && (
+          <section data-cta="niche_timeline" className="mt-24">
+            <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+              Contoh alur kerja
+            </p>
+            <h2 className="mt-2 max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
+              Sehari di {niche.dayLabel} kamu, dengan Bookinaja
+            </h2>
+            <ol className="relative mt-10 space-y-5 border-l-2 border-blue-500/20 pl-6 md:pl-8">
+              {niche.day.map((m) => (
+                <li key={m.time} className="relative">
+                  <span className="absolute -left-[33px] top-5 flex h-4 w-4 items-center justify-center rounded-full border-4 border-background bg-blue-600 md:-left-[41px]" />
+                  <div className="grid overflow-hidden rounded-2xl border border-border md:grid-cols-[120px_1fr_1.2fr]">
+                    <div className="flex items-center bg-blue-600 px-5 py-3 text-lg font-black text-white md:justify-center md:py-0">
+                      {m.time}
+                    </div>
+                    <div className="bg-slate-50 p-5 dark:bg-slate-900/60">
+                      <p className="text-xs font-bold uppercase tracking-wider text-rose-600">Situasi</p>
+                      <p className="mt-1.5 text-[15px] font-semibold leading-6 text-slate-800 dark:text-slate-100">
+                        {m.situation}
+                      </p>
+                    </div>
+                    <div className="bg-card p-5">
+                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600">
+                        <Check className="h-3.5 w-3.5" /> Dengan Bookinaja
+                      </p>
+                      <p className="mt-1.5 text-[15px] leading-6 text-slate-700 dark:text-slate-200">
+                        {m.fix}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-8 flex justify-center">
+              <Link href={signupHref}>
+                <Button className="h-12 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700">
+                  Coba alur ini gratis 30 hari
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </section>
+        )}
 
         {/* Sebelum vs sesudah */}
         <section className="mt-24">
@@ -290,7 +337,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
         <RelatedLinks uc={uc} />
 
         {/* Final CTA */}
-        <section className="mt-16 overflow-hidden rounded-3xl bg-[#070b1a] p-8 text-white md:p-12">
+        <section data-cta="final_cta" className="mt-16 overflow-hidden rounded-3xl bg-[#070b1a] p-8 text-white md:p-12">
           <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
             <div>
               <h2 className="max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-white">

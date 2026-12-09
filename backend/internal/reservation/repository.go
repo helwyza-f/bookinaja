@@ -719,7 +719,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			base_subtotal, pricing_rule_discount, pricing_rule_snapshot, loyalty_points_used,
 			loyalty_reward_value, loyalty_reward_card_id,
 			grand_total, deposit_amount, paid_amount, balance_due, payment_status, payment_method, payment_mode,
-			session_activated_at, last_status_changed_at, hold_until, form_answers, created_at
+			session_activated_at, last_status_changed_at, hold_until, form_answers, customer_note, created_at
 		)
 		VALUES (
 			:id, :tenant_id, :customer_id, :resource_id, :start_time, :end_time, :access_token,
@@ -727,7 +727,7 @@ func (r *Repository) CreateWithItems(ctx context.Context, b Booking, itemIDs []u
 			:base_subtotal, :pricing_rule_discount, :pricing_rule_snapshot, :loyalty_points_used,
 			:loyalty_reward_value, :loyalty_reward_card_id,
 			:grand_total, :deposit_amount, :paid_amount, :balance_due, :payment_status, :payment_method, :payment_mode,
-			:session_activated_at, :last_status_changed_at, :hold_until, :form_answers, :created_at
+			:session_activated_at, :last_status_changed_at, :hold_until, :form_answers, :customer_note, :created_at
 		)`
 
 	_, err = tx.NamedExecContext(ctx, queryBooking, b)
@@ -1770,7 +1770,8 @@ func (r *Repository) RescheduleBooking(ctx context.Context, id, tenantID uuid.UU
 		return err
 	}
 
-	desc := fmt.Sprintf("Jadwal dipindah dari %s ke %s.", before.StartTime.Format(time.RFC3339), newStart.Format(time.RFC3339))
+	loc := r.tenantNow(ctx, tenantID).Location()
+	desc := fmt.Sprintf("Jadwal dipindah dari %s ke %s.", formatEventTime(before.StartTime, before.EndTime, loc), formatEventTime(newStart, newEnd, loc))
 	if strings.TrimSpace(reason) != "" {
 		desc += " Alasan: " + strings.TrimSpace(reason)
 	}
@@ -3336,4 +3337,56 @@ func normalizeDetailFinancials(b *BookingDetail) {
 	normalizeBookingFinancials(&b.Booking, b.TotalResource, b.TotalFnb)
 	b.GrandTotal = b.Booking.GrandTotal
 	b.DiscountAmount = b.Booking.DiscountAmount
+}
+
+var (
+	idDays   = [...]string{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"}
+	idMonths = [...]string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+)
+
+// formatEventTime: rentang waktu untuk teks riwayat, di zona tenant.
+// Contoh "Sen, 8 Des 2026 19.00–21.00" (jam akhir saja bila hari sama).
+func formatEventTime(start, end time.Time, loc *time.Location) string {
+	s, e := start.In(loc), end.In(loc)
+	out := fmt.Sprintf("%s, %d %s %d %02d.%02d", idDays[s.Weekday()], s.Day(), idMonths[s.Month()-1], s.Year(), s.Hour(), s.Minute())
+	if end.IsZero() {
+		return out
+	}
+	if e.Year() == s.Year() && e.YearDay() == s.YearDay() {
+		return out + fmt.Sprintf("–%02d.%02d", e.Hour(), e.Minute())
+	}
+	return out + fmt.Sprintf(" – %d %s %02d.%02d", e.Day(), idMonths[e.Month()-1], e.Hour(), e.Minute())
+}
+
+// UpdateCustomerNote menyimpan pesan customer + jejak riwayat (pelaku customer).
+func (r *Repository) UpdateCustomerNote(ctx context.Context, id, tenantID uuid.UUID, note *string, customerName string) error {
+	var customerID uuid.UUID
+	if err := r.db.GetContext(ctx, &customerID, `
+		UPDATE bookings SET customer_note = $3 WHERE id = $1 AND tenant_id = $2 RETURNING customer_id`,
+		id, tenantID, note); err != nil {
+		return err
+	}
+	desc := "Pelanggan menghapus pesan untuk bisnis."
+	if note != nil {
+		desc = "Pesan baru: " + *note
+	}
+	_ = r.CreateBookingEvent(ctx, r.db, BookingEventInput{
+		BookingID:   id,
+		TenantID:    tenantID,
+		CustomerID:  &customerID,
+		ActorType:   "customer",
+		ActorName:   customerName,
+		EventType:   "booking.customer_note_updated",
+		Title:       "Pesan pelanggan diperbarui",
+		Description: desc,
+	})
+	r.InvalidateBookingCacheByID(ctx, id)
+	return nil
+}
+
+// TenantWhatsapp: nomor WA bisnis tenant ('' bila belum diisi).
+func (r *Repository) TenantWhatsapp(ctx context.Context, tenantID uuid.UUID) string {
+	var wa string
+	_ = r.db.GetContext(ctx, &wa, `SELECT COALESCE(whatsapp_number, '') FROM tenants WHERE id = $1`, tenantID)
+	return strings.TrimSpace(wa)
 }

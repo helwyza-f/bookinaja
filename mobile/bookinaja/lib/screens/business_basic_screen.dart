@@ -191,10 +191,6 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
         BkToast.error(context, 'Slogan, tagline, dan tentang wajib diisi');
         return false;
       }
-      if (_whatsapp.text.trim().isEmpty) {
-        BkToast.error(context, 'Nomor WhatsApp wajib diisi');
-        return false;
-      }
     }
     setState(() => _saving = true);
     try {
@@ -203,9 +199,6 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
       body['slogan'] = _slogan.text.trim();
       body['tagline'] = _tagline.text.trim();
       body['about_us'] = _about.text.trim();
-      body['whatsapp_number'] = _whatsapp.text.trim();
-      body['phone'] = _phone.text.trim();
-      body['business_email'] = _email.text.trim();
       body['features'] = List<String>.from(_features);
       await repo.saveProfile(body);
       _profile = body;
@@ -295,10 +288,7 @@ class _BusinessBasicScreenState extends State<BusinessBasicScreen> {
                       // landing (hero → chips keunggulan), baru kontak & tentang.
                       _featuresLabel(),
                       _featuresEditor(),
-                      _field('WHATSAPP', _whatsapp, '08xxxxxxxxxx', wajib: true, keyboard: TextInputType.phone, previewField: 'whatsapp'),
-                      _field('TELEPON', _phone, 'Nomor telepon (opsional, ≠ WhatsApp)', keyboard: TextInputType.phone),
-                      _field('EMAIL BISNIS', _email, 'email kontak publik (opsional)',
-                          keyboard: TextInputType.emailAddress),
+                      // WhatsApp/telepon/email pindah ke layar "Kontak & sosial".
                       _field('TENTANG', _about, 'Deskripsi singkat bisnismu', wajib: true, maxLines: 4, previewField: 'about_us'),
                       if (hasHighlights) ...[
                         if (!hasHero) ...[

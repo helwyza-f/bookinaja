@@ -124,6 +124,7 @@ function buildTiles(
       : []),
     { section: "growth", href: "/admin/settings/pricing-rules", label: "Aturan harga", hint: "Happy hour / peak per jam & hari", icon: Clock3, mode: "booking" },
     { section: "growth", href: "/admin/settings/bogo-promos", label: "Promo BOGO", hint: "Beli 1 gratis 1 di jam sama", icon: Gift, mode: "booking" },
+    { section: "growth", href: "/admin/referral", label: "Ajak teman", hint: "Kalian berdua dapat 1 bulan gratis", icon: Gift },
 
     // ── KEUANGAN ──
     { section: "finance", href: "/admin/reports", label: "Laporan", hint: "Pendapatan & transaksi", icon: ReceiptText },

@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../models/referral.dart';
 import '../models/subscription.dart';
 
 /// Langganan tenant (billing platform). Endpoint owner-only:
@@ -73,5 +74,41 @@ class BillingRepository {
   Future<String> getSubscriptionOrderStatus(String orderId) async {
     final res = await _api.get('/billing/orders/${Uri.encodeComponent(orderId)}/status');
     return res is Map ? '${res['status'] ?? ''}'.toLowerCase() : '';
+  }
+
+  // ---- Referral v2 ("Ajak teman"): GET/POST/PUT /admin/referral (owner-only).
+
+  Future<ReferralSummary> getReferral() async {
+    final res = await _api.get('/admin/referral');
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  /// Info publik kode undangan (GET /public/referral/:code) untuk banner daftar.
+  Future<({String name, int months, int valueMax})?> lookupReferral(String code) async {
+    final res = await _api.get('/public/referral/${Uri.encodeComponent(code)}');
+    if (res is! Map) return null;
+    final name = '${res['name'] ?? ''}'.trim();
+    if (name.isEmpty) return null;
+    int n(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+    final m = n(res['referred_months']);
+    return (name: name, months: m > 0 ? m : 1, valueMax: n(res['month_value_max']));
+  }
+
+  /// Isi kode undangan belakangan (hanya bila belum punya pengajak).
+  Future<ReferralSummary> claimReferral(String code) async {
+    final res = await _api.post('/admin/referral/claim', body: {'code': code});
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  /// Pilih bisnis penerima bonus pengajak (owner multi-bisnis).
+  Future<ReferralSummary> setReferralRewardTenant(String tenantId) async {
+    final res = await _api.put('/admin/referral/reward-tenant', body: {'tenant_id': tenantId});
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  /// Ganti kode (sekali); kode lama tetap berlaku.
+  Future<ReferralSummary> updateReferralCode(String code) async {
+    final res = await _api.put('/admin/referral/code', body: {'code': code});
+    return ReferralSummary.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 }

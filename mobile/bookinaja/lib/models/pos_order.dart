@@ -112,6 +112,8 @@ class PosOrderEvent {
   final String description;
   final int amount;
   final String methodCode;
+  final String actorType; // admin | customer | system
+  final String actorName;
   final DateTime? createdAt;
 
   const PosOrderEvent({
@@ -119,6 +121,8 @@ class PosOrderEvent {
     this.description = '',
     this.amount = 0,
     this.methodCode = '',
+    this.actorType = '',
+    this.actorName = '',
     this.createdAt,
   });
 
@@ -129,6 +133,8 @@ class PosOrderEvent {
       description: '${j['description'] ?? ''}',
       amount: money(j['amount']),
       methodCode: '${j['method_code'] ?? ''}',
+      actorType: '${j['actor_type'] ?? ''}',
+      actorName: '${j['actor_name'] ?? ''}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
     );
   }
@@ -165,6 +171,7 @@ class PosOrder {
   final String notes; // catatan pemesan (mis. untuk dapur)
   final String fulfillmentStatus; // placed | preparing | ready (self-order)
   final bool byStaff; // dibuat staff (kasir) - bukan dipesan customer sendiri
+  final String createdByName; // nama staf pembuat (detail admin)
 
   const PosOrder({
     required this.id,
@@ -195,6 +202,7 @@ class PosOrder {
     this.notes = '',
     this.fulfillmentStatus = 'placed',
     this.byStaff = false,
+    this.createdByName = '',
   });
 
   bool get isDineIn => channel == 'dinein';
@@ -284,6 +292,7 @@ class PosOrder {
       notes: '${j['notes'] ?? ''}',
       fulfillmentStatus: '${j['fulfillment_status'] ?? 'placed'}',
       byStaff: '${j['created_by_user_id'] ?? ''}'.isNotEmpty,
+      createdByName: '${j['created_by_name'] ?? ''}',
     );
   }
 
@@ -316,6 +325,7 @@ class PosOrder {
       customerPhone: customerPhone,
       notes: notes,
       byStaff: byStaff,
+      createdByName: createdByName,
       fulfillmentStatus: fulfillmentStatus,
     );
   }

@@ -11,7 +11,7 @@ import { BookinajaAuthLogo } from "@/components/auth/bookinaja-auth-logo";
 import { CompactGoogleButton } from "@/components/auth/compact-google-button";
 import { PasswordInput } from "@/components/auth/password-input";
 import { WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
-import { BusinessForm, REFERRAL_STORAGE_KEY } from "@/components/onboarding/business-form";
+import { BusinessForm, REFERRAL_STORAGE_KEY, ReferralInviteBanner } from "@/components/onboarding/business-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,7 +98,12 @@ function SignupWizard() {
     setStep("account");
   }
 
-  const activeIndex = STEPS.findIndex((s) => s.key === step);
+  // Langkah WhatsApp hanya untuk akun yang belum lengkap (mis. daftar via
+  // Google tanpa nomor WA). Jalur email mengisi WA di langkah Akun → 2 langkah.
+  const [usedWhatsappStep, setUsedWhatsappStep] = useState(false);
+  if (step === "whatsapp" && !usedWhatsappStep) setUsedWhatsappStep(true);
+  const steps = usedWhatsappStep ? STEPS : STEPS.filter((s) => s.key !== "whatsapp");
+  const activeIndex = steps.findIndex((s) => s.key === step);
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-950">
@@ -147,7 +152,7 @@ function SignupWizard() {
 
             {step !== "checking" ? (
               <ol className="mb-6 flex items-center gap-2" aria-label="Langkah pendaftaran">
-                {STEPS.map((s, i) => {
+                {steps.map((s, i) => {
                   const done = i < activeIndex;
                   const active = i === activeIndex;
                   return (
@@ -160,11 +165,15 @@ function SignupWizard() {
                         {done ? <Check className="h-3.5 w-3.5" /> : i + 1}
                       </span>
                       <span className={`text-xs font-semibold ${active ? "text-slate-900" : "text-slate-400"}`}>{s.label}</span>
-                      {i < STEPS.length - 1 ? <span className="h-px flex-1 bg-slate-200" /> : null}
+                      {i < steps.length - 1 ? <span className="h-px flex-1 bg-slate-200" /> : null}
                     </li>
                   );
                 })}
               </ol>
+            ) : null}
+
+            {(step === "account" || step === "whatsapp") && signupIntent.ref ? (
+              <ReferralInviteBanner code={signupIntent.ref} />
             ) : null}
 
             {step === "checking" ? (

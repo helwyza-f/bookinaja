@@ -58,6 +58,11 @@ import {
   type PlanPricingOverrides,
 } from "@/lib/pricing";
 import { useEffect, useMemo, useState } from "react";
+import {
+  Comparison,
+  HeroV2,
+  SocialProofStrip,
+} from "./landing-sections";
 import type { CSSProperties, ReactNode } from "react";
 
 type DemoTab = "monitor" | "booking" | "kasir" | "payment" | "staff" | "report";
@@ -1919,7 +1924,7 @@ const steps: Array<{ title: string; desc: string; icon: LucideIcon }> = [
 function HowItWorks() {
   const [ref, visible] = useReveal();
   return (
-    <section ref={ref} className="relative z-10 w-full px-4 py-16 sm:px-6">
+    <section data-cta="how_it_works" ref={ref} className="relative z-10 w-full px-4 py-16 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div style={revealStyle(visible)}>
           <SectionHeader
@@ -2107,7 +2112,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
   });
 
   return (
-    <section
+    <section data-cta="pricing"
       id="pricing"
       ref={ref}
       className="relative z-10 w-full px-4 py-16 sm:px-6"
@@ -2343,7 +2348,7 @@ function Faq() {
   ];
 
   return (
-    <section
+    <section data-cta="faq"
       id="faq"
       ref={ref}
       className="relative z-10 w-full px-4 py-16 sm:px-6"
@@ -2400,7 +2405,7 @@ function FinalCta() {
   const [ref, visible] = useReveal();
 
   return (
-    <section
+    <section data-cta="final_cta"
       ref={ref}
       className="relative z-10 w-full px-4 pb-20 pt-8 sm:px-6 sm:pb-24"
     >
@@ -2444,8 +2449,6 @@ export default function LandingPage({
 }: {
   pricingOverrides?: PlanPricingOverrides;
 }) {
-  const [demoRef, demoVisible] = useReveal(0.08);
-
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f7fbff] text-slate-950 dark:bg-[#050914] dark:text-white">
       <style>{`
@@ -2501,67 +2504,9 @@ export default function LandingPage({
       </div>
 
       <main className="relative z-10">
-        <section
-          className="mx-auto flex min-h-[calc(100svh-7rem)] w-full max-w-7xl flex-col items-center justify-start px-4 pb-12 pt-36 text-center sm:px-6 sm:pt-32 md:min-h-[calc(100vh-2rem)] md:justify-center md:pt-36"
-        >
-          <div className="space-y-6">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-white/70 px-4 py-2 text-[10px] font-black uppercase tracking-[0.22em] text-blue-600 shadow-sm backdrop-blur dark:bg-white/5 dark:text-blue-300">
-              <Sparkles className="h-3.5 w-3.5 fill-current" />
-              Booking · Kasir/POS · atau keduanya
-            </div>
-
-            <h1
-              className="mx-auto max-w-5xl font-sans text-[2.35rem] font-[900] leading-[1.04] tracking-[-0.055em] text-slate-950 dark:text-white sm:text-[3.25rem] md:text-[4.1rem] lg:text-[4.75rem]"
-              aria-label="Kendali penuh operasional bisnis Anda"
-            >
-              <span className="block">Kendali Penuh Operasional</span>{" "}
-              <span className="block text-blue-600 dark:text-blue-300">
-                Bisnis Anda
-              </span>
-            </h1>
-
-            <p className="mx-auto max-w-2xl text-base font-medium leading-8 text-slate-600 dark:text-slate-300 sm:text-lg">
-              Satu sistem untuk <strong className="font-bold text-slate-900 dark:text-white">booking</strong>,{" "}
-              <strong className="font-bold text-slate-900 dark:text-white">kasir/POS</strong>, atau keduanya -
-              untuk cafe, resto, rental, studio, salon, toko, dan jasa. Booking,
-              pembayaran, dan laporan tersambung tanpa update manual.
-            </p>
-
-            <HeroModeChips />
-
-            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <DemoCta />
-              <TrialCta />
-            </div>
-
-            <TrustMicrocopy />
-
-            {/* Aplikasi mobile sudah tayang di Google Play. */}
-            <div className="flex flex-col items-center justify-center gap-2.5 sm:flex-row">
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                Kelola dari HP, sudah di Play Store
-              </span>
-              <PlayStoreBadge />
-            </div>
-
-            <BusinessTypeStrip />
-          </div>
-        </section>
-
-        <section
-          ref={demoRef}
-          className="relative z-10 w-full px-4 pb-16 sm:px-6"
-        >
-          <div style={revealStyle(demoVisible)}>
-            <AnimatedDashboard />
-          </div>
-        </section>
-
-        <ModePicker />
-        <ProblemSolution />
-        <FeatureBento />
-        <AllFeatures />
-        <UseCases />
+        <HeroV2 overrides={pricingOverrides} />
+        <SocialProofStrip />
+        <Comparison overrides={pricingOverrides} />
         <HowItWorks />
         <Pricing overrides={pricingOverrides} />
         <Faq />

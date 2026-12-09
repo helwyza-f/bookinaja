@@ -40,6 +40,7 @@ import (
 	"github.com/helwiza/backend/internal/platformadmin"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/push"
+	"github.com/helwiza/backend/internal/referral"
 	"github.com/helwiza/backend/internal/reservation"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/review"
@@ -366,6 +367,7 @@ func main() {
 		ReviewHandler:         reviewHdl,
 		SiteAnalyticsHandler:  siteanalytics.NewHandler(db),
 		ServerMonitorHandler:  servermon.NewHandler(db),
+		ReferralHandler:       referral.NewHandler(db),
 	}
 
 	r := http.NewRouter(routerConfig, db, rdb)
@@ -393,6 +395,7 @@ func main() {
 	reconciler.Start()
 	bookinajaPaySvc.StartAutoReconcile(30 * time.Minute)
 	scheduler.Start()
+	accountSvc.StartSubscriptionReminders(context.Background())
 	waBroadcastSender.Start()
 	demoreset.Start(context.Background(), db) // reset harian tenant demo /demos (03:00 WIB)
 

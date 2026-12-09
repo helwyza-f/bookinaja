@@ -1,3 +1,5 @@
+import '../widgets/web_managed_note.dart';
+import '../app_policy.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -142,7 +144,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   const SizedBox.shrink()
                 else if (!auth.isOwner)
                   const _StaffNote()
-                else ...[
+                else if (!AppPolicy.inAppSubscriptionPurchase) ...[
+                  const WebManagedNote(),
+                  const SizedBox(height: 12),
+                  _SubscriptionHistoryLink(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SubscriptionHistoryScreen()),
+                    ),
+                  ),
+                ] else ...[
                   Text(
                     'Pilih paket',
                     style: BKText.small.copyWith(

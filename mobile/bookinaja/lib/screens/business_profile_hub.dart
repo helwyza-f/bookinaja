@@ -7,6 +7,7 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import 'business_branding_screen.dart';
+import 'business_contact_screen.dart';
 import 'business_identity_screen.dart';
 import 'business_info_screen.dart';
 import 'business_basic_screen.dart';
@@ -130,14 +131,21 @@ class _BusinessProfileHubScreenState extends State<BusinessProfileHubScreen> {
             context,
             icon: Icons.badge_outlined,
             title: 'Identitas dasar',
-            sub: 'Slogan, tentang, kontak, hero & keunggulan',
+            sub: 'Slogan, tentang, hero & keunggulan',
             onTap: () => _go(const BusinessBasicScreen()),
+          ),
+          _tile(
+            context,
+            icon: Icons.alternate_email_rounded,
+            title: 'Kontak & sosial',
+            sub: 'WhatsApp, telepon, email & media sosial',
+            onTap: () => _go(const BusinessContactScreen()),
           ),
           _tile(
             context,
             icon: Icons.dashboard_customize_outlined,
             title: 'Konten halaman',
-            sub: 'Tombol booking, media sosial, galeri & section',
+            sub: 'Tombol booking, galeri & section',
             onTap: () => _go(const BusinessIdentityScreen()),
           ),
           // Branding dinaikkan ke atas Jam operasional: bersama Identitas, ia

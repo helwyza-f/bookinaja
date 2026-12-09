@@ -24,6 +24,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				appArea.POST("/account/password", cfg.AccountHandler.ChangePassword)
 				appArea.POST("/account/password/setup", cfg.AccountHandler.SetupPassword)
 				appArea.POST("/account/phone", cfg.AccountHandler.UpdatePhone)
+				appArea.DELETE("/account", cfg.AccountHandler.DeleteAccount)
 				appArea.GET("/workspaces", cfg.AccountHandler.ListWorkspaces)
 				// Di luar prefix /workspaces/ agar tak bentrok wildcard :workspaceId.
 				appArea.GET("/slug-check", cfg.AccountHandler.CheckSlug)
@@ -122,6 +123,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.GET("/server-monitor", cfg.ServerMonitorHandler.Overview)
 				platformProtected.PUT("/server-monitor/settings", cfg.ServerMonitorHandler.UpdateSettings)
 			}
+			if cfg.ReferralHandler != nil {
+				platformProtected.GET("/referrals", cfg.ReferralHandler.PlatformList)
+				platformProtected.POST("/referrals/assign", cfg.ReferralHandler.PlatformAssign)
+				platformProtected.PUT("/referrals/settings", cfg.ReferralHandler.PlatformUpdateSettings)
+			}
 			platformProtected.GET("/master-key", cfg.PlatformHandler.GetMasterKey)
 			platformProtected.PUT("/master-key", cfg.PlatformHandler.SetMasterKey)
 			platformProtected.DELETE("/master-key", cfg.PlatformHandler.DisableMasterKey)
@@ -191,6 +197,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		{
 			user.GET("/me", cfg.CustomerHandler.GetMe)
 			user.GET("/me/summary", cfg.CustomerHandler.GetSummary)
+			user.GET("/me/has-business", cfg.CustomerHandler.HasBusiness)
 			user.GET("/me/active", cfg.CustomerHandler.GetActive)
 			user.GET("/me/history", cfg.CustomerHandler.GetPortalHistory)
 			user.GET("/me/settings", cfg.CustomerHandler.GetSettings)
@@ -209,6 +216,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.GET("/me/bookings/:id/availability", cfg.ReservationHandler.CustomerBookingAvailability)
 			user.POST("/me/bookings/:id/activate", cfg.ReservationHandler.CustomerActivate)
 			user.POST("/me/bookings/:id/cancel", cfg.ReservationHandler.CustomerCancel)
+			user.PUT("/me/bookings/:id/note", cfg.ReservationHandler.CustomerUpdateNote)
 			user.POST("/me/bookings/:id/complete", cfg.ReservationHandler.CustomerCompleteSession)
 			user.POST("/me/bookings/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")
@@ -485,6 +493,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					ownerAdmin.POST("/account/email/verify/request", cfg.TenantHandler.RequestOwnerEmailVerification)
 					ownerAdmin.DELETE("/account", cfg.TenantHandler.DeleteOwnerAccount)
 					ownerAdmin.GET("/referral-payout-settings", cfg.TenantHandler.GetReferralPayoutSettings)
+					if cfg.ReferralHandler != nil { // referral v2 (bonus bulan langganan)
+						ownerAdmin.GET("/referral", cfg.ReferralHandler.TenantSummary)
+						ownerAdmin.POST("/referral/claim", cfg.ReferralHandler.Claim)
+						ownerAdmin.PUT("/referral/code", cfg.ReferralHandler.UpdateCode)
+						ownerAdmin.PUT("/referral/reward-tenant", cfg.ReferralHandler.UpdateRewardTenant)
+					}
 					ownerAdmin.POST("/upload", func(c *gin.Context) {
 						upload.HandleSingleUpload(c, "tenants")
 					})

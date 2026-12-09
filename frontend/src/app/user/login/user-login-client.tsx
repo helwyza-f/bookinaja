@@ -77,6 +77,15 @@ export default function UserLoginClient() {
   // Nama untuk cabang daftar (identifier-first): muncul saat nomor belum terdaftar.
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  // OTP: jalur pengirimnya (login / aktivasi daftar) + jeda kirim ulang (60 dtk, sama dgn backend).
+  const [otpMode, setOtpMode] = useState<"login" | "register">("login");
+  const [resendIn, setResendIn] = useState(0);
+  const [resending, setResending] = useState(false);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((v) => v - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [email, setEmail] = useState("");
@@ -147,6 +156,8 @@ export default function UserLoginClient() {
     try {
       await api.post("/public/customer/login", { phone: cleanedPhone });
       setPhone(cleanedPhone);
+      setOtpMode("login");
+      setResendIn(60);
       setWaStep("otp");
       toast.success("Kode OTP dikirim ke WhatsApp");
     } catch (error) {
@@ -178,6 +189,8 @@ export default function UserLoginClient() {
         name: name.trim(),
         phone: cleanedPhone,
       });
+      setOtpMode("register");
+      setResendIn(60);
       setWaStep("otp");
       toast.success("Kode OTP aktivasi dikirim ke WhatsApp");
     } catch (error) {
@@ -187,7 +200,27 @@ export default function UserLoginClient() {
     }
   };
 
+  const handleResendOtp = async () => {
+    if (resendIn > 0 || resending) return;
+    const cleanedPhone = phone.replace(/\D/g, "");
+    setResending(true);
+    try {
+      await api.post(
+        otpMode === "register" ? "/public/customer/register/resend" : "/public/customer/login",
+        { phone: cleanedPhone },
+      );
+      setOtp("");
+      setResendIn(60);
+      toast.success("Kode baru sudah dikirim ke WhatsApp");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Kode belum berhasil dikirim ulang"));
+    } finally {
+      setResending(false);
+    }
+  };
+
   const handleVerifyOtp = async () => {
+    if (loading) return;
     const cleanedOtp = otp.replace(/\D/g, "");
 
     if (cleanedOtp.length !== 6) {
@@ -205,12 +238,15 @@ export default function UserLoginClient() {
       setCustomerAuthCookie(res.data.token);
 
       toast.success(`Selamat datang, ${res.data.customer?.name || "Customer"}`);
-      router.push(postAuthTarget);
+      // Navigasi penuh: target bisa URL absolut (portal/tenant) yang tak
+      // ditangani router.push, dan server perlu membaca cookie baru. Tombol
+      // tetap "memuat" sampai pindah halaman - OTP sekali pakai, jangan
+      // sampai terkirim dua kali.
+      window.location.assign(postAuthTarget);
     } catch (error) {
       toast.error(
         getErrorMessage(error, "Kode OTP salah atau sudah kedaluwarsa"),
       );
-    } finally {
       setLoading(false);
     }
   };
@@ -548,6 +584,22 @@ export default function UserLoginClient() {
                         )}
                         Masuk
                       </Button>
+
+                      <p className="text-center text-sm text-slate-500 dark:text-slate-400">
+                        Belum dapat kode?{" "}
+                        <button
+                          type="button"
+                          onClick={handleResendOtp}
+                          disabled={resendIn > 0 || resending || loading}
+                          className="font-semibold text-blue-600 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline dark:text-blue-400"
+                        >
+                          {resending
+                            ? "Mengirim..."
+                            : resendIn > 0
+                              ? `Kirim ulang (${resendIn} dtk)`
+                              : "Kirim ulang kode"}
+                        </button>
+                      </p>
                     </div>
                   )}
 

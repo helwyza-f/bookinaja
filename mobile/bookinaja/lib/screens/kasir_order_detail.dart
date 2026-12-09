@@ -571,7 +571,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return _inferTimeline(o);
   }
 
+  /// Event + pelaku ("oleh nama staf/customer") di subjudul.
   _TlEvent _eventToTl(PosOrderEvent e) {
+    final base = _eventToTlBase(e);
+    final who = e.actorName.trim().isNotEmpty
+        ? e.actorName.trim()
+        : e.actorType == 'customer'
+            ? 'Customer'
+            : '';
+    if (who.isEmpty) return base;
+    final sub = [base.subtitle, 'oleh $who'].where((x) => x != null && x.isNotEmpty).join(' · ');
+    return _TlEvent(base.time, base.icon, base.color, base.title, sub);
+  }
+
+  _TlEvent _eventToTlBase(PosOrderEvent e) {
     final amount = e.amount > 0 ? 'Rp${rupiah(e.amount)}' : null;
     final method = _methodLabel(e.methodCode);
     switch (e.type) {
@@ -1243,48 +1256,79 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   /// pemesan + kontak, di mana (meja), dan catatan pemesan. Disembunyikan bila
   /// order kasir biasa tanpa konteks tambahan (hindari noise).
   List<Widget> _orderContext(PosOrder order) {
-    final hasCustomer = order.customerName.trim().isNotEmpty || order.customerPhone.trim().isNotEmpty;
+    final name = order.customerName.trim();
+    final phone = order.customerPhone.trim();
+    final hasCustomer = name.isNotEmpty || phone.isNotEmpty;
     final hasNotes = order.notes.trim().isNotEmpty;
     final hasTable = order.tableLabel.trim().isNotEmpty;
-    if (!order.isSelfOrder && !hasCustomer && !hasNotes && !hasTable) return const [];
+    final createdBy = order.createdByName.trim();
+    if (!order.isSelfOrder && !order.byStaff && !hasCustomer && !hasNotes && !hasTable) return const [];
 
-    // Baris "dari mana / di mana".
-    final (String srcLabel, IconData srcIcon, Color srcColor) = order.byStaff
-        ? (hasTable ? 'Input kasir · Meja ${order.tableLabel}' : 'Input kasir', Icons.point_of_sale_rounded, BK.ink3)
+    // Sumber order (dari mana / di mana).
+    final table = hasTable ? ' · Meja ${order.tableLabel}' : '';
+    final String srcLabel = order.byStaff
+        ? 'Kasir$table'
         : order.isDineIn
-        ? (hasTable ? 'Pesan di Meja · Meja ${order.tableLabel}' : 'Pesan di Meja', Icons.qr_code_2_rounded, BK.accent)
-        : order.isTakeaway
-            ? ('Pesan dari app · Bawa pulang', Icons.takeout_dining_rounded, BK.accent)
-            // Walk-in kasir; bila diikat ke meja secara opsional, tampilkan labelnya.
-            : hasTable
-                ? ('Input kasir · Meja ${order.tableLabel}', Icons.table_restaurant_rounded, BK.accent)
-                : ('Input kasir (walk-in)', Icons.point_of_sale_rounded, BK.ink3);
+            ? 'Pesan di Meja$table'
+            : order.isTakeaway
+                ? 'App · Bawa pulang'
+                : 'Kasir$table';
 
-    Widget row(IconData icon, Color color, String text, {String? trailing}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+    final displayName = name.isNotEmpty ? name : (hasCustomer ? 'Pelanggan' : 'Pelanggan umum');
+    final initials = name.isEmpty
+        ? ''
+        : name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+
+    Widget info(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
-            Icon(icon, size: 17, color: color),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w600))),
-            if (trailing != null)
-              Text(trailing, style: BKText.bodySm.copyWith(color: BK.ink3)),
+            Text(label, style: BKText.bodySm.copyWith(color: BK.ink3)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w600)),
+            ),
           ]),
         );
 
     return [
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
         decoration: BoxDecoration(
           color: BK.card,
           borderRadius: BorderRadius.circular(BK.radius),
           border: Border.all(color: order.isSelfOrder ? BK.accent.withValues(alpha: 0.3) : BK.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          row(srcIcon, srcColor, srcLabel),
-          if (hasCustomer)
-            row(Icons.person_outline_rounded, BK.ink3,
-                order.customerName.trim().isNotEmpty ? order.customerName.trim() : 'Pemesan',
-                trailing: order.customerPhone.trim().isNotEmpty ? order.customerPhone.trim() : null),
+          Row(children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: hasCustomer ? BK.accent.withValues(alpha: 0.12) : BK.line,
+              child: initials.isNotEmpty
+                  ? Text(initials, style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w800))
+                  : const Icon(Icons.person_outline_rounded, size: 20, color: BK.ink3),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700, color: hasCustomer ? BK.ink : BK.ink3)),
+                const SizedBox(height: 2),
+                Text(phone.isNotEmpty ? '$phone · Pelanggan' : 'Pelanggan',
+                    style: BKText.small.copyWith(color: BK.ink3)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: BK.line),
+          const SizedBox(height: 4),
+          info('Sumber', srcLabel),
+          if (createdBy.isNotEmpty) info('Dibuat oleh', createdBy),
         ]),
       ),
       if (hasNotes) ...[

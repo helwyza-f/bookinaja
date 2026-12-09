@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif}
+body{background:radial-gradient(circle at 85% 15%,#2b7bff 0,#0f63f6 35%,#0a3fa8 70%,#08111f 100%);color:#fff;position:relative}
+.dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1.5px,transparent 1.5px);background-size:28px 28px}
+.wrap{position:absolute;inset:0;display:flex;padding:6%;gap:4%}
+.copy{display:flex;flex-direction:column;justify-content:center;gap:1.4em;z-index:2}
+.brand{display:flex;align-items:center;gap:.5em;font-weight:700;letter-spacing:-.01em}
+.brand img{border-radius:22%;background:#fff}
+h1{font-weight:800;letter-spacing:-.03em;line-height:1.05}
+h1 em{font-style:normal;color:#9cc2ff}
+.chip{display:inline-flex;align-items:center;gap:.4em;background:#fff;color:#0f63f6;font-weight:700;border-radius:999px;padding:.55em 1.1em;width:max-content}
+.stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;z-index:1}
+/* device */
+.phone{background:#0b1220;border-radius:42px;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.45);transform:rotate(-4deg)}
+.screen{background:#f6f8fb;border-radius:32px;overflow:hidden;color:#0f172a;display:flex;flex-direction:column}
+.laptop{background:#0b1220;border-radius:18px 18px 6px 6px;padding:10px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.lscreen{background:#f6f8fb;border-radius:8px;overflow:hidden;color:#0f172a;display:flex}
+.topbar{background:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5e9f0;font-weight:700}
+.pill{background:#eef4ff;color:#0f63f6;border-radius:999px;padding:3px 10px;font-size:.8em;font-weight:700}
+.card{background:#fff;border-radius:14px;padding:12px;border:1px solid #e5e9f0}
+.muted{color:#64748b;font-size:.8em}
+.grid{display:grid;gap:10px}
+.prod{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:8px;font-size:.78em;font-weight:600}
+.prod .img{height:46px;border-radius:8px;margin-bottom:6px}
+.btn{background:#0f63f6;color:#fff;border-radius:12px;padding:12px;text-align:center;font-weight:700}
+.slot{border-radius:10px;padding:8px 10px;font-size:.78em;font-weight:600;display:flex;justify-content:space-between}
+.bar{background:#0f63f6;border-radius:6px 6px 0 0;width:100%}
+.side{width:22%;background:#08111f;color:#cbd5e1;padding:14px;font-size:.78em;display:flex;flex-direction:column;gap:10px}
+.side b{color:#fff}
+.side .act{background:#0f63f6;color:#fff;border-radius:8px;padding:6px 8px}
+.float{position:absolute;background:#fff;color:#0f172a;border-radius:16px;padding:12px 16px;box-shadow:0 18px 40px rgba(0,0,0,.3);font-weight:700;display:flex;align-items:center;gap:10px;z-index:3}
+.ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+</style></head>
+<body><div class="dots"></div><div class="wrap" id="wrap"></div>
+<script>
+const q=new URLSearchParams(location.search);
+const v=q.get('v')||'kasir', fmt=q.get('f')||'land';
+const W=innerWidth,H=innerHeight, base=Math.min(W,H);
+const wrap=document.getElementById('wrap');
+const copy={
+ kasir:{t:'Kasir & Booking<br><em>dalam Satu Aplikasi</em>',c:'Coba Gratis 30 Hari'},
+ booking:{t:'Pelanggan Booking<br><em>Sendiri 24 Jam</em>',c:'DP Otomatis + QRIS'},
+ laporan:{t:'Omzet & Stok<br><em>Terpantau Langsung</em>',c:'Tanpa Kartu Kredit'},
+ ps:{t:'Aplikasi Rental PS<br><em>Jam Main & Jajan Beres</em>',c:'Gratis 30 Hari'},
+ cafe:{t:'Kasir Cafe<br><em>Cepat di Jam Ramai</em>',c:'Terima QRIS & Tunai'}
+}[v];
+const fs=fmt==='land'?base*0.105:fmt==='sq'?base*0.085:base*0.09;
+if(fmt!=='land'){wrap.style.flexDirection='column';wrap.style.gap='3%'}
+const copyEl=document.createElement('div');copyEl.className='copy';
+copyEl.style.flex=fmt==='land'?'0 0 46%':'0 0 auto';
+if(fmt!=='land'){copyEl.style.alignItems='flex-start'}
+copyEl.innerHTML=`<div class="brand" style="font-size:${fs*.42}px"><img src="logo.png" style="width:${fs*.7}px;height:${fs*.7}px">Bookinaja</div>
+<h1 style="font-size:${fs}px">${copy.t}</h1>
+<div class="chip" style="font-size:${fs*.34}px">✓ ${copy.c}</div>`;
+wrap.appendChild(copyEl);
+const st=document.createElement('div');st.className='stage';wrap.appendChild(st);
+
+const ph=(fmt==='land'?H*0.88:fmt==='sq'?H*0.56:H*0.58);
+const pw=ph*0.5;
+function phone(inner,fsz){return `<div class="phone" style="width:${pw}px;height:${ph}px"><div class="screen" style="height:100%;font-size:${fsz}px">${inner}</div></div>`}
+const f=fmt==='land'?ph/46:ph/40;
+const prodColors=['#fde68a','#bfdbfe','#fecaca','#bbf7d0','#e9d5ff','#fed7aa'];
+const prods=['Es Kopi Susu','Croissant','Matcha Latte','Nasi Goreng','Americano','Roti Bakar'];
+const kasirUI=`<div class="topbar"><span>Kasir</span><span class="pill">Meja 4</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:10px">
+<div class="grid" style="grid-template-columns:1fr 1fr">${prods.map((p,i)=>`<div class="prod"><div class="img" style="background:${prodColors[i]}"></div>${p}<div class="muted">Rp${[22,18,28,25,20,15][i]}.000</div></div>`).join('')}</div>
+<div class="card" style="margin-top:auto"><div style="display:flex;justify-content:space-between;font-weight:700"><span>Total (3 item)</span><span>Rp68.000</span></div></div>
+<div class="btn">Bayar QRIS</div></div>`;
+const days=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+const bookingUI=`<div class="topbar"><span>Booking Studio</span><span class="pill">Des</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:10px">
+<div class="grid" style="grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${days.map((d,i)=>`<div style="padding:6px 0;border-radius:10px;${i===3?'background:#0f63f6;color:#fff':'background:#fff'};font-size:.75em;font-weight:600">${d}<br>${10+i}</div>`).join('')}</div>
+${[['09:00','Tersedia',0],['10:00','Penuh',1],['13:00','Tersedia',0],['15:00','Dipilih',2],['19:00','Tersedia',0]].map(([t,s,k])=>`<div class="slot" style="background:${k===1?'#f1f5f9;color:#94a3b8':k===2?'#0f63f6;color:#fff':'#fff;border:1px solid #e5e9f0'}"><span>${t}</span><span>${s}</span></div>`).join('')}
+<div class="card" style="margin-top:auto"><div class="muted">DP 30%</div><div style="font-weight:800">Rp45.000</div></div>
+<div class="btn">Bayar DP & Booking</div></div>`;
+const heights=[40,55,48,70,62,85,95];
+const laporanUI=`<div class="topbar"><span>Laporan</span><span class="pill">Minggu ini</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:10px">
+<div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><div class="muted">Omzet</div><div style="font-weight:800">Rp8,4 jt</div><div style="color:#16a34a;font-size:.75em;font-weight:700">▲ 18%</div></div><div class="card"><div class="muted">Transaksi</div><div style="font-weight:800">312</div><div style="color:#16a34a;font-size:.75em;font-weight:700">▲ 9%</div></div></div>
+<div class="card" style="flex:1;display:flex;align-items:flex-end;gap:6px;padding:12px 12px 8px">${heights.map(h=>`<div style="flex:1;height:100%;display:flex;align-items:flex-end"><div class="bar" style="height:${h}%"></div></div>`).join('')}</div>
+<div class="card"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Stok Susu UHT</span><span style="color:#dc2626">Sisa 3</span></div></div></div>`;
+const units=[['PS5 · 1','Main','01:24',1],['PS5 · 2','Main','00:12',1],['PS4 · 3','Kosong','-',0],['PS5 VIP','Booking 19:00','DP',2]];
+const psUI=`<div class="topbar"><span>Unit Rental PS</span><span class="pill">Hari ini</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:8px">
+${units.map(([n,s,t,k])=>`<div class="slot" style="background:${k===1?'#0f63f6;color:#fff':k===2?'#fef3c7;color:#92400e':'#fff;border:1px solid #e5e9f0'}"><span>${n}</span><span>${s} · ${t}</span></div>`).join('')}
+<div class="card"><div class="muted">Unit 1 · tagihan</div><div style="display:flex;justify-content:space-between;font-weight:600"><span>Main 2 jam</span><span>Rp30.000</span></div><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mie + Es Teh</span><span>Rp18.000</span></div></div>
+<div class="card" style="margin-top:auto"><div style="display:flex;justify-content:space-between;font-weight:800"><span>Total</span><span>Rp48.000</span></div></div>
+<div class="btn">+1 Jam · Bayar</div></div>`;
+const cprods=['Kopi Susu Aren','Americano','Matcha Latte','Croissant'];
+const cafeUI=`<div class="topbar"><span>Kasir Cafe</span><span class="pill">Shift Pagi</span></div>
+<div style="padding:10px;flex:1;display:flex;flex-direction:column;gap:10px">
+<div class="grid" style="grid-template-columns:1fr 1fr">${cprods.map((p,i)=>`<div class="prod"><div class="img" style="background:${prodColors[i]}"></div>${p}<div class="muted">Rp${[22,18,25,20][i]}.000</div></div>`).join('')}</div>
+<div class="card"><div class="muted">Add-on</div><div style="font-weight:600">Extra shot · Less sugar</div></div>
+<div class="card" style="margin-top:auto"><div style="display:flex;justify-content:space-between;font-weight:700"><span>Total (3 item)</span><span>Rp65.000</span></div></div>
+<div class="btn">Bayar QRIS</div></div>`;
+const ui={kasir:kasirUI,booking:bookingUI,laporan:laporanUI,ps:psUI,cafe:cafeUI}[v];
+st.innerHTML=phone(ui,f);
+const floats={
+ kasir:[['#16a34a','✓','Pembayaran diterima']],
+ booking:[['#0f63f6','🔔','Booking baru masuk']],
+ laporan:[['#f59e0b','↑','Omzet naik 18%']],
+ ps:[['#0f63f6','⏱','Unit 1 tambah 1 jam']],
+ cafe:[['#16a34a','✓','QRIS Rp65.000 masuk']]
+}[v];
+floats.forEach(([c,i,t])=>{const d=document.createElement('div');d.className='float';d.style.fontSize=f*1.05+'px';
+d.innerHTML=`<div class="ic" style="background:${c};width:${f*2.2}px;height:${f*2.2}px">${i}</div>${t}`;
+if(fmt==='land'){d.style.left='0';d.style.top='16%'}else{d.style.left='4%';d.style.bottom='10%'}st.appendChild(d)});
+</script></body></html>

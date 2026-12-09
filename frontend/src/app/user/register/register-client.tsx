@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -44,7 +44,6 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export default function RegisterClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [step, setStep] = useState<Step>("form");
   const [loading, setLoading] = useState(false);
@@ -133,6 +132,7 @@ export default function RegisterClient() {
   };
 
   const handleVerify = async () => {
+    if (loading) return;
     if (otp.replace(/\D/g, "").length !== 6) {
       toast.error("Masukkan 6 digit kode verifikasi");
       return;
@@ -146,7 +146,8 @@ export default function RegisterClient() {
       });
       setCustomerAuthCookie(res.data.token);
       toast.success("Akun kamu sudah aktif. Selamat datang di Bookinaja");
-      router.push(postAuthTarget);
+      // Navigasi penuh; tombol tetap memuat agar OTP tak terkirim dua kali.
+      window.location.assign(postAuthTarget);
     } catch (error) {
       toast.error(
         getErrorMessage(
@@ -154,7 +155,6 @@ export default function RegisterClient() {
           "Kode verifikasi belum valid atau sudah kedaluwarsa",
         ),
       );
-    } finally {
       setLoading(false);
     }
   };

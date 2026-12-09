@@ -1039,3 +1039,27 @@ func (h *Handler) CustomerLoyaltyReward(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, booking)
 }
+
+// CustomerUpdateNote PUT /user/me/bookings/:id/note - customer mengubah pesan
+// khusus untuk bisnis selama booking belum selesai/batal.
+func (h *Handler) CustomerUpdateNote(c *gin.Context) {
+	customerID, ok := c.Get("customerID")
+	cid, ok2 := customerID.(string)
+	if !ok || !ok2 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tidak valid"})
+		return
+	}
+	var req struct {
+		Note string `json:"note"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
+		return
+	}
+	note, err := h.service.UpdateCustomerNoteForCustomer(c.Request.Context(), c.Param("id"), optionalTenantID(c), cid, req.Note)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"customer_note": note})
+}

@@ -1,3 +1,4 @@
+import '../models/booking_question.dart';
 import '../api/api_client.dart';
 import '../models/bogo_promo.dart';
 import '../models/catalog.dart';
@@ -271,6 +272,18 @@ class CustomerReservationRepository {
     }
   }
 
+  /// GET /public/booking-questions?resource_id= - pertanyaan booking tenant
+  /// yang berlaku utk resource ini. Gagal → null (jangan tegakkan wajib).
+  Future<List<BookingQuestion>?> fetchBookingQuestions(String resourceId) async {
+    try {
+      final res = await _api.get('/public/booking-questions?resource_id=${Uri.encodeQueryComponent(resourceId)}');
+      final list = res is Map && res['questions'] is List ? res['questions'] as List : const [];
+      return list.whereType<Map>().map(BookingQuestion.fromJson).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// POST `/public/bookings?slug=<tenantSlug>` - buat booking. Tenant di-resolve
   /// dari query slug (TenantIdentifier). Status default backend: pending.
   Future<CreatedBooking> createBooking({
@@ -284,6 +297,8 @@ class CustomerReservationRepository {
     String promoCode = '',
     int loyaltyPoints = 0,
     bool loyaltyReward = false,
+    List<Map<String, dynamic>>? formAnswers,
+    String customerNote = '',
   }) async {
     final res = await _api.post('/public/bookings?slug=${Uri.encodeQueryComponent(tenantSlug)}', body: {
       'resource_id': resourceId,
@@ -296,6 +311,8 @@ class CustomerReservationRepository {
       'promo_code': promoCode,
       if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
       if (loyaltyReward) 'loyalty_reward': true,
+      'form_answers': ?formAnswers,
+      if (customerNote.trim().isNotEmpty) 'customer_note': customerNote.trim(),
     });
     final map = res is Map ? res : const {};
     final booking = map['booking'] is Map ? map['booking'] as Map : const {};

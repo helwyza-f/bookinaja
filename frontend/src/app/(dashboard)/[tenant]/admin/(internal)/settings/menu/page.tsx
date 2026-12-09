@@ -35,8 +35,8 @@ import {
 type AppMode = "booking_pos" | "booking_only" | "pos_only";
 
 const OPTIONS: { value: AppMode; label: string; desc: string; icon: LucideIcon }[] = [
-  { value: "booking_pos", label: "Reservasi + Kasir", desc: "Booking dan kasir jalan bersamaan.", icon: LayoutGrid },
-  { value: "booking_only", label: "Reservasi saja", desc: "Booking murni, tanpa kasir, menu, atau add-on.", icon: CalendarCheck },
+  { value: "booking_pos", label: "Booking + Kasir", desc: "Booking dan kasir jalan bersamaan.", icon: LayoutGrid },
+  { value: "booking_only", label: "Booking saja", desc: "Booking murni, tanpa kasir, menu, atau add-on.", icon: CalendarCheck },
   { value: "pos_only", label: "Kasir saja", desc: "Hanya kasir/POS. Booking hilang dari aplikasi.", icon: Store },
 ];
 
@@ -267,7 +267,7 @@ export default function AppModeSettingsPage() {
                       <Info className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>
                         Semua kasir dimatikan, mode ini praktis jadi reservasi saja. Pilih
-                        “Reservasi saja” bila memang tak butuh kasir.
+                        “Booking saja” bila memang tak butuh kasir.
                       </span>
                     </div>
                   ) : null}

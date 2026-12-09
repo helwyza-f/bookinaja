@@ -6,6 +6,12 @@ class FavoritesRepository {
   FavoritesRepository(this._api);
   final ApiClient _api;
 
+  /// GET /user/me/has-business → customer ini juga punya/ikut bisnis di Bookinaja?
+  Future<bool> hasBusiness() async {
+    final res = await _api.get('/user/me/has-business');
+    return res is Map && res['has_business'] == true;
+  }
+
   Future<List<FavoriteTenant>> list() async {
     final res = await _api.get('/user/me/favorites');
     final items = (res is Map ? res['items'] : null) as List? ?? const [];

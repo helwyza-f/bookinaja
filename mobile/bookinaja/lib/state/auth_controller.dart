@@ -95,9 +95,19 @@ class AuthController extends ChangeNotifier {
   bool _needsPhone = false;
   bool get needsPhone => _needsPhone && isStaff;
 
+  /// Hapus akun yang belum punya bisnis lalu keluar.
+  Future<void> deleteAccountWithoutWorkspace(String confirmEmail) async {
+    await _repo.deleteAccountWithoutWorkspace(confirmEmail);
+    await logout();
+  }
+
+  /// Langkah WhatsApp dilalui di alur daftar ini (untuk stepper Bisnis).
+  bool usedPhoneStep = false;
+
   Future<void> saveAccountPhone(String phone) async {
     await _repo.updateAccountPhone(phone);
     _needsPhone = false;
+    usedPhoneStep = true;
     notifyListeners();
   }
   Workspace? get workspace => _workspace;
@@ -515,12 +525,14 @@ class AuthController extends ChangeNotifier {
     String appMode = 'booking_pos',
     String? slug,
     String? businessCategory,
+    String? referralCode,
   }) async {
     final createdSlug = await _repo.createWorkspace(
       name,
       appMode: appMode,
       slug: slug,
       businessCategory: businessCategory,
+      referralCode: referralCode,
     );
     final list = await _repo.workspaces();
     _workspaces = AsyncValue.data(list);

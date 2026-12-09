@@ -15,7 +15,7 @@ const TABS = [
 export function ActivityTabs() {
   const pathname = usePathname();
   return (
-    <div className="mb-3 flex gap-1 rounded-full border border-[#E2E6EE] bg-white p-1 dark:border-white/10 dark:bg-[#0b0f19]">
+    <div className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/[0.06]">
       {TABS.map((t) => {
         const active = pathname.startsWith(t.href);
         return (
@@ -24,10 +24,10 @@ export function ActivityTabs() {
             href={t.href}
             prefetch={false}
             className={cn(
-              "flex-1 rounded-full py-2 text-center text-[13px] font-bold transition-all",
+              "flex-1 rounded-lg py-1.5 text-center text-[13px] font-semibold transition-all",
               active
-                ? "bg-[#2F6BFF] text-white shadow-sm"
-                : "text-[#8A93A8] hover:text-[#2F6BFF] dark:text-slate-400",
+                ? "bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white"
+                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white",
             )}
           >
             {t.label}

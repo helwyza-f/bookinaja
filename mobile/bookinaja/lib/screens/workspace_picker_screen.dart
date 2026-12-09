@@ -1,3 +1,4 @@
+import '../app_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/subscription_view.dart';
@@ -105,6 +106,57 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
     if (ok == true && mounted) context.read<AuthController>().logout();
   }
 
+  /// Hapus akun tanpa bisnis (syarat toko aplikasi): ketik email untuk konfirmasi.
+  Future<void> _confirmDelete() async {
+    final auth = context.read<AuthController>();
+    final email = auth.account?.email ?? '';
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          backgroundColor: BK.card,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.radius)),
+          title: Text('Hapus akun?', style: BKText.t17.copyWith(color: BK.crit)),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Akun dan data loginmu dihapus permanen dan tidak bisa dikembalikan.', style: BKText.bodyN),
+            const SizedBox(height: 12),
+            Text('Ketik $email untuk konfirmasi:', style: BKText.bodySmN.copyWith(color: BK.ink2)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              onChanged: (_) => setD(() {}),
+              decoration: InputDecoration(hintText: email, isDense: true),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal', style: TextStyle(color: BK.ink2))),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.crit),
+              onPressed: ctrl.text.trim().toLowerCase() == email.trim().toLowerCase() && email.isNotEmpty
+                  ? () => Navigator.pop(ctx, true)
+                  : null,
+              child: const Text('Hapus permanen'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final typed = ctrl.text.trim();
+    ctrl.dispose();
+    if (ok != true || !mounted) return;
+    try {
+      await auth.deleteAccountWithoutWorkspace(typed);
+      if (mounted) BkToast.success(context, 'Akun dihapus');
+    } on ApiException catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menghapus akun', subtitle: e.message);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menghapus akun', subtitle: '$e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
@@ -135,11 +187,14 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                 if (list.isEmpty) {
                   // Kosong → langsung tuntun buat workspace pertama (sekali,
                   // saat frame pertama), sambil tetap sediakan tombolnya.
-                  if (!_autoOpenedEmpty) {
+                  if (AppPolicy.inAppBusinessSignup && !_autoOpenedEmpty) {
                     _autoOpenedEmpty = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) => _openCreate());
                   }
-                  return _EmptyState(onCreate: _openCreate);
+                  return _EmptyState(
+                    onCreate: AppPolicy.inAppBusinessSignup ? _openCreate : null,
+                    onDelete: _confirmDelete,
+                  );
                 }
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
@@ -162,7 +217,7 @@ class _WorkspacePickerScreenState extends State<WorkspacePickerScreen> {
                       const SizedBox(height: 12),
                     ],
                     const SizedBox(height: 4),
-                    _AddWorkspaceTile(onTap: _openCreate),
+                    if (AppPolicy.inAppBusinessSignup) _AddWorkspaceTile(onTap: _openCreate),
                   ],
                 );
               },
@@ -255,8 +310,9 @@ class _AddWorkspaceTile extends StatelessWidget {
 
 /// Empty state - belum punya workspace sama sekali.
 class _EmptyState extends StatelessWidget {
-  final VoidCallback onCreate;
-  const _EmptyState({required this.onCreate});
+  final VoidCallback? onCreate;
+  final VoidCallback onDelete;
+  const _EmptyState({required this.onCreate, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -273,13 +329,13 @@ class _EmptyState extends StatelessWidget {
             child: const Icon(Icons.storefront_rounded, color: BK.accent, size: 40),
           ),
           const SizedBox(height: 20),
-          const Text('Mulai bisnis pertamamu', textAlign: TextAlign.center,
+          Text(onCreate != null ? 'Mulai bisnis pertamamu' : 'Belum ada bisnis di akun ini', textAlign: TextAlign.center,
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: BK.ink)),
           const SizedBox(height: 8),
-          Text('Buat workspace untuk mengelola booking, jadwal, dan pembayaran dari satu tempat.',
+          Text(onCreate != null ? 'Buat workspace untuk mengelola booking, jadwal, dan pembayaran dari satu tempat.' : AppPolicy.businessSignupHint,
               textAlign: TextAlign.center, style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
-          const SizedBox(height: 24),
-          SizedBox(
+          if (onCreate != null) const SizedBox(height: 24),
+          if (onCreate != null) SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -291,6 +347,28 @@ class _EmptyState extends StatelessWidget {
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text('Buat workspace', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
             ),
+          ),
+          if (onCreate == null && AppPolicy.webSignupLink) ...[
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                ),
+                onPressed: AppPolicy.openWebSignup,
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Text('Daftarkan bisnis di website', style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: BK.crit),
+            onPressed: onDelete,
+            child: const Text('Hapus akun', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ]),
       ),

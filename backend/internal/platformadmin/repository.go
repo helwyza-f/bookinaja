@@ -2084,11 +2084,12 @@ type PlanPricing struct {
 	UpdatedAt time.Time                   `json:"updated_at"`
 }
 
-// DefaultPlanPricing = fallback bila belum pernah di-set (samakan dgn priceFor lama).
+// DefaultPlanPricing = fallback bila belum pernah di-set. WAJIB sama dengan
+// billing.priceFor (harga yang benar-benar ditagih) dan referral.MonthPriceRange.
 func DefaultPlanPricing() map[string]PlanPricingEntry {
 	return map[string]PlanPricingEntry{
-		"starter": {Monthly: 149000, Annual: 1490000},
-		"pro":     {Monthly: 349000, Annual: 3490000},
+		"starter": {Monthly: 99000, Annual: 900000},
+		"pro":     {Monthly: 199000, Annual: 2100000},
 	}
 }
 

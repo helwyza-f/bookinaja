@@ -34,6 +34,7 @@ function isPublicAccountAuthRequest(url?: string) {
     requestPath === "/auth/signup" ||
     requestPath === "/auth/login" ||
     requestPath === "/auth/google" ||
+    requestPath === "/auth/link" ||
     requestPath === "/auth/email/verify" ||
     requestPath === "/auth/email/verify/request"
   );

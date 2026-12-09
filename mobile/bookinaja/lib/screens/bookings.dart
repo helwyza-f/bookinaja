@@ -1047,8 +1047,13 @@ class _AgendaRow extends StatelessWidget {
           Container(width: 1, height: 38, color: BK.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong),
+              Row(children: [
+                Flexible(
+                  child: Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: BKText.bodyStrong),
+                ),
+                if (b.hasNote) ...[const SizedBox(width: 5), _noteIcon()],
+              ]),
               const SizedBox(height: 2),
               Text(b.resource, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: BKText.hintN),
@@ -1097,10 +1102,12 @@ class _BookingRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(
+                Flexible(
                   child: Text(b.customer, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
                 ),
+                if (b.hasNote) ...[const SizedBox(width: 6), _noteIcon()],
+                const Spacer(),
                 const SizedBox(width: 8),
                 statusPill(b.status),
               ]),
@@ -1644,3 +1651,9 @@ class _BookingFilterPanelState extends State<_BookingFilterPanel> {
     );
   }
 }
+
+/// Penanda kecil: customer menulis pesan untuk bisnis di booking ini.
+Widget _noteIcon() => const Tooltip(
+      message: 'Ada pesan pelanggan',
+      child: Icon(Icons.chat_bubble_outline_rounded, size: 15, color: BK.pend),
+    );

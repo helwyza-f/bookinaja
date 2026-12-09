@@ -192,3 +192,27 @@ export function catalogLabels(businessCategory?: string): CatalogLabels {
     defaultCategories: [],
   };
 }
+
+/** Pilihan bidang usaha di Setelan → Informasi Usaha (mirror _categories
+ *  business_info_screen.dart). Urutan & label sama dengan mobile. */
+export const BUSINESS_CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: "cafe", label: "Cafe & Coffee" },
+  { value: "restaurant", label: "Restoran" },
+  { value: "rumah_makan", label: "Rumah Makan / Warung" },
+  { value: "fast_food", label: "Cepat Saji" },
+  { value: "bakery", label: "Bakery & Dessert" },
+  { value: "kedai_minuman", label: "Kedai Minuman / Boba" },
+  { value: "catering", label: "Katering" },
+  { value: "warung_kopi", label: "Warung Kopi / Angkringan" },
+  { value: "food_truck", label: "Food Truck" },
+  { value: "sport_center", label: "Olahraga & Lapangan" },
+  { value: "gaming_hub", label: "Gaming & Rental" },
+  { value: "creative_space", label: "Studio Kreatif" },
+  { value: "social_space", label: "Ruang Sosial" },
+];
+
+/** Label ramah bidang usaha (slug kanonik → label; kustom → apa adanya). */
+export function businessCategoryLabel(value?: string): string {
+  const v = (value || "").trim();
+  return BUSINESS_CATEGORY_OPTIONS.find((o) => o.value === v)?.label ?? v;
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	"github.com/helwiza/backend/internal/platform/mailer"
 	"github.com/helwiza/backend/internal/platformadmin"
+	"github.com/helwiza/backend/internal/referral"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
@@ -562,11 +563,11 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 		return fmt.Errorf("email akun belum tersedia")
 	}
 	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p>Sampai jumpa di dashboard 👋</p>",
+		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p><b>Kelola bisnis dari HP</b>: notifikasi booking &amp; pembayaran masuk, kasir, dan cetak nota ke printer Bluetooth. Download aplikasi Bookinaja di <a href=\"https://play.google.com/store/apps/details?id=id.bookinaja.app\">Google Play</a>, lalu masuk pakai akun yang sama. Versi iPhone segera hadir.</p><p>Sampai jumpa di dashboard 👋</p>",
 		safeAccountHTML(account.Name),
 	)
 	text := fmt.Sprintf(
-		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n",
+		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n\nKelola bisnis dari HP (notifikasi booking, kasir, cetak nota): download aplikasi Bookinaja di Google Play https://play.google.com/store/apps/details?id=id.bookinaja.app lalu masuk pakai akun yang sama. Versi iPhone segera hadir.\n",
 		account.Name,
 	)
 	return s.sendAccountAuthEmail(ctx, email, "Selamat datang di Bookinaja 🎉", html, text, "account_welcome", "account_welcome")
@@ -753,17 +754,18 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 	// fallback. Jangan set default 'gaming_hub' yang menyamarkan pilihan kosong.
 	category := strings.TrimSpace(req.BusinessCategory)
 
-	var referredBy *uuid.UUID
-	if referralCode := strings.TrimSpace(req.ReferralCode); referralCode != "" {
-		referrerTenantID, err := s.repo.GetTenantIDByReferralCode(ctx, referralCode)
-		if err != nil {
+	// Referral v2: kode divalidasi di depan (termasuk alias kode lama), atribusi
+	// dicatat setelah workspace jadi (agar cek self-referral via owner bisa jalan).
+	referralCode := strings.TrimSpace(req.ReferralCode)
+	if referralCode != "" {
+		if _, err := referral.Resolve(ctx, s.repo.db, referralCode); err != nil {
+			if errors.Is(err, referral.ErrInvalidCode) {
+				return nil, errors.New("kode referral tidak valid")
+			}
 			return nil, err
 		}
-		if referrerTenantID == nil {
-			return nil, errors.New("kode referral tidak valid")
-		}
-		referredBy = referrerTenantID
 	}
+	var referredBy *uuid.UUID
 
 	workspace := Workspace{
 		ID:               uuid.New(),
@@ -802,6 +804,18 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		return nil, err
 	}
 
+	var referralNote string
+	if referralCode != "" {
+		if _, err := referral.Attribute(ctx, s.repo.db, createdWorkspace.TenantID, referralCode, referral.SourceSignup, ""); err != nil {
+			log.Printf("[referral] atribusi saat daftar gagal tenant=%s: %v", createdWorkspace.TenantID, err)
+			if errors.Is(err, referral.ErrSelfReferral) {
+				referralNote = "Kode undangan tidak dipakai karena milik bisnismu sendiri."
+			} else {
+				referralNote = "Kode undangan belum terpasang. Coba isi lagi di menu Ajak teman."
+			}
+		}
+	}
+
 	notifyNewWorkspace(ctx, s.repo, accountID, createdWorkspace, req.AppMode)
 
 	// Terbitkan token yang sudah ter-scope ke tenant/workspace baru supaya client
@@ -823,6 +837,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		Membership:      *membership,
 		OnboardingState: *state,
 		Token:           scopedToken,
+		ReferralNote:    referralNote,
 	}, nil
 }
 

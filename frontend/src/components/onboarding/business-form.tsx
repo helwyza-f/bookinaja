@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   Coffee,
   CupSoda,
   Gamepad2,
+  Gift,
   Layers,
   Loader2,
   Sandwich,
@@ -38,6 +39,7 @@ import {
   readSignupIntentFromParams,
   saveSignupIntent,
 } from "@/lib/signup-intent";
+import api from "@/lib/api";
 import { trackSignupStep } from "@/lib/tracking";
 import { createWorkspace } from "@/lib/workspace-client";
 import { getTenantAdminEntryUrl } from "@/lib/workspace-entry";
@@ -126,7 +128,10 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
   const [modeTouched, setModeTouched] = useState(Boolean(init.intent.mode));
   const [step, setStep] = useState(0); // 0 = nama+alamat, 1 = bidang+mode
   const [loading, setLoading] = useState(false);
-  const referralCode = init.referralCode;
+  // Kode undangan (opsional) - bisa dari link /r/KODE atau diketik manual.
+  const [referralCode, setReferralCode] = useState(init.referralCode);
+  const [referralOpen, setReferralOpen] = useState(Boolean(init.referralCode));
+  const referral = useReferralLookup(referralCode);
   const resolvedSlug = slugFromName(slug || name);
   const finalCategory = category === "other" ? customCategory.trim() : category;
 
@@ -147,6 +152,11 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
       toast.error("Pilih bidang usaha dulu.");
       return;
     }
+    if (referralCode && referral.status === "invalid") {
+      setStep(0);
+      toast.error("Kode undangan tidak ditemukan. Perbaiki atau kosongkan.");
+      return;
+    }
     setLoading(true);
     try {
       const workspace = await createWorkspace({
@@ -154,13 +164,20 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
         slug: resolvedSlug,
         business_category: finalCategory,
         app_mode: mode,
-        referral_code: referralCode || undefined,
+        referral_code: referralCode && referral.status !== "invalid" ? referralCode : undefined,
       });
       if (referralCode) window.localStorage.removeItem(REFERRAL_STORAGE_KEY);
       clearStoredSignupIntent();
       trackSignupStep("business");
       toast.success("Bisnis berhasil dibuat. Yuk lanjut setup.");
-      window.location.assign(getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard"));
+      const target = getTenantAdminEntryUrl(workspace.slug, "/admin/dashboard");
+      if (workspace.referral_note) {
+        // Beri waktu membaca alasan kode undangan tak terpasang sebelum pindah.
+        toast.warning(workspace.referral_note);
+        window.setTimeout(() => window.location.assign(target), 2500);
+      } else {
+        window.location.assign(target);
+      }
     } catch (error) {
       const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(message || "Bisnis belum berhasil dibuat.");
@@ -195,17 +212,12 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
         </p>
       </div>
 
-      {showIntentBadges && (signupIntent.plan || referralCode) ? (
+      {showIntentBadges && signupIntent.plan ? (
         <div className="flex flex-wrap gap-2">
           {signupIntent.plan ? (
             <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-100">
               Paket incaran: {getSignupIntentPlanLabel(signupIntent)}
               {signupIntent.interval ? ` / ${signupIntent.interval === "annual" ? "Tahunan" : "Bulanan"}` : ""}
-            </span>
-          ) : null}
-          {referralCode ? (
-            <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-100">
-              Referral aktif: {referralCode}
             </span>
           ) : null}
         </div>
@@ -260,6 +272,14 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
               </p>
             )}
           </div>
+
+          <ReferralField
+            open={referralOpen}
+            onOpen={() => setReferralOpen(true)}
+            code={referralCode}
+            onChange={(v) => setReferralCode(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))}
+            lookup={referral}
+          />
 
           <Button type="submit" disabled={!name.trim()} className="h-12 w-full text-base">
             Lanjut
@@ -376,5 +396,106 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
         </>
       )}
     </form>
+  );
+}
+
+type ReferralLookup = {
+  status: "idle" | "checking" | "valid" | "invalid";
+  name?: string;
+  months?: number;
+  valueMax?: number;
+};
+
+// Validasi kode undangan ke /public/referral/:code (debounce 400ms).
+function useReferralLookup(code: string): ReferralLookup {
+  // Hasil disimpan per kode; status diturunkan saat render (tanpa setState sinkron di effect).
+  const [result, setResult] = useState<{ code: string; lookup: ReferralLookup } | null>(null);
+  useEffect(() => {
+    if (code.length < 4) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await api.get(`/public/referral/${encodeURIComponent(code)}`);
+        if (!cancelled) {
+          setResult({ code, lookup: { status: "valid", name: res.data?.name, months: res.data?.referred_months, valueMax: res.data?.month_value_max } });
+        }
+      } catch {
+        if (!cancelled) setResult({ code, lookup: { status: "invalid" } });
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [code]);
+  if (!code) return { status: "idle" };
+  if (code.length < 4) return { status: "invalid" };
+  if (result?.code === code) return result.lookup;
+  return { status: "checking" };
+}
+
+function ReferralField({
+  open,
+  onOpen,
+  code,
+  onChange,
+  lookup,
+}: {
+  open: boolean;
+  onOpen: () => void;
+  code: string;
+  onChange: (value: string) => void;
+  lookup: ReferralLookup;
+}) {
+  if (!open) {
+    return (
+      <button type="button" onClick={onOpen} className="text-sm font-semibold text-[#174ea6] hover:underline">
+        Punya kode undangan?
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="referral-code">Kode undangan (opsional)</Label>
+      <Input
+        id="referral-code"
+        value={code}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Contoh: WHITEBOX"
+        className="font-mono uppercase tracking-wide"
+        autoCapitalize="characters"
+      />
+      {lookup.status === "checking" ? (
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Mengecek kode...
+        </p>
+      ) : lookup.status === "valid" ? (
+        <p className="flex items-start gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 ring-1 ring-emerald-100">
+          <Gift className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            Diundang oleh <b>{lookup.name}</b>. Kamu dapat bonus {lookup.months || 1} bulan gratis{lookup.valueMax ? ` (senilai hingga Rp${(lookup.valueMax * (lookup.months || 1)).toLocaleString("id-ID")})` : ""} saat mulai
+            berlangganan.
+          </span>
+        </p>
+      ) : lookup.status === "invalid" && code ? (
+        <p className="text-xs text-rose-600">Kode tidak ditemukan. Cek lagi atau kosongkan.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Banner "Diundang oleh X" untuk halaman daftar (langkah akun/WA). */
+export function ReferralInviteBanner({ code }: { code: string }) {
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+  const lookup = useReferralLookup(clean);
+  if (lookup.status !== "valid") return null;
+  return (
+    <div className="mb-5 flex items-start gap-2.5 rounded-2xl bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
+      <Gift className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+      <span>
+        Kamu diundang oleh <b>{lookup.name}</b>. Dapat bonus {lookup.months || 1} bulan gratis{lookup.valueMax ? ` (senilai hingga Rp${(lookup.valueMax * (lookup.months || 1)).toLocaleString("id-ID")})` : ""} saat mulai
+        berlangganan.
+      </span>
+    </div>
   );
 }

@@ -20,6 +20,8 @@ import { id as idLocale } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { getCentralCustomerAuthUrl } from "@/lib/tenant";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -182,6 +184,8 @@ export default function ResourceBookingDetail() {
   const [custName, setCustName] = useState("");
   // Pertanyaan booking kustom tenant (mis. "Jenis Pemotretan").
   const [qAnswers, setQAnswers] = useState<BookingAnswerState>({});
+  // Pesan/request khusus customer untuk bisnis (opsional).
+  const [custNote, setCustNote] = useState("");
   const [qShowErrors, setQShowErrors] = useState(false);
   const { questions: bookingQuestions, loaded: questionsLoaded } = useBookingQuestions(
     params?.id ? `/public/booking-questions?resource_id=${params.id}` : null,
@@ -214,6 +218,8 @@ export default function ResourceBookingDetail() {
     "idle" | "validating" | "valid" | "invalid"
   >("idle");
   const [isReturning, setIsReturning] = useState(false);
+  // Tamu (belum login) yang nomornya punya hadiah/poin di bisnis ini.
+  const [loyaltyHint, setLoyaltyHint] = useState<{ has_reward: boolean; has_points: boolean } | null>(null);
   const customerPrefilledRef = useRef(false);
   const userTouchedNameRef = useRef(false);
   const userTouchedPhoneRef = useRef(false);
@@ -484,6 +490,7 @@ export default function ResourceBookingDetail() {
   }, [custName, custPhone, hasCustomerSession, sessionCustomer]);
 
   useEffect(() => {
+    setLoyaltyHint(null);
     if (custPhone.length < 9) {
       setPhoneStatus("idle");
       setIsReturning(false);
@@ -498,6 +505,12 @@ export default function ResourceBookingDetail() {
         if (resExist.data) {
           setIsReturning(true);
           setCustName(resExist.data.name);
+          if (!hasCustomerSession && resource?.tenant_id) {
+            api
+              .get(`/public/loyalty-hint`, { params: { tenant_id: resource.tenant_id, phone: custPhone } })
+              .then((r) => setLoyaltyHint(r.data?.has_reward || r.data?.has_points ? r.data : null))
+              .catch(() => setLoyaltyHint(null));
+          }
           setPhoneStatus("valid");
           if (customerPrefilledRef.current) {
             customerPrefilledRef.current = false;
@@ -870,6 +883,7 @@ export default function ResourceBookingDetail() {
         ...(pointsToRedeem > 0 && !promoPreview?.valid ? { loyalty_points: pointsToRedeem } : {}),
         ...(useReward && !promoPreview?.valid && pointsToRedeem === 0 ? { loyalty_reward: true } : {}),
         ...(questionsLoaded ? { form_answers: answersPayload(bookingQuestions, qAnswers) } : {}),
+        ...(custNote.trim() ? { customer_note: custNote.trim() } : {}),
       };
 
       const res = await api.post("/public/bookings", payload);
@@ -1605,6 +1619,26 @@ export default function ResourceBookingDetail() {
                         E-ticket & akses booking dikirim ke nomor WhatsApp ini.
                       </p>
                     )}
+                    {loyaltyHint && !hasCustomerSession ? (
+                      <div className="mt-2 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                        <Gift className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <p className="min-w-0 flex-1 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                          {loyaltyHint.has_reward
+                            ? "Kamu punya hadiah siap dipakai di sini."
+                            : "Kamu punya poin loyalti di sini."}{" "}
+                          Masuk untuk memakainya.
+                        </p>
+                        <a
+                          href={getCentralCustomerAuthUrl("login", {
+                            tenantSlug: String(params.tenant || ""),
+                            next: typeof window !== "undefined" ? window.location.pathname + window.location.search : null,
+                          })}
+                          className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                        >
+                          Masuk
+                        </a>
+                      </div>
+                    ) : null}
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between px-1">
@@ -1637,6 +1671,24 @@ export default function ResourceBookingDetail() {
                     showErrors={qShowErrors}
                   />
                 ) : null}
+                <div className="mt-6 space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                      Pesan untuk bisnis <span className="normal-case tracking-normal opacity-70">(opsional)</span>
+                    </Label>
+                    {custNote.length > 400 ? (
+                      <span className="text-[10px] text-slate-400">{custNote.length}/500</span>
+                    ) : null}
+                  </div>
+                  <Textarea
+                    value={custNote}
+                    onChange={(e) => setCustNote(e.target.value.slice(0, 500))}
+                    rows={3}
+                    maxLength={500}
+                    placeholder="mis. datang lebih awal"
+                    className="min-h-[88px] rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-base shadow-inner dark:border-white/5 dark:bg-black"
+                  />
+                </div>
               </div>
             </section>
           )}

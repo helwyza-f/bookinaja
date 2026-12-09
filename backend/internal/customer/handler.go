@@ -916,3 +916,12 @@ func validateAvatarUpload(file *multipart.FileHeader) error {
 	}
 	return nil
 }
+
+// HasBusiness GET /user/me/has-business → {has_business}.
+func (h *Handler) HasBusiness(c *gin.Context) {
+	custID, ok := customerIDFromContext(c)
+	if !ok {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"has_business": h.service.repo.HasBusiness(c.Request.Context(), custID.String())})
+}

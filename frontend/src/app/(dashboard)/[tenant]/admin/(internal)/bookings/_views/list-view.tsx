@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, CalendarDays, Calendar as CalendarIcon, Search, SlidersHorizontal, Clock3 } from "lucide-react";
+import { Plus, CalendarDays, Calendar as CalendarIcon, Search, SlidersHorizontal, Clock3, MessageSquareText } from "lucide-react";
 import { addDays, endOfDay, format, startOfDay } from "date-fns";
 import { id } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
@@ -305,8 +305,15 @@ export function BookingsListView({
                   <AvatarInitial name={b.customer_name} className="h-11 w-11 text-base" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                        {b.customer_name || "Tanpa nama"}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                          {b.customer_name || "Tanpa nama"}
+                        </span>
+                        {String(b.customer_note || "").trim() ? (
+                          <span title={`Pesan pelanggan: ${String(b.customer_note).trim()}`} aria-label="Ada pesan pelanggan">
+                            <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                          </span>
+                        ) : null}
                       </span>
                       <Badge
                         className={cn(

@@ -404,3 +404,46 @@ func (h *Handler) UpdatePhone(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Nomor WhatsApp disimpan"})
 }
+
+// DeleteAccount - DELETE /app/account body {"confirm":"<email>"}. Untuk akun
+// tanpa bisnis (mis. login Google di app tanpa pernah membuat bisnis); akun
+// pemilik bisnis memakai DELETE /admin/account.
+func (h *Handler) DeleteAccount(c *gin.Context) {
+	accountID, ok := accountIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "akun tidak valid"})
+		return
+	}
+	var req struct {
+		Confirm string `json:"confirm"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Confirm) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "ketik email akunmu untuk konfirmasi"})
+		return
+	}
+	if err := h.service.repo.DeleteAccountWithoutWorkspace(c.Request.Context(), accountID, req.Confirm); err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, ErrAccountOwnsWorkspace) {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Akun dihapus"})
+}
+
+// RedeemLoginLink - POST /auth/link {"token"}: tukar link sekali pakai dari
+// email pengingat langganan dengan sesi akun.
+func (h *Handler) RedeemLoginLink(c *gin.Context) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.service.RedeemLoginLink(c.Request.Context(), req.Token)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	res.RefreshToken = h.issueRefresh(c, res.Account.ID)
+	c.JSON(http.StatusOK, res)
+}

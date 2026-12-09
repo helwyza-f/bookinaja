@@ -30,6 +30,7 @@ const (
 	EventTenant      = "tenant"       // tenant/workspace baru dibuat
 	EventWABAInbound = "waba_inbound" // chat masuk ke WABA platform
 	EventServer      = "server_alert" // ambang pemantauan VPS terlewati (servermon)
+	EventReferral    = "referral"     // referral berhasil (yang diajak bayar langganan pertama)
 )
 
 // Settings - disimpan sebagai JSON.
@@ -43,7 +44,7 @@ type Settings struct {
 
 func defaults() Settings {
 	return Settings{
-		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true},
+		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true, EventReferral: true},
 		WABACooldownMinutes: 30,
 	}
 }

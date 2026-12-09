@@ -1,3 +1,4 @@
+import '../app_policy.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -840,7 +841,9 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
             Text(
               pro
                   ? 'Baris "${ReceiptSettings.wordmark}" di bawah nota.'
-                  : 'Upgrade ke Pro untuk menghapus "${ReceiptSettings.wordmark}" dari nota.',
+                  : AppPolicy.inAppSubscriptionPurchase
+                      ? 'Upgrade ke Pro untuk menghapus "${ReceiptSettings.wordmark}" dari nota.'
+                      : 'Tersedia di paket Pro: hapus "${ReceiptSettings.wordmark}" dari nota.',
               style: BKText.hintN,
             ),
           ]),
@@ -859,7 +862,7 @@ class _ReceiptSettingsScreenState extends State<ReceiptSettingsScreen> {
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(adaptiveRoute(const SubscriptionScreen())),
             icon: const Icon(Icons.lock_outline_rounded, size: 16),
-            label: const Text('Upgrade'),
+            label: Text(AppPolicy.inAppSubscriptionPurchase ? 'Upgrade' : 'Paket Pro'),
           ),
       ]),
     );

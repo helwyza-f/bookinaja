@@ -1,4 +1,4 @@
-import { deleteCookie, setCookie } from "cookies-next";
+import { deleteCookie, getCookie, setCookie } from "cookies-next";
 
 const COOKIE_DOMAIN = normalizeCookieDomain(
   process.env.NEXT_PUBLIC_COOKIE_DOMAIN || process.env.NEXT_PUBLIC_ROOT_DOMAIN,
@@ -72,7 +72,24 @@ export function clearAdminSession(options?: { keepTenantSlug?: boolean }) {
   }
 }
 
+/** Lepas token notifikasi browser dari akun customer (best-effort) sebelum sesi dihapus,
+ *  supaya notifikasi tak nyasar ke orang lain yang memakai browser yang sama. */
+function unregisterCustomerWebPush() {
+  if (typeof window === "undefined") return;
+  const pushToken = window.localStorage.getItem("bookinaja_web_push_token");
+  const auth = getCookie("customer_auth");
+  if (!pushToken || !auth) return;
+  const base = (process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1").replace(/\/$/, "");
+  void fetch(`${base}/devices?token=${encodeURIComponent(pushToken)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${String(auth)}` },
+    keepalive: true,
+  }).catch(() => undefined);
+  window.localStorage.removeItem("bookinaja_web_push_token");
+}
+
 export function clearCustomerSession(options?: { keepTenantSlug?: boolean }) {
+  unregisterCustomerWebPush();
   deleteCookie("customer_auth", COOKIE_BASE_OPTIONS);
   deleteCookie("customer_auth", { path: "/" });
 

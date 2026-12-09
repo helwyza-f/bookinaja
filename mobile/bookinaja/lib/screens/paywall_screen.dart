@@ -1,3 +1,5 @@
+import '../widgets/web_managed_note.dart';
+import '../app_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -147,6 +149,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     const SizedBox(height: 18),
                     if (!auth.isOwner)
                       _StaffPaywallNote(accent: accent)
+                    else if (!AppPolicy.inAppSubscriptionPurchase)
+                      const WebManagedNote()
                     else ...[
                       IntervalToggle(value: _interval, plans: _plans, onChanged: (v) => setState(() => _interval = v)),
                       const SizedBox(height: 14),

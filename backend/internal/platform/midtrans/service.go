@@ -13,11 +13,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platform/wamsg"
+	"github.com/helwiza/backend/internal/referral"
 	"github.com/jmoiron/sqlx"
 	"math/big"
 )
@@ -261,7 +263,8 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
-	var subNotify *SubscriptionOrder // order langganan yg statusnya berubah → realtime
+	var subNotify *SubscriptionOrder    // order langganan yg statusnya berubah → realtime
+	var referralNotify *referral.Reward // hadiah referral baru → push pengajak + grup ops
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		receivedAt := time.Now().UTC()
 		logCommon := MidtransNotificationLog{
@@ -278,6 +281,10 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		}
 
 		if strings.HasPrefix(orderID, "sub-") {
+			// Kunci order & catat status sebelumnya: notifikasi settlement yang
+			// dikirim ulang Midtrans tidak boleh memperpanjang langganan lagi.
+			var prevStatus string
+			_ = tx.GetContext(ctx, &prevStatus, `SELECT status FROM billing_orders WHERE order_id = $1 FOR UPDATE`, orderID)
 			updated, err := s.repo.UpdateOrderFromMidtrans(ctx, tx, orderID, newStatus, txIDPtr, paymentTypePtr, payload)
 			if err != nil {
 				logCommon.ProcessingStatus = "failed"
@@ -291,7 +298,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {
 				return err
 			}
-			if updated.Status != "paid" || !isFinalStatus {
+			if updated.Status != "paid" || !isFinalStatus || prevStatus == "paid" {
 				return nil
 			}
 			now := time.Now().UTC()
@@ -312,10 +319,29 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				start = cur.End.Time
 			}
 			end := addInterval(start, updated.BillingInterval)
+			// Referral v2: bonus untuk yang diajak (pembayaran pertama setelah
+			// atribusi) + kredit pending miliknya sebagai pengajak.
+			reward, err := referral.OnPaidSubscription(ctx, tx, updated.TenantID, orderID)
+			if err != nil {
+				return err
+			}
+			pendingMonths, err := referral.ApplyPendingCredits(ctx, tx, updated.TenantID, orderID)
+			if err != nil {
+				return err
+			}
+			if bonus := reward.ReferredMonths + pendingMonths; bonus > 0 {
+				end = end.AddDate(0, bonus, 0)
+			}
 			if err := s.repo.ActivateSubscriptionExec(ctx, tx, updated.TenantID, updated.Plan, start, end); err != nil {
 				return err
 			}
-			return s.repo.CreateReferralRewardIfEligible(ctx, tx, updated.TenantID, orderID)
+			if reward.ReferrerID != uuid.Nil {
+				if reward.ReferrerExtended {
+					s.repo.invalidateTenantCache(ctx, tx, reward.ReferrerID)
+				}
+				referralNotify = &reward
+			}
+			return nil
 		}
 		if strings.HasPrefix(orderID, "bk-") {
 			bookingID, paymentKind, err := ParseBookingOrderID(orderID)
@@ -595,6 +621,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	if subNotify != nil {
 		s.emitSubscriptionRealtime(orderID, *subNotify)
 	}
+	if referralNotify != nil {
+		s.notifyReferralReward(*referralNotify)
+	}
 	if notify != nil {
 		eventType := "payment.dp.paid"
 		if notifyMode == "settlement" {
@@ -767,6 +796,28 @@ func buildLedgerDedupeKey(sourceType, orderID, transactionID, status, paymentTyp
 		strings.TrimSpace(transactionID) + ":" +
 		strings.ToLower(strings.TrimSpace(status)) + ":" +
 		strings.ToLower(strings.TrimSpace(paymentType))
+}
+
+// notifyReferralReward: push ke tim pengajak + grup WA ops (best-effort, async).
+func (s *Service) notifyReferralReward(r referral.Reward) {
+	monthsText := fmt.Sprintf("%d bulan", r.ReferrerMonths)
+	var body string
+	switch r.ReferrerStatus {
+	case "applied":
+		body = fmt.Sprintf("%s mulai berlangganan. Langgananmu diperpanjang %s gratis.", r.ReferredName, monthsText)
+	case "pending":
+		body = fmt.Sprintf("%s mulai berlangganan. Kamu dapat %s gratis, otomatis ditambahkan saat kamu berlangganan.", r.ReferredName, monthsText)
+	case "repeat":
+		body = fmt.Sprintf("%s (bisnis tambahan dari owner yang sudah kamu ajak) mulai berlangganan. Bonus pengajak hanya untuk owner baru.", r.ReferredName)
+	default:
+		body = fmt.Sprintf("%s mulai berlangganan lewat kode undanganmu. Kuota hadiah 12 bulan terakhir sudah penuh.", r.ReferredName)
+	}
+	if s.notifier != nil {
+		go s.notifier.NotifyTenantStaff(context.Background(), r.ReferrerID.String(), "",
+			"Ajakanmu berhasil", body, map[string]string{"type": "referral_reward", "url": "/admin/settings/referral"})
+	}
+	opsnotify.Notify(opsnotify.EventReferral, fmt.Sprintf("Referral berhasil: %s <- %s (pengajak %s, %s)",
+		r.ReferredName, r.ReferrerName, r.ReferrerStatus, monthsText))
 }
 
 func addInterval(start time.Time, interval string) time.Time {

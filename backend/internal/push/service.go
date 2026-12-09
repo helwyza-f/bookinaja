@@ -44,7 +44,14 @@ func (s *Service) PushToCustomer(ctx context.Context, customerID, title, body st
 	for _, t := range toks {
 		list = append(list, t.FCMToken)
 	}
-	invalid := s.sender.Send(ctx, list, title, body, data)
+	// Penanda penerima: service worker web mengarahkan klik notifikasi customer
+	// ke portal customer (/user/me/...), bukan dashboard admin.
+	withAudience := make(map[string]string, len(data)+1)
+	for k, v := range data {
+		withAudience[k] = v
+	}
+	withAudience["audience"] = "customer"
+	invalid := s.sender.Send(ctx, list, title, body, withAudience)
 	if len(invalid) > 0 {
 		if err := s.repo.DeleteTokens(ctx, invalid); err != nil {
 			log.Printf("fcm: gagal bersihkan token invalid: %v", err)

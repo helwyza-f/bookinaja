@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
   Ban,
+  MessageSquareText,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -58,6 +59,7 @@ import {
   BOOKING_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
+import { MadeWithBookinaja } from "@/components/tenant/public/made-with-bookinaja";
 
 export default function CustomerBookingDetail() {
   const params = useParams();
@@ -74,6 +76,10 @@ export default function CustomerBookingDetail() {
   const [customerId, setCustomerId] = useState("");
   const [, setRefreshing] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // Pesan untuk bisnis (bisa diubah selama booking belum selesai/batal).
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [showAllEvents, setShowAllEvents] = useState(false);
@@ -801,7 +807,7 @@ export default function CustomerBookingDetail() {
         paymentStatus !== "awaiting_verification" ? (
           // Belum bayar → fokus pembayaran (mirror mobile): notice slot dikunci.
           // Batas = hold_until (dibuat+15mnt), BUKAN jam mulai sesi.
-          <div className="rounded-[1.75rem] border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">
               <Lock className="h-3.5 w-3.5" />
               Slot dikunci sementara
@@ -823,7 +829,7 @@ export default function CustomerBookingDetail() {
         {String(booking?.status) === "cancelled" &&
         String(booking?.cancellation_reason || "").trim() ? (
           // Alasan pembatalan - paritas mobile (kartu "Alasan pembatalan").
-          <div className="rounded-[1.75rem] border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/10">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/10">
             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-700 dark:text-rose-300">
               <Ban className="h-3.5 w-3.5" />
               Alasan pembatalan
@@ -851,12 +857,15 @@ export default function CustomerBookingDetail() {
               !["completed", "cancelled", "rejected", "expired", "no_show"].includes(String(booking.status)) &&
               Number(booking.balance_due ?? booking.grand_total ?? 0) > 0
             }
+            canReleaseReward={
+              !["completed", "cancelled", "rejected", "expired", "no_show"].includes(String(booking.status))
+            }
             onChanged={() => void fetchDetail("background")}
           />
         ) : null}
 
         {shouldShowActivation ? (
-          <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+          <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -946,7 +955,7 @@ export default function CustomerBookingDetail() {
           />
         ) : null}
 
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+        <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -985,7 +994,7 @@ export default function CustomerBookingDetail() {
           </div>
         </Card>
 
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+        <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -1016,7 +1025,7 @@ export default function CustomerBookingDetail() {
             />
           </div>
 
-          <div className="mt-4 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
             {paymentGuidance}
           </div>
 
@@ -1024,7 +1033,7 @@ export default function CustomerBookingDetail() {
               durasi). Saat masih menunggu bayar pertama (paidAmount 0), warning ini
               menyesatkan → sembunyikan. */}
           {isFullMode && balanceDue > 0 && paidAmount > 0 ? (
-            <div className="mt-3 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
               Perpanjangan durasi menambah tagihan{" "}
               <span className="font-semibold">Rp {balanceDue.toLocaleString("id-ID")}</span>. Dibayar
               di lokasi, atau lewat pelunasan setelah sesi selesai.
@@ -1032,7 +1041,7 @@ export default function CustomerBookingDetail() {
           ) : null}
 
           {hasPromo ? (
-            <div className="mt-3 rounded-[1.25rem] border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-500/20 dark:bg-emerald-500/10">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-200">
@@ -1050,7 +1059,7 @@ export default function CustomerBookingDetail() {
           ) : null}
 
           {Number(booking.pricing_rule_discount || 0) !== 0 ? (
-            <div className="mt-3 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/10">
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/10">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-200">
@@ -1072,7 +1081,7 @@ export default function CustomerBookingDetail() {
           ) : null}
 
           {paymentStatus === "awaiting_verification" && pendingManualSettlementAttempt ? (
-            <div className="mt-3 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
               Pelunasan menunggu verifikasi. Ref {pendingManualSettlementAttempt.reference_code}.
             </div>
           ) : null}
@@ -1124,7 +1133,7 @@ export default function CustomerBookingDetail() {
         {/* Riwayat pembayaran - daftar attempt + thumbnail bukti + status
             (paritas mobile). */}
         {paymentAttempts.length ? (
-          <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+          <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <div className="mb-3 flex items-start justify-between gap-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                 Riwayat pembayaran
@@ -1137,7 +1146,7 @@ export default function CustomerBookingDetail() {
               {paymentAttempts.map((a: any) => (
                 <div
                   key={a.id}
-                  className="flex items-start gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
+                  className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]"
                 >
                   {a.proof_url ? (
                     <button
@@ -1179,7 +1188,83 @@ export default function CustomerBookingDetail() {
           </Card>
         ) : null}
 
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+        {Array.isArray(booking?.form_answers) && booking.form_answers.some((a: any) => String(a?.answer || "").trim()) ? (
+          <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+              Jawaban pertanyaan booking
+            </p>
+            <dl className="mt-3 space-y-3">
+              {booking.form_answers
+                .filter((a: any) => String(a?.answer || "").trim())
+                .map((a: any, i: number) => (
+                  <div key={a.question_id || i}>
+                    <dt className="text-xs text-slate-500 dark:text-slate-400">{a.label || "Pertanyaan"}</dt>
+                    <dd className="mt-0.5 whitespace-pre-line text-sm font-medium text-slate-900 dark:text-white">{a.answer}</dd>
+                  </div>
+                ))}
+            </dl>
+          </Card>
+        ) : null}
+
+        {(() => {
+          const note = String(booking?.customer_note || "").trim();
+          const canEditNote = !["completed", "cancelled", "rejected", "expired", "no_show"].includes(sessionStatus);
+          if (!note && !canEditNote) return null;
+          return (
+            <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                    <MessageSquareText className="h-3.5 w-3.5" /> Pesan untuk bisnis
+                  </p>
+                  <p
+                    className={cn(
+                      "mt-2 whitespace-pre-line break-words text-sm leading-6",
+                      note ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500",
+                    )}
+                  >
+                    {note || "Belum ada pesan"}
+                  </p>
+                </div>
+                {canEditNote ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 rounded-full"
+                    onClick={() => {
+                      setNoteDraft(note);
+                      setNoteOpen(true);
+                    }}
+                  >
+                    {note ? "Ubah" : "Tambah"}
+                  </Button>
+                ) : null}
+              </div>
+            </Card>
+          );
+        })()}
+
+        {booking?.cancel_cutoff_passed ? (
+          <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            <Ban className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <div className="min-w-0 flex-1">
+              Pembatalan mandiri hanya bisa sampai {Number(booking.cancel_cutoff_hours || 0)} jam sebelum jadwal.
+              Hubungi bisnis untuk membatalkan.
+              {String(booking.tenant_whatsapp || "").replace(/\D/g, "") ? (
+                <a
+                  href={`https://wa.me/${String(booking.tenant_whatsapp).replace(/\D/g, "").replace(/^0/, "62")}?text=${encodeURIComponent(`Halo, saya ingin membatalkan booking saya (${booking.booking_code || booking.id}).`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 block font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                >
+                  Hubungi via WhatsApp →
+                </a>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -1267,7 +1352,7 @@ export default function CustomerBookingDetail() {
 
         {/* Ulasan (saat selesai) - paritas mobile reviewCta. */}
         {sessionStatus === "completed" ? (
-          <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+          <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
               Ulasan
             </p>
@@ -1323,10 +1408,12 @@ export default function CustomerBookingDetail() {
         >
           Simpan sebagai PDF
         </Button>
+
+        <MadeWithBookinaja slug={booking?.tenant_slug} variant="booking" className="pt-2" />
       </div>
 
       <Dialog open={cancelOpen} onOpenChange={(o) => !cancelling && setCancelOpen(o)}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-2xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Batalkan booking?</DialogTitle>
             <DialogDescription>
@@ -1368,9 +1455,52 @@ export default function CustomerBookingDetail() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={noteOpen} onOpenChange={(o) => !savingNote && setNoteOpen(o)}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Pesan untuk bisnis</DialogTitle>
+            <DialogDescription>
+              Request khusus atau info tambahan terkait booking ini. Bisnis akan diberi tahu.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value.slice(0, 500))}
+            maxLength={500}
+            rows={4}
+            placeholder="mis. datang lebih awal"
+            className="rounded-2xl"
+          />
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" className="rounded-2xl" onClick={() => setNoteOpen(false)} disabled={savingNote}>
+              Batal
+            </Button>
+            <Button
+              className="rounded-2xl"
+              disabled={savingNote}
+              onClick={async () => {
+                setSavingNote(true);
+                try {
+                  await api.put(`/user/me/bookings/${params.id}/note`, { note: noteDraft.trim() });
+                  toast.success(noteDraft.trim() ? "Pesan disimpan" : "Pesan dihapus");
+                  setNoteOpen(false);
+                  await fetchDetail("background");
+                } catch (error: any) {
+                  toast.error(String(error?.response?.data?.error || "Pesan belum berhasil disimpan"));
+                } finally {
+                  setSavingNote(false);
+                }
+              }}
+            >
+              {savingNote ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Lightbox bukti pembayaran. */}
       <Dialog open={!!proofPreview} onOpenChange={(o) => !o && setProofPreview(null)}>
-        <DialogContent className="max-w-lg rounded-3xl p-2">
+        <DialogContent className="max-w-lg rounded-2xl p-2">
           <DialogHeader className="px-2 pt-2">
             <DialogTitle className="text-sm">Bukti pembayaran</DialogTitle>
           </DialogHeader>
@@ -1441,7 +1571,7 @@ export default function CustomerBookingDetail() {
       ) : null}
 
       <Dialog open={endSessionOpen} onOpenChange={(o) => !endingSession && setEndSessionOpen(o)}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-2xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Selesai sesi?</DialogTitle>
             <DialogDescription>
@@ -1540,7 +1670,7 @@ function MiniStat({
   value: string;
 }) {
   return (
-    <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
       <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
         <Icon className="h-3.5 w-3.5" />
         {label}
@@ -1562,7 +1692,7 @@ function NoticeCard({
   return (
     <div
       className={cn(
-        "rounded-[1.25rem] border px-4 py-3 text-sm leading-6",
+        "rounded-xl border px-4 py-3 text-sm leading-6",
         tone === "emerald" &&
           "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100",
         tone === "amber" &&
@@ -1598,7 +1728,7 @@ function LineRow({
 
 function EmptyState({ label }: { label: string }) {
   return (
-    <div className="rounded-[1.25rem] border border-dashed border-slate-200 px-4 py-5 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+    <div className="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
       {label}
     </div>
   );
@@ -1607,11 +1737,11 @@ function EmptyState({ label }: { label: string }) {
 function TicketSkeleton() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Skeleton className="h-10 rounded-[1.25rem]" />
-      <Skeleton className="h-40 rounded-[1.5rem]" />
-      <Skeleton className="h-28 rounded-[1.5rem]" />
-      <Skeleton className="h-48 rounded-[1.5rem]" />
-      <Skeleton className="h-56 rounded-[1.5rem]" />
+      <Skeleton className="h-10 rounded-xl" />
+      <Skeleton className="h-40 rounded-2xl" />
+      <Skeleton className="h-28 rounded-2xl" />
+      <Skeleton className="h-48 rounded-2xl" />
+      <Skeleton className="h-56 rounded-2xl" />
     </div>
   );
 }
@@ -1626,6 +1756,7 @@ function BookingLoyaltyStrip({
   bookingId,
   rewardAttached,
   canUseReward,
+  canReleaseReward,
   onChanged,
 }: {
   tenantId: string;
@@ -1634,6 +1765,8 @@ function BookingLoyaltyStrip({
   bookingId: string;
   rewardAttached: boolean;
   canUseReward: boolean;
+  /** Lepas hadiah: cukup booking belum selesai/batal (walau tagihan sudah 0). */
+  canReleaseReward: boolean;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1714,11 +1847,11 @@ function BookingLoyaltyStrip({
   }
 
   const showUse = !isPoints && canUseReward && Boolean(card.reward_ready) && !rewardAttached;
-  const showRelease = !isPoints && canUseReward && rewardAttached;
+  const showRelease = !isPoints && canReleaseReward && rewardAttached;
   if (rewardAttached && !isPoints) sub = "Hadiah stempel sedang dipakai di booking ini 🎁";
 
   return (
-    <div className="rounded-[1.5rem] border border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10">
+    <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10">
     <a
       href={`/user/me/loyalty/${card.tenant_id}`}
       className="flex items-center gap-3 p-4"

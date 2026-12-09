@@ -11,6 +11,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 	{
 		public.GET("/app-version", cfg.PlatformHandler.PublicAppVersion)
 		public.GET("/app-config", cfg.PlatformHandler.PublicAppConfig)
+		if cfg.ReferralHandler != nil {
+			public.GET("/referral/:code", cfg.ReferralHandler.PublicLookup)
+			public.GET("/referral-by-slug/:slug", cfg.ReferralHandler.PublicCodeBySlug)
+		}
 		public.GET("/tenant-id", cfg.TenantHandler.GetIDBySlug)
 		public.GET("/tenants", cfg.TenantHandler.ListPublicTenants)
 		public.GET("/business-categories", cfg.TenantHandler.PublicBusinessCategories)
@@ -32,6 +36,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.GET("/fnb", cfg.FnbHandler.GetMenu)
 		public.GET("/validate-phone", cfg.CustomerHandler.ValidatePhone)
 		public.GET("/validate-customer", cfg.CustomerHandler.ValidateCustomer)
+		if cfg.LoyaltyHandler != nil {
+			public.GET("/loyalty-hint", cfg.LoyaltyHandler.PublicHint)
+		}
 		public.GET("/bookings/:id", cfg.ReservationHandler.GetPublicDetailByToken)
 		public.POST("/bookings", middleware.RequirePublishedTenant(cfg.DB), cfg.ReservationHandler.Create)
 		public.POST("/bookings/preview", middleware.RequirePublishedTenant(cfg.DB), cfg.ReservationHandler.PreviewBooking)

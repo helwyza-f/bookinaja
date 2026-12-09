@@ -322,6 +322,7 @@ class BookingDetail {
   final bool enableFnb;
   final bool enableAddons;
   final String internalNote;
+  final String customerNote; // pesan/request khusus dari customer saat booking
   // Jawaban pertanyaan booking kustom (snapshot label + jawaban).
   final List<FormAnswer> formAnswers;
   final int rescheduleCount;
@@ -346,6 +347,9 @@ class BookingDetail {
   // disembunyikan (dulu tetap muncul lalu gagal saat ditekan).
   final bool canCustomerReschedule;
   final bool cancelRequireReason;
+  final bool cancelCutoffPassed; // batal mandiri aktif tapi lewat batas jam
+  final int cancelCutoffHours;
+  final String tenantWhatsapp;
   final List<PaymentAttempt> attempts;
   final List<OrderLine> orders;
   final List<OrderLine> options;
@@ -402,6 +406,7 @@ class BookingDetail {
     this.enableFnb = true,
     this.enableAddons = true,
     this.internalNote = '',
+    this.customerNote = '',
     this.formAnswers = const [],
     this.rescheduleCount = 0,
     this.needsRefund = false,
@@ -415,6 +420,9 @@ class BookingDetail {
     this.canCustomerCancel = false,
     this.canCustomerReschedule = false,
     this.cancelRequireReason = false,
+    this.cancelCutoffPassed = false,
+    this.cancelCutoffHours = 0,
+    this.tenantWhatsapp = '',
     this.attempts = const [],
     this.orders = const [],
     this.options = const [],
@@ -584,6 +592,7 @@ class BookingDetail {
           ? (j['controller_features'] as Map)['enable_addons'] != false
           : true,
       internalNote: '${j['internal_note'] ?? ''}',
+      customerNote: '${j['customer_note'] ?? ''}'.trim(),
       formAnswers: FormAnswer.listFrom(j['form_answers']),
       rescheduleCount: (j['reschedule_count'] is num) ? (j['reschedule_count'] as num).toInt() : 0,
       needsRefund: j['needs_refund'] == true,
@@ -605,6 +614,9 @@ class BookingDetail {
       canCustomerCancel: j['can_customer_cancel'] == true,
       canCustomerReschedule: j['can_customer_reschedule'] == true,
       cancelRequireReason: j['cancel_require_reason'] == true,
+      cancelCutoffPassed: j['cancel_cutoff_passed'] == true,
+      cancelCutoffHours: j['cancel_cutoff_hours'] is num ? (j['cancel_cutoff_hours'] as num).round() : 0,
+      tenantWhatsapp: '${j['tenant_whatsapp'] ?? ''}',
       attempts: rawAttempts.whereType<Map>().map((e) => PaymentAttempt.fromJson(Map<String, dynamic>.from(e))).toList(),
       orders: asList(j['orders']).whereType<Map>().map((e) => OrderLine.fnb(Map<String, dynamic>.from(e))).toList(),
       options: asList(j['options']).whereType<Map>().map((e) => OrderLine.option(Map<String, dynamic>.from(e))).toList(),

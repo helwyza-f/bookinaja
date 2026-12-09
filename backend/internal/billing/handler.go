@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -312,7 +313,7 @@ func (h *Handler) SubmitManualBookingPayment(c *gin.Context) {
 	// customer hanya membawa customerID. Pembayaran yang dicatat admin → instan.
 	_, byAdmin := c.Get("userID")
 
-	res, err := h.svc.SubmitManualBookingPayment(c.Request.Context(), tenantID, bookingID, customerID, req.Scope, req.Method, req.Note, req.ProofURL, byAdmin, req.Amount)
+	res, err := h.svc.SubmitManualBookingPayment(withStaffActor(c), tenantID, bookingID, customerID, req.Scope, req.Method, req.Note, req.ProofURL, byAdmin, req.Amount)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -338,7 +339,7 @@ func (h *Handler) VerifyManualBookingPayment(c *gin.Context) {
 	}
 	var req BookingPaymentVerificationReq
 	_ = c.ShouldBindJSON(&req)
-	if err := h.svc.VerifyManualBookingPayment(c.Request.Context(), tenantID, attemptID, true, req.Notes); err != nil {
+	if err := h.svc.VerifyManualBookingPayment(withStaffActor(c), tenantID, attemptID, true, req.Notes); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -363,7 +364,7 @@ func (h *Handler) RejectManualBookingPayment(c *gin.Context) {
 	}
 	var req BookingPaymentVerificationReq
 	_ = c.ShouldBindJSON(&req)
-	if err := h.svc.VerifyManualBookingPayment(c.Request.Context(), tenantID, attemptID, false, req.Notes); err != nil {
+	if err := h.svc.VerifyManualBookingPayment(withStaffActor(c), tenantID, attemptID, false, req.Notes); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -848,4 +849,18 @@ func (h *Handler) GetTenantBookingInsight(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// withStaffActor: context request + staf (userID) untuk riwayat booking.
+func withStaffActor(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	switch v, _ := c.Get("userID"); id := v.(type) {
+	case uuid.UUID:
+		return WithActorUser(ctx, id)
+	case string:
+		if parsed, err := uuid.Parse(id); err == nil {
+			return WithActorUser(ctx, parsed)
+		}
+	}
+	return ctx
 }

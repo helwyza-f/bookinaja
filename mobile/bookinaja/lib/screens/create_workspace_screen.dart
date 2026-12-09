@@ -2,8 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../ui/signup_steps.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
+import '../data/pending_referral.dart';
+import '../repositories/billing_repository.dart';
 import '../widgets/adaptive_page.dart';
 
 /// Buat workspace baru - wizard 2 langkah:
@@ -25,20 +28,20 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   static const _modes = [
     (
       value: 'booking_pos',
-      label: 'Reservasi + Kasir',
-      desc: 'Booking dan kasir jalan bersamaan.',
+      label: 'Booking + Kasir',
+      desc: 'Pelanggan booking jam/tempat, kamu juga jual makanan, minuman, atau produk. Contoh: rental PS, futsal, billiard.',
       icon: Icons.dashboard_customize_rounded,
     ),
     (
       value: 'booking_only',
-      label: 'Reservasi saja',
-      desc: 'Booking murni, tanpa kasir atau menu.',
+      label: 'Booking saja',
+      desc: 'Pelanggan pilih jadwal lalu bayar. Contoh: studio foto, coworking, ruang meeting.',
       icon: Icons.event_available_rounded,
     ),
     (
       value: 'pos_only',
       label: 'Kasir saja',
-      desc: 'Hanya kasir/POS. Tanpa booking.',
+      desc: 'Catat pesanan & pembayaran tanpa jadwal. Contoh: cafe, resto, warung.',
       icon: Icons.point_of_sale_rounded,
     ),
   ];
@@ -67,11 +70,36 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   final _name = TextEditingController();
   final _slugCtrl = TextEditingController();
   final _page = PageController();
-  int _step = 0; // 0 = nama, 1 = mode
+  int _step = 0; // 0 = nama+alamat+kode undangan, 1 = bidang usaha+mode (paritas web)
   String _mode = 'booking_pos';
+  bool _modeTouched = false; // owner memilih mode sendiri → saran kategori berhenti
+
+  // Saran mode per bidang usaha (mirror web business-form `categories.mode`).
+  static const _categoryMode = {
+    'gaming_hub': 'booking_pos',
+    'creative_space': 'booking_only',
+    'sport_center': 'booking_pos',
+    'social_space': 'booking_only',
+    'cafe': 'pos_only',
+    'restaurant': 'pos_only',
+    'rumah_makan': 'pos_only',
+    'fast_food': 'pos_only',
+    'bakery': 'pos_only',
+    'kedai_minuman': 'pos_only',
+    'catering': 'pos_only',
+    'warung_kopi': 'pos_only',
+    'food_truck': 'pos_only',
+  };
   String _category = ''; // Bidang Usaha terpilih (kanonik)
   bool _customCategory = false; // true = pakai input "Lainnya"
   final _customCat = TextEditingController();
+  // Kode undangan (referral v2) - opsional, divalidasi backend saat dibuat.
+  final _refCtrl = TextEditingController();
+  bool _refRevealed = false;
+  // Cek kode undangan live (paritas web): idle | checking | valid | invalid.
+  String _refStatus = 'idle';
+  String _refInfo = '';
+  Timer? _refDebounce;
   bool _busy = false;
   String? _error;
 
@@ -91,14 +119,17 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   void initState() {
     super.initState();
     _name.addListener(_onNameChanged);
+    _loadPendingReferral();
   }
 
   @override
   void dispose() {
     _slugDebounce?.cancel();
+    _refDebounce?.cancel();
     _name.dispose();
     _slugCtrl.dispose();
     _customCat.dispose();
+    _refCtrl.dispose();
     _page.dispose();
     super.dispose();
   }
@@ -200,11 +231,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         setState(() => _error = 'Nama bisnis wajib diisi');
         return;
       }
-      if (!_categoryOk) return; // tombol nonaktif; jaga-jaga
       if (_slugRevealed && !_slugOk) return; // cek slug hanya bila dibuka manual
+      if (!_refOk) return; // kode undangan salah / masih dicek
       FocusScope.of(context).unfocus();
       _goTo(1);
     } else {
+      if (!_categoryOk) return; // tombol nonaktif; jaga-jaga
       _submit();
     }
   }
@@ -236,7 +268,10 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
             // Kirim slug HANYA bila owner mengeditnya manual; jika tidak biarkan
             // backend menurunkan dari nama & auto-suffix bila bentrok.
             slug: _slugRevealed ? _slugCtrl.text.trim() : null,
+            referralCode: _refCtrl.text.trim().isEmpty ? null : _refCtrl.text.trim().toUpperCase(),
           );
+      // ignore: discarded_futures
+      PendingReferral.clear();
       if (mounted) Navigator.of(context).pop(); // root beralih ke dashboard sendiri
     } catch (e) {
       if (!mounted) return;
@@ -244,7 +279,11 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       setState(() => _busy = false);
       // Error bisa terjadi saat user di step mode → tampilkan toast (kelihatan
       // di step mana pun). Kalau soal alamat/slug, balik ke step 1 & re-check.
-      if (msg.toLowerCase().contains('slug') || msg.toLowerCase().contains('alamat')) {
+      if (msg.toLowerCase().contains('referral')) {
+        BkToast.error(context, 'Kode undangan tidak ditemukan', subtitle: 'Perbaiki atau kosongkan kodenya.');
+        setState(() => _refRevealed = true);
+        _goTo(0);
+      } else if (msg.toLowerCase().contains('slug') || msg.toLowerCase().contains('alamat')) {
         BkToast.error(context, 'Alamat sudah dipakai', subtitle: 'Pilih alamat lain lalu lanjut lagi.');
         _goTo(0);
         _slugEdited = true;
@@ -294,15 +333,15 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        const Text('Beri nama bisnismu',
+        const Text('Apa nama usahamu?',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Nama ini tampil ke pelanggan dan jadi alamat halamanmu, bisa diubah nanti.',
+        Text('Nama ini tampil di halaman booking & nota pelangganmu.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 26),
-        Text('NAMA BISNIS',
+        Text('NAMA USAHA',
             style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
         const SizedBox(height: 8),
         TextField(
@@ -334,47 +373,6 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 borderSide: const BorderSide(color: BK.crit, width: 1.6)),
           ),
         ),
-        const SizedBox(height: 24),
-        Text('BIDANG USAHA',
-            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in _categories) _catChip(c),
-            _customChip(),
-          ],
-        ),
-        if (_customCategory) ...[
-          const SizedBox(height: 10),
-          TextField(
-            controller: _customCat,
-            enabled: !_busy,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            textCapitalization: TextCapitalization.words,
-            style: BKText.bodyMd,
-            decoration: InputDecoration(
-              hintText: 'Ketik bidang usahamu (mis. Laundry, Barbershop)',
-              hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
-              filled: true,
-              fillColor: BK.card,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.r10),
-                borderSide: const BorderSide(color: BK.line),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BK.r10),
-                borderSide: const BorderSide(color: BK.line),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
-            style: BKText.captionN.copyWith(height: 1.35)),
         const SizedBox(height: 22),
         // Alamat halaman - disembunyikan default (auto dari nama). Owner boleh
         // buka "Ubah alamat" untuk set manual; backend auto-suffix bila bentrok.
@@ -411,8 +409,130 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           const SizedBox(height: 8),
           _slugStatus(),
         ],
+        const SizedBox(height: 14),
+        _referralField(),
       ],
     );
+  }
+
+  /// Kode dari deep link `r/KODE` (bila ada) → isi & tampilkan kolomnya.
+  Future<void> _loadPendingReferral() async {
+    final code = await PendingReferral.read();
+    if (!mounted || code == null || _refCtrl.text.isNotEmpty) return;
+    setState(() {
+      _refCtrl.text = code;
+      _refRevealed = true;
+    });
+    _onRefChanged(code);
+  }
+
+  /// Debounce 400ms → GET /public/referral/:code.
+  void _onRefChanged(String raw) {
+    _refDebounce?.cancel();
+    final code = PendingReferral.clean(raw);
+    if (code.length < 4) {
+      setState(() {
+        _refStatus = code.isEmpty ? 'idle' : 'invalid';
+        _refInfo = code.isEmpty ? '' : 'Kode minimal 4 karakter.';
+      });
+      return;
+    }
+    setState(() => _refStatus = 'checking');
+    _refDebounce = Timer(const Duration(milliseconds: 400), () async {
+      try {
+        final r = await context.read<BillingRepository>().lookupReferral(code);
+        if (!mounted || PendingReferral.clean(_refCtrl.text) != code) return;
+        if (r == null) {
+          setState(() {
+            _refStatus = 'invalid';
+            _refInfo = 'Kode tidak ditemukan. Cek lagi atau kosongkan.';
+          });
+          return;
+        }
+        final value = r.valueMax > 0 ? ' (senilai hingga ${_rp(r.valueMax * r.months)})' : '';
+        setState(() {
+          _refStatus = 'valid';
+          _refInfo = 'Diundang oleh ${r.name}. Kamu dapat ${r.months} bulan gratis$value saat mulai berlangganan.';
+        });
+      } catch (_) {
+        if (!mounted || PendingReferral.clean(_refCtrl.text) != code) return;
+        setState(() {
+          _refStatus = 'invalid';
+          _refInfo = 'Kode tidak ditemukan. Cek lagi atau kosongkan.';
+        });
+      }
+    });
+  }
+
+  static String _rp(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return 'Rp$b';
+  }
+
+  bool get _refOk => _refCtrl.text.trim().isEmpty || _refStatus == 'valid';
+
+  /// Kode undangan opsional: tersembunyi di balik "Punya kode undangan?".
+  Widget _referralField() {
+    if (!_refRevealed) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _busy ? null : () => setState(() => _refRevealed = true),
+          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
+          icon: const Icon(Icons.card_giftcard_outlined, size: 16, color: BK.accent),
+          label: Text('Punya kode undangan?',
+              style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('KODE UNDANGAN (OPSIONAL)',
+          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _refCtrl,
+        enabled: !_busy,
+        maxLength: 16,
+        textCapitalization: TextCapitalization.characters,
+        onChanged: _onRefChanged,
+        style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.5),
+        decoration: InputDecoration(
+          hintText: 'Contoh: WHITEBOX',
+          counterText: '',
+          prefixIcon: const Icon(Icons.card_giftcard_outlined, size: 18, color: BK.ink3),
+          suffixIcon: switch (_refStatus) {
+            'checking' => const Padding(
+                padding: EdgeInsets.all(14),
+                child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+            'valid' => const Icon(Icons.check_circle_rounded, color: BK.live, size: 20),
+            'invalid' => const Icon(Icons.cancel_rounded, color: BK.crit, size: 20),
+            _ => null,
+          },
+          filled: true,
+          fillColor: BK.card,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
+        ),
+      ),
+      const SizedBox(height: 6),
+      if (_refStatus == 'valid' || _refStatus == 'invalid')
+        Text(_refInfo,
+            style: BKText.captionN.copyWith(
+              color: _refStatus == 'valid' ? BK.live : BK.crit,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+            ))
+      else
+        Text('Isi kode dari bisnis yang mengajakmu untuk dapat bonus bulan gratis.', style: BKText.captionN),
+    ]);
   }
 
   /// Chip pilih Bidang Usaha (single-select).
@@ -424,6 +544,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           : () => setState(() {
                 _category = c.value;
                 _customCategory = false;
+                final suggested = _categoryMode[c.value];
+                if (!_modeTouched && suggested != null) _mode = suggested;
               }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -568,17 +690,64 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
         const SizedBox(height: 6),
-        const Text('Pilih cara kerja aplikasi',
+        const Text('Usahamu jenis apa?',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: BK.ink)),
         const SizedBox(height: 6),
-        Text('Setup & langkah persiapan menyesuaikan pilihan ini, bisa diubah nanti di Pengaturan.',
+        Text('Kami siapkan fitur yang cocok. Semua bisa diubah nanti di Pengaturan.',
             textAlign: TextAlign.center,
             style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4)),
         const SizedBox(height: 24),
-        for (final m in _modes) ...[
-          _modeCard(m),
-          const SizedBox(height: 8),
+        Text('BIDANG USAHA',
+            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in _categories) _catChip(c),
+            _customChip(),
+          ],
+        ),
+        if (_customCategory) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _customCat,
+            enabled: !_busy,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.words,
+            style: BKText.bodyMd,
+            decoration: InputDecoration(
+              hintText: 'Ketik bidang usahamu (mis. Laundry, Barbershop)',
+              hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
+              filled: true,
+              fillColor: BK.card,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r10),
+                borderSide: const BorderSide(color: BK.line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r10),
+                borderSide: const BorderSide(color: BK.line),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text('Kategori dipakai untuk menyiapkan template & tema awal, dan agar bisnismu lebih mudah ditemukan pelanggan. Bisa diubah nanti.',
+            style: BKText.captionN.copyWith(height: 1.35)),
+        // Paritas web: pilihan fitur baru muncul setelah bidang usaha dipilih.
+        if (_categoryOk) ...[
+          const SizedBox(height: 22),
+          Text('FITUR YANG KAMU BUTUHKAN',
+              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+          const SizedBox(height: 10),
+          for (final m in _modes) ...[
+            _modeCard(m),
+            const SizedBox(height: 8),
+          ],
         ],
         const SizedBox(height: 14),
         // Info: langkah lanjutan.
@@ -598,7 +767,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                         text: 'Setup Bisnis',
                         style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),
                     TextSpan(
-                        text: ' untuk melengkapi kategori, kontak, resource, dan metode bayar, lalu terbitkan.'),
+                        text: ' untuk melengkapi kontak, resource, dan metode bayar, lalu terbitkan.'),
                   ],
                 ),
               ),
@@ -612,7 +781,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   Widget _modeCard(({String value, String label, String desc, IconData icon}) m) {
     final on = _mode == m.value;
     return GestureDetector(
-      onTap: _busy ? null : () => setState(() => _mode = m.value),
+      onTap: _busy
+          ? null
+          : () => setState(() {
+                _mode = m.value;
+                _modeTouched = true;
+              }),
       child: Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
@@ -637,12 +811,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800, color: on ? BK.accent : BK.ink)),
                 ),
-                if (m.value == 'booking_pos') ...[
+                if (!_customCategory && m.value == _categoryMode[_category]) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(color: BK.live, borderRadius: BorderRadius.circular(BK.r6)),
-                    child: const Text('Direkomendasikan',
+                    child: const Text('Cocok untuk bidangmu',
                         style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: .2)),
                   ),
                 ],
@@ -662,8 +836,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final canNext = _step == 0
-        ? (_hasName && _categoryOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
-        : true;
+        ? (_hasName && _refOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
+        : _categoryOk;
     return AdaptivePage(
       maxWidth: 560,
       child: Scaffold(
@@ -677,12 +851,21 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: _busy ? null : _back,
         ),
-        title: Text('Workspace baru · ${_step + 1}/$_totalSteps',
+        title: Text('Bisnis baru · ${_step + 1}/$_totalSteps',
             style: BKText.t17),
       ),
       body: SafeArea(
         child: Column(
           children: [
+            // Bisnis pertama = langkah terakhir alur daftar → stepper paritas web.
+            if (context.watch<AuthController>().workspaces.data?.isEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: SignupSteps(
+                  current: 'business',
+                  withWhatsapp: context.watch<AuthController>().usedPhoneStep,
+                ),
+              ),
             _progressBar(),
             Expanded(
               child: PageView(

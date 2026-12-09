@@ -8,6 +8,7 @@ import { Store } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { BUSINESS_CATEGORY_OPTIONS, businessCategoryLabel } from "@/lib/category-taxonomy";
 import { SectionShell, ViewGrid, ViewItem } from "./section-shell";
 import { LocationMapPicker } from "./location-map-picker";
 import type { SectionProps } from "./types";
@@ -109,8 +110,8 @@ export function BusinessInfoSection({ profile, saving, onSave }: SectionProps) {
         <ViewGrid>
           <ViewItem label="Nama pemilik" value={ownerName || "-"} />
           <ViewItem label="Nama usaha" value={profile.name} />
-          <ViewItem label="Bidang usaha" value={profile.business_category} />
-          <ViewItem label="Umur usaha" value={ageLabel(profile.business_age)} />
+          <ViewItem label="Bidang usaha" value={businessCategoryLabel(profile.business_category)} />
+          <ViewItem label="Lama beroperasi" value={ageLabel(profile.business_age)} />
           <ViewItem label="Wilayah" value={wilayah} />
           <ViewItem label="Alamat" value={profile.address} />
         </ViewGrid>
@@ -122,20 +123,44 @@ export function BusinessInfoSection({ profile, saving, onSave }: SectionProps) {
           <p className="text-[11px] text-slate-400">Diambil dari akun · ubah di Akun Owner.</p>
         </Field>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Nama usaha">
-            <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          </Field>
-          <Field label="Bidang usaha">
-            <Input
-              value={draft.business_category}
-              onChange={(e) => setDraft({ ...draft, business_category: e.target.value })}
-              placeholder="mis. Coffee shop, Futsal, Salon"
-            />
-          </Field>
-        </div>
+        <Field label="Nama usaha">
+          <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        </Field>
 
-        <Field label="Umur usaha">
+        {/* Bidang usaha = pilihan kanonik (paritas mobile), bukan teks bebas -
+            menentukan Jelajah, label menu/produk & self-order. Nilai kustom
+            lama tetap tampil sebagai chip terpilih. */}
+        <Field label="Bidang usaha">
+          <div className="flex flex-wrap gap-2">
+            {[
+              ...BUSINESS_CATEGORY_OPTIONS,
+              ...(draft.business_category &&
+              !BUSINESS_CATEGORY_OPTIONS.some((o) => o.value === draft.business_category)
+                ? [{ value: draft.business_category, label: draft.business_category }]
+                : []),
+            ].map((c) => {
+              const on = draft.business_category === c.value;
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setDraft({ ...draft, business_category: c.value })}
+                  className={
+                    "rounded-xl border px-3.5 py-2 text-xs font-semibold transition " +
+                    (on
+                      ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-600)] text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-white/5 dark:text-slate-300")
+                  }
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+
+        <Field label="Lama beroperasi">
+          <p className="-mt-1 text-[11px] text-slate-400">Opsional: bantu kami menyesuaikan bantuan setup.</p>
           <div className="flex flex-wrap gap-2">
             {AGE_OPTIONS.map((a) => {
               const on = draft.business_age === a.value;

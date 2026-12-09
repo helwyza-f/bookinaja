@@ -106,14 +106,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   // Media sosial lain (fleksibel) - di luar IG/TikTok yg punya field khusus.
   final List<_Social> _socials = [];
 
-  static const _socialPlatforms = [
-    (value: 'facebook', label: 'Facebook'),
-    (value: 'x', label: 'X (Twitter)'),
-    (value: 'youtube', label: 'YouTube'),
-    (value: 'threads', label: 'Threads'),
-    (value: 'website', label: 'Website'),
-    (value: 'lainnya', label: 'Lainnya'),
-  ];
   String _category = '';
   // Koordinat lokasi (map picker). Null = belum ditandai di peta.
   double? _lat;
@@ -694,32 +686,9 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
                           field: 'cta'),
                     ],
                     const SizedBox(height: 8),
-                    _group('MEDIA SOSIAL'),
-                    _field('Instagram', _instagram,
-                        hint: '@username atau URL',
-                        location: 'Ikon sosial di bagian bawah',
-                        badge: _Badge.opsional,
-                        field: 'instagram'),
-                    _field('TikTok', _tiktok,
-                        hint: '@username atau URL',
-                        location: 'Ikon sosial di bagian bawah',
-                        badge: _Badge.opsional,
-                        field: 'tiktok'),
-                    // Media sosial lain (FB/X/YouTube/…) - daftar fleksibel, maks 4.
-                    _group('MEDIA SOSIAL LAIN'),
-                    for (int i = 0; i < _socials.length; i++) _socialRow(i),
-                    if (_socials.length < 4)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => setState(() {
-                            _socials.add(_Social('facebook', ''));
-                            _dirty = true;
-                          }),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Tambah media sosial'),
-                        ),
-                      ),
+                    // Semua media sosial (IG, TikTok & lainnya) pindah ke layar
+                    // "Kontak & sosial" (paritas web). Nilai tetap dimuat & ikut
+                    // tersimpan apa adanya agar tak terhapus.
                     // Section bawah landing (Keunggulan + lainnya). Hero desc,
                     // fitur & CTA sudah dipindah ke bagian hero di atas.
                     if (_pb != null) ...[
@@ -991,66 +960,6 @@ class _BusinessIdentityScreenState extends State<BusinessIdentityScreen> {
   /// [location] = kalimat "muncul di mana" pada halaman publik (bukan jargon).
   /// [badge] = penanda wajib/opsional. Keduanya nempel di header field supaya
   /// user tahu perlu-tidaknya + tempat tampilnya tanpa menebak.
-  /// Baris media sosial fleksibel: dropdown platform + handle + hapus.
-  Widget _socialRow(int i) {
-    final s = _socials[i];
-    final known = _socialPlatforms.any((p) => p.value == s.platform) ? s.platform : 'lainnya';
-    OutlineInputBorder brd(Color c) =>
-        OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r10), borderSide: BorderSide(color: c));
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: BK.card,
-            borderRadius: BorderRadius.circular(BK.r10),
-            border: Border.all(color: BK.line),
-          ),
-          child: DropdownButton<String>(
-            value: known,
-            isDense: true,
-            underline: const SizedBox.shrink(),
-            style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w600),
-            items: [
-              for (final p in _socialPlatforms) DropdownMenuItem(value: p.value, child: Text(p.label)),
-            ],
-            onChanged: (v) => setState(() {
-              s.platform = v ?? 'lainnya';
-              _dirty = true;
-            }),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: s.handle,
-            onChanged: (_) => setState(() => _dirty = true),
-            style: BKText.bodyN,
-            decoration: InputDecoration(
-              hintText: '@username atau URL',
-              hintStyle: BKText.bodyN.copyWith(color: BK.ink3),
-              isDense: true,
-              filled: true,
-              fillColor: BK.card,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              enabledBorder: brd(BK.line),
-              focusedBorder: brd(BK.accent),
-            ),
-          ),
-        ),
-        IconButton(
-          onPressed: () => setState(() {
-            _socials[i].handle.dispose();
-            _socials.removeAt(i);
-            _dirty = true;
-          }),
-          icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
-        ),
-      ]),
-    );
-  }
-
   Widget _field(String label, TextEditingController c,
       {String? hint, int maxLines = 1, TextInputType? keyboard, String? location, _Badge? badge, String? field}) {
     final canPreview = field != null && _previewUrl.isNotEmpty;

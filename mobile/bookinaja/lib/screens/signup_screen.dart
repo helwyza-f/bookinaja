@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/auth_kit.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/mascot.dart';
+import '../ui/signup_steps.dart';
 import '../ui/status.dart';
 import '../ui/toast.dart';
 import '../state/auth_controller.dart';
@@ -28,7 +29,6 @@ class _SignupScreenState extends State<SignupScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
-  final _confirmPassword = TextEditingController();
   bool _busy = false;
   bool _sent = false;
   bool _googleBusy = false;
@@ -43,7 +43,6 @@ class _SignupScreenState extends State<SignupScreen> {
     _email.dispose();
     _phone.dispose();
     _password.dispose();
-    _confirmPassword.dispose();
     _phoneTimer?.cancel();
     super.dispose();
   }
@@ -213,6 +212,9 @@ class _SignupScreenState extends State<SignupScreen> {
           ],
         ),
         fields: [
+          const SignupSteps(current: 'account'),
+          const SizedBox(height: 16),
+          const ReferralInviteBanner(),
           // Google = jalur tercepat: akun instan & pre-verified (tanpa tembok
           // verifikasi email). Ditaruh paling atas sebagai aksi utama.
           if (AppConfig.googleEnabled) ...[
@@ -266,23 +268,13 @@ class _SignupScreenState extends State<SignupScreen> {
             label: 'Password',
             icon: Icons.lock_outline,
             isPassword: true,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.newPassword],
-            helperText: 'Minimal 6 karakter, campur huruf & angka.',
-            validator: (v) =>
-                (v == null || v.length < 6) ? 'Minimal 6 karakter' : null,
-          ),
-          const SizedBox(height: 12),
-          BkAuthField(
-            controller: _confirmPassword,
-            label: 'Konfirmasi password',
-            icon: Icons.lock_outline,
-            isPassword: true,
+            // Paritas web: tanpa konfirmasi password (ada tombol lihat/sembunyi).
             textInputAction: TextInputAction.done,
             autofillHints: const [AutofillHints.newPassword],
             onSubmitted: _busy ? null : _submit,
+            helperText: 'Minimal 6 karakter.',
             validator: (v) =>
-                (v != _password.text) ? 'Password belum cocok, cek lagi.' : null,
+                (v == null || v.length < 6) ? 'Minimal 6 karakter' : null,
           ),
           const SizedBox(height: 20),
           BkAuthButton(

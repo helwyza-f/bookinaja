@@ -1450,3 +1450,28 @@ func earnReasonForRef(refType string) string {
 	}
 	return ""
 }
+
+// customerIDByPhone mencari customer dari nomor HP (format apa pun: +62/62/08).
+func (r *Repository) customerIDByPhone(ctx context.Context, phone string) (uuid.UUID, bool) {
+	d := ""
+	for _, ch := range phone {
+		if ch >= '0' && ch <= '9' {
+			d += string(ch)
+		}
+	}
+	d = strings.TrimPrefix(d, "62")
+	d = strings.TrimPrefix(d, "0")
+	if len(d) < 8 {
+		return uuid.Nil, false
+	}
+	var id uuid.UUID
+	err := r.db.GetContext(ctx, &id, `
+		SELECT id FROM customers
+		WHERE regexp_replace(regexp_replace(regexp_replace(COALESCE(phone, ''), '\D', '', 'g'), '^62', ''), '^0', '') = $1
+		ORDER BY created_at ASC
+		LIMIT 1`, d)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}

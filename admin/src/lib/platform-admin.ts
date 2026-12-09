@@ -814,6 +814,56 @@ export function updateReferralWithdrawal(id: string, status: string) {
 }
 
 // =============================================================================
+// REFERRAL V2 (bonus bulan langganan dua arah)
+// =============================================================================
+
+export type ReferralProgramSettings = {
+  enabled: boolean;
+  referrer_months: number;
+  referred_months: number;
+  yearly_cap: number;
+};
+
+export type PlatformReferralItem = {
+  referred_id: string;
+  referred_name: string;
+  referred_slug: string;
+  referrer_id: string;
+  referrer_name: string;
+  referrer_code: string;
+  source: "signup" | "claim" | "admin" | string;
+  assigned_by: string | null;
+  created_at: string;
+  subscription_status: string;
+  credit_status: "applied" | "pending" | "capped" | "repeat" | null;
+  credit_months: number | null;
+  rewarded_at: string | null;
+};
+
+export type PlatformReferralList = {
+  items: PlatformReferralItem[];
+  stats: { attributed: number; paid: number; months_applied: number; months_pending: number; capped: number };
+  settings: ReferralProgramSettings;
+};
+
+export async function getPlatformReferrals(q = "", status = "") {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (status) params.set("status", status);
+  const res = await api.get(`/platform/referrals?${params.toString()}`);
+  return res.data as PlatformReferralList;
+}
+
+export function assignPlatformReferral(tenantId: string, code: string) {
+  return api.post("/platform/referrals/assign", { tenant_id: tenantId, code });
+}
+
+export async function updateReferralProgramSettings(input: ReferralProgramSettings) {
+  const res = await api.put("/platform/referrals/settings", input);
+  return res.data as ReferralProgramSettings;
+}
+
+// =============================================================================
 // PLAN PRICING (harga langganan bulanan/tahunan)
 // =============================================================================
 
@@ -1149,7 +1199,7 @@ export function getPlatformTenantInsight(tenantId: string) {
 }
 
 // Notifikasi grup WhatsApp tim (Fonnte): registrasi, tenant baru, chat WABA.
-export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound" | "server_alert";
+export type OpsNotifyEvent = "register" | "tenant" | "waba_inbound" | "server_alert" | "referral";
 export type OpsNotifySettings = {
   enabled: boolean;
   group_id: string;
@@ -1161,7 +1211,7 @@ export function getOpsNotifySettings() {
   return safeGet<OpsNotifySettings>("/platform/ops-notify", {
     enabled: false,
     group_id: "",
-    events: { register: true, tenant: true, waba_inbound: true, server_alert: true },
+    events: { register: true, tenant: true, waba_inbound: true, server_alert: true, referral: true },
     waba_cooldown_minutes: 30,
   });
 }

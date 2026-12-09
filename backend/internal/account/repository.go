@@ -216,7 +216,7 @@ func (r *Repository) CreateWorkspaceWithOwner(ctx context.Context, workspace Wor
 
 	tenantID := uuid.New()
 	ownerUserID := uuid.New()
-	referralCode := generateWorkspaceReferralCode(workspace.Slug)
+	referralCode := "" // kode v2 dibuat dari nama bisnis saat dibutuhkan (referral.EnsureCode)
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tenants (
 			id, name, slug, business_category, business_type,
@@ -1165,20 +1165,6 @@ func (r *Repository) invalidateWorkspacePublicCache(ctx context.Context, tenantI
 	_ = r.rdb.Del(ctx, keys...).Err()
 }
 
-func generateWorkspaceReferralCode(slug string) string {
-	base := strings.ToUpper(strings.TrimSpace(slug))
-	base = strings.ReplaceAll(base, " ", "")
-	base = strings.ReplaceAll(base, ".", "")
-	base = strings.ReplaceAll(base, "-", "")
-	if base == "" {
-		base = "BOOK"
-	}
-	if len(base) > 8 {
-		base = base[:8]
-	}
-	return fmt.Sprintf("%s%s", base, strings.ToUpper(uuid.NewString()[:4]))
-}
-
 // ErrArchiveNotOwner / ErrArchivePaid: alasan arsip ditolak (dipetakan ke 403/409).
 var (
 	ErrArchiveNotOwner = errors.New("hanya owner yang bisa mengarsipkan workspace")
@@ -1249,3 +1235,40 @@ func (r *Repository) UpdateAccountPhone(ctx context.Context, accountID uuid.UUID
 		`UPDATE accounts SET phone = $2, updated_at = NOW() WHERE id = $1`, accountID, phone)
 	return err
 }
+
+// DeleteAccountWithoutWorkspace menghapus akun yang TIDAK memiliki bisnis
+// (bukan owner workspace mana pun). Keanggotaan staff di workspace orang lain
+// ikut terhapus (CASCADE). Konfirmasi = email akun.
+func (r *Repository) DeleteAccountWithoutWorkspace(ctx context.Context, accountID uuid.UUID, confirm string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var email string
+	if err := tx.GetContext(ctx, &email, `SELECT email FROM accounts WHERE id = $1 FOR UPDATE`, accountID); err != nil {
+		return errors.New("akun tidak ditemukan")
+	}
+	if !strings.EqualFold(strings.TrimSpace(confirm), strings.TrimSpace(email)) {
+		return errors.New("konfirmasi tidak cocok, ketik email akunmu")
+	}
+	var owned int
+	if err := tx.GetContext(ctx, &owned, `SELECT COUNT(*) FROM workspace_memberships WHERE account_id = $1 AND LOWER(role) = 'owner'`, accountID); err != nil {
+		return err
+	}
+	if owned > 0 {
+		return ErrAccountOwnsWorkspace
+	}
+	// Cabut sesi mobile (refresh token tak ber-FK ke accounts).
+	if _, err := tx.ExecContext(ctx, `UPDATE refresh_tokens SET revoked_at = NOW() WHERE subject_type = 'account' AND subject_id = $1 AND revoked_at IS NULL`, accountID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM accounts WHERE id = $1`, accountID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ErrAccountOwnsWorkspace: akun masih pemilik bisnis → hapus lewat Pengaturan
+// Akun Owner di dalam bisnis (konfirmasi slug + password).
+var ErrAccountOwnsWorkspace = errors.New("akun ini masih memiliki bisnis, hapus lewat Pengaturan Akun Owner di dalam bisnis")

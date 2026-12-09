@@ -50,7 +50,9 @@ import {
   DEVICE_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import { SetupChecklist } from "@/components/dashboard/setup-checklist";
+import { SetupCard } from "@/components/dashboard/setup-checklist";
+import { QuickStartTemplates } from "@/components/dashboard/quick-start-templates";
+import { GetAppCard } from "@/components/dashboard/get-app-card";
 import { DashboardPanel } from "@/components/dashboard/analytics-kit";
 import { DASH_ROWS } from "./dashboard-tile";
 import { BookingTile, LiveSessionTile, classifyActions } from "./dashboard-tiles";
@@ -128,6 +130,7 @@ type OnboardingSummaryResponse = {
     required?: boolean;
   }>;
   is_published?: boolean;
+  can_publish?: boolean;
   tour_done?: boolean;
 };
 
@@ -270,6 +273,8 @@ export default function DashboardPage() {
   const {
     user: sessionUser,
     appMode,
+    tenantCategory,
+    tenantSlug,
     kasirEnabled,
     tenantName,
     currentWorkspace,
@@ -1019,15 +1024,37 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {ownerOnly && showOnboarding && onboardingSteps.length ? (
-        <SetupChecklist
+      {/* Mulai cepat: isi katalog pertama dari contoh per bidang usaha, hanya
+          selama langkah katalog onboarding (unit+harga / menu) belum beres. */}
+      {(() => {
+        const catalog = onboardingSteps.find(
+          (s) => s.id === "resources" || s.id === "kasir_products",
+        );
+        if (!ownerOnly || !catalog || catalog.complete || catalog.required === false) return null;
+        return (
+          <QuickStartTemplates
+            mode={catalog.id === "resources" ? "unit" : "menu"}
+            category={tenantCategory}
+            slug={tenantSlug}
+            onDone={() => {
+              void api
+                .get("/admin/tenant/onboarding-summary")
+                .then((res) => setOnboardingSummary(res.data || null))
+                .catch(() => undefined);
+            }}
+          />
+        );
+      })()}
+      {/* Kartu setup ringkas (paritas mobile) → detail di /admin/onboarding. */}
+      {ownerOnly && onboardingSteps.length ? (
+        <SetupCard
           steps={onboardingSteps}
-          onDismiss={() => {
-            if (onboardingDismissKey) window.localStorage.setItem(onboardingDismissKey, "1");
-            setShowOnboarding(false);
-          }}
+          posOnly={!bookingEnabled}
+          canPublish={Boolean(onboardingSummary?.can_publish)}
+          isPublished={Boolean(onboardingSummary?.is_published)}
         />
       ) : null}
+      <GetAppCard />
       {/* Hero gradient omzet (paritas _HeroShell mobile): label + angka besar,
           badge perlu-aksi, panel stat trio. */}
       <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-4 shadow-[0_10px_28px_-14px_rgba(13,21,38,0.7)] sm:p-5">

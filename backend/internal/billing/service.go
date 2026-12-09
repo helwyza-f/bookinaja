@@ -594,6 +594,30 @@ func (s *Service) SubmitManualBookingPayment(ctx context.Context, tenantID uuid.
 			return err
 		}
 
+		ev := paymentEvent{
+			BookingID:  bookingID,
+			TenantID:   tenantID,
+			CustomerID: customerID,
+			Metadata: map[string]any{
+				"attempt_id": attempt.ID, "scope": scope, "amount": amount,
+				"method": method.Code, "method_label": method.DisplayName,
+				"reference": reference, "proof_url": attempt.ProofURL, "note": attempt.PayerNote,
+			},
+		}
+		if immediate {
+			ev.ActorType = "admin"
+			ev.ActorUserID = actorUserFrom(ctx)
+			ev.EventType = "payment.manual.recorded"
+			ev.Title = fmt.Sprintf("Pembayaran %s dicatat", scopeLabel(scope))
+			ev.Description = fmt.Sprintf("%s via %s dicatat staf dan langsung diterima.", rupiah(amount), method.DisplayName)
+		} else {
+			ev.ActorType = "customer"
+			ev.EventType = "payment.proof.submitted"
+			ev.Title = fmt.Sprintf("Bukti %s diupload", scopeLabel(scope))
+			ev.Description = fmt.Sprintf("Customer mengirim bukti %s %s via %s, menunggu verifikasi.", scopeLabel(scope), rupiah(amount), method.DisplayName)
+		}
+		logPaymentEvent(ctx, tx, ev)
+
 		if immediate {
 			// Terapkan langsung ke booking (payment_status/paid_amount/balance_due/
 			// settled_at + payment_method asli) seperti verifikasi manual yang disetujui.
@@ -736,6 +760,7 @@ func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, atte
 				}
 			}
 			eventType = "payment.manual.rejected"
+			logPaymentEvent(ctx, tx, verifyEvent(ctx, attempt, false, adminNote, platform, actor))
 			paymentScope = attempt.PaymentScope
 			if ctxData, ctxErr := s.repo.GetBookingNotificationContext(ctx, tx, attempt.BookingID); ctxErr == nil {
 				info = &ctxData
@@ -768,6 +793,7 @@ func (s *Service) verifyManualBookingPayment(ctx context.Context, tenantID, atte
 		} else {
 			eventType = "payment.dp.paid"
 		}
+		logPaymentEvent(ctx, tx, verifyEvent(ctx, attempt, true, adminNote, platform, actor))
 		paymentScope = attempt.PaymentScope
 		if ctxData, ctxErr := s.repo.GetBookingNotificationContext(ctx, tx, attempt.BookingID); ctxErr == nil {
 			info = &ctxData

@@ -343,3 +343,28 @@ func (h *Handler) MyLedger(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
+
+// PublicHint GET /public/loyalty-hint?tenant_id=&phone= - penanda ringan utk
+// form booking tamu: apakah nomor ini punya hadiah/poin di tenant tsb. Sengaja
+// TANPA nilai/jumlah (siapa pun bisa mengetik nomor orang); detail setelah login.
+func (h *Handler) PublicHint(c *gin.Context) {
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.Query("tenant_id")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	customerID, ok := h.service.repo.customerIDByPhone(c.Request.Context(), c.Query("phone"))
+	if !ok {
+		c.JSON(http.StatusOK, gin.H{"has_reward": false, "has_points": false})
+		return
+	}
+	view, err := h.service.CardViewForCustomer(c.Request.Context(), tenantID, customerID)
+	if err != nil || view == nil {
+		c.JSON(http.StatusOK, gin.H{"has_reward": false, "has_points": false})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"has_reward": view.RewardReady,
+		"has_points": view.Kind == "points" && view.PointsBalance > 0,
+	})
+}
