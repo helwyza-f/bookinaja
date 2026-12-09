@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   Camera,
   ChevronRight,
-  History,
   KeyRound,
   Loader2,
   LockKeyhole,
@@ -13,7 +11,6 @@ import {
   Mail,
   PencilLine,
   Phone,
-  RotateCcw,
   ShieldCheck,
   Upload,
   User,
@@ -24,7 +21,6 @@ import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import { clearTenantSession } from "@/lib/tenant-session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -186,7 +182,6 @@ export default function UserSettingsPage() {
   }, []);
 
   const customer = data?.customer;
-  const history = data?.past_history || [];
   const identityMethods = data?.identity_methods || [];
   const hasPassword = Boolean(data?.has_password);
   const hasEmail = Boolean(customer?.email?.trim());
@@ -205,18 +200,6 @@ export default function UserSettingsPage() {
     currentHost.endsWith(".local") && currentHost !== "localhost";
   const canRenderGoogleButton =
     Boolean(googleClientID) && !googleNeedsLocalhostHint;
-  const recoverySummary = [
-    emailVerified ? "email siap" : hasEmail ? "email pending" : null,
-    customer?.phone ? "WhatsApp aktif" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const loginSummary = [
-    hasPassword ? "password aktif" : "belum ada password",
-    hasGoogle ? "Google terhubung" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const initials = useMemo(() => {
     return String(customer?.name || "CU")
@@ -701,222 +684,93 @@ export default function UserSettingsPage() {
 
   return (
     <>
-      <div className="space-y-4">
-        <Card className="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-5 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-4">
-                <div className="relative shrink-0">
-                  <div
-                    className="flex h-20 w-20 items-center justify-center rounded-[1.75rem] bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.22),_transparent_45%),linear-gradient(135deg,rgba(15,23,42,0.96),rgba(37,99,235,0.88))] bg-cover bg-center text-2xl font-semibold text-white shadow-sm"
-                    style={avatarStyle}
-                  >
-                    {customer?.avatar_url ? null : initials || "CU"}
-                  </div>
-
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    disabled={avatarUploading}
-                    className="absolute -bottom-1 -right-1 h-8 w-8 rounded-2xl border-white bg-white text-slate-700 shadow-sm dark:border-[#0b0f19] dark:bg-[#111827] dark:text-white"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {avatarUploading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Camera className="h-4 w-4" />
-                    )}
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void handleAvatarUpload(file);
-                    }}
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
-                    Profil
-                  </p>
-                  <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                    {customer?.name || "Customer"}
-                  </h1>
-                  <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                    {customer?.email || customer?.phone || "Bookinaja"}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge
-                      className={`rounded-full border-none ${
-                        emailVerified
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                          : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200"
-                      }`}
-                    >
-                      {emailVerified
-                        ? "Email verified"
-                        : hasEmail
-                          ? "Email pending"
-                          : "Email belum diisi"}
-                    </Badge>
-                    {hasGoogle ? (
-                      <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                        Google terhubung
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 shrink-0 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
-                onClick={handleLogout}
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Logout
-              </Button>
+      <div className="space-y-6">
+        {/* Kepala: foto + nama */}
+        <div className="flex items-center gap-4 px-1">
+          <div className="relative shrink-0">
+            <div
+              className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-slate-800 to-blue-600 bg-cover bg-center text-xl font-semibold text-white"
+              style={avatarStyle}
+            >
+              {customer?.avatar_url ? null : initials || "CU"}
             </div>
+            <button
+              type="button"
+              disabled={avatarUploading}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Ganti foto"
+              className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#EEF1F6] bg-white text-slate-700 dark:border-[#060911] dark:bg-slate-800 dark:text-white"
+            >
+              {avatarUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleAvatarUpload(file);
+              }}
+            />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+              {customer?.name || "Customer"}
+            </h1>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-sm font-medium text-blue-600 dark:text-blue-300"
+            >
+              Ganti foto
+            </button>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-1 gap-2">
-              <MiniStat
-                label="Riwayat"
-                value={String(history.length)}
-                icon={History}
-              />
-            </div>
-          </CardContent>
-        </Card>
+        <SettingsGroup title="Akun">
+          <SettingsRow label="Nama" value={customer?.name || "-"} onClick={() => setActiveSheet("profile")} />
+          <SettingsRow
+            label="Email"
+            value={hasEmail ? maskEmail(customer?.email) : "Tambah email"}
+            dot={hasEmail ? (emailVerified ? "ok" : "warn") : undefined}
+            hint={hasEmail ? (emailVerified ? "Terverifikasi" : "Belum verifikasi") : undefined}
+            onClick={() => setActiveSheet("profile")}
+          />
+          <SettingsRow
+            label="WhatsApp"
+            value={customer?.phone || "Tambah nomor"}
+            onClick={() => {
+              setPhoneStep("request");
+              setActiveSheet("phone");
+            }}
+          />
+          <SettingsRow
+            label="Google"
+            value={hasGoogle ? "Terhubung" : "Hubungkan"}
+            dot={hasGoogle ? "ok" : undefined}
+            onClick={() => setActiveSheet("profile")}
+          />
+        </SettingsGroup>
 
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-5 p-3">
-            <div className="space-y-2">
-              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                Akun & identitas
-              </div>
-              <div className="space-y-2">
-                <SectionRow
-                  title="Identitas akun"
-                  description="Nama, email, status verifikasi, dan akses Google"
-                  value={[
-                    customer?.name || "Customer",
-                    customer?.email || "Belum ada email",
-                    emailVerified
-                      ? "email verified"
-                      : hasEmail
-                        ? "email pending"
-                        : "email belum diisi",
-                    hasGoogle ? "Google terhubung" : "Google belum terhubung",
-                  ].join(" · ")}
-                  icon={User}
-                  actionLabel="Kelola"
-                  onClick={() => setActiveSheet("profile")}
-                />
-                <SectionRow
-                  title="Nomor WhatsApp"
-                  description="Nomor utama untuk OTP dan update akun"
-                  value={customer?.phone || "Belum ada nomor"}
-                  icon={Phone}
-                  actionLabel="Ganti"
-                  onClick={() => {
-                    setPhoneStep("request");
-                    setActiveSheet("phone");
-                  }}
-                />
-              </div>
-            </div>
+        <SettingsGroup title="Keamanan">
+          <SettingsRow
+            label="Password"
+            value={hasPassword ? "Ganti" : "Buat password"}
+            onClick={() => (hasPassword ? setActiveSheet("password") : openRecoverySheet())}
+          />
+          <SettingsRow label="Lupa password" value="Reset via email / WA" onClick={openRecoverySheet} />
+        </SettingsGroup>
 
-            <div className="space-y-2">
-              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                Security & recovery
-              </div>
-              <div className="space-y-2">
-                <SectionRow
-                  title="Password akun"
-                  description={
-                    hasPassword
-                      ? "Perbarui password login email kamu"
-                      : "Belum ada password. Buat dulu lewat jalur recovery"
-                  }
-                  value={loginSummary}
-                  icon={ShieldCheck}
-                  actionLabel={hasPassword ? "Ganti" : "Atur"}
-                  onClick={() =>
-                    hasPassword
-                      ? setActiveSheet("password")
-                      : openRecoverySheet()
-                  }
-                />
-                <SectionRow
-                  title="Pulihkan akses akun"
-                  description="Pilih jalur reset via email atau OTP WhatsApp"
-                  value={
-                    recoverySummary ||
-                    "Siapkan email dan WhatsApp untuk recovery"
-                  }
-                  icon={RotateCcw}
-                  actionLabel="Buka"
-                  onClick={openRecoverySheet}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-            <CardContent className="space-y-3 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Riwayat
-                  </p>
-                  <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                    Booking terakhir
-                  </p>
-                </div>
-                <Button
-                  asChild
-                  variant="ghost"
-                  className="h-10 rounded-2xl px-3"
-                >
-                  <Link href="/user/me/history">Semua</Link>
-                </Button>
-              </div>
-
-              {history.length ? (
-                history.slice(0, 3).map((booking) => (
-                  <Link
-                    key={booking.id}
-                    href={`/user/me/bookings/${booking.id}`}
-                    className="flex items-center justify-between gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-950 dark:text-white">
-                        {booking.resource || "Booking"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {booking.tenant_name || "Tenant"} · Rp{" "}
-                        {Number(booking.grand_total || 0).toLocaleString(
-                          "id-ID",
-                        )}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                  </Link>
-                ))
-              ) : (
-                <EmptyBlock label="Belum ada riwayat booking yang bisa ditampilkan." />
-              )}
-            </CardContent>
-          </Card>
-
+        <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#0b0f19]">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+          >
+            <LogOut className="h-4 w-4" />
+            Keluar
+          </button>
         </div>
       </div>
 
@@ -1522,77 +1376,48 @@ function Field({
   );
 }
 
-function MiniStat({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  icon: React.ComponentType<{ className?: string }>;
-}) {
+function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
+    <section className="space-y-2">
+      <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{title}</p>
+      <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white dark:divide-white/[0.06] dark:bg-[#0b0f19]">
+        {children}
       </div>
-      <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">
-        {value}
-      </p>
-    </div>
+    </section>
   );
 }
 
-function SectionRow({
-  title,
-  description,
+function SettingsRow({
+  label,
   value,
-  icon: Icon,
-  actionLabel,
+  hint,
+  dot,
   onClick,
 }: {
-  title: string;
-  description: string;
+  label: string;
   value: string;
-  icon: React.ComponentType<{ className?: string }>;
-  actionLabel: string;
+  hint?: string;
+  dot?: "ok" | "warn";
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-3 py-3 text-left transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
+      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
     >
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-slate-700 shadow-sm dark:bg-[#111827] dark:text-white">
-        <Icon className="h-4 w-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-slate-950 dark:text-white">
-          {title}
-        </p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {description}
-        </p>
-        <p className="mt-2 truncate text-sm text-slate-700 dark:text-slate-200">
-          {value}
-        </p>
-      </div>
-      <div className="shrink-0 text-right">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-300">
-          {actionLabel}
-        </div>
-        <ChevronRight className="ml-auto mt-2 h-4 w-4 text-slate-400" />
-      </div>
+      <span className="shrink-0 text-sm font-medium text-slate-900 dark:text-white">{label}</span>
+      <span className="ml-auto min-w-0 text-right">
+        <span className="block truncate text-sm text-slate-500 dark:text-slate-400">{value}</span>
+        {hint ? (
+          <span className="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] font-medium text-slate-400">
+            <span className={`h-1.5 w-1.5 rounded-full ${dot === "warn" ? "bg-amber-500" : "bg-emerald-500"}`} />
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
     </button>
   );
 }
 
-function EmptyBlock({ label }: { label: string }) {
-  return (
-    <div className="rounded-[1.25rem] border border-dashed border-slate-200 px-4 py-5 text-sm leading-6 text-slate-500 dark:border-white/10 dark:text-slate-400">
-      {label}
-    </div>
-  );
-}
