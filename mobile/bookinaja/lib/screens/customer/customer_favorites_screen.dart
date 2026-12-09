@@ -11,7 +11,9 @@ import 'tenant_profile_screen.dart';
 
 /// Daftar tenant favorit customer.
 class CustomerFavoritesScreen extends StatefulWidget {
-  const CustomerFavoritesScreen({super.key});
+  const CustomerFavoritesScreen({super.key, this.embedded = false});
+  /// Di dalam tab Tempat (tanpa AppBar sendiri).
+  final bool embedded;
 
   @override
   State<CustomerFavoritesScreen> createState() => _CustomerFavoritesScreenState();
@@ -65,7 +67,7 @@ class _CustomerFavoritesScreenState extends State<CustomerFavoritesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: BK.bg,
-      appBar: AppBar(
+      appBar: widget.embedded ? null : AppBar(
         backgroundColor: BK.card,
         elevation: 0,
         title: const Text('Favorit', style: TextStyle(fontWeight: FontWeight.w800, color: BK.ink)),

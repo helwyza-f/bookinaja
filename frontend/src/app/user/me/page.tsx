@@ -2,29 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Search, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
-import { getTenantUrl } from "@/lib/tenant";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/customer/customer-kit";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DiscoveryTenantCard } from "@/components/discovery/discovery-tenant-card";
-import { DiscoveryCategoryTiles } from "@/components/discovery/category-tiles";
-import {
-  type DiscoveryFeedResponse,
-  type DiscoveryTenant,
-  getDiscoveryEventMetadata,
-  getDiscoveryItemHref,
-  scoreDiscoveryTenant,
-} from "@/lib/discovery";
-import {
-  discoveryImpressionKey,
-  trackDiscoveryEvent,
-} from "@/lib/discovery-analytics";
+import { MyPlaceCard, type MyPlace } from "@/components/customer/my-place-card";
 import {
   type CustomerPortalItem,
   formatPortalDate,
@@ -65,8 +50,6 @@ type PointEvent = {
   created_at: string;
 };
 
-const FILTER_ALL = "Semua";
-const DISCOVER_CACHE_KEY = "customer-discover-feed";
 const REALTIME_REFRESH_THROTTLE_MS = 1200;
 
 type LoyaltyStripCard = {
@@ -82,34 +65,14 @@ type LoyaltyStripCard = {
 export default function UserDashboardPage() {
   const router = useRouter();
   const cachedSummary = peekCustomerPortalCache<CustomerDashboard>("customer-summary");
-  const cachedDiscoverFeed = peekCustomerPortalCache<DiscoveryFeedResponse>(DISCOVER_CACHE_KEY);
   const [data, setData] = useState<CustomerDashboard | null>(cachedSummary);
-  const [discoverFeed, setDiscoverFeed] = useState<DiscoveryFeedResponse | null>(cachedDiscoverFeed);
   const [loading, setLoading] = useState(!cachedSummary);
   const [summaryUnavailable, setSummaryUnavailable] = useState(false);
-  const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState(FILTER_ALL);
   const [loyaltyCards, setLoyaltyCards] = useState<LoyaltyStripCard[]>([]);
   // Bisnis yang pernah dibooking/dipesan (termasuk yg tak tampil di Jelajah).
   const [places, setPlaces] = useState<MyPlace[]>([]);
-  const seenImpressionsRef = useRef<Set<string>>(new Set());
   const lastBackgroundRefreshRef = useRef(0);
 
-  const loadDiscoverFeed = useCallback(async (mode: "initial" | "background" = "initial") => {
-    try {
-      const feed =
-        mode === "background"
-          ? (await api.get("/user/me/discover/feed")).data
-          : await getCustomerPortalCached(DISCOVER_CACHE_KEY, async () => {
-              const res = await api.get("/user/me/discover/feed");
-              return res.data;
-            });
-      setDiscoverFeed(feed || null);
-      if (feed) primeCustomerPortalCache(DISCOVER_CACHE_KEY, feed);
-    } catch {
-      if (mode === "initial") setDiscoverFeed(null);
-    }
-  }, []);
 
   const load = useCallback(async (mode: "initial" | "background" = "initial") => {
       try {
@@ -140,10 +103,7 @@ export default function UserDashboardPage() {
 
   useEffect(() => {
     void load("initial");
-    if (!cachedDiscoverFeed) {
-      void loadDiscoverFeed("initial");
-    }
-  }, [cachedDiscoverFeed, load, loadDiscoverFeed]);
+  }, [load]);
 
   // Strip Kartu Loyalti (mirror seksi loyalti feed mobile).
   useEffect(() => {
@@ -195,61 +155,16 @@ export default function UserDashboardPage() {
       .map((part) => part[0]?.toUpperCase() || "")
       .join("");
   }, [customer?.name]);
+  const otherLoyalty = useMemo(
+    () => loyaltyCards.filter((c) => !places.some((p) => p.tenant_id === c.tenant_id)),
+    [loyaltyCards, places],
+  );
   const activeBookings = useMemo(() => data?.active_bookings || [], [data?.active_bookings]);
   const activeOrders = useMemo(() => data?.active_orders || [], [data?.active_orders]);
-  const categories = useMemo(
-    () => [FILTER_ALL, ...(discoverFeed?.quick_categories || [])],
-    [discoverFeed?.quick_categories],
-  );
 
-  const discoverCandidates = useMemo(() => {
-    const map = new Map<string, DiscoveryTenant>();
-    [
-      ...(discoverFeed?.featured || []),
-      ...((discoverFeed?.sections || []).flatMap((section) => section.items)),
-    ].forEach((item) => map.set(item.id, item));
-    return Array.from(map.values());
-  }, [discoverFeed]);
 
-  const personalizedDiscoveries = useMemo(() => {
-    return discoverCandidates
-      .filter((tenant) => {
-        const matchesCategory =
-          activeCategory === FILTER_ALL ||
-          `${tenant.business_category || tenant.business_type || ""}`.toLowerCase() ===
-            activeCategory.toLowerCase();
-        return matchesCategory && scoreDiscoveryTenant(tenant, query) > -100;
-      })
-      .sort((left, right) => scoreDiscoveryTenant(right, query) - scoreDiscoveryTenant(left, query));
-  }, [activeCategory, discoverCandidates, query]);
 
-  const featuredTenant = personalizedDiscoveries[0] || null;
-  const discoveryGrid = personalizedDiscoveries.slice(0, 6);
 
-  const markImpression = useCallback(
-    (
-      tenant: DiscoveryTenant,
-      sectionId: string,
-      cardVariant: string,
-      positionIndex: number,
-    ) => {
-      const key = discoveryImpressionKey([sectionId, cardVariant, tenant.id]);
-      if (seenImpressionsRef.current.has(key)) return;
-      seenImpressionsRef.current.add(key);
-      trackDiscoveryEvent({
-        tenant_id: tenant.tenant_id || tenant.id,
-        tenant_slug: tenant.slug,
-        event_type: "impression",
-        surface: "customer-hub",
-        section_id: sectionId,
-        card_variant: cardVariant,
-        position_index: positionIndex,
-        promo_label: tenant.promo_label,
-        metadata: getDiscoveryEventMetadata(tenant),
-      });
-    },
-    [],
-  );
 
   if (loading) {
     return <DashboardSkeleton />;
@@ -268,7 +183,7 @@ export default function UserDashboardPage() {
       <section className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
-            Jelajah
+            Beranda
           </p>
           <h1 className="mt-0.5 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
             Halo, {customer?.name?.split(" ")[0] || "Customer"}
@@ -292,60 +207,43 @@ export default function UserDashboardPage() {
         </Link>
       </section>
 
-      {/* Pencarian + kategori (mirror hero + baris kategori mobile) */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={discoverFeed?.hero?.search_hint || "Cari tempat, kategori, atau aktivitas"}
-          className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-sm dark:border-white/10 dark:bg-[#10141f]"
-        />
-      </div>
-
-      <DiscoveryCategoryTiles
-        categories={categories}
-        activeCategory={activeCategory}
-        onChange={setActiveCategory}
-      />
-
-
-      {/* Tempat langgananmu: bisnis yang pernah dibooking - paling atas. */}
-      {places.length > 0 && (
-        <section className="space-y-2.5">
-          <h3 className="text-base font-semibold tracking-tight text-slate-950 dark:text-white">
-            Tempat langgananmu
-          </h3>
-          <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-            {places.map((p) => (
-              <a
+      {/* Tempat langgananmu: kartu besar (banner + logo) + loyalti per bisnis. */}
+      {places.length > 0 ? (
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">Tempat langgananmu</h2>
+            <Link href="/user/me/places" className="text-sm font-semibold text-blue-600 dark:text-blue-300">
+              Lihat semua
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {places.slice(0, 4).map((p, i) => (
+              <MyPlaceCard
                 key={p.tenant_id}
-                href={getTenantUrl(p.slug)}
-                className="flex w-56 shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0f19] dark:hover:bg-white/[0.04]"
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-sm font-bold text-slate-500 dark:bg-white/10">
-                  {p.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.logo_url} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    p.name.slice(0, 1).toUpperCase()
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.name}</p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {p.visits > 1 ? `${p.visits}x transaksi` : "Pernah transaksi"}
-                    {p.city ? ` · ${p.city}` : ""}
-                  </p>
-                </div>
-              </a>
+                place={p}
+                loyalty={loyaltyCards.find((c) => c.tenant_id === p.tenant_id)}
+                priority={i < 2}
+              />
             ))}
           </div>
+        </section>
+      ) : (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 text-center dark:border-white/10 dark:bg-[#0b0f19]">
+          <p className="text-base font-semibold text-slate-950 dark:text-white">Belum ada tempat langganan</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Bisnis yang kamu booking atau pesan akan muncul di sini, lengkap dengan kartu loyaltinya.
+          </p>
+          <Link
+            href="/user/me/places?tab=explore"
+            className="mt-4 inline-flex h-10 items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-white dark:text-slate-900"
+          >
+            Cari tempat
+          </Link>
         </section>
       )}
 
       {/* Strip Kartu Loyalti */}
-      {loyaltyCards.length > 0 && (
+      {otherLoyalty.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-end justify-between gap-3">
             <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-slate-950 dark:text-white">
@@ -359,8 +257,8 @@ export default function UserDashboardPage() {
           {(() => {
             // Pola compact (mirror mobile): satu kartu ringkas teratas + "+N kartu
             // lain". Gradient penuh disimpan utk halaman detail kartu.
-            const c = loyaltyCards[0];
-            const more = loyaltyCards.length - 1;
+            const c = otherLoyalty[0];
+            const more = otherLoyalty.length - 1;
             const isPoints = c.kind === "points";
             const balance = Number(c.primary?.value) || 0;
             const valueRp = isPoints ? balance * (c.rp_per_point ?? 0) : 0;
@@ -404,6 +302,7 @@ export default function UserDashboardPage() {
       )}
 
       {/* Banner aktivitas: sesi booking aktif (mirror banner aktivitas mobile) */}
+      {activeBookings.length ? (
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
             <div>
@@ -452,10 +351,9 @@ export default function UserDashboardPage() {
               </Link>
             ))}
           </div>
-        ) : (
-          <EmptyState title="Belum ada booking aktif, mulai jelajah di bawah." />
-        )}
+        ) : null}
       </section>
+      ) : null}
 
       {activeOrders.length ? (
         <section className="space-y-3">
@@ -509,50 +407,6 @@ export default function UserDashboardPage() {
         </section>
       ) : null}
 
-      <section className="space-y-3">
-        {places.length > 0 ? (
-          <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Jelajahi tempat lain</p>
-            <Link href="/user/me/explore" className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
-              Lihat semua
-            </Link>
-          </div>
-        ) : (
-          <div>
-            <h3 className="text-base font-semibold tracking-tight text-slate-950 dark:text-white">
-              Populer di sekitarmu
-            </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Tenant dan konten yang paling relevan untuk dibuka sekarang.
-            </p>
-          </div>
-        )}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {[...(featuredTenant ? [featuredTenant] : []), ...discoveryGrid.filter((item) => item.id !== featuredTenant?.id)].slice(0, places.length > 0 ? 3 : 6).map((tenant, index) => (
-          <DiscoveryTenantCard
-            key={tenant.id}
-            tenant={tenant}
-            href={getDiscoverHref(tenant)}
-            priority={index < 2}
-            showFavorite
-            onVisible={() => markImpression(tenant, "home-grid", "compact", index)}
-            onClick={() =>
-              trackDiscoveryEvent({
-                tenant_id: tenant.tenant_id || tenant.id,
-                tenant_slug: tenant.slug,
-                event_type: "click",
-                surface: "customer-hub",
-                section_id: "home-grid",
-                card_variant: "compact",
-                position_index: index,
-                promo_label: tenant.feed_label || tenant.promo_label,
-                metadata: getDiscoveryEventMetadata(tenant),
-              })
-            }
-          />
-        ))}
-        </div>
-      </section>
     </div>
   );
 }
@@ -568,17 +422,5 @@ function DashboardSkeleton() {
   );
 }
 
-type MyPlace = {
-  tenant_id: string;
-  slug: string;
-  name: string;
-  logo_url?: string | null;
-  city?: string | null;
-  visits: number;
-};
-
-function getDiscoverHref(tenant: DiscoveryTenant) {
-  return getDiscoveryItemHref(tenant) || getTenantUrl(tenant.slug);
-}
 
 

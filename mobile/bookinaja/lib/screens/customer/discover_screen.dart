@@ -39,8 +39,16 @@ class DiscoverScreen extends StatefulWidget {
   /// [isGuest] = dibuka dari Landing tanpa login (browse pra-login). Fitur yg
   /// butuh akun (favorit, lonceng, banner aktivitas) digate; feed & buka tenant
   /// tetap jalan. Auth muncul saat aksi (favorit / booking / order).
-  const DiscoverScreen({super.key, this.isGuest = false});
+  ///
+  /// [home] = Beranda curated (login): tanpa search/kategori/feed bisnis lain -
+  /// isinya tempat langganan (kartu besar + loyalti), aktivitas, kartu loyalti.
+  /// [placesOnly] = cuma daftar tempat langganan (sub-tab "Langganan").
+  /// [embedded] = feed Jelajahi di dalam tab Tempat (tanpa baris sapaan).
+  const DiscoverScreen({super.key, this.isGuest = false, this.home = false, this.placesOnly = false, this.embedded = false});
   final bool isGuest;
+  final bool home;
+  final bool placesOnly;
+  final bool embedded;
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
@@ -51,6 +59,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<LoyaltyCardView> _loyaltyCards = const []; // kartu loyalti (stempel+poin)
   // Tempat langganan: bisnis yg pernah dibooking/dipesan (termasuk unlisted).
   List<Map<String, dynamic>> _places = const [];
+  bool _placesLoaded = false;
   bool _metaLoaded = false;
   String _category = ''; // '' = semua
   String _query = '';
@@ -66,14 +75,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     AnalyticsService.instance.log('discover_view', {'guest': widget.isGuest});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = context.read<DiscoveryController>();
-      if (c.state.data == null) c.load();
-      // Aktivitas (authed) hanya untuk sesi login - guest tak punya akun.
-      if (!widget.isGuest) {
-        final mb = context.read<MyBookingsController>();
-        if (mb.active.data == null) mb.loadActive();
+      if (widget.home) {
+        // Beranda curated: data personal saja (tanpa feed directory).
+        if (!widget.placesOnly) {
+          final mb = context.read<MyBookingsController>();
+          if (mb.active.data == null) mb.loadActive();
+        }
         _loadLoyalty();
         _loadPlaces();
+        return;
       }
+      if (c.state.data == null) c.load();
       _ensurePosition();
     });
     // Segarkan banner aktivitas saat status berubah live (Discover tetap mounted
@@ -199,6 +211,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.home) return _homeBody(context);
     final c = context.watch<DiscoveryController>();
     final all = c.state.data ?? const <TenantDirectoryItem>[];
     // Kategori dari seluruh tenant (bukan hasil filter) agar chip stabil walau
@@ -266,11 +279,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     List<TenantDirectoryItem> filtered,
   ) {
     final browsing = _query.isEmpty && _category.isEmpty;
-    // Mode sekunder: saat browsing & sudah punya tempat langganan, feed bisnis
-    // lain cukup cuplikan (3) - selebihnya lewat "Lihat semua"/cari/kategori.
-    if (browsing && !widget.isGuest && _places.isNotEmpty && list.length > 3) {
-      list = list.take(3).toList();
-    }
     final bottomPad = FloatingNavScope.reserveOf(context);
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -352,6 +360,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!widget.embedded)
           Row(
             children: [
               if (widget.isGuest && Navigator.of(context).canPop())
@@ -393,6 +402,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ],
                 ),
               ),
+              if (widget.home) ...[
+                Container(
+                  decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.r14), boxShadow: BK.elev1),
+                  child: IconButton(
+                    tooltip: 'Scan QR meja',
+                    onPressed: _openTableScan,
+                    icon: const Icon(Icons.qr_code_scanner_rounded, color: BK.accent, size: 22),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               if (widget.isGuest)
                 FilledButton(
                   style: FilledButton.styleFrom(
@@ -417,6 +437,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
             ],
           ),
+          if (!widget.home) ...[
           const SizedBox(height: 14),
           Row(
             children: [
@@ -476,6 +497,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
           ),
+          ],
         ],
       ),
     );
@@ -512,41 +534,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// tinggi home tetap walau aktivitas/stempel banyak.
   Widget _contextBlock(BuildContext context) {
     final children = <Widget>[];
-    if (!widget.isGuest && _places.isNotEmpty) children.add(_placesSection(context));
-    if (!widget.isGuest) {
-      final active = [...(context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[])];
-      if (active.isNotEmpty) {
-        // Prioritas: perlu-aksi dulu, lalu paling dekat waktunya.
-        active.sort((a, b) {
-          final pa = a.needsAction ? 0 : 1, pb = b.needsAction ? 0 : 1;
-          if (pa != pb) return pa - pb;
-          final da = a.date, db = b.date;
-          if (da == null && db == null) return 0;
-          if (da == null) return 1;
-          if (db == null) return -1;
-          return da.compareTo(db);
-        });
-        children.add(_activitySection(context, active));
-      }
-      if (_loyaltyCards.isNotEmpty) children.add(_loyaltyStrip(context));
-    }
-    // Sudah punya tempat langganan → feed bisnis lain jadi sekunder (judul kalem).
-    final secondary = !widget.isGuest && _places.isNotEmpty;
-    if (secondary) {
-      children.add(const Padding(
-        padding: EdgeInsets.fromLTRB(20, 22, 20, 0),
-        child: Divider(height: 1, color: BK.line),
-      ));
-    }
     children.add(Padding(
-      padding: EdgeInsets.fromLTRB(20, secondary ? 14 : 22, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: secondary
-                ? Text('Jelajahi tempat lain', style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w700))
-                : Text('Populer di sekitarmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
+            child: Text('Populer di sekitarmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
           ),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -565,81 +559,169 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// Muat kartu loyalti (modul terpadu: stempel + poin) milik customer, diurut
   /// paling relevan: siap-tukar dulu, lalu stempel paling dekat hadiah.
   Future<void> _loadPlaces() async {
+    final repo = context.read<FavoritesRepository>();
     try {
-      final items = await context.read<FavoritesRepository>().myPlaces();
-      if (mounted) setState(() => _places = items);
+      final items = await repo.myPlaces();
+      if (mounted) setState(() { _places = items; _placesLoaded = true; });
+    } catch (_) {
+      if (mounted) setState(() => _placesLoaded = true);
+    }
+    try {
+      final ids = await repo.ids();
+      if (mounted) setState(() => _favIds = ids);
     } catch (_) {}
   }
 
-  /// "Tempat langgananmu" - baris horizontal bisnis yg pernah dibooking.
-  Widget _placesSection(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-        child: Text('Tempat langgananmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
-      ),
-      SizedBox(
-        height: 64,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: _places.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (_, i) {
-            final p = _places[i];
-            final name = '${p['name'] ?? ''}';
-            final logo = '${p['logo_url'] ?? ''}';
-            final visits = (p['visits'] is num) ? (p['visits'] as num).toInt() : 0;
-            final city = '${p['city'] ?? ''}';
-            return GestureDetector(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => TenantProfileScreen(slug: '${p['slug'] ?? ''}', fallbackName: name),
-              )),
-              child: Container(
-                width: 220,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: BK.card,
-                  borderRadius: BorderRadius.circular(BK.radius),
-                  border: Border.all(color: BK.line),
-                ),
-                child: Row(children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(BK.rSm),
-                    child: SizedBox(
-                      width: 42,
-                      height: 42,
-                      child: logo.isNotEmpty
-                          ? BkImage(logo, fit: BoxFit.cover)
-                          : Container(
-                              color: BK.accentSoft,
-                              alignment: Alignment.center,
-                              child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${visits > 1 ? '${visits}x transaksi' : 'Pernah transaksi'}${city.isNotEmpty ? ' · $city' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: BKText.captionN.copyWith(color: BK.ink3),
-                      ),
-                    ]),
-                  ),
-                ]),
-              ),
-            );
-          },
+  /// Kartu tempat langganan = kartu Jelajah (banner + logo) + strip loyalti.
+  Widget _placeCard(Map<String, dynamic> p) {
+    final t = TenantDirectoryItem.fromJson({...p, 'id': p['tenant_id']});
+    LoyaltyCardView? l;
+    for (final c in _loyaltyCards) {
+      if (c.tenantId == t.id) { l = c; break; }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _cardFor(t),
+        if (l != null) ...[const SizedBox(height: 8), _placeLoyalty(l)],
+      ]),
+    );
+  }
+
+  Widget _placeLoyalty(LoyaltyCardView c) {
+    final isPoints = c.kind == 'points';
+    final target = c.progressTarget ?? 0;
+    final current = c.progressCurrent ?? 0;
+    final rem = (target - current).clamp(0, target).toInt();
+    final value = isPoints ? '${c.primaryValue} poin' : '${current.toInt()}/${target.toInt()} stempel';
+    final sub = c.rewardReady
+        ? 'Hadiah siap ditukar 🎁'
+        : isPoints
+            ? 'Kumpulkan poin tiap transaksi'
+            : (rem <= 0 ? 'Siap ditukar! 🎉' : '$rem lagi dapat hadiah');
+    return InkWell(
+      borderRadius: BorderRadius.circular(BK.r14),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen())),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: BK.goldSoft,
+          borderRadius: BorderRadius.circular(BK.r14),
         ),
+        child: Row(children: [
+          const Icon(Icons.loyalty_rounded, size: 18, color: BK.gold),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('Program loyalti', style: BKText.captionN.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text(value, style: BKText.captionN.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
+              ]),
+              if (!isPoints && target > 0) ...[
+                const SizedBox(height: 5),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                  child: LinearProgressIndicator(
+                    value: c.rewardReady ? 1.0 : (current / target).clamp(0.0, 1.0),
+                    minHeight: 4,
+                    backgroundColor: BK.card,
+                    valueColor: const AlwaysStoppedAnimation(BK.gold),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 3),
+              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: BKText.captionN.copyWith(color: BK.gold, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ]),
       ),
-    ]);
+    );
+  }
+
+  Future<void> _refreshHome() async {
+    await Future.wait([_loadPlaces(), _loadLoyalty()]);
+    if (!widget.placesOnly && mounted) await context.read<MyBookingsController>().silentReload();
+  }
+
+  /// Beranda curated / sub-tab Langganan.
+  Widget _homeBody(BuildContext context) {
+    final bottomPad = FloatingNavScope.reserveOf(context);
+    final children = <Widget>[];
+    if (!widget.placesOnly) {
+      children.add(_topBar(context));
+      final active = [...(context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[])];
+      if (active.isNotEmpty) {
+        active.sort((a, b) {
+          final pa = a.needsAction ? 0 : 1, pb = b.needsAction ? 0 : 1;
+          if (pa != pb) return pa - pb;
+          final da = a.date, db = b.date;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return da.compareTo(db);
+        });
+        children.add(_activitySection(context, active));
+      }
+    }
+    if (!_placesLoaded) {
+      children.add(const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: CircularProgressIndicator())));
+    } else if (_places.isEmpty) {
+      children.add(Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: BK.card, borderRadius: BorderRadius.circular(BK.radius), border: Border.all(color: BK.line)),
+          child: Column(children: [
+            Text('Belum ada tempat langganan', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+            const SizedBox(height: 6),
+            Text('Bisnis yang kamu booking atau pesan akan muncul di sini, lengkap dengan kartu loyaltinya.',
+                textAlign: TextAlign.center, style: BKText.bodySm.copyWith(color: BK.ink3)),
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: BK.accent),
+              onPressed: () {
+                CustomerShellTab.placesTab.value = 2;
+                CustomerShellTab.go(CustomerShellTab.favorites);
+              },
+              child: const Text('Cari tempat'),
+            ),
+          ]),
+        ),
+      ));
+    } else {
+      if (!widget.placesOnly) {
+        children.add(Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+          child: Text('Tempat langgananmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
+        ));
+      } else {
+        children.add(const SizedBox(height: 14));
+      }
+      children.add(Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(children: [for (final p in _places) _placeCard(p)]),
+      ));
+    }
+    // Kartu loyalti dari bisnis yg tak ada di daftar langganan.
+    if (!widget.placesOnly) {
+      final ids = _places.map((p) => '${p['tenant_id']}').toSet();
+      final others = _loyaltyCards.where((c) => !ids.contains(c.tenantId)).toList();
+      if (others.isNotEmpty) {
+        final saved = _loyaltyCards;
+        _loyaltyCards = others;
+        children.add(_loyaltyStrip(context));
+        _loyaltyCards = saved;
+      }
+    }
+    children.add(SizedBox(height: bottomPad + 16));
+    final list = RefreshIndicator(
+      onRefresh: _refreshHome,
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: EdgeInsets.zero, children: children),
+    );
+    if (widget.placesOnly) return list;
+    return Scaffold(backgroundColor: BK.bg, body: SafeArea(bottom: false, child: list));
   }
 
   Future<void> _loadLoyalty() async {
