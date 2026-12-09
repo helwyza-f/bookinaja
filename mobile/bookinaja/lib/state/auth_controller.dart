@@ -687,6 +687,16 @@ class AuthController extends ChangeNotifier {
     applyCustomer(await _customerRepo.updateProfile(name: name, email: email));
   }
 
+  Future<Map<String, dynamic>> customerSettings() => _customerRepo.settings();
+
+  Future<void> uploadCustomerAvatar(String filePath) async {
+    applyCustomer(await _customerRepo.uploadAvatar(filePath));
+  }
+
+  Future<void> linkCustomerGoogle(String idToken) async {
+    applyCustomer(await _customerRepo.linkGoogle(idToken));
+  }
+
   /// Ganti password customer.
   Future<void> updateCustomerPassword({
     required String current,

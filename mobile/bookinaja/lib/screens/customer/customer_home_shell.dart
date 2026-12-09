@@ -14,7 +14,7 @@ import '../../widgets/customer_floating_nav.dart';
 import 'customer_profile_screen.dart';
 import 'discover_screen.dart';
 import 'my_bookings_screen.dart';
-import 'customer_favorites_screen.dart';
+import 'customer_places_screen.dart';
 import 'customer_auth_screen.dart';
 import '../login_screen.dart';
 import '../../ui/mascot.dart';
@@ -95,9 +95,9 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
             _GuestProfile(),
           ]
         : const [
-            DiscoverScreen(),
+            DiscoverScreen(home: true),
             MyBookingsScreen(),
-            CustomerFavoritesScreen(),
+            CustomerPlacesScreen(),
             CustomerProfileScreen(),
           ];
     final i = CustomerShellTab.index.value;
@@ -109,7 +109,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
         ? 0
         : (context.watch<MyBookingsController>().active.data ?? const []).where((e) => e.needsAction).length;
 
-    const activeIcons = [Icons.explore, Icons.receipt_long, Icons.favorite, Icons.person];
+    const activeIcons = [Icons.home_rounded, Icons.receipt_long, Icons.storefront_rounded, Icons.person];
 
     Widget buildNav(BuildContext ctx, {required Axis axis}) {
       Widget nav = CustomerFloatingNav(
@@ -117,9 +117,9 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> with WidgetsBindi
         onSelect: CustomerShellTab.go,
         axis: axis,
         destinations: [
-          (icon: Icons.explore_outlined, activeIcon: Icons.explore, label: 'Jelajah', badge: 0),
+          (icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Beranda', badge: 0),
           (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Aktivitas', badge: needAction),
-          (icon: Icons.favorite_border, activeIcon: Icons.favorite, label: 'Favorit', badge: 0),
+          (icon: Icons.storefront_outlined, activeIcon: Icons.storefront_rounded, label: 'Tempat', badge: 0),
           (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil', badge: 0),
         ],
       );

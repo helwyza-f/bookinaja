@@ -13,7 +13,9 @@ class CustomerShellTab {
   // FAB tengah di nav yang membuka TableScanScreen, jadi tak diberi index di sini.
   static const int discover = 0; // Jelajah (booking + makan)
   static const int bookings = 1; // Aktivitas (booking & pesanan saya)
-  static const int favorites = 2; // Favorit (tempat tersimpan)
+  static const int favorites = 2; // Tempat (Langganan · Favorit · Jelajahi)
+  /// Sub-tab aktif di tab Tempat: 0 Langganan, 1 Favorit, 2 Jelajahi.
+  static final ValueNotifier<int> placesTab = ValueNotifier<int>(0);
   static const int profile = 3;
 
   static void go(int i) => index.value = i;

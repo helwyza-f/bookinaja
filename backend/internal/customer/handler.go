@@ -925,3 +925,17 @@ func (h *Handler) HasBusiness(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"has_business": h.service.repo.HasBusiness(c.Request.Context(), custID.String())})
 }
+
+// MyPlaces GET /user/me/places → bisnis langganan customer (pernah booking/pesan).
+func (h *Handler) MyPlaces(c *gin.Context) {
+	custID, ok := customerIDFromContext(c)
+	if !ok {
+		return
+	}
+	items, err := h.service.repo.MyPlaces(c.Request.Context(), custID.String())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal mengambil tempat langganan"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}

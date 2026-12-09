@@ -59,7 +59,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const p = await getSite(slug);
   if (!p || !isLive(p)) {
-    return { title: "Bookinaja", robots: { index: false, follow: false } };
+    return { title: { absolute: "Bookinaja" }, robots: { index: false, follow: false } };
   }
   const title = p.meta_title?.trim() || `${p.name} | Bookinaja`;
   const description =
@@ -71,7 +71,7 @@ export async function generateMetadata({
   const canonical = `${SITE_ORIGIN}/t/${slug}`;
   const image = p.banner_url || p.logo_url || undefined;
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical },
     // Logo tenant = favicon website-nya (bukan logo Bookinaja).

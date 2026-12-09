@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Heart, Moon, ReceiptText, Sun, User } from "lucide-react";
+import { Home, MapPinned, Moon, ReceiptText, Sun, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/customer/notification-bell";
 
 // Navigasi sisi customer web = tab-bar 4-tab, MIRROR app mobile
-// (Jelajah · Aktivitas · Favorit · Profil). Notifikasi lewat lonceng di header
+// (Beranda · Aktivitas · Tempat · Profil). Notifikasi lewat lonceng di header
 // (bukan tab). Kartu Loyalti hidup di dalam Profil. "Aktivitas" menyatukan
 // transaksi Aktif & Riwayat. Lihat customer_home_shell.dart.
 
@@ -20,7 +20,7 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  { href: "/user/me", label: "Jelajah", icon: Compass, match: (p) => p === "/user/me" },
+  { href: "/user/me", label: "Beranda", icon: Home, match: (p) => p === "/user/me" },
   {
     href: "/user/me/active",
     label: "Aktivitas",
@@ -34,10 +34,11 @@ const NAV: NavItem[] = [
       p.startsWith("/user/me/orders"),
   },
   {
-    href: "/user/me/favorites",
-    label: "Favorit",
-    icon: Heart,
-    match: (p) => p.startsWith("/user/me/favorites"),
+    href: "/user/me/places",
+    label: "Tempat",
+    icon: MapPinned,
+    match: (p) =>
+      p.startsWith("/user/me/places") || p.startsWith("/user/me/favorites") || p.startsWith("/user/me/explore"),
   },
   {
     href: "/user/me/profile",
@@ -59,7 +60,7 @@ export function CustomerPortalShell({ children }: { children: React.ReactNode })
   const isDark = resolvedTheme === "dark";
 
   return (
-    <div className="min-h-screen bg-[#EEF1F6] text-[#0D1526] transition-colors dark:bg-[#060911] dark:text-white">
+    <div className="min-h-dvh bg-[#EEF1F6] text-[#0D1526] transition-colors dark:bg-[#060911] dark:text-white">
       {/* Header ringkas */}
       <div className="sticky top-0 z-40 border-b border-[#E2E6EE] bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#060911]/90">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
@@ -132,10 +133,11 @@ function resolveHeaderMeta(pathname: string) {
   if (pathname.startsWith("/user/me/active")) return { eyebrow: "Customer", title: "Aktivitas" };
   if (pathname.startsWith("/user/me/history")) return { eyebrow: "Customer", title: "Aktivitas" };
   if (pathname.startsWith("/user/me/loyalty")) return { eyebrow: "Customer", title: "Kartu Loyalti" };
+  if (pathname.startsWith("/user/me/places")) return { eyebrow: "Customer", title: "Tempat" };
   if (pathname.startsWith("/user/me/favorites")) return { eyebrow: "Customer", title: "Favorit" };
   if (pathname.startsWith("/user/me/notifications")) return { eyebrow: "Customer", title: "Notifikasi" };
   if (pathname.startsWith("/user/me/explore")) return { eyebrow: "Customer", title: "Peta" };
   if (pathname.startsWith("/user/me/settings")) return { eyebrow: "Customer", title: "Kelola Akun" };
   if (pathname.startsWith("/user/me/profile")) return { eyebrow: "Customer", title: "Profil" };
-  return { eyebrow: "Customer", title: "Jelajah" };
+  return { eyebrow: "Customer", title: "Beranda" };
 }

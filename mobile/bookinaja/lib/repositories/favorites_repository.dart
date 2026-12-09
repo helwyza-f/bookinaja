@@ -6,6 +6,14 @@ class FavoritesRepository {
   FavoritesRepository(this._api);
   final ApiClient _api;
 
+  /// GET /user/me/places → bisnis yang pernah dibooking/dipesan customer
+  /// (termasuk yang tidak tampil di Jelajah).
+  Future<List<Map<String, dynamic>>> myPlaces() async {
+    final res = await _api.get('/user/me/places');
+    final items = (res is Map ? res['items'] : null) as List? ?? const [];
+    return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   /// GET /user/me/has-business → customer ini juga punya/ikut bisnis di Bookinaja?
   Future<bool> hasBusiness() async {
     final res = await _api.get('/user/me/has-business');

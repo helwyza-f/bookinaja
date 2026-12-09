@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/platform/legal-page";
 
 export const metadata: Metadata = {
-  title: "Hapus Akun - Bookinaja",
+  title: "Hapus Akun",
   description:
     "Cara menghapus akun Bookinaja beserta data terkait, langkah dari dalam aplikasi maupun lewat permintaan email, serta data yang dihapus dan disimpan.",
   alternates: { canonical: "/hapus-akun" },

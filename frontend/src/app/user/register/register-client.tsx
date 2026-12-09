@@ -187,7 +187,7 @@ export default function RegisterClient() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground dark:bg-[#050505] sm:px-6">
+    <div className="relative min-h-dvh overflow-hidden bg-background px-4 py-6 text-foreground dark:bg-[#050505] sm:px-6">
       <div className="pointer-events-none absolute left-[-10%] top-[-10%] h-[500px] w-[500px] rounded-full bg-blue-500/10 blur-[128px] dark:bg-blue-600/10" />
       <div className="pointer-events-none absolute bottom-[-10%] right-[-10%] h-[600px] w-[600px] rounded-full bg-sky-500/10 blur-[128px] dark:bg-sky-600/10" />
 
@@ -212,7 +212,7 @@ export default function RegisterClient() {
             </div>
           </header>
 
-          <Card className="rounded-[2rem] border border-[#1d4ed81a] bg-white/75 shadow-[0_32px_64px_-15px_rgba(15,23,42,0.10)] backdrop-blur-3xl dark:border-white/10 dark:bg-black/50 dark:shadow-[0_32px_64px_-15px_rgba(0,0,0,0.5)]">
+          <Card className="rounded-2xl border border-[#1d4ed81a] bg-white/75 shadow-[0_32px_64px_-15px_rgba(15,23,42,0.10)] backdrop-blur-3xl dark:border-white/10 dark:bg-black/50 dark:shadow-[0_32px_64px_-15px_rgba(0,0,0,0.5)]">
             <CardContent className="space-y-6 p-5 sm:p-6">
               {step === "form" ? (
                 <>
@@ -253,7 +253,7 @@ export default function RegisterClient() {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Nama lengkap"
-                        className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                        className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
                         required
                       />
                     </div>
@@ -272,7 +272,7 @@ export default function RegisterClient() {
                           setPhone(e.target.value.replace(/\D/g, ""))
                         }
                         placeholder="08xxxxxxxxxx"
-                        className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                        className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
                         required
                       />
                     </div>
@@ -299,7 +299,7 @@ export default function RegisterClient() {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="nama@domain.com"
-                          className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                          className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
                         />
                       </div>
                     </label>
@@ -315,7 +315,7 @@ export default function RegisterClient() {
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Buat password"
-                          className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                          className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
                         />
                       </div>
                     </label>
@@ -328,7 +328,7 @@ export default function RegisterClient() {
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white shadow-xl shadow-blue-500/20 hover:from-[#1741b8] hover:to-[#2563eb]"
+                    className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white shadow-xl shadow-blue-500/20 hover:from-[#1741b8] hover:to-[#2563eb]"
                   >
                     {loading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -367,7 +367,7 @@ export default function RegisterClient() {
                           setOtp(e.target.value.replace(/\D/g, ""))
                         }
                         placeholder="6 digit"
-                        className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
+                        className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5"
                       />
                     </div>
                   </label>
@@ -376,7 +376,7 @@ export default function RegisterClient() {
                     type="button"
                     onClick={handleVerify}
                     disabled={loading}
-                    className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#0f1f4a] to-[#1d4ed8] text-white shadow-xl shadow-blue-500/20 hover:from-[#0b1838] hover:to-[#1741b8]"
+                    className="h-12 w-full rounded-xl bg-gradient-to-r from-[#0f1f4a] to-[#1d4ed8] text-white shadow-xl shadow-blue-500/20 hover:from-[#0b1838] hover:to-[#1741b8]"
                   >
                     {loading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

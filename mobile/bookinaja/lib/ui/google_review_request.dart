@@ -51,54 +51,60 @@ class GoogleReviewRequest extends StatelessWidget {
     if (placeId.isEmpty) return const SizedBox.shrink();
     final msg = googleReviewMessage(placeId, customerName: customerName, tenantName: tenantName);
     final wa = _wa;
-    // Satu baris ringkas (tak lagi kotak + 3 tombol yang menumpuk di layar
-    // sempit): ikon · judul · [Kirim WA] · ⋮ (salin pesan / link).
+    // Satu baris minimalis: seluruh baris = aksi utama (kirim WA / salin
+    // pesan), ikon salin di kanan utk salin pesan / link saja.
+    void primary() => wa.isNotEmpty
+        ? launchUrl(
+            Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}'),
+            mode: LaunchMode.externalApplication,
+          )
+        : copyGoogleReview(context, msg, 'Pesan');
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.r10),
-          border: Border.all(color: BK.line),
-        ),
-        child: Row(children: [
-          const Icon(Icons.star_rounded, color: BK.gold, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Minta ulasan Google', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyN.copyWith(fontWeight: FontWeight.w800)),
-              Text(wa.isNotEmpty ? 'Kirim link lewat WhatsApp' : 'Salin link untuk dikirim',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
+      child: Material(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: primary,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 6, 2, 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(BK.r10),
+              border: Border.all(color: BK.line),
+            ),
+            child: Row(children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: const BoxDecoration(color: BK.goldSoft, shape: BoxShape.circle),
+                child: const Icon(Icons.star_rounded, color: BK.gold, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  wa.isNotEmpty ? 'Minta ulasan via WA' : 'Salin pesan ulasan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.bodyN.copyWith(fontWeight: FontWeight.w700, color: BK.ink),
+                ),
+              ),
+              PopupMenuButton<int>(
+                tooltip: 'Salin',
+                icon: const Icon(Icons.content_copy_rounded, size: 18, color: BK.ink3),
+                onSelected: (v) => v == 0
+                    ? copyGoogleReview(context, msg, 'Pesan')
+                    : copyGoogleReview(context, googleReviewUrl(placeId), 'Link ulasan'),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 0, child: Text('Salin pesan')),
+                  PopupMenuItem(value: 1, child: Text('Salin link saja')),
+                ],
+              ),
+              if (wa.isNotEmpty) const Icon(Icons.chevron_right_rounded, color: BK.ink3, size: 20),
+              const SizedBox(width: 6),
             ]),
           ),
-          if (wa.isNotEmpty)
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: BK.live,
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              onPressed: () => launchUrl(
-                Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(msg)}'),
-                mode: LaunchMode.externalApplication,
-              ),
-              icon: const Icon(Icons.chat_rounded, size: 16),
-              label: const Text('Kirim'),
-            ),
-          PopupMenuButton<int>(
-            tooltip: 'Opsi lain',
-            icon: const Icon(Icons.more_vert_rounded, size: 20, color: BK.ink3),
-            onSelected: (v) => v == 0
-                ? copyGoogleReview(context, msg, 'Pesan')
-                : copyGoogleReview(context, googleReviewUrl(placeId), 'Link ulasan'),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 0, child: Text('Salin pesan')),
-              PopupMenuItem(value: 1, child: Text('Salin link saja')),
-            ],
-          ),
-        ]),
+        ),
       ),
     );
   }

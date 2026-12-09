@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Jelajah tempat, booking & pesan online | Bookinaja",
+  title: { absolute: "Jelajah tempat, booking & pesan online | Bookinaja" },
   description:
     "Temukan cafe, tempat, dan jasa di sekitarmu. Lihat, booking, dan pesan online lewat Bookinaja, tanpa perlu login dulu.",
   alternates: { canonical: "/jelajah" },

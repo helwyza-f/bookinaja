@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HppCalculator } from "./calculator";
 
 export const metadata: Metadata = {
-  title: "Kalkulator HPP Menu Cafe & Resto Gratis | Bookinaja",
+  title: { absolute: "Kalkulator HPP Menu Cafe & Resto Gratis | Bookinaja" },
   description:
     "Hitung HPP (harga pokok) per porsi dari resep, lihat food cost & margin, dan dapatkan saran harga jual. Gratis, tanpa daftar, untuk cafe, resto, dan kedai.",
   keywords: [

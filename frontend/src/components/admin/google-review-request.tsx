@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, MoreVertical, Star } from "lucide-react";
+import { ChevronRight, Copy, Star } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,27 +56,41 @@ export function GoogleReviewRequest({
   if (!placeId) return null;
   const message = buildGoogleReviewMessage(placeId, customerName, tenantName);
   const wa = waNumber(customerPhone);
-  // Satu baris ringkas (paritas mobile): ikon · judul · [Kirim WA] · ⋮.
+  // Satu baris minimalis (paritas mobile): seluruh baris = kirim WA (atau
+  // salin pesan bila tak ada nomor), ikon salin utk pesan / link saja.
+  const label = wa ? "Minta ulasan via WA" : "Salin pesan ulasan";
+  const body = (
+    <>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 dark:bg-amber-500/10">
+        <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 dark:text-white">{label}</span>
+    </>
+  );
   return (
-    <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-1 dark:border-white/10 dark:bg-white/[0.03]">
-      <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">Minta ulasan Google</p>
-        <p className="truncate text-xs text-slate-500">
-          {wa ? "Kirim link lewat WhatsApp" : "Salin link untuk dikirim"}
-        </p>
-      </div>
+    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-white pr-1 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]">
       {wa ? (
-        <Button size="sm" variant="ghost" asChild className="h-8 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-300">
-          <a href={`https://wa.me/${wa}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
-            <MessageCircle className="mr-1 h-3.5 w-3.5" /> Kirim
-          </a>
-        </Button>
-      ) : null}
+        <a
+          href={`https://wa.me/${wa}?text=${encodeURIComponent(message)}`}
+          target="_blank"
+          rel="noreferrer"
+          className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3"
+        >
+          {body}
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void copy(message, "Pesan")}
+          className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 text-left"
+        >
+          {body}
+        </button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-400" aria-label="Opsi lain">
-            <MoreVertical className="h-4 w-4" />
+          <Button size="icon" variant="ghost" className="h-8 w-8 text-slate-400" aria-label="Salin">
+            <Copy className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -84,6 +98,7 @@ export function GoogleReviewRequest({
           <DropdownMenuItem onClick={() => void copy(googleReviewUrl(placeId), "Link ulasan")}>Salin link saja</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {wa ? <ChevronRight className="mr-1 h-4 w-4 shrink-0 text-slate-300" /> : null}
     </div>
   );
 }

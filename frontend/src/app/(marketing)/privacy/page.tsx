@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/platform/legal-page";
 
 export const metadata: Metadata = {
-  title: "Kebijakan Privasi - Bookinaja",
+  title: "Kebijakan Privasi",
   description:
     "Pelajari bagaimana Bookinaja mengumpulkan, menggunakan, menyimpan, dan melindungi data pelanggan, tenant, dan pengunjung platform.",
   alternates: { canonical: "/privacy" },

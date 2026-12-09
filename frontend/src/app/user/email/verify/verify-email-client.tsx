@@ -39,11 +39,11 @@ export default function VerifyEmailClient({ token }: { token: string }) {
   }, [token]);
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 dark:bg-[#050505]">
+    <main className="min-h-dvh bg-background px-4 py-8 dark:bg-[#050505]">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center">
-        <Card className="w-full rounded-[2rem] border border-[#1d4ed81a] bg-white/80 shadow-[0_32px_64px_-15px_rgba(15,23,42,0.10)] backdrop-blur-3xl dark:border-white/10 dark:bg-black/50">
+        <Card className="w-full rounded-2xl border border-[#1d4ed81a] bg-white/80 shadow-[0_32px_64px_-15px_rgba(15,23,42,0.10)] backdrop-blur-3xl dark:border-white/10 dark:bg-black/50">
           <CardContent className="space-y-6 p-6 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-[#eff6ff] text-[#1d4ed8] dark:bg-white/5 dark:text-sky-300">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eff6ff] text-[#1d4ed8] dark:bg-white/5 dark:text-sky-300">
               {state === "loading" ? <Loader2 className="h-6 w-6 animate-spin" /> : null}
               {state === "success" ? <CheckCircle2 className="h-6 w-6" /> : null}
               {state === "error" ? <XCircle className="h-6 w-6" /> : null}
@@ -58,7 +58,7 @@ export default function VerifyEmailClient({ token }: { token: string }) {
               </h1>
               <p className="text-sm text-slate-500">{message}</p>
             </div>
-            <Button asChild className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white">
+            <Button asChild className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white">
               <Link href="/user/login">Lanjut ke login</Link>
             </Button>
           </CardContent>

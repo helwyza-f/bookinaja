@@ -157,6 +157,20 @@ class CustomerAuthRepository {
     return _persistProfile(res);
   }
 
+  /// GET /user/me/settings → {customer{email_verified_at..}, identity_methods, has_password}.
+  Future<Map<String, dynamic>> settings() async {
+    final res = await _api.get('/user/me/settings');
+    return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+  }
+
+  /// Ganti foto profil. POST /user/me/avatar (multipart image).
+  Future<CustomerAccount> uploadAvatar(String filePath) async =>
+      _persistProfile(await _api.uploadFile('/user/me/avatar', filePath));
+
+  /// Hubungkan Google ke akun. POST /user/me/google/link {id_token}.
+  Future<CustomerAccount> linkGoogle(String idToken) async =>
+      _persistProfile(await _api.post('/user/me/google/link', body: {'id_token': idToken}));
+
   /// Hapus akun sendiri. DELETE /user/me. Backend membebaskan nomor/email agar
   /// bisa dipakai daftar akun baru. Sesi lokal dibersihkan oleh pemanggil.
   Future<void> deleteAccount() async {

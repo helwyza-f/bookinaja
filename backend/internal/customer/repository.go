@@ -1559,3 +1559,42 @@ func (r *Repository) HasBusiness(ctx context.Context, customerID string) bool {
 		)`, customerID)
 	return ok
 }
+
+// MyPlace = bisnis yang pernah dibooking/dipesan customer ("Tempat langgananmu").
+type MyPlace struct {
+	TenantID         string  `db:"tenant_id" json:"tenant_id"`
+	Slug             string  `db:"slug" json:"slug"`
+	Name             string  `db:"name" json:"name"`
+	LogoURL          *string `db:"logo_url" json:"logo_url,omitempty"`
+	BannerURL        *string `db:"banner_url" json:"banner_url,omitempty"`
+	BusinessCategory *string `db:"business_category" json:"business_category,omitempty"`
+	City             *string `db:"city" json:"city,omitempty"`
+	Tagline          *string `db:"tagline" json:"tagline,omitempty"`
+	BrandColor       *string `db:"brand_color" json:"brand_color,omitempty"`
+	Visits           int     `db:"visits" json:"visits"`
+	LastAt           string  `db:"last_at" json:"last_at"`
+}
+
+// MyPlaces: tenant terbit yang pernah dibooking/dipesan customer, TERMASUK yang
+// tidak tampil di Jelajah (unlisted) - customer sudah punya hubungan dengannya.
+func (r *Repository) MyPlaces(ctx context.Context, customerID string) ([]MyPlace, error) {
+	rows := []MyPlace{}
+	err := r.db.SelectContext(ctx, &rows, `
+		WITH v AS (
+			SELECT tenant_id, created_at FROM bookings WHERE customer_id = $1
+			UNION ALL
+			SELECT tenant_id, created_at FROM sales_orders WHERE customer_id = $1
+		)
+		SELECT t.id::text AS tenant_id, t.slug, t.name, t.logo_url, t.banner_url,
+		       t.business_category, t.city,
+		       NULLIF(COALESCE(NULLIF(t.slogan, ''), t.tagline), '') AS tagline,
+		       NULLIF(COALESCE(NULLIF(t.landing_theme_config->>'primary_color', ''), t.primary_color), '') AS brand_color,
+		       COUNT(*)::int AS visits,
+		       to_char(MAX(v.created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at
+		FROM v JOIN tenants t ON t.id = v.tenant_id
+		WHERE COALESCE(t.is_published, false)
+		GROUP BY t.id
+		ORDER BY MAX(v.created_at) DESC
+		LIMIT 12`, customerID)
+	return rows, err
+}

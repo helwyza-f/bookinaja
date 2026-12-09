@@ -1,22 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   Camera,
   ChevronRight,
-  History,
   KeyRound,
   Loader2,
   LockKeyhole,
   LogOut,
   Mail,
-  PencilLine,
   Phone,
-  RotateCcw,
   ShieldCheck,
   Upload,
-  User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
@@ -24,7 +19,7 @@ import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import { clearTenantSession } from "@/lib/tenant-session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { CompactGoogleButton } from "@/components/auth/compact-google-button";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -45,7 +40,6 @@ type SheetKey =
   | "email"
   | "google"
   | null;
-type GoogleSheetStatus = "idle" | "ready";
 type RecoveryStep = "request" | "verify";
 
 type CustomerSettingsData = {
@@ -119,7 +113,6 @@ function maskEmail(email?: string | null) {
 export default function UserSettingsPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const googleButtonRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<CustomerSettingsData | null>(null);
   const [activeSheet, setActiveSheet] = useState<SheetKey>(null);
@@ -146,10 +139,7 @@ export default function UserSettingsPage() {
   const [verificationSending, setVerificationSending] = useState(false);
   const [phoneSending, setPhoneSending] = useState(false);
   const [phoneVerifying, setPhoneVerifying] = useState(false);
-  const [googleSheetStatus, setGoogleSheetStatus] =
-    useState<GoogleSheetStatus>("idle");
   const [googleLinking, setGoogleLinking] = useState(false);
-  const [googleButtonRendered, setGoogleButtonRendered] = useState(false);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -176,17 +166,12 @@ export default function UserSettingsPage() {
       setActiveSheet("recovery");
       return;
     }
-    if (sheet === "email" || sheet === "google") {
-      setActiveSheet("profile");
-      return;
-    }
     if (sheet && SHEET_KEYS.has(sheet)) {
       setActiveSheet(sheet as Exclude<SheetKey, null>);
     }
   }, []);
 
   const customer = data?.customer;
-  const history = data?.past_history || [];
   const identityMethods = data?.identity_methods || [];
   const hasPassword = Boolean(data?.has_password);
   const hasEmail = Boolean(customer?.email?.trim());
@@ -194,29 +179,8 @@ export default function UserSettingsPage() {
   const hasGoogle = identityMethods.includes("google");
   const googleClientID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const draftEmail = profileEmail.trim();
-  const effectiveEmail =
-    activeSheet === "profile" ? draftEmail : customer?.email || "";
-  const hasEffectiveEmail = Boolean(effectiveEmail.trim());
   const emailChanged =
     draftEmail.toLowerCase() !== (customer?.email || "").trim().toLowerCase();
-  const currentHost =
-    typeof window !== "undefined" ? window.location.hostname : "";
-  const googleNeedsLocalhostHint =
-    currentHost.endsWith(".local") && currentHost !== "localhost";
-  const canRenderGoogleButton =
-    Boolean(googleClientID) && !googleNeedsLocalhostHint;
-  const recoverySummary = [
-    emailVerified ? "email siap" : hasEmail ? "email pending" : null,
-    customer?.phone ? "WhatsApp aktif" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const loginSummary = [
-    hasPassword ? "password aktif" : "belum ada password",
-    hasGoogle ? "Google terhubung" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const initials = useMemo(() => {
     return String(customer?.name || "CU")
@@ -238,53 +202,6 @@ export default function UserSettingsPage() {
     setResetConfirmPassword("");
     setActiveSheet("recovery");
   };
-
-  useEffect(() => {
-    if (hasGoogle || !canRenderGoogleButton) return;
-    if (window.google?.accounts?.id) {
-      setGoogleSheetStatus("ready");
-      return;
-    }
-
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[data-google-identity-services="true"]',
-    );
-    if (existing) {
-      const markReady = () => {
-        if (window.google?.accounts?.id) {
-          setGoogleSheetStatus("ready");
-        }
-      };
-      markReady();
-      existing.addEventListener("load", markReady);
-      const timer = window.setInterval(markReady, 250);
-      return () => {
-        existing.removeEventListener("load", markReady);
-        window.clearInterval(timer);
-      };
-    }
-
-    let disposed = false;
-    const markReady = () => {
-      if (!disposed && window.google?.accounts?.id) {
-        setGoogleSheetStatus("ready");
-      }
-    };
-    const timer = window.setInterval(markReady, 250);
-
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    script.dataset.googleIdentityServices = "true";
-    script.onload = markReady;
-    document.head.appendChild(script);
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-      script.onload = null;
-    };
-  }, [canRenderGoogleButton, hasGoogle]);
 
   const hydrateDashboard = (nextData: CustomerSettingsData) => {
     setData(nextData);
@@ -338,118 +255,6 @@ export default function UserSettingsPage() {
       setGoogleLinking(false);
     }
   }, [closeSheet, data]);
-
-  const initializeGoogleLink = useCallback(() => {
-    if (!window.google?.accounts?.id) {
-      return false;
-    }
-    window.google.accounts.id.initialize({
-      client_id: googleClientID,
-      callback: async (response) => {
-        if (!response.credential) {
-          toast.error("Google credential tidak tersedia");
-          return;
-        }
-        await handleLinkGoogle(response.credential);
-      },
-      auto_select: false,
-      cancel_on_tap_outside: true,
-    });
-    return true;
-  }, [googleClientID, handleLinkGoogle]);
-
-  const handleGoogleLinkFallback = () => {
-    if (!initializeGoogleLink()) {
-      toast.error("Google Sign-In belum siap. Coba refresh halaman ini sekali.");
-      return;
-    }
-    if (!window.google?.accounts?.id) {
-      toast.error("Google chooser belum bisa dibuka. Coba refresh halaman ini.");
-      return;
-    }
-    try {
-      window.google.accounts.id.prompt();
-    } catch {
-      toast.error("Google chooser belum bisa dibuka. Coba refresh halaman ini.");
-    }
-  };
-
-  useEffect(() => {
-    if (
-      activeSheet !== "profile" ||
-      hasGoogle ||
-      googleSheetStatus !== "ready" ||
-      !googleButtonRef.current ||
-      !canRenderGoogleButton ||
-      !window.google?.accounts?.id
-    ) {
-      return;
-    }
-
-    const container = googleButtonRef.current;
-    let disposed = false;
-    let attempts = 0;
-
-    const tryRender = () => {
-      if (
-        disposed ||
-        !container ||
-        !window.google?.accounts?.id ||
-        hasGoogle ||
-        activeSheet !== "profile"
-      ) {
-        return false;
-      }
-
-      container.innerHTML = "";
-      try {
-        if (!initializeGoogleLink()) {
-          return false;
-        }
-        window.google.accounts.id.renderButton(container, {
-          theme: "outline",
-          size: "large",
-          width: 320,
-          text: "continue_with",
-          shape: "pill",
-          logo_alignment: "left",
-        });
-      } catch {
-        return false;
-      }
-
-      const rendered =
-        container.childElementCount > 0 || container.innerHTML.trim() !== "";
-      setGoogleButtonRendered(rendered);
-      return rendered;
-    };
-
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      const rendered = tryRender();
-      if (rendered || attempts >= 6) {
-        window.clearInterval(timer);
-      }
-    }, 250);
-
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-    };
-  }, [
-    activeSheet,
-    canRenderGoogleButton,
-    googleClientID,
-    googleSheetStatus,
-    hasGoogle,
-    initializeGoogleLink,
-  ]);
-
-  useEffect(() => {
-    if (hasGoogle || activeSheet !== "profile") {
-      setGoogleButtonRendered(false);
-    }
-  }, [activeSheet, hasGoogle]);
 
   const handleLogout = () => {
     clearTenantSession({ keepTenantSlug: true });
@@ -692,231 +497,113 @@ export default function UserSettingsPage() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-40 rounded-[1.75rem]" />
-        <Skeleton className="h-48 rounded-[1.75rem]" />
-        <Skeleton className="h-64 rounded-[1.75rem]" />
+        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
       </div>
     );
   }
 
   return (
     <>
-      <div className="space-y-4">
-        <Card className="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-5 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-4">
-                <div className="relative shrink-0">
-                  <div
-                    className="flex h-20 w-20 items-center justify-center rounded-[1.75rem] bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.22),_transparent_45%),linear-gradient(135deg,rgba(15,23,42,0.96),rgba(37,99,235,0.88))] bg-cover bg-center text-2xl font-semibold text-white shadow-sm"
-                    style={avatarStyle}
-                  >
-                    {customer?.avatar_url ? null : initials || "CU"}
-                  </div>
-
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    disabled={avatarUploading}
-                    className="absolute -bottom-1 -right-1 h-8 w-8 rounded-2xl border-white bg-white text-slate-700 shadow-sm dark:border-[#0b0f19] dark:bg-[#111827] dark:text-white"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {avatarUploading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Camera className="h-4 w-4" />
-                    )}
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void handleAvatarUpload(file);
-                    }}
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-300">
-                    Profil
-                  </p>
-                  <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                    {customer?.name || "Customer"}
-                  </h1>
-                  <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                    {customer?.email || customer?.phone || "Bookinaja"}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge
-                      className={`rounded-full border-none ${
-                        emailVerified
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                          : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200"
-                      }`}
-                    >
-                      {emailVerified
-                        ? "Email verified"
-                        : hasEmail
-                          ? "Email pending"
-                          : "Email belum diisi"}
-                    </Badge>
-                    {hasGoogle ? (
-                      <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                        Google terhubung
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 shrink-0 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
-                onClick={handleLogout}
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Logout
-              </Button>
+      <div className="space-y-6">
+        {/* Kepala: foto + nama */}
+        <div className="flex items-center gap-4 px-1">
+          <div className="relative shrink-0">
+            <div
+              className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-slate-800 to-blue-600 bg-cover bg-center text-xl font-semibold text-white"
+              style={avatarStyle}
+            >
+              {customer?.avatar_url ? null : initials || "CU"}
             </div>
+            <button
+              type="button"
+              disabled={avatarUploading}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Ganti foto"
+              className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#EEF1F6] bg-white text-slate-700 dark:border-[#060911] dark:bg-slate-800 dark:text-white"
+            >
+              {avatarUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleAvatarUpload(file);
+              }}
+            />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
+              {customer?.name || "Customer"}
+            </h1>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-sm font-medium text-blue-600 dark:text-blue-300"
+            >
+              Ganti foto
+            </button>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-1 gap-2">
-              <MiniStat
-                label="Riwayat"
-                value={String(history.length)}
-                icon={History}
-              />
-            </div>
-          </CardContent>
-        </Card>
+        <SettingsGroup title="Akun">
+          <SettingsRow
+            label="Nama"
+            value={customer?.name || "-"}
+            onClick={() => {
+              setProfileName(customer?.name || "");
+              setActiveSheet("profile");
+            }}
+          />
+          <SettingsRow
+            label="Email"
+            value={hasEmail ? maskEmail(customer?.email) : "Tambah email"}
+            dot={hasEmail ? (emailVerified ? "ok" : "warn") : undefined}
+            hint={hasEmail ? (emailVerified ? "Terverifikasi" : "Belum verifikasi") : undefined}
+            onClick={() => {
+              setProfileEmail(customer?.email || "");
+              setActiveSheet("email");
+            }}
+          />
+          <SettingsRow
+            label="WhatsApp"
+            value={customer?.phone || "Tambah nomor"}
+            onClick={() => {
+              setPhoneStep("request");
+              setActiveSheet("phone");
+            }}
+          />
+          <SettingsRow
+            label="Google"
+            value={hasGoogle ? "Terhubung" : "Hubungkan"}
+            dot={hasGoogle ? "ok" : undefined}
+            hint={hasGoogle ? "Bisa masuk pakai Google" : undefined}
+            onClick={() => (hasGoogle ? toast.success("Google sudah terhubung") : setActiveSheet("google"))}
+          />
+        </SettingsGroup>
 
-        <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-          <CardContent className="space-y-5 p-3">
-            <div className="space-y-2">
-              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                Akun & identitas
-              </div>
-              <div className="space-y-2">
-                <SectionRow
-                  title="Identitas akun"
-                  description="Nama, email, status verifikasi, dan akses Google"
-                  value={[
-                    customer?.name || "Customer",
-                    customer?.email || "Belum ada email",
-                    emailVerified
-                      ? "email verified"
-                      : hasEmail
-                        ? "email pending"
-                        : "email belum diisi",
-                    hasGoogle ? "Google terhubung" : "Google belum terhubung",
-                  ].join(" · ")}
-                  icon={User}
-                  actionLabel="Kelola"
-                  onClick={() => setActiveSheet("profile")}
-                />
-                <SectionRow
-                  title="Nomor WhatsApp"
-                  description="Nomor utama untuk OTP dan update akun"
-                  value={customer?.phone || "Belum ada nomor"}
-                  icon={Phone}
-                  actionLabel="Ganti"
-                  onClick={() => {
-                    setPhoneStep("request");
-                    setActiveSheet("phone");
-                  }}
-                />
-              </div>
-            </div>
+        <SettingsGroup title="Keamanan">
+          <SettingsRow
+            label="Password"
+            value={hasPassword ? "Ganti" : "Buat password"}
+            onClick={() => (hasPassword ? setActiveSheet("password") : openRecoverySheet())}
+          />
+          <SettingsRow label="Lupa password" value="Reset via email / WA" onClick={openRecoverySheet} />
+        </SettingsGroup>
 
-            <div className="space-y-2">
-              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                Security & recovery
-              </div>
-              <div className="space-y-2">
-                <SectionRow
-                  title="Password akun"
-                  description={
-                    hasPassword
-                      ? "Perbarui password login email kamu"
-                      : "Belum ada password. Buat dulu lewat jalur recovery"
-                  }
-                  value={loginSummary}
-                  icon={ShieldCheck}
-                  actionLabel={hasPassword ? "Ganti" : "Atur"}
-                  onClick={() =>
-                    hasPassword
-                      ? setActiveSheet("password")
-                      : openRecoverySheet()
-                  }
-                />
-                <SectionRow
-                  title="Pulihkan akses akun"
-                  description="Pilih jalur reset via email atau OTP WhatsApp"
-                  value={
-                    recoverySummary ||
-                    "Siapkan email dan WhatsApp untuk recovery"
-                  }
-                  icon={RotateCcw}
-                  actionLabel="Buka"
-                  onClick={openRecoverySheet}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card className="rounded-[1.75rem] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
-            <CardContent className="space-y-3 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                    Riwayat
-                  </p>
-                  <p className="mt-1 text-base font-semibold text-slate-950 dark:text-white">
-                    Booking terakhir
-                  </p>
-                </div>
-                <Button
-                  asChild
-                  variant="ghost"
-                  className="h-10 rounded-2xl px-3"
-                >
-                  <Link href="/user/me/history">Semua</Link>
-                </Button>
-              </div>
-
-              {history.length ? (
-                history.slice(0, 3).map((booking) => (
-                  <Link
-                    key={booking.id}
-                    href={`/user/me/bookings/${booking.id}`}
-                    className="flex items-center justify-between gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-950 dark:text-white">
-                        {booking.resource || "Booking"}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {booking.tenant_name || "Tenant"} · Rp{" "}
-                        {Number(booking.grand_total || 0).toLocaleString(
-                          "id-ID",
-                        )}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                  </Link>
-                ))
-              ) : (
-                <EmptyBlock label="Belum ada riwayat booking yang bisa ditampilkan." />
-              )}
-            </CardContent>
-          </Card>
-
+        <div className="overflow-hidden rounded-2xl bg-white dark:bg-[#0b0f19]">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-2 px-4 py-3.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+          >
+            <LogOut className="h-4 w-4" />
+            Keluar
+          </button>
         </div>
       </div>
 
@@ -928,195 +615,90 @@ export default function UserSettingsPage() {
       >
         <SheetContent
           side="bottom"
-          className="max-h-[92vh] overflow-y-auto rounded-t-[2rem] border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19] md:!left-1/2 md:!right-auto md:!top-1/2 md:!bottom-auto md:!h-auto md:!max-h-[min(88vh,900px)] md:!w-[min(880px,calc(100vw-2rem))] md:!translate-x-[-50%] md:!translate-y-[-50%] md:!rounded-[2rem] md:border md:border-slate-200/80 md:shadow-[0_32px_90px_-30px_rgba(15,23,42,0.45)] dark:md:border-white/10 dark:md:shadow-[0_40px_100px_-40px_rgba(0,0,0,0.7)]"
+          className="max-h-[92dvh] overflow-y-auto rounded-t-2xl border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19] md:!left-1/2 md:!right-auto md:!top-1/2 md:!bottom-auto md:!h-auto md:!max-h-[min(88vh,900px)] md:!w-[min(880px,calc(100vw-2rem))] md:!translate-x-[-50%] md:!translate-y-[-50%] md:!rounded-2xl md:border md:border-slate-200/80 md:shadow-[0_32px_90px_-30px_rgba(15,23,42,0.45)] dark:md:border-white/10 dark:md:shadow-[0_40px_100px_-40px_rgba(0,0,0,0.7)]"
         >
           {activeSheet === "profile" ? (
-            <form onSubmit={handleSaveProfile} className="space-y-5">
-              <SheetHeader className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/96 pb-4 backdrop-blur dark:border-white/10 dark:bg-[#0b0f19]/96">
-                <SheetTitle>Kelola identitas akun</SheetTitle>
+            <form onSubmit={handleSaveProfile} className="space-y-5 p-5">
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>Nama</SheetTitle>
+                <SheetDescription>Nama ini tampil ke bisnis saat kamu booking atau pesan.</SheetDescription>
+              </SheetHeader>
+              <Input
+                autoFocus
+                value={profileName}
+                onChange={(event) => setProfileName(event.target.value)}
+                placeholder="Nama lengkap"
+                className="h-12 rounded-xl"
+              />
+              <Button type="submit" disabled={profileSaving || !profileName.trim()} className="h-12 w-full rounded-xl">
+                {profileSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Simpan
+              </Button>
+            </form>
+          ) : null}
+
+          {activeSheet === "email" ? (
+            <form onSubmit={handleSaveProfile} className="space-y-5 p-5">
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>{hasEmail ? "Email" : "Tambah email"}</SheetTitle>
+                <SheetDescription>Dipakai untuk masuk, struk, dan reset password.</SheetDescription>
+              </SheetHeader>
+              <Input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={profileEmail}
+                onChange={(event) => setProfileEmail(event.target.value)}
+                placeholder="nama@email.com"
+                className="h-12 rounded-xl"
+              />
+              {hasEmail && !emailChanged ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 dark:bg-white/[0.04]">
+                  <span className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    <span className={`h-2 w-2 rounded-full ${emailVerified ? "bg-emerald-500" : "bg-amber-500"}`} />
+                    {emailVerified ? "Terverifikasi" : "Belum verifikasi"}
+                  </span>
+                  {emailVerified ? null : (
+                    <button
+                      type="button"
+                      disabled={verificationSending}
+                      onClick={handleRequestEmailVerification}
+                      className="text-sm font-semibold text-blue-600 disabled:opacity-50 dark:text-blue-300"
+                    >
+                      {verificationSending ? "Mengirim…" : "Kirim link verifikasi"}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+              <Button
+                type="submit"
+                disabled={profileSaving || !emailChanged || !draftEmail}
+                className="h-12 w-full rounded-xl"
+              >
+                {profileSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Simpan email
+              </Button>
+            </form>
+          ) : null}
+
+          {activeSheet === "google" ? (
+            <div className="space-y-5 p-5">
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>Hubungkan Google</SheetTitle>
                 <SheetDescription>
-                  Satu tempat untuk memperbarui nama, email utama, status
-                  verifikasi, dan koneksi Google akun customer kamu.
+                  Setelah terhubung, kamu bisa masuk cukup dengan akun Google. Nomor WhatsApp tetap jadi cadangan.
                 </SheetDescription>
               </SheetHeader>
-
-              <div className="space-y-4 px-4 md:px-6">
-                <Field label="Nama lengkap" icon={<User className="h-4 w-4" />}>
-                  <Input
-                    value={profileName}
-                    onChange={(event) => setProfileName(event.target.value)}
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
-                  />
-                </Field>
-
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                        Akses Google
-                      </div>
-                      <div className="mt-1 text-sm font-medium text-slate-950 dark:text-white">
-                        {hasGoogle
-                          ? "Google sudah terhubung"
-                          : "Google belum terhubung"}
-                      </div>
-                      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                        {hasGoogle
-                          ? "Kamu sudah bisa masuk lebih cepat lintas device dengan Google."
-                          : "Hubungkan Google supaya login lebih cepat dan tetap punya WhatsApp sebagai recovery utama."}
-                      </p>
-                    </div>
-                    <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                      {hasGoogle ? "Connected" : "Optional"}
-                    </Badge>
-                  </div>
-
-                  {hasGoogle ? null : googleNeedsLocalhostHint ? (
-                    <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                      Buka halaman ini dari{" "}
-                      <span className="font-semibold">
-                        http://localhost:3000
-                      </span>{" "}
-                      supaya tombol Google bisa muncul. Google Sign-In tidak
-                      jalan dari domain lokal seperti{" "}
-                      <span className="font-semibold">{currentHost}</span>.
-                    </div>
-                  ) : googleClientID ? (
-                    <div className="mt-4 space-y-3">
-                      <div className="text-sm text-slate-600 dark:text-slate-300">
-                        Pilih akun Google yang mau dihubungkan ke akun Bookinaja
-                        ini.
-                      </div>
-                      <div className="flex justify-center">
-                        <div ref={googleButtonRef} className="min-h-[44px]" />
-                      </div>
-                      {!googleButtonRendered && googleSheetStatus === "ready" ? (
-                        <Button
-                          type="button"
-                          onClick={handleGoogleLinkFallback}
-                          disabled={googleLinking}
-                          className="h-11 w-full rounded-2xl"
-                        >
-                          {googleLinking ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          ) : null}
-                          Hubungkan Google
-                        </Button>
-                      ) : null}
-                      {googleSheetStatus !== "ready" ? (
-                        <div className="flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Menyiapkan tombol Google...
-                        </div>
-                      ) : null}
-                      {googleLinking ? (
-                        <div className="flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Menghubungkan akun Google...
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <div className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-                      Google sign-in belum dikonfigurasi di environment frontend
-                      ini.
-                    </div>
-                  )}
-                </div>
-
-                <Field label="Email aktif" icon={<Mail className="h-4 w-4" />}>
-                  <Input
-                    type="email"
-                    value={profileEmail}
-                    onChange={(event) => setProfileEmail(event.target.value)}
-                    placeholder="nama@email.com"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
-                  />
-                </Field>
-
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                        Status email
-                      </div>
-                      <div className="mt-1 text-sm font-medium text-slate-950 dark:text-white">
-                        {hasEffectiveEmail
-                          ? maskEmail(effectiveEmail)
-                          : "Belum ada email"}
-                      </div>
-                      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                        {emailChanged
-                          ? "Email baru sudah kamu isi, tapi belum disimpan ke akun. Simpan profil dulu sebelum verifikasi."
-                          : emailVerified
-                            ? hasGoogle
-                              ? "Email ini sudah ikut tervalidasi dari identitas Google dan siap dipakai untuk login serta recovery."
-                              : "Email ini sudah terverifikasi dan siap dipakai untuk login serta recovery."
-                            : hasEffectiveEmail
-                              ? "Simpan email yang benar, lalu kirim verifikasi supaya jalur reset via email aktif."
-                              : "Tambahkan email aktif untuk login yang lebih rapi dan recovery yang lebih aman."}
-                      </p>
-                    </div>
-                    <Badge
-                      className={`rounded-full border-none ${
-                        emailVerified
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                          : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200"
-                      }`}
-                    >
-                      {emailVerified
-                        ? "Verified"
-                        : emailChanged
-                          ? "Draft"
-                          : hasEffectiveEmail
-                            ? "Pending"
-                            : "Kosong"}
-                    </Badge>
-                  </div>
-
-                  <div className="mt-4 flex gap-2">
-                    {emailVerified ? (
-                      <div className="flex h-11 flex-1 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
-                        Email siap dipakai
-                      </div>
-                    ) : emailChanged ? (
-                      <div className="flex h-11 flex-1 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 px-4 text-sm font-medium text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                        Simpan profil dulu
-                      </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        disabled={!hasEffectiveEmail || verificationSending}
-                        className="h-11 flex-1 rounded-2xl"
-                        onClick={handleRequestEmailVerification}
-                      >
-                        {verificationSending ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Mail className="mr-2 h-4 w-4" />
-                        )}
-                        Kirim verifikasi
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <SheetFooter className="sticky bottom-0 border-t border-slate-200/80 bg-white/96 dark:border-white/10 dark:bg-[#0b0f19]/96">
-                <Button
-                  type="submit"
-                  disabled={profileSaving}
-                  className="h-12 rounded-2xl"
-                >
-                  {profileSaving ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <PencilLine className="mr-2 h-4 w-4" />
-                  )}
-                  Simpan profil
-                </Button>
-              </SheetFooter>
-            </form>
+              {googleClientID ? (
+                <CompactGoogleButton
+                  text="continue_with"
+                  loading={googleLinking}
+                  onCredential={handleLinkGoogle}
+                />
+              ) : (
+                <p className="text-sm text-slate-500">Login Google belum tersedia.</p>
+              )}
+            </div>
           ) : null}
 
           {activeSheet === "password" ? (
@@ -1130,7 +712,7 @@ export default function UserSettingsPage() {
               </SheetHeader>
 
               <div className="space-y-4 px-4 md:px-6">
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
                   Kalau lupa password lama, pakai jalur recovery lewat email
                   atau OTP WhatsApp dari menu keamanan.
                 </div>
@@ -1144,7 +726,7 @@ export default function UserSettingsPage() {
                     value={currentPassword}
                     onChange={(event) => setCurrentPassword(event.target.value)}
                     placeholder="Masukkan password lama"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
 
@@ -1157,7 +739,7 @@ export default function UserSettingsPage() {
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
 
@@ -1170,7 +752,7 @@ export default function UserSettingsPage() {
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
                     placeholder="Ketik ulang password baru"
-                    className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                   />
                 </Field>
               </div>
@@ -1180,7 +762,7 @@ export default function UserSettingsPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-12 flex-1 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                    className="h-12 flex-1 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                     onClick={openRecoverySheet}
                   >
                     Lupa password
@@ -1188,7 +770,7 @@ export default function UserSettingsPage() {
                   <Button
                     type="submit"
                     disabled={passwordSaving}
-                    className="h-12 flex-1 rounded-2xl"
+                    className="h-12 flex-1 rounded-xl"
                   >
                     {passwordSaving ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1214,7 +796,7 @@ export default function UserSettingsPage() {
 
               <div className="space-y-4 px-4 md:px-6">
                 <div className="grid gap-3">
-                  <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
@@ -1248,7 +830,7 @@ export default function UserSettingsPage() {
                         disabled={
                           !hasEmail || !emailVerified || resetEmailSending
                         }
-                        className="h-12 flex-1 rounded-2xl"
+                        className="h-12 flex-1 rounded-xl"
                         onClick={handleRequestResetPasswordEmail}
                       >
                         {resetEmailSending ? (
@@ -1263,7 +845,7 @@ export default function UserSettingsPage() {
                           type="button"
                           variant="outline"
                           disabled={!hasEmail || verificationSending}
-                          className="h-12 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                          className="h-12 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                           onClick={handleRequestEmailVerification}
                         >
                           {verificationSending ? (
@@ -1275,7 +857,7 @@ export default function UserSettingsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                       Reset via OTP WhatsApp
                     </div>
@@ -1290,7 +872,7 @@ export default function UserSettingsPage() {
                 </div>
 
                 {resetStep === "request" ? (
-                  <div className="space-y-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
                     <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
                       Kirim OTP reset dulu ke WhatsApp kamu. Setelah kode masuk,
                       lanjut verifikasi dan tentukan password baru.
@@ -1298,7 +880,7 @@ export default function UserSettingsPage() {
                     <Button
                       type="button"
                       disabled={resetSending}
-                      className="h-12 w-full rounded-2xl"
+                      className="h-12 w-full rounded-xl"
                       onClick={handleRequestResetPassword}
                     >
                       {resetSending ? (
@@ -1326,7 +908,7 @@ export default function UserSettingsPage() {
                           setResetCode(event.target.value.replace(/\D/g, ""))
                         }
                         placeholder="Masukkan OTP"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1341,7 +923,7 @@ export default function UserSettingsPage() {
                           setResetPassword(event.target.value)
                         }
                         placeholder="Minimal 6 karakter"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1356,7 +938,7 @@ export default function UserSettingsPage() {
                           setResetConfirmPassword(event.target.value)
                         }
                         placeholder="Ketik ulang password baru"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1364,7 +946,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-12 flex-1 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 flex-1 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                         onClick={() => setResetStep("request")}
                       >
                         Ulang kirim OTP
@@ -1372,7 +954,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="submit"
                         disabled={resetVerifying}
-                        className="h-12 flex-1 rounded-2xl"
+                        className="h-12 flex-1 rounded-xl"
                       >
                         {resetVerifying ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1399,7 +981,7 @@ export default function UserSettingsPage() {
               </SheetHeader>
 
               <div className="space-y-4 px-4 md:px-6">
-                <div className="rounded-[1.25rem] border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                     Nomor sekarang
                   </div>
@@ -1421,14 +1003,14 @@ export default function UserSettingsPage() {
                           setNewPhone(event.target.value.replace(/\D/g, ""))
                         }
                         placeholder="08xxxxxxxxxx"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
                     <Button
                       type="button"
                       disabled={phoneSending}
-                      className="h-12 w-full rounded-2xl"
+                      className="h-12 w-full rounded-xl"
                       onClick={handleRequestPhoneChange}
                     >
                       {phoneSending ? (
@@ -1444,7 +1026,7 @@ export default function UserSettingsPage() {
                     onSubmit={handleVerifyPhoneChange}
                     className="space-y-4"
                   >
-                    <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200">
+                    <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-200">
                       OTP sudah dikirim ke{" "}
                       <span className="font-semibold">{newPhone}</span>.
                     </div>
@@ -1461,7 +1043,7 @@ export default function UserSettingsPage() {
                           setPhoneCode(event.target.value.replace(/\D/g, ""))
                         }
                         placeholder="Masukkan OTP"
-                        className="h-12 rounded-2xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 rounded-xl border-slate-200 pl-11 tracking-[0.24em] dark:border-white/10 dark:bg-white/[0.03]"
                       />
                     </Field>
 
@@ -1469,7 +1051,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-12 flex-1 rounded-2xl dark:border-white/10 dark:bg-white/[0.03]"
+                        className="h-12 flex-1 rounded-xl dark:border-white/10 dark:bg-white/[0.03]"
                         onClick={() => setPhoneStep("request")}
                       >
                         Ubah nomor
@@ -1477,7 +1059,7 @@ export default function UserSettingsPage() {
                       <Button
                         type="submit"
                         disabled={phoneVerifying}
-                        className="h-12 flex-1 rounded-2xl"
+                        className="h-12 flex-1 rounded-xl"
                       >
                         {phoneVerifying ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1522,77 +1104,48 @@ function Field({
   );
 }
 
-function MiniStat({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  icon: React.ComponentType<{ className?: string }>;
-}) {
+function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
+    <section className="space-y-2">
+      <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{title}</p>
+      <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white dark:divide-white/[0.06] dark:bg-[#0b0f19]">
+        {children}
       </div>
-      <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">
-        {value}
-      </p>
-    </div>
+    </section>
   );
 }
 
-function SectionRow({
-  title,
-  description,
+function SettingsRow({
+  label,
   value,
-  icon: Icon,
-  actionLabel,
+  hint,
+  dot,
   onClick,
 }: {
-  title: string;
-  description: string;
+  label: string;
   value: string;
-  icon: React.ComponentType<{ className?: string }>;
-  actionLabel: string;
+  hint?: string;
+  dot?: "ok" | "warn";
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-[1.25rem] border border-slate-200 bg-slate-50 px-3 py-3 text-left transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
+      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
     >
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-slate-700 shadow-sm dark:bg-[#111827] dark:text-white">
-        <Icon className="h-4 w-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-slate-950 dark:text-white">
-          {title}
-        </p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {description}
-        </p>
-        <p className="mt-2 truncate text-sm text-slate-700 dark:text-slate-200">
-          {value}
-        </p>
-      </div>
-      <div className="shrink-0 text-right">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-300">
-          {actionLabel}
-        </div>
-        <ChevronRight className="ml-auto mt-2 h-4 w-4 text-slate-400" />
-      </div>
+      <span className="shrink-0 text-sm font-medium text-slate-900 dark:text-white">{label}</span>
+      <span className="ml-auto min-w-0 text-right">
+        <span className="block truncate text-sm text-slate-500 dark:text-slate-400">{value}</span>
+        {hint ? (
+          <span className="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] font-medium text-slate-400">
+            <span className={`h-1.5 w-1.5 rounded-full ${dot === "warn" ? "bg-amber-500" : "bg-emerald-500"}`} />
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
     </button>
   );
 }
 
-function EmptyBlock({ label }: { label: string }) {
-  return (
-    <div className="rounded-[1.25rem] border border-dashed border-slate-200 px-4 py-5 text-sm leading-6 text-slate-500 dark:border-white/10 dark:text-slate-400">
-      {label}
-    </div>
-  );
-}

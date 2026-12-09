@@ -11,7 +11,7 @@ export function AddToCalendar({ event, filename }: { event: CalendarEventInput; 
       <Button
         asChild
         variant="outline"
-        className="h-12 rounded-2xl border-slate-200 text-slate-700 dark:border-white/10 dark:text-slate-200"
+        className="h-12 rounded-xl border-slate-200 text-slate-700 dark:border-white/10 dark:text-slate-200"
       >
         <a href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer">
           <CalendarPlus className="mr-2 h-4 w-4" />
@@ -21,7 +21,7 @@ export function AddToCalendar({ event, filename }: { event: CalendarEventInput; 
       <Button
         variant="outline"
         onClick={() => downloadIcs(event, filename)}
-        className="h-12 rounded-2xl border-slate-200 px-4 text-slate-700 dark:border-white/10 dark:text-slate-200"
+        className="h-12 rounded-xl border-slate-200 px-4 text-slate-700 dark:border-white/10 dark:text-slate-200"
         title="Apple Calendar / Outlook (.ics)"
       >
         <Download className="mr-1.5 h-4 w-4" />

@@ -5,7 +5,7 @@ export default function UserBookingVerifyPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white" />
+        <div className="flex min-h-dvh items-center justify-center bg-slate-950 px-4 text-white" />
       }
     >
       <UserVerifyClient />

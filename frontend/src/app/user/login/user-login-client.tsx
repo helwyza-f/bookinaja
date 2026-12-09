@@ -356,7 +356,7 @@ export default function UserLoginClient() {
     "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200";
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 dark:bg-[#050505] dark:text-white sm:px-6">
+    <main className="min-h-dvh bg-slate-50 px-4 py-6 text-slate-950 dark:bg-[#050505] dark:text-white sm:px-6">
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-md items-center">
         <div className="w-full space-y-4">
           {view === "hub" ? (
@@ -384,7 +384,7 @@ export default function UserLoginClient() {
             </Button>
           )}
 
-          <Card className="rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+          <Card className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <CardContent className="space-y-6 p-6">
               <header className="space-y-2">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
@@ -404,7 +404,7 @@ export default function UserLoginClient() {
                   <Button
                     type="button"
                     onClick={() => setView("wa")}
-                    className="h-11 w-full justify-center gap-2.5 rounded-full bg-[#25D366] text-[15px] font-semibold text-white hover:bg-[#20bd5a] dark:bg-[#25D366] dark:text-white dark:hover:bg-[#20bd5a]"
+                    className="h-11 w-full justify-center gap-2.5 rounded-xl bg-[#25D366] text-[15px] font-semibold text-white hover:bg-[#20bd5a] dark:bg-[#25D366] dark:text-white dark:hover:bg-[#20bd5a]"
                   >
                     <WhatsAppIcon className="h-5 w-5" />
                     Lanjut dengan WhatsApp
@@ -428,7 +428,7 @@ export default function UserLoginClient() {
                     type="button"
                     variant="outline"
                     onClick={() => setView("email")}
-                    className="h-11 w-full justify-center gap-2.5 rounded-full text-[15px] font-semibold"
+                    className="h-11 w-full justify-center gap-2.5 rounded-xl text-[15px] font-semibold"
                   >
                     <Mail className="h-5 w-5" />
                     Lanjut dengan email
@@ -459,7 +459,7 @@ export default function UserLoginClient() {
                             value={phone}
                             onChange={(e) => syncPhone(e.target.value)}
                             placeholder="08xxxxxxxxxx"
-                            className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                            className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                           />
                         </div>
                       </label>
@@ -468,7 +468,7 @@ export default function UserLoginClient() {
                         type="button"
                         onClick={handleRequestOtp}
                         disabled={loading}
-                        className="h-12 w-full rounded-2xl"
+                        className="h-12 w-full rounded-xl"
                       >
                         {loading ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -510,7 +510,7 @@ export default function UserLoginClient() {
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="mis. Budi"
-                            className="h-12 rounded-2xl border-slate-200 bg-white text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                            className="h-12 rounded-xl border-slate-200 bg-white text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                           />
                         </div>
                       </label>
@@ -519,7 +519,7 @@ export default function UserLoginClient() {
                         type="button"
                         onClick={handleStartRegister}
                         disabled={loading}
-                        className="h-12 w-full rounded-2xl"
+                        className="h-12 w-full rounded-xl"
                       >
                         {loading ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -566,7 +566,7 @@ export default function UserLoginClient() {
                               setOtp(e.target.value.replace(/\D/g, ""))
                             }
                             placeholder="6 digit"
-                            className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                            className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                           />
                         </div>
                       </label>
@@ -575,7 +575,7 @@ export default function UserLoginClient() {
                         type="button"
                         onClick={handleVerifyOtp}
                         disabled={loading}
-                        className="h-12 w-full rounded-2xl"
+                        className="h-12 w-full rounded-xl"
                       >
                         {loading ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -618,7 +618,7 @@ export default function UserLoginClient() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="nama@domain.com"
-                        className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                        className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                       />
                     </div>
                   </label>
@@ -635,7 +635,7 @@ export default function UserLoginClient() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="kata sandi"
-                        className="h-12 rounded-2xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                        className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                       />
                     </div>
                   </label>
@@ -643,7 +643,7 @@ export default function UserLoginClient() {
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="h-12 w-full rounded-2xl"
+                    className="h-12 w-full rounded-xl"
                   >
                     {loading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -710,7 +710,7 @@ export default function UserLoginClient() {
       >
         <SheetContent
           side="bottom"
-          className="max-h-[90vh] overflow-y-auto rounded-t-[2rem] border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19]"
+          className="max-h-[90dvh] overflow-y-auto rounded-t-2xl border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19]"
         >
           <SheetHeader className="border-b border-slate-200/80 pb-4 dark:border-white/10">
             <SheetTitle>Reset password customer</SheetTitle>
@@ -758,7 +758,7 @@ export default function UserLoginClient() {
                       value={forgotPhone}
                       onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, ""))}
                       placeholder="08xxxxxxxxxx"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                     />
                   </div>
                 </label>
@@ -767,7 +767,7 @@ export default function UserLoginClient() {
                   type="button"
                   onClick={handleRequestForgotPassword}
                   disabled={forgotLoading}
-                  className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white shadow-xl shadow-blue-500/20 hover:from-[#1741b8] hover:to-[#2563eb]"
+                  className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white shadow-xl shadow-blue-500/20 hover:from-[#1741b8] hover:to-[#2563eb]"
                 >
                   {forgotLoading ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -793,7 +793,7 @@ export default function UserLoginClient() {
                           value={forgotEmail}
                           onChange={(e) => setForgotEmail(e.target.value)}
                           placeholder="nama@domain.com"
-                          className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                          className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                         />
                       </div>
                     </label>
@@ -802,7 +802,7 @@ export default function UserLoginClient() {
                       type="button"
                       onClick={handleRequestForgotPasswordEmail}
                       disabled={forgotLoading}
-                      className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white shadow-xl shadow-blue-500/20 hover:from-[#1741b8] hover:to-[#2563eb]"
+                      className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white shadow-xl shadow-blue-500/20 hover:from-[#1741b8] hover:to-[#2563eb]"
                     >
                       {forgotLoading ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -832,7 +832,7 @@ export default function UserLoginClient() {
                       value={forgotCode}
                       onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, ""))}
                       placeholder="6 digit"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                     />
                   </div>
                 </label>
@@ -848,7 +848,7 @@ export default function UserLoginClient() {
                       value={forgotPassword}
                       onChange={(e) => setForgotPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                     />
                   </div>
                 </label>
@@ -864,7 +864,7 @@ export default function UserLoginClient() {
                       value={forgotConfirmPassword}
                       onChange={(e) => setForgotConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang password baru"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 text-base shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-[#3b82f6] dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
                     />
                   </div>
                 </label>
@@ -873,7 +873,7 @@ export default function UserLoginClient() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-12 flex-1 rounded-2xl"
+                    className="h-12 flex-1 rounded-xl"
                     onClick={() => setForgotStep("request")}
                   >
                     Ganti nomor
@@ -881,7 +881,7 @@ export default function UserLoginClient() {
                   <Button
                     type="submit"
                     disabled={forgotLoading}
-                    className="h-12 flex-1 rounded-2xl bg-gradient-to-r from-[#0f1f4a] to-[#1d4ed8] text-white shadow-xl shadow-blue-500/20 hover:from-[#0b1838] hover:to-[#1741b8]"
+                    className="h-12 flex-1 rounded-xl bg-gradient-to-r from-[#0f1f4a] to-[#1d4ed8] text-white shadow-xl shadow-blue-500/20 hover:from-[#0b1838] hover:to-[#1741b8]"
                   >
                     {forgotLoading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

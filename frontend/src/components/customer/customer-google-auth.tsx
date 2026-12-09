@@ -244,7 +244,7 @@ export function CustomerGoogleAuth({
           }
         }}
       >
-        <DialogContent className="max-w-lg rounded-[2rem] border border-slate-200 bg-white/95 p-0 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.35)] dark:border-white/10 dark:bg-[#0b1220]/95">
+        <DialogContent className="max-w-lg rounded-2xl border border-slate-200 bg-white/95 p-0 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.35)] dark:border-white/10 dark:bg-[#0b1220]/95">
           <DialogHeader className="border-b border-slate-200/80 px-6 py-5 dark:border-white/10">
             <DialogTitle className="text-xl font-black tracking-tight text-slate-950 dark:text-white">
               {claimStep === "claim"
@@ -275,7 +275,7 @@ export function CustomerGoogleAuth({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Nama lengkap"
-                    className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 dark:border-white/10 dark:bg-white/5"
+                    className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 dark:border-white/10 dark:bg-white/5"
                   />
                 </label>
 
@@ -292,7 +292,7 @@ export function CustomerGoogleAuth({
                         setPhone(e.target.value.replace(/\D/g, ""))
                       }
                       placeholder="08xxxxxxxxxx"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 dark:border-white/10 dark:bg-white/5"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 dark:border-white/10 dark:bg-white/5"
                     />
                   </div>
                 </label>
@@ -301,7 +301,7 @@ export function CustomerGoogleAuth({
                   type="button"
                   onClick={handleClaimAccount}
                   disabled={loading}
-                  className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white"
+                  className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white"
                 >
                   {loading ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -331,7 +331,7 @@ export function CustomerGoogleAuth({
                         setOtp(e.target.value.replace(/\D/g, ""))
                       }
                       placeholder="6 digit"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11 tracking-[0.32em] dark:border-white/10 dark:bg-white/5"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11 tracking-[0.32em] dark:border-white/10 dark:bg-white/5"
                     />
                   </div>
                 </label>
@@ -340,7 +340,7 @@ export function CustomerGoogleAuth({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-12 flex-1 rounded-2xl"
+                    className="h-12 flex-1 rounded-xl"
                     onClick={() => setClaimStep("claim")}
                   >
                     Ubah nomor
@@ -349,7 +349,7 @@ export function CustomerGoogleAuth({
                     type="button"
                     onClick={handleVerifyOtp}
                     disabled={loading}
-                    className="h-12 flex-1 rounded-2xl bg-gradient-to-r from-[#0f1f4a] to-[#1d4ed8] text-white"
+                    className="h-12 flex-1 rounded-xl bg-gradient-to-r from-[#0f1f4a] to-[#1d4ed8] text-white"
                   >
                     {loading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />

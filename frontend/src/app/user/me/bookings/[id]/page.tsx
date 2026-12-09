@@ -720,7 +720,7 @@ export default function CustomerBookingDetail() {
       <div className="flex items-center justify-between gap-2">
         <Button
           variant="ghost"
-          className="h-10 rounded-2xl px-3"
+          className="h-10 rounded-xl px-3"
           onClick={() => router.push("/user/me/active")}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -742,7 +742,7 @@ export default function CustomerBookingDetail() {
 
       <div className="space-y-4">
         {/* Hero gelap ala mobile: chip status di atas, tanggal/jam translucent. */}
-        <div className="rounded-[1.75rem] bg-gradient-to-br from-[#1e50c8] to-[#17347f] p-4 text-white shadow-sm">
+        <div className="rounded-2xl bg-gradient-to-br from-[#1e50c8] to-[#17347f] p-4 text-white shadow-sm">
           <div className="flex flex-wrap gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
               <span className={cn("h-1.5 w-1.5 rounded-full", isActiveStatus ? "bg-emerald-300" : "bg-amber-300")} />
@@ -886,7 +886,7 @@ export default function CustomerBookingDetail() {
             <Button
               onClick={handleActivateSession}
               disabled={activating || !hasPaidDp || !isTimeReached}
-              className="mt-4 h-12 w-full rounded-2xl bg-emerald-600 text-white hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-white/10"
+              className="mt-4 h-12 w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-white/10"
             >
               <Zap className="mr-2 h-4 w-4" />
               {activating ? "Mengaktifkan..." : "Aktifkan"}
@@ -895,7 +895,7 @@ export default function CustomerBookingDetail() {
               <Button
                 variant="ghost"
                 onClick={() => setCancelOpen(true)}
-                className="mt-2 h-11 w-full rounded-2xl text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                className="mt-2 h-11 w-full rounded-xl text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10"
               >
                 <Ban className="mr-2 h-4 w-4" />
                 Batalkan booking
@@ -931,7 +931,7 @@ export default function CustomerBookingDetail() {
           <Button
             variant="outline"
             onClick={() => setRescheduleOpen(true)}
-            className="h-12 w-full rounded-2xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
+            className="h-12 w-full rounded-xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
           >
             <CalendarDays className="mr-2 h-4 w-4" />
             Ubah jadwal
@@ -1094,7 +1094,7 @@ export default function CustomerBookingDetail() {
           <Sheet open={showPay} onOpenChange={setShowPay}>
             <SheetContent
               side="bottom"
-              className="max-h-[92vh] overflow-y-auto rounded-t-[1.5rem] p-4"
+              className="max-h-[92dvh] overflow-y-auto rounded-t-2xl p-4"
             >
               <SheetHeader className="text-left">
                 <SheetTitle>
@@ -1377,7 +1377,7 @@ export default function CustomerBookingDetail() {
                 href={googleReviewUrl(booking.tenant_google_place_id)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 flex h-11 w-full items-center justify-center rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+                className="mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
               >
                 Ulas juga di Google Maps ↗
               </a>
@@ -1394,7 +1394,7 @@ export default function CustomerBookingDetail() {
                 window.location.href = `${window.location.protocol}//${booking.tenant_slug}.${window.location.host}`;
               }
             }}
-            className="h-12 w-full rounded-2xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
+            className="h-12 w-full rounded-xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
           >
             <RotateCcw className="mr-2 h-4 w-4" />
             Booking lagi
@@ -1403,7 +1403,7 @@ export default function CustomerBookingDetail() {
 
         <Button
           variant="outline"
-          className="h-12 w-full rounded-2xl"
+          className="h-12 w-full rounded-xl"
           onClick={() => window.print()}
         >
           Simpan sebagai PDF
@@ -1432,20 +1432,20 @@ export default function CustomerBookingDetail() {
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder="mis. Berhalangan hadir, minta reschedule"
               rows={3}
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
             />
           </div>
-          <DialogFooter className="gap-2 sm:gap-2">
+          <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
             <Button
               variant="outline"
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
               onClick={() => setCancelOpen(false)}
               disabled={cancelling}
             >
               Kembali
             </Button>
             <Button
-              className="rounded-2xl bg-rose-600 text-white hover:bg-rose-500"
+              className="h-11 rounded-xl bg-rose-600 text-white hover:bg-rose-500"
               onClick={handleCancelBooking}
               disabled={cancelling}
             >
@@ -1469,14 +1469,14 @@ export default function CustomerBookingDetail() {
             maxLength={500}
             rows={4}
             placeholder="mis. datang lebih awal"
-            className="rounded-2xl"
+            className="h-11 rounded-xl"
           />
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" className="rounded-2xl" onClick={() => setNoteOpen(false)} disabled={savingNote}>
+          <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => setNoteOpen(false)} disabled={savingNote}>
               Batal
             </Button>
             <Button
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
               disabled={savingNote}
               onClick={async () => {
                 setSavingNote(true);
@@ -1509,7 +1509,7 @@ export default function CustomerBookingDetail() {
             <img
               src={proofPreview}
               alt="Bukti pembayaran"
-              className="max-h-[70vh] w-full rounded-2xl object-contain"
+              className="max-h-[70dvh] w-full rounded-2xl object-contain"
             />
           ) : null}
         </DialogContent>
@@ -1529,14 +1529,14 @@ export default function CustomerBookingDetail() {
                   <Button
                     variant="outline"
                     onClick={() => liveRef.current?.openExtend()}
-                    className="h-12 flex-1 rounded-2xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
+                    className="h-12 flex-1 rounded-xl border-[var(--bookinaja-300)] text-[var(--bookinaja-700)] dark:border-[var(--bookinaja-500)]/40 dark:text-[var(--bookinaja-200)]"
                   >
                     <Timer className="mr-2 h-4 w-4" />
                     Perpanjang
                   </Button>
                   <Button
                     onClick={() => setEndSessionOpen(true)}
-                    className="h-12 flex-[2] rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
+                    className="h-12 flex-[2] rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
                   >
                     <CheckCircle2 className="mr-2 h-4 w-4" />
                     Selesai sesi
@@ -1548,7 +1548,7 @@ export default function CustomerBookingDetail() {
                     <Button
                       variant="outline"
                       onClick={() => setCancelOpen(true)}
-                      className="h-12 flex-1 rounded-2xl border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                      className="h-12 flex-1 rounded-xl border-rose-300 text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
                     >
                       <Ban className="mr-2 h-4 w-4" />
                       Batalkan
@@ -1556,7 +1556,7 @@ export default function CustomerBookingDetail() {
                   ) : null}
                   <Button
                     onClick={() => setShowPay(true)}
-                    className="h-12 flex-[2] rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
+                    className="h-12 flex-[2] rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
                   >
                     <Wallet className="mr-2 h-4 w-4" />
                     {paySurface.scope === "settlement"
@@ -1578,17 +1578,17 @@ export default function CustomerBookingDetail() {
               Sesi akan ditutup dan pelunasan mengikuti status tagihan booking.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-2">
+          <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
             <Button
               variant="outline"
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
               onClick={() => setEndSessionOpen(false)}
               disabled={endingSession}
             >
               Kembali
             </Button>
             <Button
-              className="rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+              className="h-11 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
               onClick={async () => {
                 setEndingSession(true);
                 try {

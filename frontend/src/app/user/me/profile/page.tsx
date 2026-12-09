@@ -34,7 +34,7 @@ type Summary = {
 };
 
 const BIZ_PROMO_KEY = "bookinaja_biz_promo_dismissed";
-const BIZ_SIGNUP_URL = "/signup?ref=customer-profile";
+const BIZ_SIGNUP_URL = "/signup?utm_source=customer-profile";
 
 export default function ProfilePage() {
   const router = useRouter();

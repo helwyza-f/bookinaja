@@ -61,9 +61,9 @@ export default function ResetPasswordEmailClient({ token }: { token: string }) {
   };
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.12),_transparent_35%),linear-gradient(180deg,#f8fbff_0%,#eef4ff_52%,#ffffff_100%)] px-4 py-8 dark:bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.14),_transparent_32%),linear-gradient(180deg,#050505_0%,#0b1220_100%)]">
+    <main className="min-h-dvh bg-[radial-gradient(circle_at_top,_rgba(59,130,246,0.12),_transparent_35%),linear-gradient(180deg,#f8fbff_0%,#eef4ff_52%,#ffffff_100%)] px-4 py-8 dark:bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.14),_transparent_32%),linear-gradient(180deg,#050505_0%,#0b1220_100%)]">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center">
-        <Card className="w-full rounded-[2rem] border border-[#1d4ed81a] bg-white/80 shadow-[0_32px_64px_-15px_rgba(15,23,42,0.10)] backdrop-blur-3xl dark:border-white/10 dark:bg-black/50">
+        <Card className="w-full rounded-2xl border border-[#1d4ed81a] bg-white/80 shadow-[0_32px_64px_-15px_rgba(15,23,42,0.10)] backdrop-blur-3xl dark:border-white/10 dark:bg-black/50">
           <CardContent className="space-y-6 p-6">
             <div className="space-y-3">
               <Link href="/user/login" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
@@ -99,10 +99,10 @@ export default function ResetPasswordEmailClient({ token }: { token: string }) {
 
             {done ? (
               <div className="space-y-4">
-                <div className="rounded-[1.5rem] border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
                   Password baru sudah aktif. Kamu bisa login lagi dengan email dan password ini.
                 </div>
-                <Button asChild className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white">
+                <Button asChild className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white">
                   <Link href="/user/login">
                     <ArrowRight className="mr-2 h-4 w-4" />
                     Lanjut ke login
@@ -111,7 +111,7 @@ export default function ResetPasswordEmailClient({ token }: { token: string }) {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="rounded-[1.5rem] border border-[#1d4ed81a] bg-[#1d4ed80a] px-4 py-3 text-sm leading-6 text-slate-600 dark:border-sky-400/15 dark:bg-sky-400/5 dark:text-slate-300">
+                <div className="rounded-2xl border border-[#1d4ed81a] bg-[#1d4ed80a] px-4 py-3 text-sm leading-6 text-slate-600 dark:border-sky-400/15 dark:bg-sky-400/5 dark:text-slate-300">
                   Setelah disimpan, password ini langsung bisa dipakai untuk login manual.
                 </div>
                 <label className="block space-y-2">
@@ -125,7 +125,7 @@ export default function ResetPasswordEmailClient({ token }: { token: string }) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11"
                     />
                   </div>
                 </label>
@@ -141,12 +141,12 @@ export default function ResetPasswordEmailClient({ token }: { token: string }) {
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
                       placeholder="Ketik ulang password baru"
-                      className="h-12 rounded-2xl border-[#1d4ed826] bg-white/90 pl-11"
+                      className="h-12 rounded-xl border-[#1d4ed826] bg-white/90 pl-11"
                     />
                   </div>
                 </label>
 
-                <Button type="submit" disabled={loading} className="h-12 w-full rounded-2xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white">
+                <Button type="submit" disabled={loading} className="h-12 w-full rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#3b82f6] text-white">
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
                   Simpan password baru
                 </Button>
