@@ -782,7 +782,7 @@ export default function UserSettingsPage() {
       >
         <SheetContent
           side="bottom"
-          className="max-h-[92vh] overflow-y-auto rounded-t-[2rem] border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19] md:!left-1/2 md:!right-auto md:!top-1/2 md:!bottom-auto md:!h-auto md:!max-h-[min(88vh,900px)] md:!w-[min(880px,calc(100vw-2rem))] md:!translate-x-[-50%] md:!translate-y-[-50%] md:!rounded-[2rem] md:border md:border-slate-200/80 md:shadow-[0_32px_90px_-30px_rgba(15,23,42,0.45)] dark:md:border-white/10 dark:md:shadow-[0_40px_100px_-40px_rgba(0,0,0,0.7)]"
+          className="max-h-[92dvh] overflow-y-auto rounded-t-2xl border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19] md:!left-1/2 md:!right-auto md:!top-1/2 md:!bottom-auto md:!h-auto md:!max-h-[min(88vh,900px)] md:!w-[min(880px,calc(100vw-2rem))] md:!translate-x-[-50%] md:!translate-y-[-50%] md:!rounded-2xl md:border md:border-slate-200/80 md:shadow-[0_32px_90px_-30px_rgba(15,23,42,0.45)] dark:md:border-white/10 dark:md:shadow-[0_40px_100px_-40px_rgba(0,0,0,0.7)]"
         >
           {activeSheet === "profile" ? (
             <form onSubmit={handleSaveProfile} className="space-y-5">

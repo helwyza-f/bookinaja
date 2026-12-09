@@ -123,7 +123,7 @@ function MobileSheet({
         className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl dark:bg-[#0b1020] sm:max-w-lg sm:rounded-[2rem]">
+      <div className="relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl dark:bg-[#0b1020] sm:max-w-lg sm:rounded-2xl">
         <div className="flex justify-center pt-3 sm:hidden">
           <div className="h-1.5 w-12 rounded-full bg-slate-200 dark:bg-white/20" />
         </div>

@@ -354,7 +354,7 @@ export default function CustomerOrderDetailPage() {
           <Sheet open={showPay} onOpenChange={setShowPay}>
             <SheetContent
               side="bottom"
-              className="max-h-[92vh] overflow-y-auto rounded-t-[1.5rem] p-4"
+              className="max-h-[92dvh] overflow-y-auto rounded-t-2xl p-4"
             >
               <SheetHeader className="text-left">
                 <SheetTitle>Pembayaran</SheetTitle>

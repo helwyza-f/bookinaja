@@ -107,17 +107,17 @@ export function ReviewDialog({
           className="rounded-2xl"
         />
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
           <Button
             variant="outline"
-            className="rounded-2xl"
+            className="h-11 rounded-xl"
             onClick={() => onOpenChange(false)}
             disabled={submitting}
           >
             Batal
           </Button>
           <Button
-            className="rounded-2xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
+            className="h-11 rounded-xl bg-[var(--bookinaja-600)] text-white hover:bg-[var(--bookinaja-500)]"
             onClick={submit}
             disabled={submitting}
           >

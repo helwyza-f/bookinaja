@@ -1094,7 +1094,7 @@ export default function CustomerBookingDetail() {
           <Sheet open={showPay} onOpenChange={setShowPay}>
             <SheetContent
               side="bottom"
-              className="max-h-[92vh] overflow-y-auto rounded-t-[1.5rem] p-4"
+              className="max-h-[92dvh] overflow-y-auto rounded-t-2xl p-4"
             >
               <SheetHeader className="text-left">
                 <SheetTitle>
@@ -1432,20 +1432,20 @@ export default function CustomerBookingDetail() {
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder="mis. Berhalangan hadir, minta reschedule"
               rows={3}
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
             />
           </div>
-          <DialogFooter className="gap-2 sm:gap-2">
+          <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
             <Button
               variant="outline"
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
               onClick={() => setCancelOpen(false)}
               disabled={cancelling}
             >
               Kembali
             </Button>
             <Button
-              className="rounded-2xl bg-rose-600 text-white hover:bg-rose-500"
+              className="h-11 rounded-xl bg-rose-600 text-white hover:bg-rose-500"
               onClick={handleCancelBooking}
               disabled={cancelling}
             >
@@ -1469,14 +1469,14 @@ export default function CustomerBookingDetail() {
             maxLength={500}
             rows={4}
             placeholder="mis. datang lebih awal"
-            className="rounded-2xl"
+            className="h-11 rounded-xl"
           />
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" className="rounded-2xl" onClick={() => setNoteOpen(false)} disabled={savingNote}>
+          <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => setNoteOpen(false)} disabled={savingNote}>
               Batal
             </Button>
             <Button
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
               disabled={savingNote}
               onClick={async () => {
                 setSavingNote(true);
@@ -1578,17 +1578,17 @@ export default function CustomerBookingDetail() {
               Sesi akan ditutup dan pelunasan mengikuti status tagihan booking.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-2">
+          <DialogFooter className="mt-1 gap-2 border-0 bg-transparent p-0 sm:gap-2 sm:px-0">
             <Button
               variant="outline"
-              className="rounded-2xl"
+              className="h-11 rounded-xl"
               onClick={() => setEndSessionOpen(false)}
               disabled={endingSession}
             >
               Kembali
             </Button>
             <Button
-              className="rounded-2xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+              className="h-11 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
               onClick={async () => {
                 setEndingSession(true);
                 try {

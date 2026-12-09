@@ -710,7 +710,7 @@ export default function UserLoginClient() {
       >
         <SheetContent
           side="bottom"
-          className="max-h-[90vh] overflow-y-auto rounded-t-[2rem] border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19]"
+          className="max-h-[90dvh] overflow-y-auto rounded-t-2xl border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19]"
         >
           <SheetHeader className="border-b border-slate-200/80 pb-4 dark:border-white/10">
             <SheetTitle>Reset password customer</SheetTitle>
