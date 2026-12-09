@@ -9,11 +9,9 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
-  PencilLine,
   Phone,
   ShieldCheck,
   Upload,
-  User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
@@ -21,6 +19,7 @@ import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import { clearTenantSession } from "@/lib/tenant-session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CompactGoogleButton } from "@/components/auth/compact-google-button";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -41,7 +40,6 @@ type SheetKey =
   | "email"
   | "google"
   | null;
-type GoogleSheetStatus = "idle" | "ready";
 type RecoveryStep = "request" | "verify";
 
 type CustomerSettingsData = {
@@ -115,7 +113,6 @@ function maskEmail(email?: string | null) {
 export default function UserSettingsPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const googleButtonRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<CustomerSettingsData | null>(null);
   const [activeSheet, setActiveSheet] = useState<SheetKey>(null);
@@ -142,10 +139,7 @@ export default function UserSettingsPage() {
   const [verificationSending, setVerificationSending] = useState(false);
   const [phoneSending, setPhoneSending] = useState(false);
   const [phoneVerifying, setPhoneVerifying] = useState(false);
-  const [googleSheetStatus, setGoogleSheetStatus] =
-    useState<GoogleSheetStatus>("idle");
   const [googleLinking, setGoogleLinking] = useState(false);
-  const [googleButtonRendered, setGoogleButtonRendered] = useState(false);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -172,10 +166,6 @@ export default function UserSettingsPage() {
       setActiveSheet("recovery");
       return;
     }
-    if (sheet === "email" || sheet === "google") {
-      setActiveSheet("profile");
-      return;
-    }
     if (sheet && SHEET_KEYS.has(sheet)) {
       setActiveSheet(sheet as Exclude<SheetKey, null>);
     }
@@ -189,17 +179,8 @@ export default function UserSettingsPage() {
   const hasGoogle = identityMethods.includes("google");
   const googleClientID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const draftEmail = profileEmail.trim();
-  const effectiveEmail =
-    activeSheet === "profile" ? draftEmail : customer?.email || "";
-  const hasEffectiveEmail = Boolean(effectiveEmail.trim());
   const emailChanged =
     draftEmail.toLowerCase() !== (customer?.email || "").trim().toLowerCase();
-  const currentHost =
-    typeof window !== "undefined" ? window.location.hostname : "";
-  const googleNeedsLocalhostHint =
-    currentHost.endsWith(".local") && currentHost !== "localhost";
-  const canRenderGoogleButton =
-    Boolean(googleClientID) && !googleNeedsLocalhostHint;
 
   const initials = useMemo(() => {
     return String(customer?.name || "CU")
@@ -221,53 +202,6 @@ export default function UserSettingsPage() {
     setResetConfirmPassword("");
     setActiveSheet("recovery");
   };
-
-  useEffect(() => {
-    if (hasGoogle || !canRenderGoogleButton) return;
-    if (window.google?.accounts?.id) {
-      setGoogleSheetStatus("ready");
-      return;
-    }
-
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[data-google-identity-services="true"]',
-    );
-    if (existing) {
-      const markReady = () => {
-        if (window.google?.accounts?.id) {
-          setGoogleSheetStatus("ready");
-        }
-      };
-      markReady();
-      existing.addEventListener("load", markReady);
-      const timer = window.setInterval(markReady, 250);
-      return () => {
-        existing.removeEventListener("load", markReady);
-        window.clearInterval(timer);
-      };
-    }
-
-    let disposed = false;
-    const markReady = () => {
-      if (!disposed && window.google?.accounts?.id) {
-        setGoogleSheetStatus("ready");
-      }
-    };
-    const timer = window.setInterval(markReady, 250);
-
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    script.dataset.googleIdentityServices = "true";
-    script.onload = markReady;
-    document.head.appendChild(script);
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-      script.onload = null;
-    };
-  }, [canRenderGoogleButton, hasGoogle]);
 
   const hydrateDashboard = (nextData: CustomerSettingsData) => {
     setData(nextData);
@@ -321,118 +255,6 @@ export default function UserSettingsPage() {
       setGoogleLinking(false);
     }
   }, [closeSheet, data]);
-
-  const initializeGoogleLink = useCallback(() => {
-    if (!window.google?.accounts?.id) {
-      return false;
-    }
-    window.google.accounts.id.initialize({
-      client_id: googleClientID,
-      callback: async (response) => {
-        if (!response.credential) {
-          toast.error("Google credential tidak tersedia");
-          return;
-        }
-        await handleLinkGoogle(response.credential);
-      },
-      auto_select: false,
-      cancel_on_tap_outside: true,
-    });
-    return true;
-  }, [googleClientID, handleLinkGoogle]);
-
-  const handleGoogleLinkFallback = () => {
-    if (!initializeGoogleLink()) {
-      toast.error("Google Sign-In belum siap. Coba refresh halaman ini sekali.");
-      return;
-    }
-    if (!window.google?.accounts?.id) {
-      toast.error("Google chooser belum bisa dibuka. Coba refresh halaman ini.");
-      return;
-    }
-    try {
-      window.google.accounts.id.prompt();
-    } catch {
-      toast.error("Google chooser belum bisa dibuka. Coba refresh halaman ini.");
-    }
-  };
-
-  useEffect(() => {
-    if (
-      activeSheet !== "profile" ||
-      hasGoogle ||
-      googleSheetStatus !== "ready" ||
-      !googleButtonRef.current ||
-      !canRenderGoogleButton ||
-      !window.google?.accounts?.id
-    ) {
-      return;
-    }
-
-    const container = googleButtonRef.current;
-    let disposed = false;
-    let attempts = 0;
-
-    const tryRender = () => {
-      if (
-        disposed ||
-        !container ||
-        !window.google?.accounts?.id ||
-        hasGoogle ||
-        activeSheet !== "profile"
-      ) {
-        return false;
-      }
-
-      container.innerHTML = "";
-      try {
-        if (!initializeGoogleLink()) {
-          return false;
-        }
-        window.google.accounts.id.renderButton(container, {
-          theme: "outline",
-          size: "large",
-          width: 320,
-          text: "continue_with",
-          shape: "pill",
-          logo_alignment: "left",
-        });
-      } catch {
-        return false;
-      }
-
-      const rendered =
-        container.childElementCount > 0 || container.innerHTML.trim() !== "";
-      setGoogleButtonRendered(rendered);
-      return rendered;
-    };
-
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      const rendered = tryRender();
-      if (rendered || attempts >= 6) {
-        window.clearInterval(timer);
-      }
-    }, 250);
-
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-    };
-  }, [
-    activeSheet,
-    canRenderGoogleButton,
-    googleClientID,
-    googleSheetStatus,
-    hasGoogle,
-    initializeGoogleLink,
-  ]);
-
-  useEffect(() => {
-    if (hasGoogle || activeSheet !== "profile") {
-      setGoogleButtonRendered(false);
-    }
-  }, [activeSheet, hasGoogle]);
 
   const handleLogout = () => {
     clearTenantSession({ keepTenantSlug: true });
@@ -729,13 +551,23 @@ export default function UserSettingsPage() {
         </div>
 
         <SettingsGroup title="Akun">
-          <SettingsRow label="Nama" value={customer?.name || "-"} onClick={() => setActiveSheet("profile")} />
+          <SettingsRow
+            label="Nama"
+            value={customer?.name || "-"}
+            onClick={() => {
+              setProfileName(customer?.name || "");
+              setActiveSheet("profile");
+            }}
+          />
           <SettingsRow
             label="Email"
             value={hasEmail ? maskEmail(customer?.email) : "Tambah email"}
             dot={hasEmail ? (emailVerified ? "ok" : "warn") : undefined}
             hint={hasEmail ? (emailVerified ? "Terverifikasi" : "Belum verifikasi") : undefined}
-            onClick={() => setActiveSheet("profile")}
+            onClick={() => {
+              setProfileEmail(customer?.email || "");
+              setActiveSheet("email");
+            }}
           />
           <SettingsRow
             label="WhatsApp"
@@ -749,7 +581,8 @@ export default function UserSettingsPage() {
             label="Google"
             value={hasGoogle ? "Terhubung" : "Hubungkan"}
             dot={hasGoogle ? "ok" : undefined}
-            onClick={() => setActiveSheet("profile")}
+            hint={hasGoogle ? "Bisa masuk pakai Google" : undefined}
+            onClick={() => (hasGoogle ? toast.success("Google sudah terhubung") : setActiveSheet("google"))}
           />
         </SettingsGroup>
 
@@ -785,192 +618,87 @@ export default function UserSettingsPage() {
           className="max-h-[92dvh] overflow-y-auto rounded-t-2xl border-0 bg-white px-0 pb-0 pt-0 dark:bg-[#0b0f19] md:!left-1/2 md:!right-auto md:!top-1/2 md:!bottom-auto md:!h-auto md:!max-h-[min(88vh,900px)] md:!w-[min(880px,calc(100vw-2rem))] md:!translate-x-[-50%] md:!translate-y-[-50%] md:!rounded-2xl md:border md:border-slate-200/80 md:shadow-[0_32px_90px_-30px_rgba(15,23,42,0.45)] dark:md:border-white/10 dark:md:shadow-[0_40px_100px_-40px_rgba(0,0,0,0.7)]"
         >
           {activeSheet === "profile" ? (
-            <form onSubmit={handleSaveProfile} className="space-y-5">
-              <SheetHeader className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/96 pb-4 backdrop-blur dark:border-white/10 dark:bg-[#0b0f19]/96">
-                <SheetTitle>Kelola identitas akun</SheetTitle>
+            <form onSubmit={handleSaveProfile} className="space-y-5 p-5">
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>Nama</SheetTitle>
+                <SheetDescription>Nama ini tampil ke bisnis saat kamu booking atau pesan.</SheetDescription>
+              </SheetHeader>
+              <Input
+                autoFocus
+                value={profileName}
+                onChange={(event) => setProfileName(event.target.value)}
+                placeholder="Nama lengkap"
+                className="h-12 rounded-xl"
+              />
+              <Button type="submit" disabled={profileSaving || !profileName.trim()} className="h-12 w-full rounded-xl">
+                {profileSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Simpan
+              </Button>
+            </form>
+          ) : null}
+
+          {activeSheet === "email" ? (
+            <form onSubmit={handleSaveProfile} className="space-y-5 p-5">
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>{hasEmail ? "Email" : "Tambah email"}</SheetTitle>
+                <SheetDescription>Dipakai untuk masuk, struk, dan reset password.</SheetDescription>
+              </SheetHeader>
+              <Input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={profileEmail}
+                onChange={(event) => setProfileEmail(event.target.value)}
+                placeholder="nama@email.com"
+                className="h-12 rounded-xl"
+              />
+              {hasEmail && !emailChanged ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 dark:bg-white/[0.04]">
+                  <span className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    <span className={`h-2 w-2 rounded-full ${emailVerified ? "bg-emerald-500" : "bg-amber-500"}`} />
+                    {emailVerified ? "Terverifikasi" : "Belum verifikasi"}
+                  </span>
+                  {emailVerified ? null : (
+                    <button
+                      type="button"
+                      disabled={verificationSending}
+                      onClick={handleRequestEmailVerification}
+                      className="text-sm font-semibold text-blue-600 disabled:opacity-50 dark:text-blue-300"
+                    >
+                      {verificationSending ? "Mengirim…" : "Kirim link verifikasi"}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+              <Button
+                type="submit"
+                disabled={profileSaving || !emailChanged || !draftEmail}
+                className="h-12 w-full rounded-xl"
+              >
+                {profileSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Simpan email
+              </Button>
+            </form>
+          ) : null}
+
+          {activeSheet === "google" ? (
+            <div className="space-y-5 p-5">
+              <SheetHeader className="p-0 text-left">
+                <SheetTitle>Hubungkan Google</SheetTitle>
                 <SheetDescription>
-                  Satu tempat untuk memperbarui nama, email utama, status
-                  verifikasi, dan koneksi Google akun customer kamu.
+                  Setelah terhubung, kamu bisa masuk cukup dengan akun Google. Nomor WhatsApp tetap jadi cadangan.
                 </SheetDescription>
               </SheetHeader>
-
-              <div className="space-y-4 px-4 md:px-6">
-                <Field label="Nama lengkap" icon={<User className="h-4 w-4" />}>
-                  <Input
-                    value={profileName}
-                    onChange={(event) => setProfileName(event.target.value)}
-                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
-                  />
-                </Field>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                        Akses Google
-                      </div>
-                      <div className="mt-1 text-sm font-medium text-slate-950 dark:text-white">
-                        {hasGoogle
-                          ? "Google sudah terhubung"
-                          : "Google belum terhubung"}
-                      </div>
-                      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                        {hasGoogle
-                          ? "Kamu sudah bisa masuk lebih cepat lintas device dengan Google."
-                          : "Hubungkan Google supaya login lebih cepat dan tetap punya WhatsApp sebagai recovery utama."}
-                      </p>
-                    </div>
-                    <Badge className="rounded-full border-none bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                      {hasGoogle ? "Connected" : "Optional"}
-                    </Badge>
-                  </div>
-
-                  {hasGoogle ? null : googleNeedsLocalhostHint ? (
-                    <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                      Buka halaman ini dari{" "}
-                      <span className="font-semibold">
-                        http://localhost:3000
-                      </span>{" "}
-                      supaya tombol Google bisa muncul. Google Sign-In tidak
-                      jalan dari domain lokal seperti{" "}
-                      <span className="font-semibold">{currentHost}</span>.
-                    </div>
-                  ) : googleClientID ? (
-                    <div className="mt-4 space-y-3">
-                      <div className="text-sm text-slate-600 dark:text-slate-300">
-                        Pilih akun Google yang mau dihubungkan ke akun Bookinaja
-                        ini.
-                      </div>
-                      <div className="flex justify-center">
-                        <div ref={googleButtonRef} className="min-h-[44px]" />
-                      </div>
-                      {!googleButtonRendered && googleSheetStatus === "ready" ? (
-                        <Button
-                          type="button"
-                          onClick={handleGoogleLinkFallback}
-                          disabled={googleLinking}
-                          className="h-11 w-full rounded-xl"
-                        >
-                          {googleLinking ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          ) : null}
-                          Hubungkan Google
-                        </Button>
-                      ) : null}
-                      {googleSheetStatus !== "ready" ? (
-                        <div className="flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Menyiapkan tombol Google...
-                        </div>
-                      ) : null}
-                      {googleLinking ? (
-                        <div className="flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Menghubungkan akun Google...
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <div className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-                      Google sign-in belum dikonfigurasi di environment frontend
-                      ini.
-                    </div>
-                  )}
-                </div>
-
-                <Field label="Email aktif" icon={<Mail className="h-4 w-4" />}>
-                  <Input
-                    type="email"
-                    value={profileEmail}
-                    onChange={(event) => setProfileEmail(event.target.value)}
-                    placeholder="nama@email.com"
-                    className="h-12 rounded-xl border-slate-200 pl-11 dark:border-white/10 dark:bg-white/[0.03]"
-                  />
-                </Field>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/[0.04]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-                        Status email
-                      </div>
-                      <div className="mt-1 text-sm font-medium text-slate-950 dark:text-white">
-                        {hasEffectiveEmail
-                          ? maskEmail(effectiveEmail)
-                          : "Belum ada email"}
-                      </div>
-                      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                        {emailChanged
-                          ? "Email baru sudah kamu isi, tapi belum disimpan ke akun. Simpan profil dulu sebelum verifikasi."
-                          : emailVerified
-                            ? hasGoogle
-                              ? "Email ini sudah ikut tervalidasi dari identitas Google dan siap dipakai untuk login serta recovery."
-                              : "Email ini sudah terverifikasi dan siap dipakai untuk login serta recovery."
-                            : hasEffectiveEmail
-                              ? "Simpan email yang benar, lalu kirim verifikasi supaya jalur reset via email aktif."
-                              : "Tambahkan email aktif untuk login yang lebih rapi dan recovery yang lebih aman."}
-                      </p>
-                    </div>
-                    <Badge
-                      className={`rounded-full border-none ${
-                        emailVerified
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200"
-                          : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-200"
-                      }`}
-                    >
-                      {emailVerified
-                        ? "Verified"
-                        : emailChanged
-                          ? "Draft"
-                          : hasEffectiveEmail
-                            ? "Pending"
-                            : "Kosong"}
-                    </Badge>
-                  </div>
-
-                  <div className="mt-4 flex gap-2">
-                    {emailVerified ? (
-                      <div className="flex h-11 flex-1 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
-                        Email siap dipakai
-                      </div>
-                    ) : emailChanged ? (
-                      <div className="flex h-11 flex-1 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-4 text-sm font-medium text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-                        Simpan profil dulu
-                      </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        disabled={!hasEffectiveEmail || verificationSending}
-                        className="h-11 flex-1 rounded-xl"
-                        onClick={handleRequestEmailVerification}
-                      >
-                        {verificationSending ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Mail className="mr-2 h-4 w-4" />
-                        )}
-                        Kirim verifikasi
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <SheetFooter className="sticky bottom-0 border-t border-slate-200/80 bg-white/96 dark:border-white/10 dark:bg-[#0b0f19]/96">
-                <Button
-                  type="submit"
-                  disabled={profileSaving}
-                  className="h-12 rounded-xl"
-                >
-                  {profileSaving ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <PencilLine className="mr-2 h-4 w-4" />
-                  )}
-                  Simpan profil
-                </Button>
-              </SheetFooter>
-            </form>
+              {googleClientID ? (
+                <CompactGoogleButton
+                  text="continue_with"
+                  loading={googleLinking}
+                  onCredential={handleLinkGoogle}
+                />
+              ) : (
+                <p className="text-sm text-slate-500">Login Google belum tersedia.</p>
+              )}
+            </div>
           ) : null}
 
           {activeSheet === "password" ? (
