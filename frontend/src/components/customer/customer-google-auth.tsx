@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, Loader2, Phone } from "lucide-react";
 import api from "@/lib/api";
@@ -74,6 +74,14 @@ export function CustomerGoogleAuth({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
+  // Kirim ulang OTP aktivasi (jeda 60 dtk, sama dgn backend).
+  const [resendIn, setResendIn] = useState(0);
+  const [resending, setResending] = useState(false);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((v) => v - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
   const linkGoogleAfterLoginPath = "/user/me/settings?sheet=google";
   const postAuthTarget = useMemo(
     () =>
@@ -102,7 +110,8 @@ export function CustomerGoogleAuth({
       if (payload.status === "authenticated" && payload.token) {
         setCustomerAuthCookie(payload.token);
         toast.success(payload.message || "Login Google berhasil");
-        router.push(postAuthTarget);
+        // Navigasi penuh (target bisa URL absolut; cookie baru dibaca server).
+        window.location.assign(postAuthTarget);
         return;
       }
       if (payload.status === "needs_phone" && payload.claim_token) {
@@ -125,7 +134,7 @@ export function CustomerGoogleAuth({
     } finally {
       setLoading(false);
     }
-  }, [postAuthTarget, router]);
+  }, [postAuthTarget]);
 
   async function handleClaimAccount() {
     if (!claimToken || !phone.replace(/\D/g, "")) {
@@ -141,6 +150,7 @@ export function CustomerGoogleAuth({
       });
       setPhone(res.data?.phone || phone.replace(/\D/g, ""));
       setClaimStep("otp");
+      setResendIn(60);
       toast.success(
         res.data?.message || "OTP aktivasi sudah dikirim ke WhatsApp kamu.",
       );
@@ -170,7 +180,26 @@ export function CustomerGoogleAuth({
     }
   }
 
+  async function handleResendOtp() {
+    if (resendIn > 0 || resending) return;
+    setResending(true);
+    try {
+      // Akun hasil claim belum aktif → kirim ulang OTP aktivasi.
+      await api.post("/public/customer/register/resend", {
+        phone: phone.replace(/\D/g, ""),
+      });
+      setOtp("");
+      setResendIn(60);
+      toast.success("Kode baru sudah dikirim ke WhatsApp");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Kode belum berhasil dikirim ulang"));
+    } finally {
+      setResending(false);
+    }
+  }
+
   async function handleVerifyOtp() {
+    if (loading) return;
     if (otp.replace(/\D/g, "").length !== 6) {
       toast.error("OTP harus 6 digit");
       return;
@@ -186,10 +215,10 @@ export function CustomerGoogleAuth({
       toast.success(
         "Akun Google kamu sudah aktif. Selamat datang di Bookinaja",
       );
-      router.push(postAuthTarget);
+      // Navigasi penuh; tombol tetap memuat agar OTP tak terkirim dua kali.
+      window.location.assign(postAuthTarget);
     } catch (error) {
       toast.error(getErrorMessage(error, "OTP aktivasi Google belum valid"));
-    } finally {
       setLoading(false);
     }
   }
@@ -330,6 +359,22 @@ export function CustomerGoogleAuth({
                     Aktivasi akun
                   </Button>
                 </div>
+
+                <p className="text-center text-sm text-slate-500 dark:text-slate-400">
+                  Belum dapat kode?{" "}
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendIn > 0 || resending || loading}
+                    className="font-semibold text-blue-600 underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline dark:text-blue-400"
+                  >
+                    {resending
+                      ? "Mengirim..."
+                      : resendIn > 0
+                        ? `Kirim ulang (${resendIn} dtk)`
+                        : "Kirim ulang kode"}
+                  </button>
+                </p>
               </>
             )}
           </div>
