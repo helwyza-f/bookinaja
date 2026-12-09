@@ -1545,3 +1545,17 @@ func wrapCustomerRepoErr(prefix string, err error) error {
 	}
 	return fmt.Errorf("%s: %w", prefix, err)
 }
+
+// HasBusiness: customer ini juga pemilik/staf bisnis di Bookinaja (dicocokkan
+// lewat email ke users per-tenant). Dipakai utk menyembunyikan ajakan
+// "coba Bookinaja untuk bisnismu" di profil customer.
+func (r *Repository) HasBusiness(ctx context.Context, customerID string) bool {
+	var ok bool
+	_ = r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM customers c
+			JOIN users u ON lower(u.email) = lower(c.email)
+			WHERE c.id = $1 AND COALESCE(c.email, '') <> ''
+		)`, customerID)
+	return ok
+}

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Briefcase,
   ChevronRight,
   FileText,
   Heart,
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   Star,
   WalletCards,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { clearTenantSession } from "@/lib/tenant-session";
@@ -31,12 +33,19 @@ type Summary = {
   customer?: { name?: string; phone?: string; avatar_url?: string | null };
 };
 
+const BIZ_PROMO_KEY = "bookinaja_biz_promo_dismissed";
+const BIZ_SIGNUP_URL = "/signup?ref=customer-profile";
+
 export default function ProfilePage() {
   const router = useRouter();
   const cached = peekCustomerPortalCache<Summary>("customer-summary");
   const [data, setData] = useState<Summary | null>(cached);
   const [loading, setLoading] = useState(!cached);
   const [supportWa, setSupportWa] = useState("");
+  // Ajakan "punya usaha?" - disembunyikan bila sudah punya bisnis; bisa ditutup
+  // (jadi satu baris kecil di grup bawah).
+  const [hasBusiness, setHasBusiness] = useState(true);
+  const [promoDismissed, setPromoDismissed] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -50,6 +59,11 @@ export default function ProfilePage() {
         if (alive) setLoading(false);
       }
     })();
+    setPromoDismissed(window.localStorage.getItem(BIZ_PROMO_KEY) === "1");
+    api
+      .get("/user/me/has-business")
+      .then((res) => alive && setHasBusiness(Boolean(res.data?.has_business)))
+      .catch(() => undefined);
     (async () => {
       try {
         const res = await api.get("/public/app-config");
@@ -141,6 +155,40 @@ export default function ProfilePage() {
         <Tile icon={<Star className="h-4 w-4" />} title="Beri ulasan" subtitle="Booking selesai yang belum diulas" href="/user/me/history" />
       </Group>
 
+      {!hasBusiness && !promoDismissed ? (
+        <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-4 dark:border-blue-500/20 dark:from-blue-500/10 dark:to-transparent">
+          <button
+            type="button"
+            aria-label="Tutup"
+            onClick={() => {
+              window.localStorage.setItem(BIZ_PROMO_KEY, "1");
+              setPromoDismissed(true);
+            }}
+            className="absolute right-2 top-2 rounded-md p-1 text-slate-400 hover:text-slate-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <div className="flex gap-3 pr-5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">Punya usaha sendiri?</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Kelola booking, kasir & pelanggan bisnismu pakai Bookinaja. Coba gratis.
+              </p>
+              <a
+                href={BIZ_SIGNUP_URL}
+                className="mt-3 inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+              >
+                Coba gratis
+                <ChevronRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* Grup BANTUAN & INFORMASI */}
       <Group label="Bantuan & Informasi">
         {helpHref && (
@@ -155,6 +203,9 @@ export default function ProfilePage() {
         )}
         <Tile icon={<FileText className="h-4 w-4" />} title="Syarat & ketentuan" href="/terms" external />
         <Tile icon={<ShieldCheck className="h-4 w-4" />} title="Kebijakan privasi" href="/privacy" external />
+        {!hasBusiness && promoDismissed ? (
+          <Tile icon={<Briefcase className="h-4 w-4" />} title="Daftarkan bisnismu" subtitle="Coba Bookinaja gratis" href={BIZ_SIGNUP_URL} external />
+        ) : null}
         <Tile icon={<Info className="h-4 w-4" />} title="Tentang Bookinaja" href="/" external />
       </Group>
 

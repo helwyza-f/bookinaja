@@ -1,7 +1,12 @@
 import '../../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../repositories/favorites_repository.dart';
+import '../../app_policy.dart';
+import '../signup_screen.dart';
 
 import '../../data/app_runtime_config.dart';
 import '../../theme.dart';
@@ -137,6 +142,7 @@ class CustomerProfileScreen extends StatelessWidget {
             _MenuItem(Icons.rate_review_outlined, 'Beri ulasan', 'Booking selesai yang belum diulas',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerPendingReviewsScreen()))),
           ]),
+          const _BizPromo(),
           const SizedBox(height: 18),
           // --- Menu bantuan & legal ---
           _sectionLabel('BANTUAN & INFORMASI'),
@@ -325,4 +331,110 @@ class _MenuItem {
   final VoidCallback onTap;
   // Warna aksen ikon (opsional) - mis. hijau WhatsApp utk tile Bantuan.
   final Color? tint;
+}
+
+/// Ajakan "Punya usaha sendiri?" → coba Bookinaja untuk bisnis. Disembunyikan
+/// bila customer sudah punya bisnis (GET /user/me/has-business). Bisa ditutup →
+/// tinggal satu baris link kecil. Android: daftar di app; iOS: buka web (AppPolicy).
+class _BizPromo extends StatefulWidget {
+  const _BizPromo();
+  @override
+  State<_BizPromo> createState() => _BizPromoState();
+}
+
+class _BizPromoState extends State<_BizPromo> {
+  static const _key = 'biz_promo_dismissed';
+  bool _show = false;
+  bool _dismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final repo = context.read<FavoritesRepository>();
+      final prefs = await SharedPreferences.getInstance();
+      final has = await repo.hasBusiness();
+      if (!mounted) return;
+      setState(() {
+        _dismissed = prefs.getBool(_key) ?? false;
+        _show = !has;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _dismiss() async {
+    setState(() => _dismissed = true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, true);
+  }
+
+  void _open() {
+    if (AppPolicy.inAppBusinessSignup) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignupScreen()));
+    } else {
+      AppPolicy.openWebSignup();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_show) return const SizedBox.shrink();
+    if (_dismissed) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12, left: 4),
+        child: GestureDetector(
+          onTap: _open,
+          child: Text('Punya usaha? Daftarkan bisnismu →',
+              style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+        decoration: BoxDecoration(
+          color: BK.accentSoft,
+          borderRadius: BorderRadius.circular(BK.radius),
+          border: Border.all(color: BK.accent.withValues(alpha: 0.18)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.rSm)),
+            child: const Icon(Icons.storefront_outlined, color: BK.card, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Punya usaha sendiri?', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+              const SizedBox(height: 2),
+              Text('Kelola booking, kasir & pelanggan bisnismu pakai Bookinaja. Coba gratis.',
+                  style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BK.accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  minimumSize: const Size(0, 36),
+                ),
+                onPressed: _open,
+                child: const Text('Coba gratis'),
+              ),
+            ]),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: _dismiss,
+            icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+          ),
+        ]),
+      ),
+    );
+  }
 }
