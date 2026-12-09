@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import DocumentationPage from "./page.client";
 
 export const metadata: Metadata = {
-  title: "Documentation - Bookinaja",
+  title: "Documentation",
   description:
     "Panduan lengkap platform Bookinaja: konsep tenant/subdomain, fitur inti, getting started, POS/kasir, billing subscription via Xendit, dan ringkasan API internal.",
   alternates: { canonical: "/documentation" },

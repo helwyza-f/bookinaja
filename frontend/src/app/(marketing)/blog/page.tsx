@@ -12,7 +12,7 @@ import {
 } from "./meta";
 
 export const metadata: Metadata = {
-  title: "Blog Bookinaja | Tips Booking & Kasir untuk Bisnis",
+  title: { absolute: "Blog Bookinaja | Tips Booking & Kasir untuk Bisnis" },
   description:
     "Tips praktis mengelola booking dan kasir untuk bisnis: studio, cafe, lapangan, gaming, dan lainnya. Panduan dari tim Bookinaja.",
   alternates: { canonical: "/blog" },

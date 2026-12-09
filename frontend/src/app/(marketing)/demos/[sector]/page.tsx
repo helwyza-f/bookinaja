@@ -51,10 +51,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { sector: slug } = await params;
   const sector = getDemoSector(slug);
-  if (!sector) return { title: "Demo - Bookinaja" };
+  if (!sector) return { title: "Demo" };
 
   return {
-    title: `${sector.title} Demo | Bookinaja`,
+    title: { absolute: `${sector.title} Demo | Bookinaja` },
     description: sector.description,
     alternates: { canonical: `/demos/${sector.slug}` },
   };

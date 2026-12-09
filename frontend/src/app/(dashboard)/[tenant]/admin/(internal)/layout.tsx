@@ -83,6 +83,30 @@ export default function DashboardInternalLayout({
   } = useAdminBootstrap();
   const normalizedPath = normalizeAdminPath(pathname);
 
+  // Judul tab per halaman ("Kasir · Admin | Bookinaja") - juga memisahkan
+  // halaman admin di laporan Google Analytics (dulu semua berjudul sama).
+  useEffect(() => {
+    const items: { label: string; href?: string }[] = [
+      ...operationalNavItems,
+      ...settingsNavItems,
+      ...workspaceUtilityNavItems,
+    ];
+    let label = "";
+    let best = 0;
+    for (const it of items) {
+      if (!it.href) continue;
+      if ((normalizedPath === it.href || normalizedPath.startsWith(`${it.href}/`)) && it.href.length > best) {
+        best = it.href.length;
+        label = it.label;
+      }
+    }
+    if (!label) {
+      const seg = normalizedPath.replace(/^\/admin\/?/, "").split("/")[0] || "dashboard";
+      label = seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, " ");
+    }
+    document.title = `${label} · Admin | Bookinaja`;
+  }, [normalizedPath]);
+
   const handleOpenSettings = () => {
     router.push(getSettingsDefaultRoute());
   };
