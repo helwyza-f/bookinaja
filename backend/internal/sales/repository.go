@@ -264,7 +264,8 @@ func (r *Repository) GetByID(ctx context.Context, tenantID, id uuid.UUID) (*Orde
 			COALESCE(r.name, '') AS resource_name,
 			COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = so.tenant_id), c.name, '')  AS customer_name,
 			COALESCE(c.phone, '') AS customer_phone,
-			COALESCE(NULLIF(pm.display_name, ''), so.payment_method) AS payment_method_label
+			COALESCE(NULLIF(pm.display_name, ''), so.payment_method) AS payment_method_label,
+			COALESCE((SELECT u.name FROM users u WHERE u.id = so.created_by_user_id), '') AS created_by_name
 		FROM sales_orders so
 		LEFT JOIN resources r ON r.id = so.resource_id
 		LEFT JOIN customers c ON c.id = so.customer_id

@@ -38,10 +38,10 @@ type Order struct {
 	// Promo POS (kolom baru migrasi 000129; wajib dipetakan krn SELECT so.*).
 	// PromoID/PromoCode = kode promo terpakai di order kasir; LoyaltyAppliedAt =
 	// penanda accrual CRM idempoten (lihat sales.LoyaltyHook).
-	PromoID          *uuid.UUID `db:"promo_id" json:"promo_id,omitempty"`
-	PromoCode        *string    `db:"promo_code" json:"promo_code,omitempty"`
+	PromoID   *uuid.UUID `db:"promo_id" json:"promo_id,omitempty"`
+	PromoCode *string    `db:"promo_code" json:"promo_code,omitempty"`
 	// PromoName = nama promo utk tampilan (diisi service, bukan kolom).
-	PromoName *string `db:"-" json:"promo_name,omitempty"`
+	PromoName        *string    `db:"-" json:"promo_name,omitempty"`
 	LoyaltyAppliedAt *time.Time `db:"loyalty_applied_at" json:"-"`
 	// Reward membership (kolom baru migrasi 000131; wajib dipetakan krn SELECT so.*).
 	// MembershipID terisi bila order memakai reward (diskon di DiscountAmount, XOR
@@ -72,9 +72,11 @@ type Order struct {
 	PaymentMethodLabel string     `db:"payment_method_label" json:"payment_method_label"`
 	Notes              string     `db:"notes" json:"notes"`
 	CreatedByUserID    *uuid.UUID `db:"created_by_user_id" json:"created_by_user_id,omitempty"`
-	CompletedAt        *time.Time `db:"completed_at" json:"completed_at,omitempty"`
-	CreatedAt          time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt          time.Time  `db:"updated_at" json:"updated_at"`
+	// Nama staf pembuat (detail admin saja; kosong di query lain).
+	CreatedByName string     `db:"created_by_name" json:"created_by_name,omitempty"`
+	CompletedAt   *time.Time `db:"completed_at" json:"completed_at,omitempty"`
+	CreatedAt     time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt     time.Time  `db:"updated_at" json:"updated_at"`
 	// Soft-delete (kolom baru; wajib dipetakan karena SELECT so.*). null = aktif.
 	DeletedAt       *time.Time            `db:"deleted_at" json:"deleted_at,omitempty"`
 	DeletedBy       *string               `db:"deleted_by" json:"deleted_by,omitempty"`
