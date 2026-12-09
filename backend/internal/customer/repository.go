@@ -1569,6 +1569,8 @@ type MyPlace struct {
 	BannerURL        *string `db:"banner_url" json:"banner_url,omitempty"`
 	BusinessCategory *string `db:"business_category" json:"business_category,omitempty"`
 	City             *string `db:"city" json:"city,omitempty"`
+	Tagline          *string `db:"tagline" json:"tagline,omitempty"`
+	BrandColor       *string `db:"brand_color" json:"brand_color,omitempty"`
 	Visits           int     `db:"visits" json:"visits"`
 	LastAt           string  `db:"last_at" json:"last_at"`
 }
@@ -1585,6 +1587,8 @@ func (r *Repository) MyPlaces(ctx context.Context, customerID string) ([]MyPlace
 		)
 		SELECT t.id::text AS tenant_id, t.slug, t.name, t.logo_url, t.banner_url,
 		       t.business_category, t.city,
+		       NULLIF(COALESCE(NULLIF(t.slogan, ''), t.tagline), '') AS tagline,
+		       NULLIF(COALESCE(NULLIF(t.landing_theme_config->>'primary_color', ''), t.primary_color), '') AS brand_color,
 		       COUNT(*)::int AS visits,
 		       to_char(MAX(v.created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at
 		FROM v JOIN tenants t ON t.id = v.tenant_id

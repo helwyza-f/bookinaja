@@ -572,23 +572,117 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     } catch (_) {}
   }
 
-  /// Kartu tempat langganan = kartu Jelajah (banner + logo) + strip loyalti.
+  static Color _brandOf(dynamic v) {
+    final h = '${v ?? ''}'.replaceAll('#', '');
+    if (h.length == 6) {
+      final n = int.tryParse(h, radix: 16);
+      if (n != null) return Color(0xFF000000 | n); // design-ok: warna brand tenant dinamis
+    }
+    return BK.accent;
+  }
+
+  /// Kartu tempat langganan bergaya landing bisnis: banner penuh + warna brand
+  /// + logo, loyalti menyatu di kartu, CTA "Booking lagi".
   Widget _placeCard(Map<String, dynamic> p) {
-    final t = TenantDirectoryItem.fromJson({...p, 'id': p['tenant_id']});
+    final id = '${p['tenant_id'] ?? ''}';
+    final slug = '${p['slug'] ?? ''}';
+    final name = '${p['name'] ?? ''}';
+    final logo = '${p['logo_url'] ?? ''}';
+    final banner = '${p['banner_url'] ?? ''}';
+    final tagline = '${p['tagline'] ?? ''}';
+    final city = '${p['city'] ?? ''}';
+    final visits = (p['visits'] is num) ? (p['visits'] as num).toInt() : 0;
+    final brand = _brandOf(p['brand_color']);
     LoyaltyCardView? l;
     for (final c in _loyaltyCards) {
-      if (c.tenantId == t.id) { l = c; break; }
+      if (c.tenantId == id) { l = c; break; }
     }
+    void open() => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => TenantProfileScreen(slug: slug, fallbackName: name),
+        ));
+    const white = Colors.white;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _cardFor(t),
-        if (l != null) ...[const SizedBox(height: 8), _placeLoyalty(l)],
-      ]),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(children: [
+          Positioned.fill(child: ColoredBox(color: brand)),
+          if (banner.isNotEmpty) Positioned.fill(child: BkImage(banner, fit: BoxFit.cover)),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [brand.withValues(alpha: 0.2), brand.withValues(alpha: 0.8), brand],
+                  stops: const [0, 0.55, 1],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: open,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(color: white, borderRadius: BorderRadius.circular(BK.r16)),
+                      clipBehavior: Clip.antiAlias,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(4),
+                      child: logo.isNotEmpty
+                          ? BkImage(logo, fit: BoxFit.contain)
+                          : Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
+                              style: BKText.h3.copyWith(color: brand, fontWeight: FontWeight.w900)),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: BK.ink.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(BK.rPill)),
+                      child: Text(visits > 1 ? '${visits}x ke sini' : 'Pernah ke sini',
+                          style: BKText.captionN.copyWith(color: white, fontWeight: FontWeight.w700)),
+                    ),
+                  ]),
+                  const SizedBox(height: 56),
+                  if (tagline.isNotEmpty)
+                    Text(tagline.toUpperCase(),
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: BKText.captionN.copyWith(color: white.withValues(alpha: 0.85), fontWeight: FontWeight.w800, letterSpacing: 2)),
+                  Text(name,
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: BKText.h2.copyWith(color: white, fontWeight: FontWeight.w900, height: 1.1)),
+                  if (city.isNotEmpty)
+                    Text(city, style: BKText.bodySm.copyWith(color: white.withValues(alpha: 0.85))),
+                ]),
+              ),
+              if (l != null) ...[const SizedBox(height: 14), _placeLoyalty(l)],
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 44,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: white,
+                    foregroundColor: brand,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
+                  ),
+                  onPressed: open,
+                  child: const Text('Booking lagi', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
   Widget _placeLoyalty(LoyaltyCardView c) {
+    const white = Colors.white;
     final isPoints = c.kind == 'points';
     final target = c.progressTarget ?? 0;
     final current = c.progressCurrent ?? 0;
@@ -600,41 +694,38 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             ? 'Kumpulkan poin tiap transaksi'
             : (rem <= 0 ? 'Siap ditukar! 🎉' : '$rem lagi dapat hadiah');
     return InkWell(
-      borderRadius: BorderRadius.circular(BK.r14),
+      borderRadius: BorderRadius.circular(BK.r16),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomerLoyaltyScreen())),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: BK.goldSoft,
-          borderRadius: BorderRadius.circular(BK.r14),
+          color: white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(BK.r16),
+          border: Border.all(color: white.withValues(alpha: 0.25)),
         ),
-        child: Row(children: [
-          const Icon(Icons.loyalty_rounded, size: 18, color: BK.gold),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Text('Program loyalti', style: BKText.captionN.copyWith(color: BK.ink2, fontWeight: FontWeight.w700)),
-                const Spacer(),
-                Text(value, style: BKText.captionN.copyWith(color: BK.ink, fontWeight: FontWeight.w800)),
-              ]),
-              if (!isPoints && target > 0) ...[
-                const SizedBox(height: 5),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(BK.rPill),
-                  child: LinearProgressIndicator(
-                    value: c.rewardReady ? 1.0 : (current / target).clamp(0.0, 1.0),
-                    minHeight: 4,
-                    backgroundColor: BK.card,
-                    valueColor: const AlwaysStoppedAnimation(BK.gold),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 3),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: BKText.captionN.copyWith(color: BK.gold, fontWeight: FontWeight.w700)),
-            ]),
-          ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.loyalty_rounded, size: 16, color: white),
+            const SizedBox(width: 6),
+            Text('Kartu loyalti', style: BKText.captionN.copyWith(color: white, fontWeight: FontWeight.w700)),
+            const Spacer(),
+            Text(value, style: BKText.captionN.copyWith(color: white, fontWeight: FontWeight.w900)),
+          ]),
+          if (!isPoints && target > 0) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(BK.rPill),
+              child: LinearProgressIndicator(
+                value: c.rewardReady ? 1.0 : (current / target).clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: white.withValues(alpha: 0.25),
+                valueColor: const AlwaysStoppedAnimation(white),
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: BKText.captionN.copyWith(color: white, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
