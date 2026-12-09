@@ -446,7 +446,7 @@ func (h *Handler) PublicCodeBySlug(c *gin.Context) {
 	}
 	var tenantID uuid.UUID
 	slug := strings.ToLower(strings.TrimSpace(c.Param("slug")))
-	if err := h.db.GetContext(ctx, &tenantID, `SELECT id FROM tenants WHERE LOWER(slug) = $1 LIMIT 1`, slug); err != nil {
+	if err := h.db.GetContext(ctx, &tenantID, `SELECT id FROM tenants WHERE LOWER(slug) = $1 AND is_published = TRUE LIMIT 1`, slug); err != nil {
 		if isNoRows(err) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "tenant not found"})
 			return

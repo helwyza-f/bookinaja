@@ -121,7 +121,8 @@ export function QuickStartTemplates({
         if (t.kind === "unit") {
           const res = await api.post("/resources-all", { name: t.name, category: t.category });
           const id = res?.data?.id;
-          if (id) {
+          if (!id) throw new Error("no id");
+          try {
             await api.post(`/resources-all/${id}/items`, {
               name: t.option,
               price,
@@ -130,6 +131,10 @@ export function QuickStartTemplates({
               is_default: true,
               item_type: "main_option",
             });
+          } catch (e) {
+            // Harga gagal → jangan tinggalkan unit tanpa harga.
+            await api.delete(`/resources-all/${id}`).catch(() => {});
+            throw e;
           }
         } else {
           await api.post("/fnb", { name: t.name, description: "", price, category: t.category, is_available: true });

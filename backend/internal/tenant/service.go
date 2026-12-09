@@ -2980,12 +2980,6 @@ func (s *Service) GetReferralPayoutSettings(ctx context.Context, tenantID uuid.U
 	return s.repo.GetReferralPayoutSettings(ctx, tenantID)
 }
 
-// paymentReadyForPublish menyatukan definisi "pembayaran siap" dengan payment
-// setup wizard: minimal ada jalur ONLINE yang benar-benar bisa dipakai customer
-// - transfer bank berdetail lengkap / QRIS statis bergambar (manualUsable) ATAU
-// payment gateway terverifikasi (gatewayUsable). Cash TIDAK dihitung karena
-// bukan jalur online. Dipakai gerbang publikasi & checklist onboarding agar
-// tidak "hijau" hanya karena cash aktif dari default.
 // paymentBlocksPublish: pembayaran online hanya MEMBLOKIR terbit bila tenant
 // berniat menagih di muka (DP/bayar dulu) tapi belum punya jalur online. Bisnis
 // "bayar di tempat" boleh tayang tanpa QRIS/transfer supaya owner baru cepat
@@ -2998,6 +2992,12 @@ func (s *Service) paymentBlocksPublish(ctx context.Context, tenantID uuid.UUID) 
 	return status.NeedsSetup
 }
 
+// paymentReadyForPublish menyatukan definisi "pembayaran siap" dengan payment
+// setup wizard: minimal ada jalur ONLINE yang benar-benar bisa dipakai customer
+// - transfer bank berdetail lengkap / QRIS statis bergambar (manualUsable) ATAU
+// payment gateway terverifikasi (gatewayUsable). Cash TIDAK dihitung karena
+// bukan jalur online. Dipakai gerbang publikasi & checklist onboarding agar
+// tidak "hijau" hanya karena cash aktif dari default.
 func (s *Service) paymentReadyForPublish(ctx context.Context, tenantID uuid.UUID) bool {
 	status, err := s.PaymentSetupStatus(ctx, tenantID)
 	if err != nil || status == nil {
