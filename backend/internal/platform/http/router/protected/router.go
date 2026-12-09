@@ -198,6 +198,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.GET("/me", cfg.CustomerHandler.GetMe)
 			user.GET("/me/summary", cfg.CustomerHandler.GetSummary)
 			user.GET("/me/has-business", cfg.CustomerHandler.HasBusiness)
+			user.GET("/me/places", cfg.CustomerHandler.MyPlaces)
 			user.GET("/me/active", cfg.CustomerHandler.GetActive)
 			user.GET("/me/history", cfg.CustomerHandler.GetPortalHistory)
 			user.GET("/me/settings", cfg.CustomerHandler.GetSettings)

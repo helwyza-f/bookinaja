@@ -49,6 +49,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Set<String> _favIds = {};
   Map<String, ({double average, int count})> _ratings = {};
   List<LoyaltyCardView> _loyaltyCards = const []; // kartu loyalti (stempel+poin)
+  // Tempat langganan: bisnis yg pernah dibooking/dipesan (termasuk unlisted).
+  List<Map<String, dynamic>> _places = const [];
   bool _metaLoaded = false;
   String _category = ''; // '' = semua
   String _query = '';
@@ -70,6 +72,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         final mb = context.read<MyBookingsController>();
         if (mb.active.data == null) mb.loadActive();
         _loadLoyalty();
+        _loadPlaces();
       }
       _ensurePosition();
     });
@@ -263,6 +266,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     List<TenantDirectoryItem> filtered,
   ) {
     final browsing = _query.isEmpty && _category.isEmpty;
+    // Mode sekunder: saat browsing & sudah punya tempat langganan, feed bisnis
+    // lain cukup cuplikan (3) - selebihnya lewat "Lihat semua"/cari/kategori.
+    if (browsing && !widget.isGuest && _places.isNotEmpty && list.length > 3) {
+      list = list.take(3).toList();
+    }
     final bottomPad = FloatingNavScope.reserveOf(context);
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -504,6 +512,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// tinggi home tetap walau aktivitas/stempel banyak.
   Widget _contextBlock(BuildContext context) {
     final children = <Widget>[];
+    if (!widget.isGuest && _places.isNotEmpty) children.add(_placesSection(context));
     if (!widget.isGuest) {
       final active = [...(context.watch<MyBookingsController>().active.data ?? const <CustomerBookingItem>[])];
       if (active.isNotEmpty) {
@@ -521,13 +530,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       }
       if (_loyaltyCards.isNotEmpty) children.add(_loyaltyStrip(context));
     }
+    // Sudah punya tempat langganan → feed bisnis lain jadi sekunder (judul kalem).
+    final secondary = !widget.isGuest && _places.isNotEmpty;
+    if (secondary) {
+      children.add(const Padding(
+        padding: EdgeInsets.fromLTRB(20, 22, 20, 0),
+        child: Divider(height: 1, color: BK.line),
+      ));
+    }
     children.add(Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+      padding: EdgeInsets.fromLTRB(20, secondary ? 14 : 22, 20, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: Text('Populer di sekitarmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
+            child: secondary
+                ? Text('Jelajahi tempat lain', style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w700))
+                : Text('Populer di sekitarmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
           ),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -545,6 +564,84 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   /// Muat kartu loyalti (modul terpadu: stempel + poin) milik customer, diurut
   /// paling relevan: siap-tukar dulu, lalu stempel paling dekat hadiah.
+  Future<void> _loadPlaces() async {
+    try {
+      final items = await context.read<FavoritesRepository>().myPlaces();
+      if (mounted) setState(() => _places = items);
+    } catch (_) {}
+  }
+
+  /// "Tempat langgananmu" - baris horizontal bisnis yg pernah dibooking.
+  Widget _placesSection(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+        child: Text('Tempat langgananmu', style: BKText.h3.copyWith(fontWeight: FontWeight.w800)),
+      ),
+      SizedBox(
+        height: 64,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: _places.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (_, i) {
+            final p = _places[i];
+            final name = '${p['name'] ?? ''}';
+            final logo = '${p['logo_url'] ?? ''}';
+            final visits = (p['visits'] is num) ? (p['visits'] as num).toInt() : 0;
+            final city = '${p['city'] ?? ''}';
+            return GestureDetector(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TenantProfileScreen(slug: '${p['slug'] ?? ''}', fallbackName: name),
+              )),
+              child: Container(
+                width: 220,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: BK.card,
+                  borderRadius: BorderRadius.circular(BK.radius),
+                  border: Border.all(color: BK.line),
+                ),
+                child: Row(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(BK.rSm),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: logo.isNotEmpty
+                          ? BkImage(logo, fit: BoxFit.cover)
+                          : Container(
+                              color: BK.accentSoft,
+                              alignment: Alignment.center,
+                              child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
+                                  style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.accent)),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.ink)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${visits > 1 ? '${visits}x transaksi' : 'Pernah transaksi'}${city.isNotEmpty ? ' · $city' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BKText.captionN.copyWith(color: BK.ink3),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
+
   Future<void> _loadLoyalty() async {
     try {
       final cards = await context.read<LoyaltyRepository>().cards();

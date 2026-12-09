@@ -90,6 +90,8 @@ export default function UserDashboardPage() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(FILTER_ALL);
   const [loyaltyCards, setLoyaltyCards] = useState<LoyaltyStripCard[]>([]);
+  // Bisnis yang pernah dibooking/dipesan (termasuk yg tak tampil di Jelajah).
+  const [places, setPlaces] = useState<MyPlace[]>([]);
   const seenImpressionsRef = useRef<Set<string>>(new Set());
   const lastBackgroundRefreshRef = useRef(0);
 
@@ -154,6 +156,10 @@ export default function UserDashboardPage() {
         if (alive) setLoyaltyCards([]);
       }
     })();
+    api
+      .get("/user/me/places")
+      .then((res) => alive && setPlaces(res.data?.items || []))
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -303,6 +309,40 @@ export default function UserDashboardPage() {
         onChange={setActiveCategory}
       />
 
+
+      {/* Tempat langgananmu: bisnis yang pernah dibooking - paling atas. */}
+      {places.length > 0 && (
+        <section className="space-y-2.5">
+          <h3 className="text-base font-semibold tracking-tight text-slate-950 dark:text-white">
+            Tempat langgananmu
+          </h3>
+          <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+            {places.map((p) => (
+              <a
+                key={p.tenant_id}
+                href={getTenantUrl(p.slug)}
+                className="flex w-56 shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b0f19] dark:hover:bg-white/[0.04]"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-sm font-bold text-slate-500 dark:bg-white/10">
+                  {p.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.logo_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    p.name.slice(0, 1).toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.name}</p>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    {p.visits > 1 ? `${p.visits}x transaksi` : "Pernah transaksi"}
+                    {p.city ? ` · ${p.city}` : ""}
+                  </p>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Strip Kartu Loyalti */}
       {loyaltyCards.length > 0 && (
@@ -470,16 +510,25 @@ export default function UserDashboardPage() {
       ) : null}
 
       <section className="space-y-3">
-        <div>
-          <h3 className="text-base font-semibold tracking-tight text-slate-950 dark:text-white">
-            Populer di sekitarmu
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Tenant dan konten yang paling relevan untuk dibuka sekarang.
-          </p>
-        </div>
+        {places.length > 0 ? (
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Jelajahi tempat lain</p>
+            <Link href="/user/me/explore" className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+              Lihat semua
+            </Link>
+          </div>
+        ) : (
+          <div>
+            <h3 className="text-base font-semibold tracking-tight text-slate-950 dark:text-white">
+              Populer di sekitarmu
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Tenant dan konten yang paling relevan untuk dibuka sekarang.
+            </p>
+          </div>
+        )}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {[...(featuredTenant ? [featuredTenant] : []), ...discoveryGrid.filter((item) => item.id !== featuredTenant?.id)].slice(0, 6).map((tenant, index) => (
+        {[...(featuredTenant ? [featuredTenant] : []), ...discoveryGrid.filter((item) => item.id !== featuredTenant?.id)].slice(0, places.length > 0 ? 3 : 6).map((tenant, index) => (
           <DiscoveryTenantCard
             key={tenant.id}
             tenant={tenant}
@@ -518,6 +567,15 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+type MyPlace = {
+  tenant_id: string;
+  slug: string;
+  name: string;
+  logo_url?: string | null;
+  city?: string | null;
+  visits: number;
+};
 
 function getDiscoverHref(tenant: DiscoveryTenant) {
   return getDiscoveryItemHref(tenant) || getTenantUrl(tenant.slug);
