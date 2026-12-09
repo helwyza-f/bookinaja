@@ -103,7 +103,11 @@ type OrderEvent struct {
 	Description  string    `db:"description" json:"description"`
 	Amount       int64     `db:"amount" json:"amount"`
 	MethodCode   string    `db:"method_code" json:"method_code"`
-	CreatedAt    time.Time `db:"created_at" json:"created_at"`
+	// Pelaku: admin (staf) | customer | system, plus nama tampil.
+	ActorType   string     `db:"actor_type" json:"actor_type"`
+	ActorUserID *uuid.UUID `db:"actor_user_id" json:"actor_user_id,omitempty"`
+	ActorName   string     `db:"actor_name" json:"actor_name"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
 }
 
 type OrderItem struct {

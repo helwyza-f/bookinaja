@@ -112,6 +112,8 @@ class PosOrderEvent {
   final String description;
   final int amount;
   final String methodCode;
+  final String actorType; // admin | customer | system
+  final String actorName;
   final DateTime? createdAt;
 
   const PosOrderEvent({
@@ -119,6 +121,8 @@ class PosOrderEvent {
     this.description = '',
     this.amount = 0,
     this.methodCode = '',
+    this.actorType = '',
+    this.actorName = '',
     this.createdAt,
   });
 
@@ -129,6 +133,8 @@ class PosOrderEvent {
       description: '${j['description'] ?? ''}',
       amount: money(j['amount']),
       methodCode: '${j['method_code'] ?? ''}',
+      actorType: '${j['actor_type'] ?? ''}',
+      actorName: '${j['actor_name'] ?? ''}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
     );
   }

@@ -48,6 +48,8 @@ type OrderEvent = {
   description: string;
   amount: number;
   method_code: string;
+  actor_type?: string;
+  actor_name?: string;
   created_at?: string | null;
 };
 
@@ -769,7 +771,10 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                   <div className="text-slate-900 dark:text-white">
                     {e.description || EVENT_LABEL[e.event_type] || e.event_type}
                   </div>
-                  <div className="text-xs text-slate-400">{fmtDateTime(e.created_at)}</div>
+                  <div className="text-xs text-slate-400">
+                    {fmtDateTime(e.created_at)}
+                    {e.actor_name || e.actor_type === "customer" ? ` · oleh ${e.actor_name || "Customer"}` : ""}
+                  </div>
                 </div>
                 {e.amount ? (
                   <span className="shrink-0 font-semibold tabular-nums text-slate-900 dark:text-white">

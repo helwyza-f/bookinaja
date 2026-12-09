@@ -16,10 +16,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/customer"
+	"github.com/helwiza/backend/internal/fnboption"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
-	"github.com/helwiza/backend/internal/fnboption"
 	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
@@ -1782,7 +1782,11 @@ func maxFloat(value float64, minimum float64) float64 {
 // recordEvent mencatat satu entri timeline. Best-effort: kegagalan mencatat
 // tidak boleh menggagalkan operasi utama (bayar/tutup/dsb.).
 func (s *Service) recordEvent(ctx context.Context, tenantID, orderID uuid.UUID, eventType, description string, amount int64, methodCode string) {
+	actor := actorFrom(ctx)
 	_ = s.repo.CreateEvent(ctx, OrderEvent{
+		ActorType:    actor.Type,
+		ActorUserID:  actor.UserID,
+		ActorName:    s.repo.actorName(ctx, tenantID, actor.UserID, actor.CustomerID),
 		ID:           uuid.New(),
 		SalesOrderID: orderID,
 		TenantID:     tenantID,
@@ -1903,7 +1907,7 @@ func (s *Service) ListPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([
 			Code: bpay.Method, DisplayName: "QRIS otomatis", Category: "gateway",
 			VerificationType: "auto", Channel: "offline", Provider: "midtrans",
 			Instructions: "Tampilkan QR ke pelanggan. Lunas tercatat otomatis setelah dibayar.",
-			IsActive: true, SortOrder: -1, Metadata: JSONB(`{"kasir_auto":true}`),
+			IsActive:     true, SortOrder: -1, Metadata: JSONB(`{"kasir_auto":true}`),
 		}}, methods...)
 	}
 	return methods, nil

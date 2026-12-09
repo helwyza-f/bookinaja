@@ -571,7 +571,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     return _inferTimeline(o);
   }
 
+  /// Event + pelaku ("oleh nama staf/customer") di subjudul.
   _TlEvent _eventToTl(PosOrderEvent e) {
+    final base = _eventToTlBase(e);
+    final who = e.actorName.trim().isNotEmpty
+        ? e.actorName.trim()
+        : e.actorType == 'customer'
+            ? 'Customer'
+            : '';
+    if (who.isEmpty) return base;
+    final sub = [base.subtitle, 'oleh $who'].where((x) => x != null && x.isNotEmpty).join(' · ');
+    return _TlEvent(base.time, base.icon, base.color, base.title, sub);
+  }
+
+  _TlEvent _eventToTlBase(PosOrderEvent e) {
     final amount = e.amount > 0 ? 'Rp${rupiah(e.amount)}' : null;
     final method = _methodLabel(e.methodCode);
     switch (e.type) {

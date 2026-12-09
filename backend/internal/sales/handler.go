@@ -47,7 +47,7 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 		}
 		tableID = &parsed
 	}
-	order, err := h.service.CreateDineInOrder(c.Request.Context(), tenantID, customerID, tableID, req.Items, req.Notes)
+	order, err := h.service.CreateDineInOrder(reqCtx(c), tenantID, customerID, tableID, req.Items, req.Notes)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -83,7 +83,7 @@ func (h *Handler) PublicCreateGuestDineInOrder(c *gin.Context) {
 		}
 		tableID = &parsed
 	}
-	order, token, err := h.service.CreateGuestDineInOrder(c.Request.Context(), tenantID, req.Name, req.Phone, tableID, req.Items, req.Notes)
+	order, token, err := h.service.CreateGuestDineInOrder(reqCtx(c), tenantID, req.Name, req.Phone, tableID, req.Items, req.Notes)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -165,7 +165,7 @@ func (h *Handler) CreateMenuOrder(c *gin.Context) {
 		return
 	}
 
-	order, err := h.service.CreateMenuOrder(c.Request.Context(), tenantID, userIDFromContext(c), pushActorFromContext(c), req)
+	order, err := h.service.CreateMenuOrder(reqCtx(c), tenantID, userIDFromContext(c), pushActorFromContext(c), req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -191,7 +191,7 @@ func (h *Handler) PreviewPricing(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tID, req.Subtotal, req.OptionExtra))
+	c.JSON(http.StatusOK, h.service.PreviewPricing(reqCtx(c), tID, req.Subtotal, req.OptionExtra))
 }
 
 // PreviewPricingForStaff - POST /sales-orders/pricing-preview {subtotal}. Tenant
@@ -211,7 +211,7 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(c.Request.Context(), tenantID, req.Subtotal, req.OptionExtra))
+	c.JSON(http.StatusOK, h.service.PreviewPricing(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra))
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {
@@ -223,7 +223,7 @@ func (h *Handler) ExchangeAccessToken(c *gin.Context) {
 		return
 	}
 
-	order, cust, sessionToken, err := h.service.ExchangeAccessToken(c.Request.Context(), req.Code)
+	order, cust, sessionToken, err := h.service.ExchangeAccessToken(reqCtx(c), req.Code)
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return
@@ -250,7 +250,7 @@ func (h *Handler) GetByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.GetByIDForStaff(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.GetByIDForStaff(reqCtx(c), tenantID, orderID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return
@@ -269,7 +269,7 @@ func (h *Handler) GetMyDetail(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.GetByIDForCustomer(c.Request.Context(), optionalTenantID(c), orderID, customerID)
+	order, err := h.service.GetByIDForCustomer(reqCtx(c), optionalTenantID(c), orderID, customerID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return
@@ -290,7 +290,7 @@ func (h *Handler) CustomerCancelDineInOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	if err := h.service.CancelForCustomer(c.Request.Context(), optionalTenantID(c), orderID, customerID); err != nil {
+	if err := h.service.CancelForCustomer(reqCtx(c), optionalTenantID(c), orderID, customerID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -310,7 +310,7 @@ func (h *Handler) CustomerWithdrawManualPayment(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	if err := h.service.WithdrawCustomerManualPayment(c.Request.Context(), optionalTenantID(c), orderID, customerID); err != nil {
+	if err := h.service.WithdrawCustomerManualPayment(reqCtx(c), optionalTenantID(c), orderID, customerID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -342,7 +342,7 @@ func (h *Handler) List(c *gin.Context) {
 	// halaman offset + ringkasan total seluruh rentang.
 	if rng := strings.TrimSpace(c.Query("range")); rng != "" {
 		offset, _ := strconv.Atoi(c.Query("offset"))
-		page, err := h.service.ListHistory(c.Request.Context(), tenantID, kinds, rng, c.Query("search"), limit, offset)
+		page, err := h.service.ListHistory(reqCtx(c), tenantID, kinds, rng, c.Query("search"), limit, offset)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -350,7 +350,7 @@ func (h *Handler) List(c *gin.Context) {
 		c.JSON(http.StatusOK, page)
 		return
 	}
-	items, err := h.service.ListByTenant(c.Request.Context(), tenantID, limit, c.Query("status"), c.Query("search"), kinds)
+	items, err := h.service.ListByTenant(reqCtx(c), tenantID, limit, c.Query("status"), c.Query("search"), kinds)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -364,7 +364,7 @@ func (h *Handler) ListPaymentMethods(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
 		return
 	}
-	items, err := h.service.ListPaymentMethods(c.Request.Context(), tenantID)
+	items, err := h.service.ListPaymentMethods(reqCtx(c), tenantID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -384,7 +384,7 @@ func (h *Handler) ListOpen(c *gin.Context) {
 			limit = parsed
 		}
 	}
-	items, err := h.service.ListOpenByTenant(c.Request.Context(), tenantID, limit)
+	items, err := h.service.ListOpenByTenant(reqCtx(c), tenantID, limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -417,9 +417,9 @@ func (h *Handler) ActionFeed(c *gin.Context) {
 		err   error
 	)
 	if posOnly {
-		items, err = h.service.ListPOSActionFeedPosOnly(c.Request.Context(), tenantID, limit, c.Query("search"))
+		items, err = h.service.ListPOSActionFeedPosOnly(reqCtx(c), tenantID, limit, c.Query("search"))
 	} else {
-		items, err = h.service.ListPOSActionFeed(c.Request.Context(), tenantID, limit, windowMinutes, c.Query("search"))
+		items, err = h.service.ListPOSActionFeed(reqCtx(c), tenantID, limit, windowMinutes, c.Query("search"))
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -444,7 +444,7 @@ func (h *Handler) AddItem(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	item, err := h.service.AddItem(c.Request.Context(), tenantID, orderID, req)
+	item, err := h.service.AddItem(reqCtx(c), tenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -473,7 +473,7 @@ func (h *Handler) UpdateItem(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	if err := h.service.UpdateItem(c.Request.Context(), tenantID, orderID, itemID, req); err != nil {
+	if err := h.service.UpdateItem(reqCtx(c), tenantID, orderID, itemID, req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -496,7 +496,7 @@ func (h *Handler) DeleteItem(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order item id invalid"})
 		return
 	}
-	if err := h.service.DeleteItem(c.Request.Context(), tenantID, orderID, itemID); err != nil {
+	if err := h.service.DeleteItem(reqCtx(c), tenantID, orderID, itemID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -519,7 +519,7 @@ func (h *Handler) Checkout(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	if err := h.service.Checkout(c.Request.Context(), tenantID, orderID, req); err != nil {
+	if err := h.service.Checkout(reqCtx(c), tenantID, orderID, req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -542,7 +542,7 @@ func (h *Handler) SettleCash(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	if err := h.service.SettleCash(c.Request.Context(), tenantID, orderID, req); err != nil {
+	if err := h.service.SettleCash(reqCtx(c), tenantID, orderID, req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -562,7 +562,7 @@ func (h *Handler) CheckoutPayment(c *gin.Context) {
 	}
 	var req PaymentCheckoutInput
 	_ = c.ShouldBindJSON(&req)
-	res, err := h.service.CheckoutPayment(c.Request.Context(), tenantID, orderID, req)
+	res, err := h.service.CheckoutPayment(reqCtx(c), tenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -581,14 +581,14 @@ func (h *Handler) CustomerCheckoutPayment(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.GetByIDForCustomer(c.Request.Context(), optionalTenantID(c), orderID, customerID)
+	order, err := h.service.GetByIDForCustomer(reqCtx(c), optionalTenantID(c), orderID, customerID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return
 	}
 	var req PaymentCheckoutInput
 	_ = c.ShouldBindJSON(&req)
-	res, err := h.service.CheckoutPayment(c.Request.Context(), order.TenantID, orderID, req)
+	res, err := h.service.CheckoutPayment(reqCtx(c), order.TenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -614,7 +614,7 @@ func (h *Handler) SubmitManualPayment(c *gin.Context) {
 	}
 	// Dicatat oleh staff kasir → settle seketika, tak menunggu verifikasi.
 	req.AutoVerify = true
-	res, err := h.service.SubmitManualPayment(c.Request.Context(), tenantID, orderID, req)
+	res, err := h.service.SubmitManualPayment(reqCtx(c), tenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -633,7 +633,7 @@ func (h *Handler) CustomerSubmitManualPayment(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.GetByIDForCustomer(c.Request.Context(), optionalTenantID(c), orderID, customerID)
+	order, err := h.service.GetByIDForCustomer(reqCtx(c), optionalTenantID(c), orderID, customerID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return
@@ -645,7 +645,7 @@ func (h *Handler) CustomerSubmitManualPayment(c *gin.Context) {
 	}
 	// Diajukan customer → wajib lewat verifikasi admin.
 	req.AutoVerify = false
-	res, err := h.service.SubmitManualPayment(c.Request.Context(), order.TenantID, orderID, req)
+	res, err := h.service.SubmitManualPayment(reqCtx(c), order.TenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -666,7 +666,7 @@ func (h *Handler) VerifyManualPayment(c *gin.Context) {
 	}
 	var req PaymentVerificationInput
 	_ = c.ShouldBindJSON(&req)
-	if err := h.service.VerifyManualPayment(c.Request.Context(), tenantID, attemptID, true, req.Notes); err != nil {
+	if err := h.service.VerifyManualPayment(reqCtx(c), tenantID, attemptID, true, req.Notes); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -686,7 +686,7 @@ func (h *Handler) RejectManualPayment(c *gin.Context) {
 	}
 	var req PaymentVerificationInput
 	_ = c.ShouldBindJSON(&req)
-	if err := h.service.VerifyManualPayment(c.Request.Context(), tenantID, attemptID, false, req.Notes); err != nil {
+	if err := h.service.VerifyManualPayment(reqCtx(c), tenantID, attemptID, false, req.Notes); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -704,7 +704,7 @@ func (h *Handler) Close(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	if err := h.service.Close(c.Request.Context(), tenantID, orderID); err != nil {
+	if err := h.service.Close(reqCtx(c), tenantID, orderID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -722,7 +722,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	if err := h.service.Cancel(c.Request.Context(), tenantID, orderID); err != nil {
+	if err := h.service.Cancel(reqCtx(c), tenantID, orderID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -748,7 +748,7 @@ func (h *Handler) ApplyPromo(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
 		return
 	}
-	order, err := h.service.ApplyPromo(c.Request.Context(), tenantID, orderID, req.Code)
+	order, err := h.service.ApplyPromo(reqCtx(c), tenantID, orderID, req.Code)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -768,7 +768,7 @@ func (h *Handler) RemovePromo(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.RemovePromo(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.RemovePromo(reqCtx(c), tenantID, orderID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -788,7 +788,7 @@ func (h *Handler) ApplyReward(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.ApplyReward(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.ApplyReward(reqCtx(c), tenantID, orderID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -808,7 +808,7 @@ func (h *Handler) RemoveReward(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.RemoveReward(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.RemoveReward(reqCtx(c), tenantID, orderID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -835,7 +835,7 @@ func (h *Handler) ApplyPoints(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	order, err := h.service.ApplyPoints(c.Request.Context(), tenantID, orderID, req.Points)
+	order, err := h.service.ApplyPoints(reqCtx(c), tenantID, orderID, req.Points)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -855,7 +855,7 @@ func (h *Handler) RemovePoints(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
 		return
 	}
-	order, err := h.service.RemovePoints(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.RemovePoints(reqCtx(c), tenantID, orderID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -884,7 +884,7 @@ func (h *Handler) SoftDelete(c *gin.Context) {
 	if deletedBy == "" {
 		deletedBy = "admin"
 	}
-	if err := h.service.SoftDelete(c.Request.Context(), tenantID, orderID, strings.TrimSpace(body.Reason), deletedBy); err != nil {
+	if err := h.service.SoftDelete(reqCtx(c), tenantID, orderID, strings.TrimSpace(body.Reason), deletedBy); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -910,7 +910,7 @@ func (h *Handler) SetFulfillment(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "input tidak valid"})
 		return
 	}
-	order, err := h.service.SetFulfillmentStatus(c.Request.Context(), tenantID, orderID, strings.TrimSpace(req.Status))
+	order, err := h.service.SetFulfillmentStatus(reqCtx(c), tenantID, orderID, strings.TrimSpace(req.Status))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -934,7 +934,7 @@ func (h *Handler) ItemEditNeedsManagerPin(c *gin.Context) bool {
 	if err != nil {
 		return true
 	}
-	order, err := h.service.repo.GetByID(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.repo.GetByID(reqCtx(c), tenantID, orderID)
 	if err != nil || order == nil {
 		return false
 	}
@@ -954,7 +954,7 @@ func (h *Handler) CancelNeedsManagerPin(c *gin.Context) bool {
 	if err != nil {
 		return true
 	}
-	order, err := h.service.repo.GetByID(c.Request.Context(), tenantID, orderID)
+	order, err := h.service.repo.GetByID(reqCtx(c), tenantID, orderID)
 	if err != nil || order == nil {
 		return false // biar handler yang membalas "not found"
 	}

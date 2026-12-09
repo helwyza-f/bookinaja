@@ -401,9 +401,10 @@ func (r *Repository) HydrateOrderPayments(ctx context.Context, order *Order, met
 func (r *Repository) CreateEvent(ctx context.Context, e OrderEvent) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sales_order_events
-			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		e.ID, e.SalesOrderID, e.TenantID, e.EventType, e.Description, e.Amount, e.MethodCode, e.CreatedAt)
+			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, actor_type, actor_user_id, actor_name, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		e.ID, e.SalesOrderID, e.TenantID, e.EventType, e.Description, e.Amount, e.MethodCode,
+		e.ActorType, e.ActorUserID, e.ActorName, e.CreatedAt)
 	return err
 }
 
@@ -411,7 +412,8 @@ func (r *Repository) CreateEvent(ctx context.Context, e OrderEvent) error {
 func (r *Repository) ListEventsByOrder(ctx context.Context, orderID uuid.UUID) ([]OrderEvent, error) {
 	var out []OrderEvent
 	err := r.db.SelectContext(ctx, &out, `
-		SELECT id, sales_order_id, tenant_id, event_type, description, amount, method_code, created_at
+		SELECT id, sales_order_id, tenant_id, event_type, description, amount, method_code,
+			actor_type, actor_user_id, actor_name, created_at
 		FROM sales_order_events
 		WHERE sales_order_id = $1
 		ORDER BY created_at ASC`, orderID)
@@ -1900,4 +1902,18 @@ func optionExtraSQL(orderRef string) string {
 			FROM jsonb_array_elements(CASE WHEN jsonb_typeof(soi.metadata->'options') = 'array'
 				THEN soi.metadata->'options' ELSE '[]'::jsonb END) o), 0))
 		FROM sales_order_items soi WHERE soi.sales_order_id = ` + orderRef + `), 0)`
+}
+
+// actorName: nama tampil pelaku (staf dari users, customer dari customers).
+func (r *Repository) actorName(ctx context.Context, tenantID uuid.UUID, userID, customerID *uuid.UUID) string {
+	var name string
+	switch {
+	case userID != nil:
+		_ = r.db.GetContext(ctx, &name, `SELECT COALESCE(name, '') FROM users WHERE id = $1`, *userID)
+	case customerID != nil:
+		_ = r.db.GetContext(ctx, &name, `
+			SELECT COALESCE((SELECT ctn.name FROM customer_tenant_names ctn WHERE ctn.customer_id = c.id AND ctn.tenant_id = $2), c.name, '')
+			FROM customers c WHERE c.id = $1`, *customerID, tenantID)
+	}
+	return name
 }
