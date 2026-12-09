@@ -993,6 +993,10 @@ class _DetailView extends StatelessWidget {
       (icon, color) = (Icons.add_circle_outline_rounded, BK.accent);
     } else if (t.contains('perpanj')) {
       (icon, color) = (Icons.more_time_rounded, BK.accent);
+    } else if (t.contains('diverifikasi')) {
+      (icon, color) = (Icons.verified_rounded, BK.live);
+    } else if (t.contains('bukti')) {
+      (icon, color) = (Icons.payments_rounded, BK.pend);
     } else if (t.contains('lunas') || t.contains('bayar') || t.contains('pembayaran')) {
       (icon, color) = (Icons.account_balance_wallet_rounded, BK.live);
     } else if (t.contains('mulai')) {

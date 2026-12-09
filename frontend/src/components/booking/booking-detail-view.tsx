@@ -454,6 +454,8 @@ function timelineMeta(title: string): { icon: LucideIcon; className: string } {
   if (has("dikurangi", "dihapus")) return { icon: MinusCircle, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
   if (has("ditambah", "tambahan", "add-on", "menu")) return { icon: PlusCircle, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
   if (has("perpanj")) return { icon: TimerReset, className: "bg-blue-50 text-blue-600 dark:bg-blue-500/15" };
+  if (has("diverifikasi")) return { icon: BadgeCheck, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
+  if (has("bukti")) return { icon: Banknote, className: "bg-amber-50 text-amber-600 dark:bg-amber-500/15" };
   if (has("lunas", "bayar", "pembayaran")) return { icon: Wallet, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
   if (has("mulai")) return { icon: Play, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
   if (has("selesai", "akhir")) return { icon: CheckCircle2, className: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15" };
