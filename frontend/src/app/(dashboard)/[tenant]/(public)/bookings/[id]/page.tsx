@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { getCentralCustomerAuthUrl } from "@/lib/tenant";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -217,6 +218,8 @@ export default function ResourceBookingDetail() {
     "idle" | "validating" | "valid" | "invalid"
   >("idle");
   const [isReturning, setIsReturning] = useState(false);
+  // Tamu (belum login) yang nomornya punya hadiah/poin di bisnis ini.
+  const [loyaltyHint, setLoyaltyHint] = useState<{ has_reward: boolean; has_points: boolean } | null>(null);
   const customerPrefilledRef = useRef(false);
   const userTouchedNameRef = useRef(false);
   const userTouchedPhoneRef = useRef(false);
@@ -487,6 +490,7 @@ export default function ResourceBookingDetail() {
   }, [custName, custPhone, hasCustomerSession, sessionCustomer]);
 
   useEffect(() => {
+    setLoyaltyHint(null);
     if (custPhone.length < 9) {
       setPhoneStatus("idle");
       setIsReturning(false);
@@ -501,6 +505,12 @@ export default function ResourceBookingDetail() {
         if (resExist.data) {
           setIsReturning(true);
           setCustName(resExist.data.name);
+          if (!hasCustomerSession && resource?.tenant_id) {
+            api
+              .get(`/public/loyalty-hint`, { params: { tenant_id: resource.tenant_id, phone: custPhone } })
+              .then((r) => setLoyaltyHint(r.data?.has_reward || r.data?.has_points ? r.data : null))
+              .catch(() => setLoyaltyHint(null));
+          }
           setPhoneStatus("valid");
           if (customerPrefilledRef.current) {
             customerPrefilledRef.current = false;
@@ -1609,6 +1619,26 @@ export default function ResourceBookingDetail() {
                         E-ticket & akses booking dikirim ke nomor WhatsApp ini.
                       </p>
                     )}
+                    {loyaltyHint && !hasCustomerSession ? (
+                      <div className="mt-2 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                        <Gift className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <p className="min-w-0 flex-1 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                          {loyaltyHint.has_reward
+                            ? "Kamu punya hadiah siap dipakai di sini."
+                            : "Kamu punya poin loyalti di sini."}{" "}
+                          Masuk untuk memakainya.
+                        </p>
+                        <a
+                          href={getCentralCustomerAuthUrl("login", {
+                            tenantSlug: String(params.tenant || ""),
+                            next: typeof window !== "undefined" ? window.location.pathname + window.location.search : null,
+                          })}
+                          className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                        >
+                          Masuk
+                        </a>
+                      </div>
+                    ) : null}
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between px-1">

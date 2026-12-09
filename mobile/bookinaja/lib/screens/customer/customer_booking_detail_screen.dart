@@ -189,6 +189,16 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                     tenantId: d.tenantId,
                     earned: d.statusRaw == 'completed' && d.isPaymentSettled,
                     grandTotal: d.grandTotal,
+                    rewardAttached: d.loyaltyRewardValue > 0,
+                    // Pakai: booking berjalan & masih ada tagihan. Lepas: cukup berjalan.
+                    canUseReward: _canEditNote(d) && d.balanceDue > 0,
+                    canReleaseReward: _canEditNote(d),
+                    onToggleReward: _busy
+                        ? null
+                        : (attach) => _runAction(
+                              () => context.read<CustomerBookingRepository>().setLoyaltyReward(widget.bookingId, attach: attach),
+                              success: attach ? 'Hadiah dipakai di booking ini' : 'Hadiah dilepas',
+                            ),
                   ),
                 ],
                 if (d.needsRefund) ...[
@@ -237,6 +247,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                 if (d.options.isNotEmpty || d.orders.isNotEmpty) ...[
                   _sectionLabel('Rincian'),
                   _itemsCard(d),
+                ],
+                if (d.cancelCutoffPassed) ...[
+                  const SizedBox(height: 12),
+                  _cutoffNote(d),
                 ],
                 if (d.customerNote.isNotEmpty || _canEditNote(d)) ...[
                   _sectionLabel('Pesan untuk bisnis'),
@@ -1203,6 +1217,36 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   /// Dialog konfirmasi batal. Return null = urung; string (bisa kosong bila tak
   /// wajib) = lanjut batalkan. Kalau [requireReason], teks wajib diisi.
+  Widget _cutoffNote(BookingDetail d) {
+    final wa = d.tenantWhatsapp.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0'), '62');
+    return BKCard(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.block_rounded, size: 18, color: BK.ink3),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              'Pembatalan mandiri hanya bisa sampai ${d.cancelCutoffHours} jam sebelum jadwal. '
+              'Hubungi bisnis untuk membatalkan.',
+              style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4),
+            ),
+            if (wa.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () => launchUrl(
+                  Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent('Halo, saya ingin membatalkan booking saya.')}'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Text('Hubungi via WhatsApp →',
+                    style: BKText.bodySm.copyWith(color: BK.live, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
   bool _canEditNote(BookingDetail d) =>
       !const ['completed', 'cancelled', 'rejected', 'expired', 'no_show'].contains(d.statusRaw);
 
@@ -1392,7 +1436,21 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 /// pelanggan di tenant ini (poin/stempel) agar earn tak "diam-diam". Diambil
 /// dari daftar kartu customer; tak muncul bila belum ada program/kartu.
 class LoyaltyEarnStrip extends StatefulWidget {
-  const LoyaltyEarnStrip({super.key, required this.tenantId, required this.earned, this.grandTotal = 0});
+  const LoyaltyEarnStrip({
+    super.key,
+    required this.tenantId,
+    required this.earned,
+    this.grandTotal = 0,
+    this.rewardAttached = false,
+    this.canUseReward = false,
+    this.canReleaseReward = false,
+    this.onToggleReward,
+  });
+  final bool rewardAttached;
+  final bool canUseReward;
+  final bool canReleaseReward;
+  /// attach=true → pakai hadiah; false → lepas. null = sedang sibuk.
+  final void Function(bool attach)? onToggleReward;
   final String tenantId;
   final bool earned;
   final int grandTotal; // nilai akhir booking → hitung kontribusi poin transaksi ini
@@ -1462,6 +1520,9 @@ class _LoyaltyEarnStripState extends State<LoyaltyEarnStrip> {
         headline = '${c.pointsBalance} poin';
         sub = 'Transaksi ini belum menambah poin.';
       }
+    } else if (widget.rewardAttached) {
+      headline = '$filled/$total stempel';
+      sub = 'Hadiah stempel sedang dipakai di booking ini 🎁';
     } else {
       headline = '$filled/$total stempel';
       sub = c.rewardReady
@@ -1506,10 +1567,22 @@ class _LoyaltyEarnStripState extends State<LoyaltyEarnStrip> {
                 Text(sub, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
               ]),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.gold),
+            if (!isPoints && (_showUse(c) || _showRelease))
+              TextButton(
+                onPressed: widget.onToggleReward == null
+                    ? null
+                    : () => widget.onToggleReward!(!widget.rewardAttached),
+                child: Text(widget.rewardAttached ? 'Lepas' : 'Pakai',
+                    style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800, color: BK.gold)),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: BK.gold),
           ]),
         ),
       ),
     );
   }
+
+  bool _showUse(LoyaltyCardView c) => widget.canUseReward && c.rewardReady && !widget.rewardAttached;
+  bool get _showRelease => widget.canReleaseReward && widget.rewardAttached;
 }

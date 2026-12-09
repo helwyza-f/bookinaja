@@ -2246,6 +2246,16 @@ func (s *Service) annotateCustomerCancel(ctx context.Context, detail *BookingDet
 	}
 	detail.CancelRequireReason = policy.RequireReason
 	detail.CanCustomerCancel = evaluateCustomerCancel(policy, detail.Status, detail.StartTime, detail.PaidAmount)
+	// Info utk UI: tombol batal hilang karena batas waktu (bukan karena dimatikan).
+	if !detail.CanCustomerCancel && policy.CutoffHours > 0 {
+		relaxed := policy
+		relaxed.CutoffHours = 0
+		if evaluateCustomerCancel(relaxed, detail.Status, detail.StartTime, detail.PaidAmount) {
+			detail.CancelCutoffPassed = true
+			detail.CancelCutoffHours = policy.CutoffHours
+			detail.TenantWhatsapp = s.repo.TenantWhatsapp(ctx, detail.TenantID)
+		}
+	}
 	detail.CanCustomerReschedule = evaluateCustomerReschedule(policy, detail.Status, detail.StartTime)
 }
 

@@ -189,15 +189,20 @@ type BookingDetail struct {
 	// pagi 4 jam diperpanjang dgn "Sesi 1 jam").
 	ResourceExtendOptions []ResourceExtendOption `json:"resource_extend_options"`
 	// Paket utama yang dipakai booking (default pilihan perpanjang).
-	CurrentExtendItemID   *uuid.UUID                     `json:"current_extend_item_id"`
-	CanCustomerCancel     bool                           `db:"-" json:"can_customer_cancel"`
-	CanCustomerReschedule bool                           `db:"-" json:"can_customer_reschedule"`
-	CancelRequireReason   bool                           `db:"-" json:"cancel_require_reason"`
-	PaymentMethods        []BookingPaymentMethod         `json:"payment_methods"`
-	PaymentAttempts       []BookingPaymentAttemptSummary `json:"payment_attempts"`
-	Options               []BookingOptionDetail          `json:"options"`
-	Orders                []OrderItem                    `json:"orders"`
-	Events                []BookingEvent                 `json:"events"`
+	CurrentExtendItemID   *uuid.UUID `json:"current_extend_item_id"`
+	CanCustomerCancel     bool       `db:"-" json:"can_customer_cancel"`
+	CanCustomerReschedule bool       `db:"-" json:"can_customer_reschedule"`
+	CancelRequireReason   bool       `db:"-" json:"cancel_require_reason"`
+	// Pembatalan mandiri aktif tapi batas waktu (jam sebelum jadwal) sudah lewat.
+	CancelCutoffPassed bool `db:"-" json:"cancel_cutoff_passed"`
+	CancelCutoffHours  int  `db:"-" json:"cancel_cutoff_hours"`
+	// Nomor WA bisnis (diisi saat batas batal lewat → tombol hubungi bisnis).
+	TenantWhatsapp  string                         `db:"-" json:"tenant_whatsapp,omitempty"`
+	PaymentMethods  []BookingPaymentMethod         `json:"payment_methods"`
+	PaymentAttempts []BookingPaymentAttemptSummary `json:"payment_attempts"`
+	Options         []BookingOptionDetail          `json:"options"`
+	Orders          []OrderItem                    `json:"orders"`
+	Events          []BookingEvent                 `json:"events"`
 	// AllowedActions: aksi admin yang SAH menurut state booking (sumber tunggal
 	// gating web + mobile; izin role tetap dicek klien & middleware).
 	AllowedActions *BookingAllowedActions `db:"-" json:"allowed_actions,omitempty"`

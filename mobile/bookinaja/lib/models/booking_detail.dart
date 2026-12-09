@@ -347,6 +347,9 @@ class BookingDetail {
   // disembunyikan (dulu tetap muncul lalu gagal saat ditekan).
   final bool canCustomerReschedule;
   final bool cancelRequireReason;
+  final bool cancelCutoffPassed; // batal mandiri aktif tapi lewat batas jam
+  final int cancelCutoffHours;
+  final String tenantWhatsapp;
   final List<PaymentAttempt> attempts;
   final List<OrderLine> orders;
   final List<OrderLine> options;
@@ -417,6 +420,9 @@ class BookingDetail {
     this.canCustomerCancel = false,
     this.canCustomerReschedule = false,
     this.cancelRequireReason = false,
+    this.cancelCutoffPassed = false,
+    this.cancelCutoffHours = 0,
+    this.tenantWhatsapp = '',
     this.attempts = const [],
     this.orders = const [],
     this.options = const [],
@@ -608,6 +614,9 @@ class BookingDetail {
       canCustomerCancel: j['can_customer_cancel'] == true,
       canCustomerReschedule: j['can_customer_reschedule'] == true,
       cancelRequireReason: j['cancel_require_reason'] == true,
+      cancelCutoffPassed: j['cancel_cutoff_passed'] == true,
+      cancelCutoffHours: j['cancel_cutoff_hours'] is num ? (j['cancel_cutoff_hours'] as num).round() : 0,
+      tenantWhatsapp: '${j['tenant_whatsapp'] ?? ''}',
       attempts: rawAttempts.whereType<Map>().map((e) => PaymentAttempt.fromJson(Map<String, dynamic>.from(e))).toList(),
       orders: asList(j['orders']).whereType<Map>().map((e) => OrderLine.fnb(Map<String, dynamic>.from(e))).toList(),
       options: asList(j['options']).whereType<Map>().map((e) => OrderLine.option(Map<String, dynamic>.from(e))).toList(),

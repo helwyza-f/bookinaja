@@ -3383,3 +3383,10 @@ func (r *Repository) UpdateCustomerNote(ctx context.Context, id, tenantID uuid.U
 	r.InvalidateBookingCacheByID(ctx, id)
 	return nil
 }
+
+// TenantWhatsapp: nomor WA bisnis tenant ('' bila belum diisi).
+func (r *Repository) TenantWhatsapp(ctx context.Context, tenantID uuid.UUID) string {
+	var wa string
+	_ = r.db.GetContext(ctx, &wa, `SELECT COALESCE(whatsapp_number, '') FROM tenants WHERE id = $1`, tenantID)
+	return strings.TrimSpace(wa)
+}

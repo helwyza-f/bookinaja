@@ -21,17 +21,17 @@ type EarnEvent struct {
 
 // StampConfig = skema config untuk kind=stamp.
 type StampConfig struct {
-	Target      int    `json:"target"`
-	Trigger     string `json:"trigger"`       // "booking" | "sale" | "amount"
-	MinAmount   int64  `json:"min_amount"`    // dipakai bila trigger=amount
+	Target    int    `json:"target"`
+	Trigger   string `json:"trigger"`    // "booking" | "sale" | "amount"
+	MinAmount int64  `json:"min_amount"` // dipakai bila trigger=amount
 	// BookingMinAmount: trigger=booking → 1 stempel per booking HANYA bila total
 	// booking ≥ nilai ini (0 = semua booking). Bukan kelipatan.
 	BookingMinAmount int64 `json:"booking_min_amount"`
 	// MembersOnly: hanya pelanggan bertanda member (tenant_members aktif) yang
 	// dapat stempel. Pendaftaran = admin menandai member di detail pelanggan.
-	MembersOnly bool `json:"members_only"`
-	RewardLabel string `json:"reward_label"`  // mis. "Gratis 1 jam"
-	RewardValue int64  `json:"reward_value"`  // nilai rupiah hadiah → diskon saat tebus (0 = belum diset)
+	MembersOnly bool   `json:"members_only"`
+	RewardLabel string `json:"reward_label"` // mis. "Gratis 1 jam"
+	RewardValue int64  `json:"reward_value"` // nilai rupiah hadiah → diskon saat tebus (0 = belum diset)
 }
 
 const (

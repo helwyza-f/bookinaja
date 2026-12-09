@@ -857,8 +857,31 @@ export default function CustomerBookingDetail() {
               !["completed", "cancelled", "rejected", "expired", "no_show"].includes(String(booking.status)) &&
               Number(booking.balance_due ?? booking.grand_total ?? 0) > 0
             }
+            canReleaseReward={
+              !["completed", "cancelled", "rejected", "expired", "no_show"].includes(String(booking.status))
+            }
             onChanged={() => void fetchDetail("background")}
           />
+        ) : null}
+
+        {booking?.cancel_cutoff_passed ? (
+          <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            <Ban className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+            <div className="min-w-0 flex-1">
+              Pembatalan mandiri hanya bisa sampai {Number(booking.cancel_cutoff_hours || 0)} jam sebelum jadwal.
+              Hubungi bisnis untuk membatalkan.
+              {String(booking.tenant_whatsapp || "").replace(/\D/g, "") ? (
+                <a
+                  href={`https://wa.me/${String(booking.tenant_whatsapp).replace(/\D/g, "").replace(/^0/, "62")}?text=${encodeURIComponent(`Halo, saya ingin membatalkan booking saya (${booking.booking_code || booking.id}).`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 block font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                >
+                  Hubungi via WhatsApp →
+                </a>
+              ) : null}
+            </div>
+          </div>
         ) : null}
 
         {(() => {
@@ -1715,6 +1738,7 @@ function BookingLoyaltyStrip({
   bookingId,
   rewardAttached,
   canUseReward,
+  canReleaseReward,
   onChanged,
 }: {
   tenantId: string;
@@ -1723,6 +1747,8 @@ function BookingLoyaltyStrip({
   bookingId: string;
   rewardAttached: boolean;
   canUseReward: boolean;
+  /** Lepas hadiah: cukup booking belum selesai/batal (walau tagihan sudah 0). */
+  canReleaseReward: boolean;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1803,7 +1829,7 @@ function BookingLoyaltyStrip({
   }
 
   const showUse = !isPoints && canUseReward && Boolean(card.reward_ready) && !rewardAttached;
-  const showRelease = !isPoints && canUseReward && rewardAttached;
+  const showRelease = !isPoints && canReleaseReward && rewardAttached;
   if (rewardAttached && !isPoints) sub = "Hadiah stempel sedang dipakai di booking ini 🎁";
 
   return (
