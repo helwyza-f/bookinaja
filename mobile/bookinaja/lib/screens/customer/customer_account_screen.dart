@@ -25,33 +25,15 @@ class CustomerAccountScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _tile(
-            icon: Icons.person_outline,
-            title: 'Edit profil',
-            subtitle: c?.name ?? '-',
-            onTap: () => _editProfileSheet(context),
-          ),
-          const SizedBox(height: 10),
-          _tile(
-            icon: Icons.mail_outline,
-            title: 'Email',
-            subtitle: (c?.email.isNotEmpty ?? false) ? c!.email : 'Belum diisi',
-            onTap: () => _editProfileSheet(context),
-          ),
-          const SizedBox(height: 10),
-          _tile(
-            icon: Icons.lock_outline,
-            title: 'Ganti password',
-            subtitle: 'Perbarui kata sandi akun',
-            onTap: () => _changePasswordSheet(context),
-          ),
-          const SizedBox(height: 10),
-          _tile(
-            icon: Icons.smartphone,
-            title: 'Ganti nomor WhatsApp',
-            subtitle: c?.phone ?? '-',
-            onTap: () => _changePhoneSheet(context),
-          ),
+          _group('Akun', [
+            _row('Nama', c?.name ?? '-', () => _editProfileSheet(context)),
+            _row('Email', (c?.email.isNotEmpty ?? false) ? c!.email : 'Tambah email', () => _editProfileSheet(context)),
+            _row('WhatsApp', (c?.phone.isNotEmpty ?? false) ? c!.phone : 'Tambah nomor', () => _changePhoneSheet(context)),
+          ]),
+          const SizedBox(height: 22),
+          _group('Keamanan', [
+            _row('Password', 'Ganti', () => _changePasswordSheet(context)),
+          ]),
           const SizedBox(height: 26),
           Padding(
             padding: EdgeInsets.only(left: 4, bottom: 8),
@@ -183,56 +165,46 @@ class CustomerAccountScreen extends StatelessWidget {
     );
   }
 
-  Widget _tile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) =>
-      Builder(
-        builder: (context) => Material(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.radius),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(BK.radius),
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(BK.radius),
-                border: Border.all(color: BK.line),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
-                    child: Icon(icon, size: 19, color: BK.accent),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 1),
-                        Text(subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.bodySmN),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, color: BK.ink3),
-                ],
-              ),
+  Widget _group(String title, List<Widget> rows) {
+    final children = <Widget>[];
+    for (var n = 0; n < rows.length; n++) {
+      if (n > 0) children.add(const Divider(height: 1, indent: 16, color: BK.line));
+      children.add(rows[n]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(title, style: BKText.bodySm.copyWith(color: BK.ink3, fontWeight: FontWeight.w700)),
+      ),
+      Material(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.radius),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
+      ),
+    ]);
+  }
+
+  Widget _row(String label, String value, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(children: [
+            Text(label, style: BKText.body.copyWith(color: BK.ink, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.body.copyWith(color: BK.ink3)),
             ),
-          ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink3),
+          ]),
         ),
       );
 
-  // --- Edit profil ---
   void _editProfileSheet(BuildContext context) {
     final auth = context.read<AuthController>();
     final c = auth.customer;
