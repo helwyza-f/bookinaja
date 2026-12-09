@@ -3357,3 +3357,29 @@ func formatEventTime(start, end time.Time, loc *time.Location) string {
 	}
 	return out + fmt.Sprintf(" – %d %s %02d.%02d", e.Day(), idMonths[e.Month()-1], e.Hour(), e.Minute())
 }
+
+// UpdateCustomerNote menyimpan pesan customer + jejak riwayat (pelaku customer).
+func (r *Repository) UpdateCustomerNote(ctx context.Context, id, tenantID uuid.UUID, note *string, customerName string) error {
+	var customerID uuid.UUID
+	if err := r.db.GetContext(ctx, &customerID, `
+		UPDATE bookings SET customer_note = $3 WHERE id = $1 AND tenant_id = $2 RETURNING customer_id`,
+		id, tenantID, note); err != nil {
+		return err
+	}
+	desc := "Pelanggan menghapus pesan untuk bisnis."
+	if note != nil {
+		desc = "Pesan baru: " + *note
+	}
+	_ = r.CreateBookingEvent(ctx, r.db, BookingEventInput{
+		BookingID:   id,
+		TenantID:    tenantID,
+		CustomerID:  &customerID,
+		ActorType:   "customer",
+		ActorName:   customerName,
+		EventType:   "booking.customer_note_updated",
+		Title:       "Pesan pelanggan diperbarui",
+		Description: desc,
+	})
+	r.InvalidateBookingCacheByID(ctx, id)
+	return nil
+}

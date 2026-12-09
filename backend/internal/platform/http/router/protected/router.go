@@ -215,6 +215,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.GET("/me/bookings/:id/availability", cfg.ReservationHandler.CustomerBookingAvailability)
 			user.POST("/me/bookings/:id/activate", cfg.ReservationHandler.CustomerActivate)
 			user.POST("/me/bookings/:id/cancel", cfg.ReservationHandler.CustomerCancel)
+			user.PUT("/me/bookings/:id/note", cfg.ReservationHandler.CustomerUpdateNote)
 			user.POST("/me/bookings/:id/complete", cfg.ReservationHandler.CustomerCompleteSession)
 			user.POST("/me/bookings/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
   Ban,
+  MessageSquareText,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -75,6 +76,10 @@ export default function CustomerBookingDetail() {
   const [customerId, setCustomerId] = useState("");
   const [, setRefreshing] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // Pesan untuk bisnis (bisa diubah selama booking belum selesai/batal).
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [showAllEvents, setShowAllEvents] = useState(false);
@@ -856,6 +861,44 @@ export default function CustomerBookingDetail() {
           />
         ) : null}
 
+        {(() => {
+          const note = String(booking?.customer_note || "").trim();
+          const canEditNote = !["completed", "cancelled", "rejected", "expired", "no_show"].includes(sessionStatus);
+          if (!note && !canEditNote) return null;
+          return (
+            <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                    <MessageSquareText className="h-3.5 w-3.5" /> Pesan untuk bisnis
+                  </p>
+                  <p
+                    className={cn(
+                      "mt-2 whitespace-pre-line break-words text-sm leading-6",
+                      note ? "text-slate-700 dark:text-slate-200" : "text-slate-400 dark:text-slate-500",
+                    )}
+                  >
+                    {note || "Belum ada pesan. Tambahkan request khusus atau info untuk bisnis."}
+                  </p>
+                </div>
+                {canEditNote ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 rounded-full"
+                    onClick={() => {
+                      setNoteDraft(note);
+                      setNoteOpen(true);
+                    }}
+                  >
+                    {note ? "Ubah" : "Tambah"}
+                  </Button>
+                ) : null}
+              </div>
+            </Card>
+          );
+        })()}
+
         {shouldShowActivation ? (
           <Card className="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0b0f19]">
             <div className="flex items-start justify-between gap-3">
@@ -1366,6 +1409,49 @@ export default function CustomerBookingDetail() {
               disabled={cancelling}
             >
               {cancelling ? "Membatalkan..." : "Ya, batalkan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={noteOpen} onOpenChange={(o) => !savingNote && setNoteOpen(o)}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Pesan untuk bisnis</DialogTitle>
+            <DialogDescription>
+              Request khusus atau info tambahan terkait booking ini. Bisnis akan diberi tahu.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value.slice(0, 500))}
+            maxLength={500}
+            rows={4}
+            placeholder="mis. datang 10 menit lebih awal, untuk acara ulang tahun"
+            className="rounded-2xl"
+          />
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" className="rounded-2xl" onClick={() => setNoteOpen(false)} disabled={savingNote}>
+              Batal
+            </Button>
+            <Button
+              className="rounded-2xl"
+              disabled={savingNote}
+              onClick={async () => {
+                setSavingNote(true);
+                try {
+                  await api.put(`/user/me/bookings/${params.id}/note`, { note: noteDraft.trim() });
+                  toast.success(noteDraft.trim() ? "Pesan disimpan" : "Pesan dihapus");
+                  setNoteOpen(false);
+                  await fetchDetail("background");
+                } catch (error: any) {
+                  toast.error(String(error?.response?.data?.error || "Pesan belum berhasil disimpan"));
+                } finally {
+                  setSavingNote(false);
+                }
+              }}
+            >
+              {savingNote ? "Menyimpan..." : "Simpan"}
             </Button>
           </DialogFooter>
         </DialogContent>

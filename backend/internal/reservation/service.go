@@ -3128,3 +3128,36 @@ func truncateRunes(s string, max int) string {
 	}
 	return string(r[:max]) + "…"
 }
+
+// UpdateCustomerNoteForCustomer: customer mengubah/menghapus pesan untuk bisnis.
+// Hanya selama booking masih berjalan (belum selesai/batal).
+func (s *Service) UpdateCustomerNoteForCustomer(ctx context.Context, bookingID, tenantID, customerID, note string) (string, error) {
+	detail, err := s.GetDetailForCustomer(ctx, bookingID, tenantID, customerID)
+	if err != nil {
+		return "", errors.New("BOOKING TIDAK DITEMUKAN")
+	}
+	switch strings.ToLower(strings.TrimSpace(detail.Status)) {
+	case "completed", "cancelled", "no_show":
+		return "", errors.New("pesan tidak bisa diubah, booking sudah selesai atau dibatalkan")
+	}
+	clean := cleanCustomerNote(note)
+	name := strings.TrimSpace(detail.CustomerName)
+	if name == "" {
+		name = "Pelanggan"
+	}
+	if err := s.repo.UpdateCustomerNote(ctx, detail.ID, detail.TenantID, clean, name); err != nil {
+		return "", err
+	}
+	if s.staffNotifier != nil {
+		body := name + " memperbarui pesan booking"
+		if clean != nil {
+			body += ": " + truncateRunes(*clean, 60)
+		}
+		data := map[string]string{"type": "booking.customer_note_updated", "booking_id": detail.ID.String()}
+		go s.staffNotifier.NotifyTenantStaff(context.Background(), detail.TenantID.String(), "", "Pesan pelanggan", body, data)
+	}
+	if clean == nil {
+		return "", nil
+	}
+	return *clean, nil
+}

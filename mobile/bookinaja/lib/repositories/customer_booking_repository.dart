@@ -54,6 +54,11 @@ class CustomerBookingRepository {
         body: {if (reason.isNotEmpty) 'reason': reason});
   }
 
+  /// PUT /user/me/bookings/:id/note → ubah/hapus pesan untuk bisnis.
+  Future<void> updateNote(String id, String note) async {
+    await _api.put('/user/me/bookings/$id/note', body: {'note': note.trim()});
+  }
+
   /// POST /user/me/bookings/:id/reschedule → ubah jadwal (start/end UTC ISO).
   Future<void> reschedule(String id, {required DateTime start, required DateTime end, String reason = ''}) async {
     await _api.post('/user/me/bookings/$id/reschedule', body: {

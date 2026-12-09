@@ -21,6 +21,7 @@ export type BookingRow = {
   paid_amount?: number;
   total_resource: number;
   total_fnb: number;
+  customer_note?: string | null;
 };
 
 export function formatIDR(value: number) {

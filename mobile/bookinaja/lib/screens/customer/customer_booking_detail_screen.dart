@@ -238,6 +238,10 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
                   _sectionLabel('Rincian'),
                   _itemsCard(d),
                 ],
+                if (d.customerNote.isNotEmpty || _canEditNote(d)) ...[
+                  _sectionLabel('Pesan untuk bisnis'),
+                  _noteCard(d),
+                ],
                 _sectionLabel('Pembayaran'),
                 _paymentCard(d),
                 if (d.attempts.isNotEmpty) ...[
@@ -1199,6 +1203,67 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
 
   /// Dialog konfirmasi batal. Return null = urung; string (bisa kosong bila tak
   /// wajib) = lanjut batalkan. Kalau [requireReason], teks wajib diisi.
+  bool _canEditNote(BookingDetail d) =>
+      !const ['completed', 'cancelled', 'rejected', 'expired', 'no_show'].contains(d.statusRaw);
+
+  Widget _noteCard(BookingDetail d) {
+    final has = d.customerNote.isNotEmpty;
+    final editable = _canEditNote(d);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: editable && !_busy ? () => _editNote(d) : null,
+      child: BKCard(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: BK.ink3),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              has ? d.customerNote : 'Belum ada pesan. Tambahkan request khusus atau info untuk bisnis.',
+              style: BKText.bodyMdN.copyWith(color: has ? BK.ink : BK.ink3, height: 1.4),
+            ),
+          ),
+          if (editable) ...[
+            const SizedBox(width: 8),
+            Text(has ? 'Ubah' : 'Tambah',
+                style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _editNote(BookingDetail d) async {
+    final ctrl = TextEditingController(text: d.customerNote);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Pesan untuk bisnis'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 5,
+          maxLength: 500,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'mis. datang 10 menit lebih awal, untuk acara ulang tahun',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null || !mounted || result == d.customerNote) return;
+    final repo = context.read<CustomerBookingRepository>();
+    await _runAction(() => repo.updateNote(widget.bookingId, result),
+        success: result.isEmpty ? 'Pesan dihapus' : 'Pesan disimpan');
+  }
+
   Future<String?> _askCancel(BookingDetail d) {
     final requireReason = d.cancelRequireReason;
     // Perjelas konsekuensi biaya: belum bayar → gratis; sudah bayar → refund
