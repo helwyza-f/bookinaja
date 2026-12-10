@@ -22,8 +22,8 @@ services:
     image: redis:alpine
     container_name: bookinaja_redis
     restart: always
-    ports:
-      - "6380:6379" # Luar: 6380, Dalam: 6379
+    # Tidak dipublish ke host: Redis tanpa password pernah dibobol (miner, 2026-12-10).
+    # App akses via jaringan docker (redis:6379).
     logging:
       driver: "json-file"
       options:
