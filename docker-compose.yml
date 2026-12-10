@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: devpassword
       POSTGRES_DB: bookinaja_db
     ports:
-      - "5433:5432" # Luar: 5433, Dalam: 5432
+      - "127.0.0.1:5433:5432" # Luar: 5433, Dalam: 5432
     volumes:
       - bookinaja_postgres_data:/var/lib/postgresql/data
     logging:
@@ -47,7 +47,7 @@ services:
     profiles: ["blue"]
     restart: always
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     env_file: ./backend/.env
     environment:
       MIGRATION_PATH: /app/migrations
@@ -72,7 +72,7 @@ services:
     profiles: ["green"]
     restart: always
     ports:
-      - "8082:8080"
+      - "127.0.0.1:8082:8080"
     env_file: ./backend/.env
     environment:
       MIGRATION_PATH: /app/migrations
@@ -97,7 +97,7 @@ services:
     profiles: ["blue"]
     restart: always
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     env_file: ./frontend/.env
     # Next standalone bind ke $HOSTNAME (Docker set ke container-id -> IP eth0),
     # bikin healthcheck ke 127.0.0.1 gagal. Paksa bind 0.0.0.0.
@@ -124,7 +124,7 @@ services:
     profiles: ["green"]
     restart: always
     ports:
-      - "3002:3000"
+      - "127.0.0.1:3002:3000"
     env_file: ./frontend/.env
     # Next standalone bind ke $HOSTNAME (Docker set ke container-id -> IP eth0),
     # bikin healthcheck ke 127.0.0.1 gagal. Paksa bind 0.0.0.0.
@@ -154,7 +154,7 @@ services:
     container_name: bookinaja_admin
     restart: always
     ports:
-      - "3003:3000"
+      - "127.0.0.1:3003:3000"
     # Next standalone bind ke $HOSTNAME → paksa 0.0.0.0 agar healthcheck jalan.
     environment:
       HOSTNAME: "0.0.0.0"
