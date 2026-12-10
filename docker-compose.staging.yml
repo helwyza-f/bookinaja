@@ -38,7 +38,7 @@ services:
       postgres -c shared_buffers=64MB -c max_connections=40
       -c effective_cache_size=192MB -c work_mem=4MB
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - bookinaja_pg_staging:/var/lib/postgresql/data
     mem_limit: 220m
@@ -77,7 +77,7 @@ services:
       db_staging:
         condition: service_healthy
     ports:
-      - "8090:8080"
+      - "127.0.0.1:8090:8080"
     env_file: ./backend/.env.staging
     environment:
       MIGRATION_PATH: /app/migrations
@@ -111,7 +111,7 @@ services:
         # mereka memanggil api saat request, jadi tak perlu menunggu migrasi selesai.
         condition: service_started
     ports:
-      - "3012:3000"
+      - "127.0.0.1:3012:3000"
     # NEXT_PUBLIC_API_URL di-bake saat build di CI:
     #   https://dev-api.bookinaja.com/api/v1
     environment:
@@ -143,7 +143,7 @@ services:
         # mereka memanggil api saat request, jadi tak perlu menunggu migrasi selesai.
         condition: service_started
     ports:
-      - "3013:3000"
+      - "127.0.0.1:3013:3000"
     # Next standalone bind ke $HOSTNAME → paksa 0.0.0.0 agar healthcheck jalan.
     # NEXT_PUBLIC_API_URL di-inject saat build di CI (bukan runtime); baris ini
     # hanya untuk var runtime yang dibaca server.js bila ada.
