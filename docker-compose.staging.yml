@@ -58,8 +58,7 @@ services:
     container_name: bookinaja_redis_staging
     restart: unless-stopped
     command: redis-server --loglevel warning --maxmemory 48mb --maxmemory-policy allkeys-lru
-    ports:
-      - "6381:6379"
+    # Tidak dipublish ke host (insiden miner Redis 2026-12-10).
     mem_limit: 64m
     logging:
       driver: "json-file"
