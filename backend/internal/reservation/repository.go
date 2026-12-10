@@ -1070,6 +1070,7 @@ func (r *Repository) GetByToken(ctx context.Context, token uuid.UUID) (*BookingD
 	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
+		b.Events = sanitizeEventsForCustomer(b.Events)
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
 	}
 	return &b, err
@@ -1121,6 +1122,7 @@ func (r *Repository) FindByIDForCustomer(ctx context.Context, id, tenantID, cust
 	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
+		b.Events = sanitizeEventsForCustomer(b.Events)
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
 	}
 	return &b, err
@@ -1168,6 +1170,7 @@ func (r *Repository) FindByIDForCustomerGlobal(ctx context.Context, id, customer
 	normalizeDetailFinancials(&b)
 	err = r.HydrateBooking(ctx, &b)
 	if err == nil {
+		b.Events = sanitizeEventsForCustomer(b.Events)
 		r.cacheSet(ctx, cacheKey, b, 2*time.Minute)
 	}
 	return &b, err

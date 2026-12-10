@@ -1395,10 +1395,8 @@ class _CustomerBookingDetailScreenState extends State<CustomerBookingDetailScree
     } else {
       (icon, color) = (Icons.history_rounded, BK.ink3);
     }
-    final sub = [
-      if (e.actorName.isNotEmpty) e.actorName else e.actorType,
-      if (e.description.isNotEmpty) e.description,
-    ].where((s) => s.isNotEmpty).join(' · ');
+    // Sisi customer: tanpa nama/peran staf, cukup keterangan kejadiannya.
+    final sub = e.description;
     return DetailTimelineEntry(icon: icon, color: color, title: e.title, subtitle: sub.isEmpty ? null : sub, time: _when(e.createdAt));
   }
 
