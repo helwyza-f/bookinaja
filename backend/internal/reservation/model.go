@@ -94,7 +94,7 @@ type BookingOption struct {
 
 type CreateBookingReq struct {
 	ResourceID    string   `json:"resource_id" binding:"required"`
-	CustomerName  string   `json:"customer_name" binding:"required"`
+	CustomerName  string   `json:"customer_name"` // opsional bila nomor sudah terdaftar
 	CustomerPhone string   `json:"customer_phone" binding:"required"`
 	ItemIDs       []string `json:"item_ids"`
 	StartTime     string   `json:"start_time" binding:"required"`

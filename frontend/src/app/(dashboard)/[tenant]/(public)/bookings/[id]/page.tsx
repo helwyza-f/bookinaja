@@ -504,7 +504,6 @@ export default function ResourceBookingDetail() {
         );
         if (resExist.data) {
           setIsReturning(true);
-          setCustName(resExist.data.name);
           if (!hasCustomerSession && resource?.tenant_id) {
             api
               .get(`/public/loyalty-hint`, { params: { tenant_id: resource.tenant_id, phone: custPhone } })
@@ -512,11 +511,7 @@ export default function ResourceBookingDetail() {
               .catch(() => setLoyaltyHint(null));
           }
           setPhoneStatus("valid");
-          if (customerPrefilledRef.current) {
-            customerPrefilledRef.current = false;
-          } else {
-            toast.success(`Senang melihatmu kembali, ${resExist.data.name}!`);
-          }
+          customerPrefilledRef.current = false;
         } else {
           setIsReturning(false);
           const resVal = await api.get(
@@ -845,7 +840,9 @@ export default function ResourceBookingDetail() {
   // paritas dengan mobile.
   const openConfirm = () => {
     if (phoneStatus !== "valid") return toast.error("Nomor WhatsApp tidak valid");
-    if (!custName || !selectedTime || !date)
+    if (!isReturning && !custName.trim())
+      return toast.error("Isi nama untuk membuat akun");
+    if (!selectedTime || !date)
       return toast.error("Lengkapi formulir booking");
     const missingQ = missingRequired(bookingQuestions, qAnswers);
     if (missingQ) {
@@ -860,7 +857,9 @@ export default function ResourceBookingDetail() {
   const handleBooking = async () => {
     if (phoneStatus !== "valid")
       return toast.error("Nomor WhatsApp tidak valid");
-    if (!custName || !selectedTime || !date)
+    if (!isReturning && !custName.trim())
+      return toast.error("Isi nama untuk membuat akun");
+    if (!selectedTime || !date)
       return toast.error("Lengkapi formulir booking");
     if (selectedRangeState.isPast)
       return toast.error("Jam booking sudah lewat");
@@ -873,7 +872,7 @@ export default function ResourceBookingDetail() {
       const fullDate = buildTenantDateTime(date, selectedTime, tenantTimezone);
       const payload = {
         tenant_id: resource.tenant_id,
-        customer_name: custName.trim(),
+        customer_name: isReturning ? "" : custName.trim(),
         customer_phone: custPhone,
         resource_id: resource.id,
         item_ids: [selectedMainId, ...selectedAddons],
@@ -1607,12 +1606,12 @@ export default function ResourceBookingDetail() {
                     ) : phoneStatus === "valid" && isReturning ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
                         <ShieldCheck className="size-3" />
-                        Nomor dikenali, selamat datang kembali.
+                        Nomor terdaftar. Booking masuk ke akunmu.
                       </p>
                     ) : phoneStatus === "valid" ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
                         <ShieldCheck className="size-3" />
-                        Nomor valid. E-ticket & akses booking dikirim ke sini.
+                        Nomor belum terdaftar. Isi nama, akunmu dibuat otomatis.
                       </p>
                     ) : (
                       <p className={cn("ml-1 text-[11px] font-medium", themeVisuals.mutedClass)}>
@@ -1640,17 +1639,11 @@ export default function ResourceBookingDetail() {
                       </div>
                     ) : null}
                   </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between px-1">
-                      <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                  {phoneStatus === "valid" && !isReturning ? (
+                    <div className="space-y-1.5">
+                      <Label className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
                         Nama
                       </Label>
-                      {isReturning && (
-                        <span className="text-[8px] font-semibold uppercase text-emerald-500">
-                          Nama tersimpan
-                        </span>
-                      )}
-                      </div>
                       <Input
                         value={custName}
                         onChange={(e) => {
@@ -1659,8 +1652,9 @@ export default function ResourceBookingDetail() {
                         }}
                         className="h-14 rounded-xl border border-slate-100 bg-slate-50 px-4 text-base font-semibold shadow-inner dark:border-white/5 dark:bg-black"
                         placeholder="Nama lengkap"
-                    />
-                  </div>
+                      />
+                    </div>
+                  ) : null}
                 </div>
                 {bookingQuestions.length > 0 ? (
                   <BookingQuestionsFields
@@ -1777,7 +1771,7 @@ export default function ResourceBookingDetail() {
                 phoneStatus !== "valid" ||
                 !selectedTime ||
                 isSubmitting ||
-                !custName ||
+                (!isReturning && !custName.trim()) ||
                 selectedRangeState.isPast ||
                 selectedRangeState.isBusy
               }

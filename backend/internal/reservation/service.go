@@ -776,6 +776,14 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	}
 
 	// 4. SILENT REGISTER / UPSERT PELANGGAN (CRM INTEGRATION)
+	// Nama hanya wajib untuk nomor baru. Nomor terdaftar memakai nama tersimpan
+	// (form booking tidak bisa mengganti nama pemilik nomor).
+	req.CustomerName = strings.TrimSpace(req.CustomerName)
+	if existing, _ := s.customerService.CheckExistence(ctx, req.CustomerPhone); existing != nil {
+		req.CustomerName = existing.Name
+	} else if req.CustomerName == "" {
+		return nil, nil, errors.New("Nomor ini belum terdaftar, isi nama untuk membuat akun")
+	}
 	cust, err := s.customerService.Register(ctx, customer.RegisterReq{
 		Name:  req.CustomerName,
 		Phone: req.CustomerPhone,
