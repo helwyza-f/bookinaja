@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/phonenum"
 	"log"
 	"math"
 	"math/big"
@@ -1983,14 +1984,7 @@ func timePtr(t time.Time) *time.Time {
 }
 
 func normalizePhone(phone string) string {
-	var builder strings.Builder
-	builder.Grow(len(phone))
-	for _, ch := range strings.TrimSpace(phone) {
-		if ch >= '0' && ch <= '9' {
-			builder.WriteRune(ch)
-		}
-	}
-	return builder.String()
+	return phonenum.Canonical(phone)
 }
 
 func translateGoogleClaimPersistError(err error) error {

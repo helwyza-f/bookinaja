@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/phonenum"
 	"strings"
 	"time"
 
@@ -459,7 +460,7 @@ func (r *Repository) CreateAuditLog(ctx context.Context, tenantID uuid.UUID, act
 func (r *Repository) FindByPhone(ctx context.Context, phone string) (*Customer, error) {
 	var c Customer
 	query := `SELECT * FROM customers WHERE phone = $1 LIMIT 1`
-	err := r.db.GetContext(ctx, &c, query, phone)
+	err := r.db.GetContext(ctx, &c, query, phonenum.Canonical(phone))
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
