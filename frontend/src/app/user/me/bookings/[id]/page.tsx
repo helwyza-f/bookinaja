@@ -1321,9 +1321,8 @@ export default function CustomerBookingDetail() {
                 ) : null}
                 {visible.map((event: any) => {
                   const { Icon, cls } = visual(event.title || event.event_type);
-                  const sub = [event.actor_name || event.actor_type, event.description]
-                    .filter(Boolean)
-                    .join(" · ");
+                  // Sisi customer: tanpa nama/peran staf.
+                  const sub = event.description || "";
                   return (
                     <div key={event.id} className="flex items-start gap-3 py-2">
                       <div className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", cls)}>
