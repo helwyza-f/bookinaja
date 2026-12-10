@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/helwiza/backend/internal/platform/phonenum"
 	"net/http"
 	"strings"
 	"time"
@@ -142,7 +143,7 @@ func (r *Repository) CustomerIDByPhone(ctx context.Context, tenantID uuid.UUID, 
 		 WHERE phone = $2 AND (tenant_id = $1 OR tenant_id IS NULL)
 		 ORDER BY (tenant_id = $1) DESC NULLS LAST
 		 LIMIT 1`,
-		tenantID, phone); err != nil {
+		tenantID, phonenum.Canonical(phone)); err != nil {
 		return uuid.Nil, false
 	}
 	return id, true

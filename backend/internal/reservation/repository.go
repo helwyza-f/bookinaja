@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/fnboption"
+	"github.com/helwiza/backend/internal/platform/phonenum"
 
 	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/helwiza/backend/internal/platform/bpay"
@@ -507,7 +508,7 @@ func (r *Repository) IsMemberByPhone(ctx context.Context, tenantID uuid.UUID, ph
 	err := r.db.GetContext(ctx, &ok,
 		`SELECT EXISTS(SELECT 1 FROM tenant_members m
 		   JOIN customers c ON c.id = m.customer_id
-		   WHERE m.tenant_id = $1 AND c.phone = $2 AND m.is_active = TRUE)`, tenantID, phone)
+		   WHERE m.tenant_id = $1 AND c.phone = $2 AND m.is_active = TRUE)`, tenantID, phonenum.Canonical(phone))
 	return err == nil && ok
 }
 
@@ -3384,7 +3385,7 @@ func (r *Repository) UpdateCustomerNote(ctx context.Context, id, tenantID uuid.U
 	return nil
 }
 
-// TenantWhatsapp: nomor WA bisnis tenant ('' bila belum diisi).
+// TenantWhatsapp: nomor WA bisnis tenant (” bila belum diisi).
 func (r *Repository) TenantWhatsapp(ctx context.Context, tenantID uuid.UUID) string {
 	var wa string
 	_ = r.db.GetContext(ctx, &wa, `SELECT COALESCE(whatsapp_number, '') FROM tenants WHERE id = $1`, tenantID)
