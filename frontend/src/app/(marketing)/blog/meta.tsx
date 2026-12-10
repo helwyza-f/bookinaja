@@ -74,6 +74,14 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "cara-mengelola-dp-booking": "operasional",
   "aplikasi-booking-gym-personal-trainer": "operasional",
   "cara-meningkatkan-omzet-cafe-dengan-qr-order": "fnb",
+  "aplikasi-kasir-hp-android": "kasir",
+  "aplikasi-kasir-toko-sembako": "kasir",
+  "aplikasi-kasir-warung-makan": "fnb",
+  "aplikasi-stok-barang-toko": "kasir",
+  "aplikasi-pembukuan-usaha-kecil": "kasir",
+  "aplikasi-booking-lapangan-padel": "studio",
+  "aplikasi-kasir-vs-excel": "kasir",
+  "aplikasi-kasir-restoran": "fnb",
 };
 
 // Foto sampul (Unsplash License, hotlink images.unsplash.com) + kredit.
@@ -108,6 +116,14 @@ const PHOTO_BY_SLUG: Record<string, [string, string]> = {
   "cara-mengelola-dp-booking": ["1531058240690-006c446962d8", "Unsplash"],
   "aplikasi-booking-gym-personal-trainer": ["1534438327276-14e5300c3a48", "Unsplash"],
   "cara-meningkatkan-omzet-cafe-dengan-qr-order": ["1556742393-d75f468bfcb0", "Unsplash"],
+  "aplikasi-kasir-hp-android": ["1556742521-9713bf272865", "Unsplash"],
+  "aplikasi-kasir-toko-sembako": ["1604719312566-8912e9227c6a", "Unsplash"],
+  "aplikasi-kasir-warung-makan": ["1770529932989-5b14015f5812", "Unsplash"],
+  "aplikasi-stok-barang-toko": ["1553413077-190dd305871c", "Unsplash"],
+  "aplikasi-pembukuan-usaha-kecil": ["1460925895917-afdab827c52f", "Unsplash"],
+  "aplikasi-booking-lapangan-padel": ["1646649853703-7645147474ba", "Unsplash"],
+  "aplikasi-kasir-vs-excel": ["1529078155058-5d716f45d604", "Unsplash"],
+  "aplikasi-kasir-restoran": ["1620131810504-79cc8cb61a70", "Unsplash"],
 };
 
 export function photoOf(post: BlogPost, width = 1200) {
