@@ -1530,6 +1530,390 @@ export const blogPosts: BlogPost[] = [
     ],
     ctaHref: "/blog/cara-membuat-link-booking-online",
     ctaLabel: "Cara membuat link booking online",
+  },  {
+    slug: "aplikasi-booking-billiard",
+    title: "Aplikasi Booking Billiard: Kelola Meja per Jam Tanpa Ribet",
+    description:
+      "Cara mengelola bisnis billiard dengan sistem booking per jam: cek meja kosong, timer otomatis, tambah durasi, pesan minuman, sampai tutup kasir.",
+    keywords: [
+      "aplikasi booking billiard",
+      "aplikasi billing billiard",
+      "sistem kasir billiard",
+      "sewa meja billiard per jam",
+    ],
+    datePublished: "2026-12-10",
+    readingMinutes: 5,
+    excerpt:
+      "Meja billiard dihitung per jam, sering diperpanjang, dan pelanggan pesan minum di tengah main. Ini cara mengelolanya dalam satu sistem.",
+    body: [
+      {
+        type: "p",
+        text: "Bisnis billiard punya pola yang khas: tarif per jam, pelanggan sering menambah durasi, dan pesanan minuman masuk saat permainan berjalan. Kalau semuanya dicatat manual, kasir mudah salah hitung dan meja kosong tidak terlihat jelas.",
+      },
+      { type: "h2", text: "1. Lihat status semua meja sekaligus" },
+      {
+        type: "p",
+        text: "Kasir perlu tahu meja mana yang sedang dipakai, sisa waktunya berapa, dan meja mana yang siap dipakai. Tampilan status meja dalam satu layar membuat pelanggan walk-in bisa langsung dilayani tanpa harus berkeliling mengecek.",
+      },
+      { type: "h2", text: "2. Timer dan tagihan berjalan otomatis" },
+      {
+        type: "p",
+        text: "Saat sesi dimulai, waktu dan tagihan dihitung otomatis berdasarkan tarif. Tidak ada lagi menebak jam mulai dari catatan kertas, dan selisih hitung saat pelanggan membayar bisa dihindari.",
+      },
+      { type: "h2", text: "3. Tambah durasi dan pesanan dalam satu tagihan" },
+      {
+        type: "ul",
+        items: [
+          "Perpanjang sesi 30 menit atau 1 jam langsung dari meja yang sedang berjalan.",
+          "Tambahkan minuman dan makanan ringan ke tagihan meja yang sama.",
+          "Pelanggan membayar sekali di akhir: sewa meja + pesanan.",
+        ],
+      },
+      { type: "h2", text: "4. Terima booking dari luar" },
+      {
+        type: "p",
+        text: "Untuk malam akhir pekan yang ramai, pelanggan bisa memesan meja lebih dulu lewat link booking dan membayar DP. Meja terisi pasti, dan antrean di tempat berkurang.",
+      },
+      { type: "h2", text: "5. Harga jam ramai dan jam sepi" },
+      {
+        type: "p",
+        text: "Tarif malam akhir pekan bisa dibuat lebih tinggi, sementara siang hari kerja lebih murah untuk menarik pengunjung. Aturan harga seperti ini sebaiknya otomatis, bukan diingat kasir.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menggabungkan booking per jam, timer sesi, tambah durasi, pesanan menu, dan kasir dalam satu aplikasi, cocok untuk billiard, rental PS, maupun karaoke.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah bisa untuk billiard yang mayoritas pelanggannya walk-in?",
+        a: "Bisa. Kasir cukup memulai sesi di meja yang kosong; booking online hanya pelengkap untuk jam ramai.",
+      },
+      {
+        q: "Bagaimana kalau pelanggan pindah meja?",
+        a: "Sesi bisa dicatat ulang di meja baru, dan tagihan tetap tercatat atas nama pelanggan yang sama.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking-rental",
+    ctaLabel: "Lihat aplikasi booking rental",
+  },
+  {
+    slug: "aplikasi-booking-karaoke",
+    title: "Aplikasi Booking Karaoke Keluarga: Room, Durasi, dan Pesanan Menu",
+    description:
+      "Panduan mengelola karaoke keluarga dengan booking room online, DP, tambah jam, pesanan makanan dari room, dan laporan harian.",
+    keywords: [
+      "aplikasi booking karaoke",
+      "sistem kasir karaoke",
+      "booking room karaoke online",
+      "aplikasi billing karaoke",
+    ],
+    datePublished: "2026-12-10",
+    readingMinutes: 5,
+    excerpt:
+      "Room karaoke laku keras di akhir pekan tapi sering kosong di hari biasa. Sistem booking yang rapi membantu dua-duanya.",
+    body: [
+      {
+        type: "p",
+        text: "Karaoke keluarga menjual waktu: room disewa per jam, sering ditambah, dan diisi pesanan makanan selama bernyanyi. Tantangannya ada di jadwal room yang padat saat akhir pekan dan tagihan yang tercecer.",
+      },
+      { type: "h2", text: "1. Booking room dengan DP" },
+      {
+        type: "p",
+        text: "Rombongan biasanya merencanakan karaoke beberapa hari sebelumnya. Booking online dengan DP memastikan room tidak diberikan ke orang lain dan mengurangi rombongan yang batal mendadak.",
+      },
+      { type: "h2", text: "2. Kapasitas dan tipe room yang jelas" },
+      {
+        type: "p",
+        text: "Tampilkan kapasitas, fasilitas, dan harga tiap tipe room: small, medium, VIP. Pelanggan memilih sendiri sesuai jumlah orang, dan admin tidak perlu menjelaskan berulang kali lewat chat.",
+      },
+      { type: "h2", text: "3. Tambah jam dan pesanan di tagihan yang sama" },
+      {
+        type: "ul",
+        items: [
+          "Perpanjangan durasi langsung tercatat di sesi room.",
+          "Makanan dan minuman ditambahkan ke tagihan room, bukan nota terpisah.",
+          "Pembayaran di akhir sudah termasuk semuanya.",
+        ],
+      },
+      { type: "h2", text: "4. Isi jam sepi dengan promo" },
+      {
+        type: "p",
+        text: "Siang hari kerja bisa diberi harga khusus untuk pelajar atau acara kantor kecil. Harga yang berbeda per jam sebaiknya diatur otomatis supaya kasir tidak salah tagih.",
+      },
+      { type: "h2", text: "5. Laporan per room dan per shift" },
+      {
+        type: "p",
+        text: "Dengan laporan per room, kamu tahu room mana yang paling laku dan jam berapa paling ramai. Tutup shift juga lebih cepat karena semua transaksi sudah tercatat.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan booking room online dengan DP, timer sesi, tambah durasi, pesanan menu, dan laporan, dalam satu aplikasi web dan Android.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah pelanggan wajib bayar DP?",
+        a: "Tidak wajib. Kamu bisa mengatur DP hanya untuk hari tertentu, misalnya akhir pekan.",
+      },
+    ],
+    ctaHref: "/booking-gaming",
+    ctaLabel: "Lihat solusi booking per jam",
+  },
+  {
+    slug: "cara-buka-coffee-shop-kecil",
+    title: "Cara Buka Coffee Shop Kecil: Sistem Kasir yang Perlu Disiapkan",
+    description:
+      "Checklist sistem operasional coffee shop kecil: kasir, menu dan HPP, metode bayar QRIS, stok bahan, loyalti pelanggan, dan laporan harian.",
+    keywords: [
+      "cara buka coffee shop kecil",
+      "modal buka coffee shop",
+      "aplikasi kasir coffee shop",
+      "sistem kasir cafe kecil",
+    ],
+    datePublished: "2026-12-10",
+    readingMinutes: 6,
+    excerpt:
+      "Resep kopi enak belum cukup. Ini sistem kasir dan operasional yang sebaiknya siap sebelum coffee shop kecilmu buka.",
+    body: [
+      {
+        type: "p",
+        text: "Banyak coffee shop kecil fokus ke mesin, biji kopi, dan interior, lalu baru memikirkan sistem kasir saat sudah ramai. Padahal kebiasaan mencatat yang rapi sejak hari pertama membuat kamu tahu menu mana yang untung dan mana yang tidak.",
+      },
+      { type: "h2", text: "1. Tentukan menu dan hitung HPP" },
+      {
+        type: "p",
+        text: "Hitung biaya bahan setiap menu sebelum menentukan harga jual. Menu dengan HPP terlalu tinggi bisa laku tapi tidak menghasilkan untung. Mulai dengan menu sedikit dan fokus pada yang margin-nya sehat.",
+      },
+      { type: "h2", text: "2. Siapkan kasir yang cepat" },
+      {
+        type: "ul",
+        items: [
+          "Menu tersusun per kategori supaya kasir cepat mencari.",
+          "Varian seperti ukuran, gula, atau es diatur sebagai pilihan, bukan menu terpisah.",
+          "Bisa jalan di HP atau tablet, tanpa perangkat mahal.",
+        ],
+      },
+      { type: "h2", text: "3. Terima QRIS dan tunai" },
+      {
+        type: "p",
+        text: "Pelanggan coffee shop terbiasa membayar dengan QRIS. Catat setiap pembayaran sesuai metodenya supaya uang di laci dan saldo QRIS bisa dicocokkan saat tutup toko.",
+      },
+      { type: "h2", text: "4. Pantau stok bahan" },
+      {
+        type: "p",
+        text: "Susu, sirup, dan biji kopi adalah bahan yang paling cepat habis. Stok yang dipantau membuat kamu belanja tepat waktu dan tahu kalau ada pemakaian yang tidak wajar.",
+      },
+      { type: "h2", text: "5. Buat pelanggan kembali" },
+      {
+        type: "p",
+        text: "Kartu stempel digital, misalnya beli 10 gratis 1, sederhana tapi efektif membuat pelanggan kembali. Tidak perlu cetak kartu yang sering hilang.",
+      },
+      { type: "h2", text: "6. Tutup shift dan baca laporan" },
+      {
+        type: "p",
+        text: "Biasakan tutup shift setiap hari: cocokkan uang laci, lihat menu terlaris, dan jam paling ramai. Data ini jadi dasar keputusan menu dan jadwal karyawan.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan kasir, menu dengan varian, pencatatan QRIS dan tunai, stok, kartu stempel, dan laporan shift dalam satu aplikasi yang bisa dicoba gratis.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah coffee shop kecil perlu aplikasi kasir?",
+        a: "Sangat membantu. Biayanya kecil dibanding manfaatnya: tahu omzet harian, menu terlaris, dan selisih kas sejak hari pertama.",
+      },
+    ],
+    ctaHref: "/aplikasi-kasir-cafe",
+    ctaLabel: "Lihat aplikasi kasir cafe",
+  },
+  {
+    slug: "cara-mengelola-dp-booking",
+    title: "Cara Mengelola DP Booking: Berapa Persen, Kapan Hangus, dan Cara Menagihnya",
+    description:
+      "Panduan menentukan DP booking untuk bisnis rental, studio, lapangan, dan salon: besaran DP, aturan pembatalan, pelunasan, dan pencatatannya.",
+    keywords: [
+      "cara mengelola dp booking",
+      "berapa persen dp booking",
+      "aturan dp hangus",
+      "uang muka booking",
+    ],
+    datePublished: "2026-12-10",
+    readingMinutes: 6,
+    excerpt:
+      "DP melindungi jadwalmu dari pelanggan yang batal mendadak. Ini cara menentukan besaran, aturan, dan pencatatannya.",
+    body: [
+      {
+        type: "p",
+        text: "DP atau uang muka adalah cara paling sederhana untuk memastikan pelanggan serius. Tanpa DP, slot yang dipesan bisa kosong begitu saja dan pelanggan lain yang sebenarnya mau datang sudah terlanjur ditolak.",
+      },
+      { type: "h2", text: "1. Tentukan besaran DP" },
+      {
+        type: "p",
+        text: "Umumnya DP berkisar antara 20 sampai 50 persen dari total. Untuk sewa singkat dengan harga kecil, DP bisa dibuat nominal tetap. Untuk sesi panjang atau acara besar, persentase yang lebih tinggi lebih aman.",
+      },
+      { type: "h2", text: "2. Tulis aturan pembatalan dengan jelas" },
+      {
+        type: "ul",
+        items: [
+          "Batas waktu pembatalan, misalnya paling lambat 24 jam sebelum jadwal.",
+          "DP dikembalikan, dipindah jadwal, atau hangus jika melewati batas.",
+          "Aturan ditampilkan sebelum pelanggan membayar, bukan sesudahnya.",
+        ],
+      },
+      { type: "h2", text: "3. Permudah cara bayar" },
+      {
+        type: "p",
+        text: "Semakin mudah membayar, semakin cepat booking terkonfirmasi. Sediakan transfer bank dan QRIS, lalu minta pelanggan mengunggah bukti bayar langsung di halaman booking agar admin cukup memverifikasi.",
+      },
+      { type: "h2", text: "4. Tagih pelunasan dengan rapi" },
+      {
+        type: "p",
+        text: "Sisa tagihan sebaiknya terlihat jelas di setiap booking. Saat pelanggan datang, kasir tinggal menagih sisanya tanpa menghitung ulang, dan status booking otomatis jadi lunas.",
+      },
+      { type: "h2", text: "5. Catat DP terpisah dari pelunasan" },
+      {
+        type: "p",
+        text: "Pencatatan DP yang terpisah membuat laporan keuangan lebih akurat: kamu tahu berapa uang yang sudah diterima di muka dan berapa yang masih harus ditagih.",
+      },
+      {
+        type: "p",
+        text: "Di Bookinaja, DP bisa diatur per bisnis, aturan batal tampil ke pelanggan, bukti bayar diunggah langsung, dan sisa tagihan tercatat otomatis di setiap booking.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah DP boleh hangus?",
+        a: "Boleh, asalkan aturannya disampaikan sebelum pelanggan membayar dan disetujui. Banyak bisnis memilih memindahkan jadwal daripada menghanguskan DP.",
+      },
+      {
+        q: "Bagaimana kalau pelanggan bayar penuh di awal?",
+        a: "Bisa juga. Sistem cukup mencatat booking sebagai lunas sehingga tidak ada tagihan saat pelanggan datang.",
+      },
+    ],
+    ctaHref: "/blog/cara-mengurangi-no-show-pelanggan",
+    ctaLabel: "Cara mengurangi no-show pelanggan",
+  },
+  {
+    slug: "aplikasi-booking-gym-personal-trainer",
+    title: "Aplikasi Booking Gym dan Personal Trainer: Jadwal Kelas Tanpa Bentrok",
+    description:
+      "Cara mengelola jadwal personal trainer, kelas kecil, dan sewa ruang latihan dengan booking online, DP, dan pengingat untuk member.",
+    keywords: [
+      "aplikasi booking gym",
+      "aplikasi personal trainer",
+      "jadwal personal trainer",
+      "booking kelas fitness online",
+    ],
+    datePublished: "2026-12-10",
+    readingMinutes: 5,
+    excerpt:
+      "Personal trainer menjual waktu, dan waktu yang bentrok berarti pelanggan kecewa. Ini cara merapikan jadwal latihan.",
+    body: [
+      {
+        type: "p",
+        text: "Gym kecil dan personal trainer sering mengatur jadwal lewat chat. Saat klien bertambah, jadwal mulai bentrok, sesi terlupa, dan klien yang batal mendadak membuat jam kosong tidak terisi.",
+      },
+      { type: "h2", text: "1. Satu jadwal untuk semua trainer" },
+      {
+        type: "p",
+        text: "Atur setiap trainer atau ruang latihan sebagai jadwal terpisah. Klien memilih trainer dan jam yang tersedia, sehingga satu trainer tidak mungkin dipesan dua orang di jam yang sama.",
+      },
+      { type: "h2", text: "2. Paket sesi dan durasi" },
+      {
+        type: "ul",
+        items: [
+          "Sesi 60 atau 90 menit dengan harga berbeda.",
+          "Kelas kecil dengan kuota terbatas.",
+          "Sewa ruang latihan atau studio per jam.",
+        ],
+      },
+      { type: "h2", text: "3. DP dan aturan batal" },
+      {
+        type: "p",
+        text: "Klien yang membayar di muka lebih jarang batal. Tetapkan batas pembatalan, misalnya 12 jam sebelum sesi, supaya jam trainer bisa diberikan ke klien lain bila batal.",
+      },
+      { type: "h2", text: "4. Bangun loyalitas" },
+      {
+        type: "p",
+        text: "Kartu stempel digital, misalnya 10 sesi dapat 1 sesi gratis, mendorong klien rutin datang. Klien bisa melihat progres stempelnya sendiri dari HP.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja bisa dipakai gym kecil, studio yoga, dan personal trainer untuk booking sesi online, DP, kartu stempel, dan laporan per trainer.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah cocok untuk trainer freelance?",
+        a: "Cocok. Trainer bisa membagikan satu link booking ke klien dan menerima pembayaran DP tanpa harus punya gym sendiri.",
+      },
+    ],
+    ctaHref: "/aplikasi-booking",
+    ctaLabel: "Lihat aplikasi booking online",
+  },
+  {
+    slug: "cara-meningkatkan-omzet-cafe-dengan-qr-order",
+    title: "Cara Meningkatkan Omzet Cafe dengan QR Order di Meja",
+    description:
+      "Bagaimana QR order di meja mempercepat pelayanan, mengurangi antrean kasir, dan mendorong pelanggan menambah pesanan di cafe dan resto.",
+    keywords: [
+      "qr order meja",
+      "self order cafe",
+      "pesan lewat qr di meja",
+      "meningkatkan omzet cafe",
+    ],
+    datePublished: "2026-12-10",
+    readingMinutes: 5,
+    excerpt:
+      "Pelanggan yang bisa memesan sendiri dari meja cenderung menambah pesanan. Ini cara memanfaatkan QR order dengan benar.",
+    body: [
+      {
+        type: "p",
+        text: "Saat cafe ramai, antrean di kasir membuat sebagian pelanggan urung memesan, terutama untuk pesanan tambahan. QR order di meja memindahkan proses memesan ke HP pelanggan, sehingga kasir dan pelayan bisa fokus menyiapkan pesanan.",
+      },
+      { type: "h2", text: "1. Pelanggan memesan tanpa menunggu" },
+      {
+        type: "p",
+        text: "Cukup scan QR di meja, lihat menu lengkap dengan foto, lalu pesan. Pesanan langsung masuk ke kasir dan dapur dengan nomor meja yang benar, tanpa salah catat.",
+      },
+      { type: "h2", text: "2. Pesanan tambahan jadi lebih mudah" },
+      {
+        type: "p",
+        text: "Pelanggan yang ingin menambah minuman atau camilan tidak perlu memanggil pelayan atau antre lagi. Kemudahan ini yang membuat nilai pesanan per meja cenderung naik.",
+      },
+      { type: "h2", text: "3. Menu dengan foto dan varian" },
+      {
+        type: "ul",
+        items: [
+          "Foto menu yang menarik membantu pelanggan memutuskan.",
+          "Varian seperti level pedas atau ukuran dipilih langsung, tanpa salah paham.",
+          "Menu habis bisa disembunyikan seketika.",
+        ],
+      },
+      { type: "h2", text: "4. Atur kapan pelanggan membayar" },
+      {
+        type: "p",
+        text: "Sebagian cafe memilih pelanggan bayar dulu sebelum pesanan dibuat, sebagian lagi bayar di akhir. Pilih yang sesuai alur tempatmu dan pastikan semuanya tercatat ke satu kasir.",
+      },
+      {
+        type: "p",
+        text: "Bookinaja menyediakan QR order meja tanpa pelanggan harus daftar akun, langsung terhubung ke kasir, menu, dan laporan penjualan.",
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah pelanggan harus install aplikasi?",
+        a: "Tidak. Pelanggan cukup scan QR dan memesan lewat browser HP.",
+      },
+      {
+        q: "Apakah kasir masih dibutuhkan?",
+        a: "Masih, untuk menerima pembayaran dan pesanan langsung. QR order mengurangi antrean, bukan menggantikan kasir.",
+      },
+    ],
+    ctaHref: "/aplikasi-qr-order-meja",
+    ctaLabel: "Lihat aplikasi QR order meja",
   },
 ];
 
