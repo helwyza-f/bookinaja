@@ -779,11 +779,14 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	// Nama hanya wajib untuk nomor baru. Nomor terdaftar memakai nama tersimpan
 	// (form booking tidak bisa mengganti nama pemilik nomor).
 	req.CustomerName = strings.TrimSpace(req.CustomerName)
-	existing, _ := s.customerService.CheckExistence(ctx, req.CustomerPhone)
+	existing, err := s.customerService.CheckExistence(ctx, req.CustomerPhone)
+	if err != nil {
+		return nil, nil, fmt.Errorf("GAGAL MENGIDENTIFIKASI PELANGGAN: %w", err)
+	}
 	if existing != nil && strings.TrimSpace(existing.Name) != "" {
 		req.CustomerName = existing.Name
 	} else if req.CustomerName == "" {
-		return nil, nil, errors.New("Nomor ini belum terdaftar, isi nama untuk membuat akun")
+		return nil, nil, ErrCustomerNameRequired
 	}
 	cust, err := s.customerService.Register(ctx, customer.RegisterReq{
 		Name:  req.CustomerName,

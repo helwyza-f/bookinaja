@@ -503,7 +503,8 @@ export default function ResourceBookingDetail() {
           `/public/validate-customer?phone=${custPhone}`,
         );
         if (resExist.data) {
-          setIsReturning(true);
+          // Nomor terdaftar tanpa nama tersimpan tetap diminta isi nama.
+          setIsReturning(Boolean(String(resExist.data.name ?? "").trim()));
           if (!hasCustomerSession && resource?.tenant_id) {
             api
               .get(`/public/loyalty-hint`, { params: { tenant_id: resource.tenant_id, phone: custPhone } })

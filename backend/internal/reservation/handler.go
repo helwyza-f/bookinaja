@@ -118,6 +118,10 @@ func (h *Handler) Create(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
+		if errors.Is(err, ErrCustomerNameRequired) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		if strings.HasPrefix(err.Error(), "MOHON ISI:") {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
