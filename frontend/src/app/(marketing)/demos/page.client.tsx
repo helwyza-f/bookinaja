@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   Briefcase,
+  Building2,
   Camera,
   ChevronRight,
   Monitor,
@@ -19,6 +20,7 @@ const icons = {
   camera: Camera,
   trophy: Trophy,
   briefcase: Briefcase,
+  building: Building2,
 };
 
 export default function DemosPage() {

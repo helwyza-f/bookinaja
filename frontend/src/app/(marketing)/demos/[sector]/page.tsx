@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BarChart3,
   Briefcase,
+  Building2,
   CalendarCheck,
   Camera,
   CheckCircle2,
@@ -31,6 +32,7 @@ const icons = {
   camera: Camera,
   trophy: Trophy,
   briefcase: Briefcase,
+  building: Building2,
 };
 
 const toneClass = {

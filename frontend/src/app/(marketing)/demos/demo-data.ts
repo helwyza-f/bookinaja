@@ -13,7 +13,7 @@ export type DemoSector = {
   title: string;
   shortTitle: string;
   category: string;
-  icon: "monitor" | "camera" | "trophy" | "briefcase";
+  icon: "monitor" | "camera" | "trophy" | "briefcase" | "building";
   color: string;
   accent: string;
   previewUrl: string;
@@ -233,6 +233,53 @@ export const demoSectors: DemoSector[] = [
       { label: "Room favorit", value: "Boardroom" },
       { label: "Durasi rata-rata", value: "3 jam" },
       { label: "Pelanggan korporat", value: "38%" },
+    ],
+  },
+  {
+    slug: "apartment-rental",
+    title: "Sewa Apartemen & Kos",
+    shortTitle: "Sewa Apartemen",
+    category: "social_space",
+    icon: "building",
+    color: "from-teal-600 to-emerald-600",
+    accent: "teal",
+    previewUrl: "apartemen-demo.bookinaja.com",
+    demoUrl: "https://apartemen-demo.bookinaja.com",
+    scheduleUrl: bookinajaWaLink(
+      "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk sewa apartemen atau kos.",
+    ),
+    description:
+      "Untuk apartemen, kos, guest house, atau unit sewa yang dijual per jam, harian, bulanan, sampai tahunan.",
+    hero: "Sewa unit per jam sampai tahunan, jadwal tidak pernah bentrok.",
+    subhero:
+      "Penyewa memilih unit, paket, dan tanggal masuk dari website. Sistem menolak tanggal yang bentrok, dan tim melihat unit terisi, DP, serta pelunasan di satu dashboard.",
+    features: ["Paket jam, harian, bulanan, tahunan", "Cek bentrok sepanjang masa sewa", "DP dan pelunasan", "Status unit real-time"],
+    customerSteps: ["Pilih unit", "Pilih paket dan tanggal masuk", "Bayar DP", "Check-in"],
+    adminPanels: [
+      { label: "Unit terisi", value: "9/12", helper: "studio, 1BR, 2BR" },
+      { label: "Sewa bulanan aktif", value: "6", helper: "jatuh tempo terpantau" },
+      { label: "Pendapatan bulan ini", value: "Rp42 jt", helper: "sewa + transit" },
+    ],
+    resources: [
+      { name: "Studio 1A", status: "TRANSIT", meta: "Check-out 18:00", tone: "blue" },
+      { name: "Studio 1B", status: "KOSONG", meta: "Siap disewa", tone: "green" },
+      { name: "1 Bedroom 3B", status: "DP", meta: "Bulanan - masuk Senin", tone: "amber" },
+      { name: "2 Bedroom 5C", status: "TERISI", meta: "Tahunan s/d Des 2027", tone: "rose" },
+    ],
+    payments: [
+      { label: "DP sewa bulanan", amount: "Rp2.000.000", method: "Transfer" },
+      { label: "Transit 3 jam", amount: "Rp225.000", method: "QRIS" },
+      { label: "Pelunasan harian", amount: "Rp350.000", method: "Tunai" },
+    ],
+    staff: [
+      { role: "Front office", access: "Check-in, jadwal unit, dan pelunasan" },
+      { role: "Keuangan", access: "DP, pelunasan, dan laporan sewa" },
+      { role: "Owner", access: "Pantau okupansi dan pendapatan unit" },
+    ],
+    report: [
+      { label: "Okupansi", value: "75%" },
+      { label: "Paket favorit", value: "Bulanan" },
+      { label: "Sewa diperpanjang", value: "58%" },
     ],
   },
 ];
