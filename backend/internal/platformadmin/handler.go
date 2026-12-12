@@ -3,7 +3,9 @@ package platformadmin
 import (
 	"context"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
+	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -758,8 +760,34 @@ func (h *Handler) UpdatePlanPricing(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan harga paket"})
 		return
 	}
+	go revalidateWebPricing()
 	res, _ := h.repo.GetPlanPricing(c.Request.Context())
 	c.JSON(http.StatusOK, gin.H{"data": res})
+}
+
+// revalidateWebPricing meminta website membuang cache harga paket supaya
+// halaman /pricing langsung memakai harga baru. Gagal = cukup log; cache tetap
+// kedaluwarsa sendiri dalam 5 menit.
+func revalidateWebPricing() {
+	root := strings.TrimSpace(os.Getenv("APP_ROOT_DOMAIN"))
+	if root == "" {
+		root = "bookinaja.com"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+root+"/api/revalidate/pricing", nil)
+	if err != nil {
+		return
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Printf("[pricing] revalidate web gagal: %v", err)
+		return
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		log.Printf("[pricing] revalidate web status %d", resp.StatusCode)
+	}
 }
 
 // =============================================================================
