@@ -250,7 +250,7 @@ export const demoSectors: DemoSector[] = [
     ),
     description:
       "Untuk apartemen, kos, guest house, atau unit sewa yang dijual per jam, harian, bulanan, sampai tahunan.",
-    hero: "Sewa unit per jam sampai tahunan, jadwal tidak pernah bentrok.",
+    hero: "Sewa unit per jam sampai tahunan, tanpa bentrok.",
     subhero:
       "Penyewa memilih unit, paket, dan tanggal masuk dari website. Sistem menolak tanggal yang bentrok, dan tim melihat unit terisi, DP, serta pelunasan di satu dashboard.",
     features: ["Paket jam, harian, bulanan, tahunan", "Cek bentrok sepanjang masa sewa", "DP dan pelunasan", "Status unit real-time"],
