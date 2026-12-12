@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   demoAdminUrl,
+  demoSiteHost,
+  demoSiteUrl,
   demoSectors,
   getDemoSector,
   type DemoSector,
@@ -118,7 +120,7 @@ function HeroSection({ sector }: { sector: DemoSector }) {
         </p>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Link href={sector.demoUrl} target="_blank">
+          <Link href={demoSiteUrl(sector)} target="_blank">
             <Button className="h-11 rounded-2xl bg-blue-600 px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-blue-700">
               Buka Website Demo
               <ArrowRight className="ml-2 h-4 w-4" />
@@ -155,7 +157,7 @@ function HeroSection({ sector }: { sector: DemoSector }) {
               <Icon className="h-6 w-6" />
             </div>
             <span className="rounded-full bg-white/20 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.14em]">
-              {sector.previewUrl}
+              {demoSiteHost(sector)}
             </span>
           </div>
           <p className="mt-12 max-w-md text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[2.15rem]">
@@ -200,7 +202,7 @@ function CustomerPreview({ sector }: { sector: DemoSector }) {
             <span className="h-3 w-3 rounded-full bg-yellow-400" />
             <span className="h-3 w-3 rounded-full bg-emerald-400" />
             <span className="ml-2 flex-1 rounded-full bg-secondary px-4 py-2 text-xs font-bold text-muted-foreground">
-              {sector.previewUrl}
+              {demoSiteHost(sector)}
             </span>
           </div>
           <div
@@ -443,7 +445,7 @@ function FinalCta({ sector }: { sector: DemoSector }) {
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
-          <Link href={sector.demoUrl} target="_blank">
+          <Link href={demoSiteUrl(sector)} target="_blank">
             <Button className="h-11 w-full rounded-2xl bg-white px-6 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-950 hover:bg-blue-50">
               Buka Website Demo
             </Button>

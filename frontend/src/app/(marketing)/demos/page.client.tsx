@@ -13,7 +13,7 @@ import {
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
-import { demoSectors, type DemoSector } from "./demo-data";
+import { demoSectors, demoSiteHost, type DemoSector } from "./demo-data";
 
 const icons = {
   monitor: Monitor,
@@ -83,7 +83,7 @@ function SectorCard({ sector }: { sector: DemoSector }) {
           <Icon className="h-6 w-6" />
         </div>
         <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {sector.previewUrl}
+          {demoSiteHost(sector)}
         </span>
       </div>
 

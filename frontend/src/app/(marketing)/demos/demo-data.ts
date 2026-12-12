@@ -1,10 +1,24 @@
 import { bookinajaWaLink } from "@/lib/brand";
-import { getCentralAdminAuthUrl } from "@/lib/tenant";
+import { getCentralAdminAuthUrl, getTenantUrl } from "@/lib/tenant";
+
+function demoSlug(sector: { demoUrl: string }): string {
+  return new URL(sector.demoUrl).hostname.split(".")[0];
+}
+
+/** URL website tenant demo sesuai lingkungan (prod: <slug>.bookinaja.com,
+ * staging: <slug>.dev.bookinaja.com), bukan selalu domain prod. */
+export function demoSiteUrl(sector: { demoUrl: string }): string {
+  return getTenantUrl(demoSlug(sector));
+}
+
+/** Host yang ditampilkan di kartu/mockup browser (tanpa https://). */
+export function demoSiteHost(sector: { demoUrl: string }): string {
+  return demoSiteUrl(sector).replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
 
 /** URL login dashboard demo tanpa password (tenant is_demo, pengaturan dikunci). */
 export function demoAdminUrl(sector: { demoUrl: string }): string {
-  const slug = new URL(sector.demoUrl).hostname.split(".")[0];
-  const base = getCentralAdminAuthUrl({ tenantSlug: slug, next: "/admin/dashboard" });
+  const base = getCentralAdminAuthUrl({ tenantSlug: demoSlug(sector), next: "/admin/dashboard" });
   return `${base}${base.includes("?") ? "&" : "?"}demo=1`;
 }
 
