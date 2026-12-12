@@ -1771,7 +1771,9 @@ class _FlowState extends State<_Flow> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
+                    c.isInterday
+                        ? 'Sewa ${c.duration} ${c.unitLabel}'
+                        : 'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
                     style: BKText.captionN.copyWith(
                       fontWeight: FontWeight.w700,
                       color: BK.ink2,

@@ -38,6 +38,7 @@ import {
   getThemeVisuals,
 } from "@/components/tenant/public/landing/builder-renderer";
 import { normalizeThemeConfig } from "@/lib/page-builder";
+import { isInterdayUnit, unitWord } from "@/lib/price-units";
 
 type ResourceItem = {
   id: string;
@@ -555,9 +556,11 @@ export default function ResourceDetailPage() {
                         {!isDirectSale && item.unit_duration ? (
                           <div className={cn("mt-1 flex items-center gap-1 text-xs", themeVisuals.mutedClass)}>
                             <Clock className="h-3.5 w-3.5" />
-                            {priceUnitLabel(item.price_unit) === "sesi"
-                              ? `1 sesi = ${humanizeDuration(item.unit_duration)}`
-                              : humanizeDuration(item.unit_duration)}
+                            {isInterdayUnit(item.price_unit)
+                              ? `1 ${unitWord(item.price_unit)}`
+                              : priceUnitLabel(item.price_unit) === "sesi"
+                                ? `1 sesi = ${humanizeDuration(item.unit_duration)}`
+                                : humanizeDuration(item.unit_duration)}
                           </div>
                         ) : null}
                       </div>
