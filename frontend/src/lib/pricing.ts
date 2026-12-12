@@ -197,13 +197,16 @@ export function applyPlanPricing(
  * Dipanggil dari server component (SSR/ISR). Kosong bila gagal → fallback ke
  * BILLING_PLANS default.
  */
+/** Tag cache harga paket; dibuang lewat POST /api/revalidate/pricing. */
+export const PLAN_PRICING_TAG = "plan-pricing";
+
 export async function fetchPlanPricing(): Promise<PlanPricingOverrides> {
   const base =
     process.env.NEXT_PUBLIC_API_URL ||
     "http://api.bookinaja.local:8080/api/v1";
   try {
     const res = await fetch(`${base}/public/plan-catalog`, {
-      next: { revalidate: 300 },
+      next: { revalidate: 300, tags: [PLAN_PRICING_TAG] },
       headers: { Accept: "application/json" },
     });
     if (!res.ok) return {};
