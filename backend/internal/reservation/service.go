@@ -649,7 +649,17 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	// sesi, jadi amount_due_now = 0 (bukan grand total).
 	amountDueNow := depositAmount
 
+	// Cek bentrok sepanjang rentang (sama dgn validasi Create) - hanya bila jam
+	// mulai dikirim. Gagal query → biarkan nil (tak memblokir preview).
+	var rangeAvailable *bool
+	if strings.TrimSpace(req.StartTime) != "" && s.repo != nil {
+		if ok, cerr := s.repo.CheckAvailability(ctx, rID, start, end); cerr == nil {
+			rangeAvailable = &ok
+		}
+	}
+
 	return &BookingPreviewResult{
+		RangeAvailable:      rangeAvailable,
 		GrandTotal:          grandTotal,
 		OriginalGrandTotal:  originalGrandTotal,
 		DiscountAmount:      discountAmount,

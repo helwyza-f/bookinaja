@@ -1,3 +1,5 @@
+import 'price_units.dart';
+
 /// Satu paket harga milik resource (main pricing item).
 class ResourcePackage {
   final String resourceId;
@@ -32,7 +34,7 @@ class ResourcePackage {
   static String _hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
   /// Paket antar-hari (durasi berbasis kalender, bukan slot jam).
-  bool get isInterday => const ['day', 'week', 'month', 'year'].contains(priceUnit.toLowerCase());
+  bool get isInterday => isInterdayUnit(priceUnit);
 
   /// Label satuan durasi untuk UI.
   String get unitLabel {

@@ -10,6 +10,7 @@ import '../ui/skeletons.dart';
 import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
+import '../models/price_units.dart';
 import '../models/customer.dart';
 import '../widgets/booking_questions_fields.dart';
 import '../repositories/catalog_repository.dart';
@@ -573,7 +574,7 @@ class _FlowState extends State<_Flow> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Paket ${c.unitLabel} mulai otomatis di jam buka tenant, tanpa pilih slot jam.',
+                        interdayStartCopy(c.unitLabel, c.openTimeLabel),
                         style: BKText.caption.copyWith(
                           fontWeight: FontWeight.w600,
                           color: BK.accent,
@@ -613,6 +614,28 @@ class _FlowState extends State<_Flow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (c.startAt != null) _scheduleSummary(c),
+                      if (c.rangeConflict)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: BK.critSoft,
+                              borderRadius: BorderRadius.circular(BK.rSm),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.event_busy, size: 18, color: BK.crit),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  kRangeConflictCopy,
+                                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.crit),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
 
                       if (c.addons.isNotEmpty &&
                           (c.isInterday || c.slot != null)) ...[

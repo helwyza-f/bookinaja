@@ -58,6 +58,7 @@ import { useTenant } from "@/context/tenant-context";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
+import { interdayStartCopy, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
 
 type ResourceItem = {
   id: string;
@@ -316,9 +317,7 @@ export default function NewManualBookingPage() {
 
   const isInterday = useMemo(() => {
     if (!selectedItem) return false;
-    return ["day", "week", "month", "year"].includes(
-      selectedItem.price_unit || "",
-    );
+    return isInterdayUnit(selectedItem.price_unit);
   }, [selectedItem]);
 
   const tenantTimezone = profile?.timezone || "Asia/Jakarta";
@@ -539,7 +538,8 @@ export default function NewManualBookingPage() {
   }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow, selectedItem]);
 
   const maxAvailableSessions = useMemo(() => {
-    if (!selectedTime || !selectedItem || isInterday) return 12;
+    if (selectedItem && isInterday) return maxInterdayUnits(selectedItem.price_unit);
+    if (!selectedTime || !selectedItem) return 12;
     const [h, m] = selectedTime.split(":").map(Number);
     const startMin = h * 60 + m;
     const nextBusy = busySlots
@@ -1026,11 +1026,11 @@ export default function NewManualBookingPage() {
                   {mainServiceOptions.map((item) => (
                     <Choice
                       key={item.id}
-                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${item.price_unit}` : ""}`}
+                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${unitWord(item.price_unit)}` : ""}`}
                       active={selectedMainId === item.id}
                       onClick={() => {
                         setSelectedMainId(item.id);
-                        if (!["day", "week", "month", "year"].includes(item.price_unit || "")) {
+                        if (!isInterdayUnit(item.price_unit)) {
                           setSelectedTime("");
                           setIsCustomStart(false);
                         }
@@ -1128,7 +1128,7 @@ export default function NewManualBookingPage() {
                   <div className="flex items-center gap-3 rounded-xl bg-[var(--bookinaja-50)] p-3 dark:bg-[var(--bookinaja-600)]/10">
                     <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
                     <p className="text-xs font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant, tanpa pilih slot jam.
+                      {interdayStartCopy(selectedItem?.price_unit, tenantOpenTime)}
                     </p>
                   </div>
                 ) : (

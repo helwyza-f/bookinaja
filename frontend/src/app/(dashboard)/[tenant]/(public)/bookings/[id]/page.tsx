@@ -60,6 +60,13 @@ import {
   getThemeVisuals,
 } from "@/components/tenant/public/landing/builder-renderer";
 import { useCustomerSessionPreview } from "@/lib/customer-session-preview";
+import {
+  INTERDAY_PAST_COPY,
+  RANGE_CONFLICT_COPY,
+  interdayStartCopy,
+  isInterdayUnit,
+  maxInterdayUnits,
+} from "@/lib/price-units";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
   BogoExplainerContent,
@@ -331,7 +338,7 @@ export default function ResourceBookingDetail() {
 
   const isInterday = useMemo(() => {
     if (!selectedItem) return false;
-    return ["day", "week", "month", "year"].includes(selectedItem.price_unit);
+    return isInterdayUnit(selectedItem.price_unit);
   }, [selectedItem]);
 
   // Rentang jam paket (kalau dikunci). null = tersedia semua jam.
@@ -569,7 +576,7 @@ export default function ResourceBookingDetail() {
 
   const maxAvailableSessions = useMemo(() => {
     if (!selectedTime || !selectedItem || !profile) return 1;
-    if (isInterday) return 12;
+    if (isInterday) return maxInterdayUnits(selectedItem.price_unit);
 
     const [h, m] = selectedTime.split(":").map(Number);
     const startMin = h * 60 + m;
@@ -699,11 +706,14 @@ export default function ResourceBookingDetail() {
     const isPast =
       isSameDay(date, tenantToday) &&
       startMin <= tenantNow.getHours() * 60 + tenantNow.getMinutes();
-    const isBusy = busySlots.some((slot) =>
-      intervalsOverlap(startMin, endMin, slot.start_min, slot.end_min),
-    );
+    // Bentrok lokal (hari terpilih) ATAU dari server sepanjang rentang penuh
+    // (paket inter-hari bisa menabrak booking di hari-hari berikutnya).
+    const isBusy =
+      busySlots.some((slot) =>
+        intervalsOverlap(startMin, endMin, slot.start_min, slot.end_min),
+      ) || rulePreview?.range_available === false;
     return { isPast, isBusy };
-  }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday]);
+  }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday, rulePreview]);
 
   const calculateTotal = () => {
     if (!selectedItem) return 0;
@@ -851,7 +861,7 @@ export default function ResourceBookingDetail() {
       return toast.error(`Mohon isi: ${missingQ}`);
     }
     if (selectedRangeState.isPast) return toast.error("Jam booking sudah lewat");
-    if (selectedRangeState.isBusy) return toast.error("Slot ini sudah dibooking");
+    if (selectedRangeState.isBusy) return toast.error(RANGE_CONFLICT_COPY);
     setConfirmOpen(true);
   };
 
@@ -865,7 +875,7 @@ export default function ResourceBookingDetail() {
     if (selectedRangeState.isPast)
       return toast.error("Jam booking sudah lewat");
     if (selectedRangeState.isBusy)
-      return toast.error("Slot ini sudah dibooking");
+      return toast.error(RANGE_CONFLICT_COPY);
 
     setConfirmOpen(false);
     setIsSubmitting(true);
@@ -1207,10 +1217,10 @@ export default function ResourceBookingDetail() {
                 />
                 <p className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.strongBodyClass)}>
                   {selectedRangeState.isPast
-                    ? "Jam mulai hari ini sudah lewat"
+                    ? INTERDAY_PAST_COPY
                     : selectedRangeState.isBusy
-                      ? "Tanggal mulai ini sudah punya booking"
-                      : "Akses aktif otomatis dari jam buka toko"}
+                      ? RANGE_CONFLICT_COPY
+                      : interdayStartCopy(selectedItem?.price_unit, selectedTime || profile?.open_time || "")}
                 </p>
               </div>
             )}

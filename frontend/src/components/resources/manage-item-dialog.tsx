@@ -22,13 +22,18 @@ import { cn } from "@/lib/utils";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import { TimePickerField } from "@/components/bk/time-picker-field";
+import { defaultUnitMinutes, unitWord } from "@/lib/price-units";
 
 // Pola jual - mirrors the onboarding resource step so both surfaces speak the
 // same language (per jam / per sesi / per hari), no raw minutes for the owner.
+// Urutan & label paritas dengan mobile (kPriceUnits di admin_resource.dart).
 const PRICE_UNIT_CARDS = [
   ["hour", "Per jam", "PC, PS, room, court"],
   ["session", "Per sesi", "Studio, slot tetap"],
   ["day", "Per hari", "Sewa harian / full day"],
+  ["week", "Per minggu", "Sewa mingguan"],
+  ["month", "Per bulan", "Kos, apartemen, kantor"],
+  ["year", "Per tahun", "Sewa tahunan"],
 ] as const;
 
 const SESSION_DURATION_PRESETS = [
@@ -39,8 +44,7 @@ const SESSION_DURATION_PRESETS = [
 ];
 
 function defaultDurationForUnit(unit: string) {
-  if (unit === "day") return 1440;
-  return 60; // hour + session
+  return defaultUnitMinutes(unit);
 }
 
 function humanizeDuration(minutesValue: number) {
@@ -147,7 +151,7 @@ export function ManageItemDialog({
       setItemType(editingItem.item_type === "main_option" ? "main" : "add_on");
       const defaultUnit = "hour";
       const nextUnit = editingItem.price_unit || defaultUnit;
-      const nextDuration = editingItem.unit_duration || 60;
+      const nextDuration = editingItem.unit_duration || defaultUnitMinutes(nextUnit);
       setPriceUnit(nextUnit);
       setUnitDuration(nextDuration);
       setCustomDuration(
@@ -489,7 +493,7 @@ export function ManageItemDialog({
               ) : (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] font-medium text-slate-500 dark:border-white/10 dark:bg-white/5">
                   <span className="font-bold text-slate-700 dark:text-slate-200">
-                    1 {priceUnit === "day" ? "hari" : "jam"} per unit.
+                    1 {unitWord(priceUnit)} per unit.
                   </span>{" "}
                   Customer memilih jumlahnya saat booking.
                 </div>

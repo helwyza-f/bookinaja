@@ -146,6 +146,10 @@ type BookingPreviewResult struct {
 	BogoFree      bool   `json:"bogo_free"`
 	BogoNextFree  bool   `json:"bogo_next_free"`
 	BogoPromoName string `json:"bogo_promo_name,omitempty"`
+	// RangeAvailable = rentang start..end (sepanjang durasi, termasuk lintas
+	// hari untuk paket hari/minggu/bulan/tahun) bebas bentrok. Nil bila preview
+	// tanpa jam mulai. Dipakai web & mobile utk memberi tahu sebelum submit.
+	RangeAvailable *bool `json:"range_available,omitempty"`
 }
 
 type OrderItem struct {

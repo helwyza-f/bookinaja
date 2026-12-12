@@ -3176,10 +3176,11 @@ func (r *Repository) Exists(ctx context.Context, slug, email string) (bool, bool
 // dibuka (/public/resources/:id). Hanya dipakai GetPublicLandingData.
 //
 // Filter "bookingType"/"bookableUnit" mencerminkan logika mobile (TenantResource):
-// tipe paket utama & satuan jam/sesi (atau kosong) yang didukung alur booking.
+// tipe paket utama & satuan jam/sesi/hari/minggu/bulan/tahun (atau kosong)
+// yang didukung alur booking.
 func (r *Repository) ListResourceSummaries(ctx context.Context, tenantID uuid.UUID) ([]map[string]interface{}, error) {
 	const bookingType = `(i.item_type IS NULL OR i.item_type = '' OR LOWER(i.item_type) IN ('main_option','main','console_option','package','service'))`
-	const bookableUnit = `(i.price_unit IS NULL OR i.price_unit = '' OR LOWER(i.price_unit) IN ('hour','session','sesi'))`
+	const bookableUnit = `(i.price_unit IS NULL OR i.price_unit = '' OR LOWER(i.price_unit) IN ('hour','session','sesi','day','week','month','year'))`
 	query := `
 		SELECT
 			r.id::text as id, r.name, r.category, r.status, r.description, r.image_url,
