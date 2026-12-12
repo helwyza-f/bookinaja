@@ -113,7 +113,7 @@ const comparisonRows = [
     label: "Bayar sekali, tanpa perpanjangan",
     starter: false,
     pro: false,
-    scale: false,
+    scale: true,
   },
 ];
 
