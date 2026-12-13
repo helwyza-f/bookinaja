@@ -805,6 +805,15 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		return nil, nil, err
 	}
 
+	// 4a. VALIDASI KETERSEDIAAN SLOT (MENCEGAH DOUBLE BOOKING)
+	// Dicek sebelum mendaftarkan pelanggan: booking yang gagal karena bentrok
+	// tidak boleh meninggalkan akun baru, supaya percobaan berikutnya dengan
+	// nomor yang sama tidak dianggap "nomor terdaftar" dan diminta OTP.
+	available, err := s.repo.CheckAvailability(ctx, rID, start, end)
+	if err != nil || !available {
+		return nil, nil, errors.New("MAAF, SLOT WAKTU TERSEBUT SUDAH TERISI")
+	}
+
 	// 4. SILENT REGISTER / UPSERT PELANGGAN (CRM INTEGRATION)
 	// Nama hanya wajib untuk nomor baru. Nomor terdaftar memakai nama tersimpan
 	// (form booking tidak bisa mengganti nama pemilik nomor).
@@ -824,12 +833,6 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("GAGAL MENGIDENTIFIKASI PELANGGAN: %w", err)
-	}
-
-	// 5. VALIDASI KETERSEDIAAN SLOT (MENCEGAH DOUBLE BOOKING)
-	available, err := s.repo.CheckAvailability(ctx, rID, start, end)
-	if err != nil || !available {
-		return nil, nil, errors.New("MAAF, SLOT WAKTU TERSEBUT SUDAH TERISI")
 	}
 
 	// 6. KONVERSI ITEM IDS KE UUID

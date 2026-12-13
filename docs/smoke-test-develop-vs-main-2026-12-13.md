@@ -43,17 +43,17 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 
 ## C. Demo
 
-- [ ] C13. Web `/demos`: filter Booking / Kasir / Booking + Kasir; kartu Kafe, Resto, Toko, Apartemen & Kos tampil
-- [ ] C14. Tombol/link website demo mengarah ke domain **staging**, bukan prod
-- [ ] C15. Login owner demo `?demo=1` berfungsi
-- [ ] C16. Mobile "Coba demo tanpa daftar": pilih jenis → pilih bisnis → "Masuk demo" → masuk dashboard (cek juga tampilan sheet baru)
-- [ ] C17. Sesi demo: Akun owner, Ajak teman, Ganti workspace tersembunyi → diganti ajakan "Daftar bisnis gratis"; kartu setup verifikasi email tidak muncul
-- [ ] C18. Setelah reset demo (`backend/scripts/demo/demo_reset.sql`): tenant kasir punya penjualan 7 hari & stok menu pulih; paket harian office-demo tidak kosong
+- [x] C13. Web `/demos`: filter Booking / Kasir / Booking + Kasir; kartu Kafe, Resto, Toko, Apartemen & Kos tampil
+- [x] C14. Tombol/link website demo mengarah ke domain **staging**, bukan prod
+- [x] C15. Login owner demo `?demo=1` berfungsi
+- [x] C16. Mobile "Coba demo tanpa daftar": pilih jenis → pilih bisnis → "Masuk demo" → masuk dashboard (cek juga tampilan sheet baru)
+- [x] C17. Sesi demo: Akun owner, Ajak teman, Ganti workspace tersembunyi → diganti ajakan "Daftar bisnis gratis"; kartu setup verifikasi email tidak muncul
+- [x] C18. Setelah reset demo (`backend/scripts/demo/demo_reset.sql`): tenant kasir punya penjualan 7 hari & stok menu pulih; paket harian office-demo tidak kosong
 
 ## D. App mobile khusus bisnis
 
 - [x] D19. Install baru → slide onboarding → izin notifikasi diminta **setelah** onboarding selesai
-- [ ] D20. Landing: Daftar bisnis gratis / Masuk / Coba demo; tidak ada jalur customer
+- [x] D20. Landing: Daftar bisnis gratis / Masuk / Coba demo; tidak ada jalur customer
 - [ ] D21. Layar masuk / daftar / lupa password: tampilan baru, alur lengkap sampai daftar bisnis berhasil
 - [ ] D22. **Sign in with Apple** (iOS): akun baru, login ulang, akun yang sudah tertaut
 - [ ] D23. Masuk dengan Google tetap berfungsi
@@ -80,9 +80,15 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 | B9 | ⚠️ Sebagian | Web publik: paket Harian/Bulanan/Tahunan tampil "/ HARI", "/ BULAN", "/ TAHUN". Booking bulanan 2 bln via manual admin OK (Studio 1A, 20 Des). Mobile belum dites |
 | B10 | ✅ Lulus (web) | Durasi "1–12 BULAN"; rangkuman & detail admin tampil tanggal selesai ("14:00 - 14:00, 18 Feb") |
 | B11 | ✅ Lulus (web) | Sewa harian Maya Lestari (12→13 Des) muncul di kalender 12 & 13; okupansi Studio 1B blok menyambung sampai 14:00 |
-| B12 | ⏳ Belum | Butuh sesi customer (detail publik & /user/me) |
+| B12 | ⚠️ Temuan → diperbaiki (bf98e693) | `user/me/bookings/[id]`: jam "14:00 - 14:00, 11 Mar" ✅, tapi rincian tertulis "2 Sesi · Rp 6.500.000" utk paket bulanan. Kini label satuan dari durasi paket ("2 Bulan"); ikut diperbaiki: harga mulai di katalog publik & dialog perpanjang di POS (sebelumnya "Sesi" utk selain per jam). Uji ulang setelah deploy |
 | — | Temuan → diperbaiki (belum deploy) | "1 bulan" = 30 hari: 13 Des → 12 Jan, 2 bln dari 20 Des → 18 Feb (bukan bulan kalender 13 Jan / 20 Feb). Kini bulan/tahun kalender di backend (create & preview), form publik web, dan app; admin web sudah memakai addMonths. Perpanjang sesi: kini juga bulan kalender, dan sewa harian–tahunan bisa diperpanjang (sebelumnya selalu ditolak "MAX EXTENSION" karena batas 23:59) |
 | — | Temuan | Detail admin booking masa depan: "WAKTU TUNGGU 158:31:32" (jam:menit:detik ratusan jam, sulit dibaca) |
 | C15 | ✅ Lulus | Login demo /admin/login?tenant=gaming-demo&demo=1 |
 | — | Temuan → diperbaiki (belum deploy) | Web admin menerima nomor tanpa cek WhatsApp, mobile menolak. Kini booking manual web juga cek /public/validate-phone untuk nomor baru |
 | — | Temuan → diperbaiki | Sheet Coba demo: kartu tanpa banner kini terang tanpa gradasi gelap, tagline yg mengulang nama disembunyikan |
+| C13 | ✅ Lulus | Filter Semua 6 / Booking 3 / Kasir 1 / Booking + Kasir 2; filter Kasir hanya menampilkan Kafe, Resto & Toko |
+| C14 | ✅ Lulus | /demos/apartment-rental: Buka Website Demo → apartemen-demo.dev.bookinaja.com, Dashboard Owner → dev.bookinaja.com |
+| C16 | ✅ Lulus (Android) | Coba demo → Booking → Bookinaja Residence (berfoto) → Masuk demo → dashboard tanpa kartu setup. Catatan: staging hanya punya 3 tenant demo (apartemen, gaming, kafe), jadi kategori Booking berisi 1; prod punya 6 |
+| C17 | ✅ Lulus | Lainnya: kartu "Kamu sedang mencoba demo" + Daftar bisnis gratis + Keluar; Ajak teman & Ganti workspace tidak ada; Pengaturan lanjutan tanpa Akun owner. Minor: subjudul menu masih "Mode aplikasi, akun owner, umpan balik, log" |
+| C18 | ✅ Lulus (staging) | kafe-demo: 105 penjualan 7 hari terakhir (7 hari berbeda), 10 menu berstok, tidak ada yang habis. office-demo tidak ada di staging |
+| D20 | ✅ Lulus (Android) | Landing: Daftar bisnis gratis / Masuk / Coba demo tanpa daftar; tidak ada jalur customer |
