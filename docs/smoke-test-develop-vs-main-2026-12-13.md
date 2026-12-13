@@ -37,8 +37,8 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 ## B. Sewa harian / mingguan / bulanan / tahunan
 
 - [ ] B9. Buat booking sewa harian & bulanan (web publik, admin, mobile)
-- [ ] B10. Label "1 bulan" / "1 hari" (bukan "720 jam" / "sesi"); jadwal tampil dengan tanggal selesai (bukan 14:00–14:00)
-- [ ] B11. Sewa lintas hari muncul di **setiap hari** yang ditempati — kalender & okupansi (web admin + mobile)
+- [x] B10. Label "1 bulan" / "1 hari" (bukan "720 jam" / "sesi"); jadwal tampil dengan tanggal selesai (bukan 14:00–14:00)
+- [x] B11. Sewa lintas hari muncul di **setiap hari** yang ditempati — kalender & okupansi (web admin + mobile)
 - [ ] B12. Detail booking publik & `user/me/bookings/[id]` menampilkan "Sewa N bulan"
 
 ## C. Demo
@@ -77,6 +77,12 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 | A7 | ✅ Lulus | Web & mobile: nama auto-fill dikosongkan saat nomor diganti (nama ketikan manual tetap, disengaja) |
 | A8 | ✅ Lulus | Tanpa nama + nomor baru → 400 "Isi nama untuk membuat akun dengan nomor ini" (publik & manual) |
 | D19 | ✅ Lulus | Install baru (data app dibersihkan): onboarding → Lewati → izin notifikasi baru muncul |
+| B9 | ⚠️ Sebagian | Web publik: paket Harian/Bulanan/Tahunan tampil "/ HARI", "/ BULAN", "/ TAHUN". Booking bulanan 2 bln via manual admin OK (Studio 1A, 20 Des). Mobile belum dites |
+| B10 | ✅ Lulus (web) | Durasi "1–12 BULAN"; rangkuman & detail admin tampil tanggal selesai ("14:00 - 14:00, 18 Feb") |
+| B11 | ✅ Lulus (web) | Sewa harian Maya Lestari (12→13 Des) muncul di kalender 12 & 13; okupansi Studio 1B blok menyambung sampai 14:00 |
+| B12 | ⏳ Belum | Butuh sesi customer (detail publik & /user/me) |
+| — | Temuan → diperbaiki (belum deploy) | "1 bulan" = 30 hari: 13 Des → 12 Jan, 2 bln dari 20 Des → 18 Feb (bukan bulan kalender 13 Jan / 20 Feb). Kini bulan/tahun kalender di backend (create & preview), form publik web, dan app; admin web sudah memakai addMonths. Perpanjang sesi: kini juga bulan kalender, dan sewa harian–tahunan bisa diperpanjang (sebelumnya selalu ditolak "MAX EXTENSION" karena batas 23:59) |
+| — | Temuan | Detail admin booking masa depan: "WAKTU TUNGGU 158:31:32" (jam:menit:detik ratusan jam, sulit dibaca) |
 | C15 | ✅ Lulus | Login demo /admin/login?tenant=gaming-demo&demo=1 |
 | — | Temuan → diperbaiki (belum deploy) | Web admin menerima nomor tanpa cek WhatsApp, mobile menolak. Kini booking manual web juga cek /public/validate-phone untuk nomor baru |
 | — | Temuan → diperbaiki | Sheet Coba demo: kartu tanpa banner kini terang tanpa gradasi gelap, tagline yg mengulang nama disembunyikan |

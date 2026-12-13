@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ExtendPackagePanel, type ExtendPackageRule } from "@/components/pos/extend-package-panel";
+import { ExtendPackagePanel, fmtPackageDuration, type ExtendPackageRule } from "@/components/pos/extend-package-panel";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
 import { cartKey, describeChoices, parseOptionGroups, parseVariants, sellableVariants } from "@/lib/menu-options";
 
@@ -46,12 +46,6 @@ type BookingLite = {
 
 // Paket utama resource yg bisa dipakai utk perpanjang (admin).
 export type ExtendPackage = ExtendPackageRule;
-
-function fmtMinutes(m: number) {
-  if (m % 60 === 0) return `${m / 60} jam`;
-  if (m > 60) return `${Math.floor(m / 60)} jam ${m % 60} mnt`;
-  return `${m} mnt`;
-}
 
 type ApiError = {
   response?: { data?: { error?: string } };
@@ -336,11 +330,10 @@ export const BookingLiveController = forwardRef<BookingLiveHandle, ControllerPro
               endTime={booking?.end_time}
               timezone={booking?.timezone}
               onSubmit={(n, pkg) => {
-                const mins = n * Number(pkg.unit_duration || 60);
                 openConfirm({
                   kind: "extend",
                   title: "Konfirmasi tambah durasi",
-                  description: `Tambah ${n}× ${pkg.name} (+${fmtMinutes(mins)}, Rp ${formatIDR(n * Number(pkg.price || 0))}) ke billing booking sekarang.`,
+                  description: `Tambah ${n}× ${pkg.name} (+${fmtPackageDuration(pkg, n)}, Rp ${formatIDR(n * Number(pkg.price || 0))}) ke billing booking sekarang.`,
                   confirmLabel: "Tambah durasi",
                   tone: "blue",
                   action: async () => {

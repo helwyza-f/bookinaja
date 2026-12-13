@@ -329,7 +329,8 @@ class CreateBookingController extends ChangeNotifier {
 
   DateTime? get endAt {
     final s = startAt;
-    return s?.add(Duration(minutes: unitMinutes * duration));
+    if (s == null) return null;
+    return bookingEndAt(s, pkg?.priceUnit ?? 'hour', unitMinutes, duration);
   }
 
   bool get isToday =>

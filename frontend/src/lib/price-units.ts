@@ -1,3 +1,5 @@
+import { addMinutes, addMonths, addYears } from "date-fns";
+
 // Satuan harga paket (resource_items.price_unit) - satu sumber untuk web.
 // Paritas dengan mobile: lib/models/price_units.dart. Ubah keduanya bersamaan.
 
@@ -43,6 +45,27 @@ export function defaultUnitMinutes(unit?: string | null): number {
       return 525600; // 365 hari
     default:
       return 60; // hour + session
+  }
+}
+
+/**
+ * Waktu selesai booking = mulai + n unit. Bulanan/tahunan memakai bulan
+ * KALENDER (13 Des + 1 bulan = 13 Jan; 31 Jan + 1 bulan = akhir Feb), sama
+ * dengan backend addBookingUnits. Satuan lain: n × unitMinutes.
+ */
+export function bookingEndDate(
+  start: Date,
+  unit: string | null | undefined,
+  unitMinutes: number | null | undefined,
+  n: number,
+): Date {
+  switch (String(unit || "").trim().toLowerCase()) {
+    case "month":
+      return addMonths(start, n);
+    case "year":
+      return addYears(start, n);
+    default:
+      return addMinutes(start, (unitMinutes || 60) * n);
   }
 }
 

@@ -5,6 +5,7 @@ import '../theme.dart';
 import 'slot_picker.dart';
 import '../models/booking_detail.dart';
 import '../models/catalog.dart';
+import '../models/price_units.dart';
 import '../utils/slot_engine.dart';
 import 'mascot.dart';
 
@@ -236,8 +237,20 @@ class _PackageExtendBodyState extends State<_PackageExtendBody> {
 
   String _hm(int min) => '${((min ~/ 60) % 24).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
 
+  String _pkgDur(ExtendPackage p, int qty) =>
+      isInterdayUnit(p.priceUnit) ? '$qty ${unitWord(p.priceUnit)}' : _fmtMin(qty * p.unitDurationMin);
+
+  static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  String _dmy(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
+
   // (maks unit yg lolos aturan & slot, alasan bila 0)
   (int, String) _eval(ExtendPackage p) {
+    // Sewa harian s/d tahunan melintasi hari: tanpa batas tengah malam/jam
+    // paket; bentrok dgn booking berikutnya dicek backend.
+    if (isInterdayUnit(p.priceUnit)) {
+      final m = maxInterdayUnits(p.priceUnit);
+      return (m < 8 ? m : 8, '');
+    }
     final end = widget.endMin;
     final wd = widget.detail.endLocal?.weekday;
     if (p.days.isNotEmpty && wd != null && !p.days.contains(wd)) {
@@ -271,6 +284,12 @@ class _PackageExtendBodyState extends State<_PackageExtendBody> {
     final qty = sel == null ? 0 : _count.clamp(1, sel.ev.$1);
     final addMin = sel == null ? 0 : qty * sel.p.unitDurationMin;
     final cost = sel == null ? 0 : qty * sel.p.price;
+    final addLabel = sel == null ? '' : _pkgDur(sel.p, qty);
+    final endLocal = widget.detail.endLocal;
+    final interdaySel = sel != null && isInterdayUnit(sel.p.priceUnit);
+    final newEndLabel = interdaySel && endLocal != null
+        ? _dmy(bookingEndAt(endLocal, sel.p.priceUnit, sel.p.unitDurationMin, qty))
+        : _hm(widget.endMin + addMin);
 
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ConstrainedBox(
@@ -314,7 +333,7 @@ class _PackageExtendBodyState extends State<_PackageExtendBody> {
                           ],
                         ]),
                         const SizedBox(height: 2),
-                        Text('${_fmtMin(r.p.unitDurationMin)}${rule.isEmpty ? '' : ' · $rule'}$days', style: BKText.captionN),
+                        Text('${_pkgDur(r.p, 1)}${rule.isEmpty ? '' : ' · $rule'}$days', style: BKText.captionN),
                         if (locked)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
@@ -350,9 +369,9 @@ class _PackageExtendBodyState extends State<_PackageExtendBody> {
             ]),
             const SizedBox(height: 8),
             Row(children: [
-              _stat('Tambah', '+${_fmtMin(addMin)}'),
+              _stat('Tambah', '+$addLabel'),
               const SizedBox(width: 8),
-              _stat('Selesai jadi', _hm(widget.endMin + addMin)),
+              _stat('Selesai jadi', newEndLabel),
               const SizedBox(width: 8),
               _stat('Biaya', '+Rp${rupiah(cost)}', accent: true),
             ]),
@@ -370,10 +389,10 @@ class _PackageExtendBodyState extends State<_PackageExtendBody> {
         onPressed: sel == null
             ? null
             : () => Navigator.pop<ExtendPick>(
-                context, (count: qty, itemId: sel.p.id, label: '${_fmtMin(addMin)} ($qty× ${sel.p.name})')),
+                context, (count: qty, itemId: sel.p.id, label: '$addLabel ($qty× ${sel.p.name})')),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(sel == null ? 'Pilih paket' : 'Tambah ${_fmtMin(addMin)} · Rp${rupiah(cost)}',
+          child: Text(sel == null ? 'Pilih paket' : 'Tambah $addLabel · Rp${rupiah(cost)}',
               maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
       ),

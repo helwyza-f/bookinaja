@@ -175,6 +175,7 @@ class ExtendPackage {
   final String name;
   final int price;
   final int unitDurationMin;
+  final String priceUnit;
   // Aturan paket (kosong = bebas): jam "HH:MM" & hari ISO 1=Sen..7=Min.
   final String timeFrom;
   final String timeTo;
@@ -184,6 +185,7 @@ class ExtendPackage {
     required this.name,
     required this.price,
     required this.unitDurationMin,
+    this.priceUnit = '',
     this.timeFrom = '',
     this.timeTo = '',
     this.days = const [],
@@ -197,6 +199,7 @@ class ExtendPackage {
       name: '${j['name'] ?? '-'}',
       price: money(j['price']),
       unitDurationMin: dur > 0 ? dur : 60,
+      priceUnit: '${j['price_unit'] ?? ''}',
       timeFrom: '${j['time_from'] ?? ''}',
       timeTo: '${j['time_to'] ?? ''}',
       days: (j['days'] is List) ? (j['days'] as List).whereType<num>().map((e) => e.toInt()).toList() : const [],

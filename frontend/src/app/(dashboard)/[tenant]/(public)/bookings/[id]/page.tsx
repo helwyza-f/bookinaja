@@ -13,7 +13,6 @@ import Image from "next/image";
 import {
   format,
   parse,
-  addMinutes,
   isSameDay,
 } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
@@ -66,6 +65,7 @@ import {
   interdayStartCopy,
   isInterdayUnit,
   maxInterdayUnits,
+  bookingEndDate,
 } from "@/lib/price-units";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
@@ -703,9 +703,11 @@ export default function ResourceBookingDetail() {
   const smartTimeline = useMemo(() => {
     if (!selectedTime || !selectedItem || !date) return { start: "", end: "" };
     const startObj = parse(selectedTime, "HH:mm", date);
-    const endObj = addMinutes(
+    const endObj = bookingEndDate(
       startObj,
-      (selectedItem.unit_duration || 60) * durationValue,
+      selectedItem.price_unit,
+      selectedItem.unit_duration,
+      durationValue,
     );
 
     return {
