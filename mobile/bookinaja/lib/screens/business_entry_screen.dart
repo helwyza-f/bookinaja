@@ -28,8 +28,7 @@ class BusinessEntryScreen extends StatelessWidget {
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
           ),
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const SignupScreen())),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignupScreen())),
           child: Text('Daftar bisnis gratis', style: BKText.title.copyWith(color: Colors.white)),
         ),
         const SizedBox(height: 12),
@@ -39,8 +38,7 @@ class BusinessEntryScreen extends StatelessWidget {
             side: const BorderSide(color: BK.line),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
           ),
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
           child: Text('Masuk', style: BKText.title.copyWith(color: BK.ink)),
         ),
       ],
@@ -50,8 +48,7 @@ class BusinessEntryScreen extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: BK.accent),
             onPressed: () => _openDemoSheet(context),
             icon: const Icon(Icons.play_circle_outline, size: 18),
-            label: const Text('Coba demo tanpa daftar',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+            label: const Text('Coba demo tanpa daftar', style: TextStyle(fontWeight: FontWeight.w800)),
           ),
           const SizedBox(height: 2),
           Text(
@@ -69,9 +66,7 @@ class BusinessEntryScreen extends StatelessWidget {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
       builder: (_) => const _DemoPickerSheet(),
     );
   }
@@ -97,17 +92,37 @@ class _DemoKind {
 }
 
 const _kinds = <_DemoKind>[
-  _DemoKind('booking_only', 'Booking', 'Jadwal, reservasi & sewa unit', 'Studio · Lapangan · Sewa ruang',
-      Icons.event_available_rounded, BK.accent, BK.accentSoft),
-  _DemoKind('pos_only', 'Kasir', 'Transaksi, menu & stok', 'Kafe · Resto · Toko',
-      Icons.point_of_sale_rounded, BK.live, BK.liveSoft),
-  _DemoKind('booking_pos', 'Booking + Kasir', 'Sewa per jam plus jualan F&B', 'Gaming · Billiard · Olahraga',
-      Icons.dashboard_customize_rounded, BK.friction, BK.pendSoft),
+  _DemoKind(
+    'booking_only',
+    'Booking',
+    'Jadwal, reservasi & sewa unit',
+    'Studio · Lapangan · Sewa ruang',
+    Icons.event_available_rounded,
+    BK.accent,
+    BK.accentSoft,
+  ),
+  _DemoKind(
+    'pos_only',
+    'Kasir',
+    'Transaksi, menu & stok',
+    'Kafe · Resto · Toko',
+    Icons.point_of_sale_rounded,
+    BK.live,
+    BK.liveSoft,
+  ),
+  _DemoKind(
+    'booking_pos',
+    'Booking + Kasir',
+    'Sewa per jam plus jualan F&B',
+    'Gaming · Billiard · Olahraga',
+    Icons.dashboard_customize_rounded,
+    BK.friction,
+    BK.pendSoft,
+  ),
 ];
 
 class _DemoPickerSheetState extends State<_DemoPickerSheet> {
-  late final Future<List<Map<String, dynamic>>> _future =
-      context.read<AuthController>().demoTenants();
+  late final Future<List<Map<String, dynamic>>> _future = context.read<AuthController>().demoTenants();
   _DemoKind? _kind;
   String? _opening;
 
@@ -187,8 +202,11 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
                   else if (snap.hasError || all.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Text('Demo belum bisa dimuat. Periksa koneksi lalu coba lagi.',
-                          textAlign: TextAlign.center, style: BKText.bodySm.copyWith(color: BK.ink2)),
+                      child: Text(
+                        'Demo belum bisa dimuat. Periksa koneksi lalu coba lagi.',
+                        textAlign: TextAlign.center,
+                        style: BKText.bodySm.copyWith(color: BK.ink2),
+                      ),
                     )
                   else if (kind == null)
                     for (final k in _kinds)
@@ -212,8 +230,11 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
                       const Icon(Icons.refresh_rounded, size: 14, color: BK.ink3),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text('Masuk sebagai owner · data demo direset tiap malam',
-                            style: BKText.hintN, textAlign: TextAlign.center),
+                        child: Text(
+                          'Masuk sebagai owner · data demo direset tiap malam',
+                          style: BKText.hintN,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ],
                   ),
@@ -234,14 +255,14 @@ class _RoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: BK.card2,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(width: 38, height: 38, child: Icon(icon, size: 20, color: BK.ink)),
-        ),
-      );
+    color: BK.card2,
+    shape: const CircleBorder(),
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: SizedBox(width: 38, height: 38, child: Icon(icon, size: 20, color: BK.ink)),
+    ),
+  );
 }
 
 class _KindCard extends StatelessWidget {
@@ -281,8 +302,10 @@ class _KindCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(kind.desc, style: BKText.bodyMdN.copyWith(color: BK.ink2)),
                         const SizedBox(height: 4),
-                        Text(enabled ? kind.examples : 'Segera hadir',
-                            style: BKText.hint.copyWith(color: enabled ? kind.color : BK.ink3)),
+                        Text(
+                          enabled ? kind.examples : 'Segera hadir',
+                          style: BKText.hint.copyWith(color: enabled ? kind.color : BK.ink3),
+                        ),
                       ],
                     ),
                   ),
@@ -315,6 +338,10 @@ class _DemoBusinessCard extends StatelessWidget {
     final banner = '${data['banner_url'] ?? ''}';
     final tagline = '${data['tagline'] ?? ''}';
     final name = '${data['name'] ?? ''}'.replaceFirst(RegExp(r'\s+Demo$'), '');
+    final hasBanner = banner.isNotEmpty;
+    // Tagline yg hanya mengulang nama (mis. "Gaming Hub Demo") tak menambah info.
+    final showTagline =
+        tagline.isNotEmpty && tagline.replaceFirst(RegExp(r'\s+Demo$'), '').toLowerCase() != name.toLowerCase();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -336,31 +363,34 @@ class _DemoBusinessCard extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      banner.isNotEmpty
+                      hasBanner
                           ? CachedNetworkImage(
                               imageUrl: banner,
                               fit: BoxFit.cover,
                               errorWidget: (_, _, _) => const _BannerFallback(),
                             )
                           : const _BannerFallback(),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, BK.scrimStrong],
-                            stops: [0.35, 1],
+                      if (hasBanner)
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, BK.scrimStrong],
+                              stops: [0.35, 1],
+                            ),
                           ),
                         ),
-                      ),
                       Positioned(
                         left: 14,
                         right: 14,
                         bottom: 12,
-                        child: Text(name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.t17.copyWith(color: Colors.white)),
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.t17.copyWith(color: hasBanner ? Colors.white : BK.ink),
+                        ),
                       ),
                     ],
                   ),
@@ -370,11 +400,13 @@ class _DemoBusinessCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (tagline.isNotEmpty) ...[
-                        Text(tagline,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+                      if (showTagline) ...[
+                        Text(
+                          tagline,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.bodyMdN.copyWith(color: BK.ink2),
+                        ),
                         const SizedBox(height: 12),
                       ],
                       FilledButton(
@@ -388,8 +420,12 @@ class _DemoBusinessCard extends StatelessWidget {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : Text('Masuk demo', style: BKText.bodyLg.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : Text(
+                                'Masuk demo',
+                                style: BKText.bodyLg.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                              ),
                       ),
                     ],
                   ),
@@ -408,7 +444,10 @@ class _BannerFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        color: BK.accentSoft,
-        child: const Icon(Icons.storefront_outlined, color: BK.accent, size: 36),
-      );
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [BK.accentSoft, BK.card2]),
+    ),
+    alignment: const Alignment(0.75, -0.2),
+    child: Icon(Icons.storefront_rounded, color: BK.accent.withValues(alpha: 0.35), size: 64),
+  );
 }

@@ -25,14 +25,14 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 - [ ] A2a. OTP masuk via **WhatsApp resmi (WABA)**; di atas cap harian / WABA gagal → fallback Fonnte (cek log audit OTP di admin platform: provider `whatsapp_waba` / `fonnte`)
 - [ ] A2b. Setelah "Minta kode", tombol jadi hitung mundur "Ulang 60d" dan nonaktif; setelah 0 → "Kirim ulang".
 - [ ] A3. OTP salah → ditolak
-- [ ] A4. Login sebagai pemilik nomor → booking tanpa OTP
-- [ ] A5. Booking dengan nomor orang lain tidak memberi akses ke akun tersebut
+- [x] A4. Login sebagai pemilik nomor → booking tanpa OTP
+- [x] A5. Booking dengan nomor orang lain tidak memberi akses ke akun tersebut
 
 **Booking manual (web admin & mobile)**
 
 - [ ] A6. Nomor terdaftar → nama terkunci; nomor baru / tanpa nama → nama wajib
-- [ ] A7. Ganti nomor → nama dibersihkan
-- [ ] A8. Submit tanpa nama → error rapi (400), bukan 500
+- [x] A7. Ganti nomor → nama dibersihkan
+- [x] A8. Submit tanpa nama → error rapi (400), bukan 500
 
 ## B. Sewa harian / mingguan / bulanan / tahunan
 
@@ -52,7 +52,7 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 
 ## D. App mobile khusus bisnis
 
-- [ ] D19. Install baru → slide onboarding → izin notifikasi diminta **setelah** onboarding selesai
+- [x] D19. Install baru → slide onboarding → izin notifikasi diminta **setelah** onboarding selesai
 - [ ] D20. Landing: Daftar bisnis gratis / Masuk / Coba demo; tidak ada jalur customer
 - [ ] D21. Layar masuk / daftar / lupa password: tampilan baru, alur lengkap sampai daftar bisnis berhasil
 - [ ] D22. **Sign in with Apple** (iOS): akun baru, login ulang, akun yang sudah tertaut
@@ -71,4 +71,12 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 
 | Poin | Status | Catatan |
 |------|--------|---------|
-|      |        |         |
+| A4 | ✅ Lulus | Customer login → form tanpa OTP, nomor terisi, booking EB29F466 dibuat & langsung ke detail booking |
+| A5 | ✅ Lulus | POST /public/bookings tanpa sesi, nomor terdaftar → requires_otp, access_token kosong, tanpa redirect_url; detail & exchange 401 |
+| A6 | ⚠️ Sebagian | Web admin lulus penuh. Mobile: nama terkunci utk nomor terdaftar ✅; "nama wajib utk nomor baru" belum teruji (app menolak nomor tes palsu: cek WhatsApp) |
+| A7 | ✅ Lulus | Web & mobile: nama auto-fill dikosongkan saat nomor diganti (nama ketikan manual tetap, disengaja) |
+| A8 | ✅ Lulus | Tanpa nama + nomor baru → 400 "Isi nama untuk membuat akun dengan nomor ini" (publik & manual) |
+| D19 | ✅ Lulus | Install baru (data app dibersihkan): onboarding → Lewati → izin notifikasi baru muncul |
+| C15 | ✅ Lulus | Login demo /admin/login?tenant=gaming-demo&demo=1 |
+| — | Temuan → diperbaiki (belum deploy) | Web admin menerima nomor tanpa cek WhatsApp, mobile menolak. Kini booking manual web juga cek /public/validate-phone untuk nomor baru |
+| — | Temuan → diperbaiki | Sheet Coba demo: kartu tanpa banner kini terang tanpa gradasi gelap, tagline yg mengulang nama disembunyikan |
