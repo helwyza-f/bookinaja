@@ -12,6 +12,7 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/push_service.dart';
+import '../app_policy.dart';
 import 'async_value.dart';
 
 export '../repositories/customer_auth_repository.dart' show GoogleLoginOutcome;
@@ -270,6 +271,8 @@ class AuthController extends ChangeNotifier {
   Future<void> markIntroSeen() async {
     _introSeen = true;
     notifyListeners();
+    // Izin notifikasi diminta tepat setelah slide onboarding selesai.
+    unawaited(PushService.instance.requestPermission());
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_kIntroSeen, true);
@@ -288,7 +291,12 @@ class AuthController extends ChangeNotifier {
     }
     // Coba restore sesi customer dulu; kalau bukan, baru sesi staff.
     final cust = await _customerRepo.restore();
-    if (cust != null) {
+    if (cust != null && !AppPolicy.customerApp) {
+      // App khusus bisnis: sesi customer lama di perangkat dibersihkan.
+      try {
+        await _repo.logout();
+      } catch (_) {}
+    } else if (cust != null) {
       _customer = cust;
       _role = AuthRole.customer;
       _booting = false;
@@ -322,6 +330,37 @@ class AuthController extends ChangeNotifier {
 
   // ---------------- Staff (account-first) ----------------
 
+  /// Sesi demo (tombol "Coba demo"): tanpa akun Bookinaja.
+  bool get isDemo => _account?.email == AuthRepository.demoEmail;
+
+  Future<List<Map<String, dynamic>>> demoTenants() => _repo.demoTenants();
+
+  /// Masuk tenant demo tanpa password, langsung ke operasional.
+  Future<bool> loginDemo(String slug, String name) async {
+    _submitting = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final (acct, ws) = await _repo.demoLogin(slug, name);
+      _account = acct;
+      _needsPhone = false;
+      _role = AuthRole.tenantStaff;
+      try {
+        await _refreshAppMode(notify: false).timeout(const Duration(seconds: 6));
+      } catch (_) {}
+      await _runWorkspaceReady(slug);
+      _workspace = ws;
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Langkah 1: login account.
   Future<bool> login({required String email, required String password}) async {
     _submitting = true;
@@ -351,6 +390,27 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
     try {
       _account = await _repo.loginWithGoogle(idToken);
+      _needsPhone = _account!.phone.trim().isEmpty;
+      _role = AuthRole.tenantStaff;
+      await _autoSelectLastWorkspace();
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Login Apple (staff/account), sama seperti [loginStaffGoogle].
+  Future<bool> loginStaffApple(String idToken, {String name = ''}) async {
+    _submitting = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _account = await _repo.loginWithApple(idToken, name: name);
       _needsPhone = _account!.phone.trim().isEmpty;
       _role = AuthRole.tenantStaff;
       await _autoSelectLastWorkspace();

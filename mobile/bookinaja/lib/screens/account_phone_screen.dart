@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
-import '../ui/signup_steps.dart';
 import '../ui/toast.dart';
 
 /// Lengkapi No. WhatsApp akun bisnis. Muncul setelah login/daftar bila akun
@@ -110,12 +109,6 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
               child: Form(
                 key: _formKey,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  // Bagian alur daftar (belum punya bisnis) → stepper paritas web.
-                  if (!context.watch<AuthController>().hasWorkspace &&
-                      (context.watch<AuthController>().workspaces.data?.isEmpty ?? true)) ...[
-                    const SignupSteps(current: 'whatsapp', withWhatsapp: true),
-                    const SizedBox(height: 28),
-                  ],
                   Center(
                     child: Container(
                       width: 64,

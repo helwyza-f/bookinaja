@@ -47,6 +47,7 @@ import {
   PlayCircle,
   Clock,
   X,
+  AlertCircle,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -185,6 +186,10 @@ export default function NewManualBookingPage() {
   // tersimpan). Paritas form publik & app mobile.
   const [nameLocked, setNameLocked] = useState(false);
   const nameAutoFilledRef = useRef(false);
+  // Nomor baru dicek ke WhatsApp (/public/validate-phone) - paritas form publik & app.
+  const [phoneInvalid, setPhoneInvalid] = useState(false);
+  const phoneRef = useRef("");
+  phoneRef.current = custPhone;
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
   // Jam-mulai custom (di luar grid) - dari "Mulai sekarang"/"Jam custom", boleh
@@ -399,6 +404,7 @@ export default function NewManualBookingPage() {
 
   // 3. CRM Check
   useEffect(() => {
+    setPhoneInvalid(false);
     if (custPhone.length < 9) {
       setIsReturning(false);
       setNameLocked(false);
@@ -455,6 +461,15 @@ export default function NewManualBookingPage() {
           setCustomerId("");
           setPointsInfo(null);
           setPointsToRedeem(0);
+          try {
+            const resWa = await api.get(
+              `/public/validate-phone?phone=${encodeURIComponent(custPhone)}`,
+            );
+            if (phoneRef.current === custPhone) setPhoneInvalid(resWa.data?.valid !== true);
+          } catch {
+            // Gagal cek (jaringan/provider) - jangan blokir kasir.
+            setPhoneInvalid(false);
+          }
         }
       } catch {
         setIsReturning(false);
@@ -803,7 +818,7 @@ export default function NewManualBookingPage() {
     : "";
   const showSchedule = Boolean(selectedMainId);
   const scheduleReady = isInterday || Boolean(selectedTime);
-  const canSubmit = Boolean(selectedTime && custName && custPhone);
+  const canSubmit = Boolean(selectedTime && custName && custPhone && !phoneInvalid);
 
   // Label CTA progresif (mirror tombol panel mobile).
   const submitLabel = !selectedMainId
@@ -1012,6 +1027,9 @@ export default function NewManualBookingPage() {
                     inputMode="tel"
                     className="h-11 border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
                   />
+                  {phoneInvalid ? (
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
+                  ) : null}
                   {isReturning ? (
                     <Badge className="shrink-0 border-none bg-[var(--bookinaja-600)] text-[10px] font-semibold text-white">
                       Member
@@ -1029,9 +1047,16 @@ export default function NewManualBookingPage() {
                   />
                 </div>
               </Card>
-              <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-slate-400">
+              <p
+                className={cn(
+                  "flex items-center gap-1.5 px-1 text-[11px] font-medium",
+                  phoneInvalid ? "text-red-500" : "text-slate-400",
+                )}
+              >
                 <Smartphone className="h-3 w-3" />
-                {nameLocked
+                {phoneInvalid
+                  ? "Nomor WhatsApp tidak valid."
+                  : nameLocked
                   ? "Pelanggan terdaftar. Nama sesuai data pelanggan."
                   : isReturning
                     ? "Nomor terdaftar tanpa nama. Isi nama customer."

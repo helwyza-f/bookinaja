@@ -331,8 +331,11 @@ class CustomerBookingController extends ChangeNotifier {
   }
 
   DateTime? get startAt => hasSchedule ? _startLocal() : null;
-  DateTime? get endAt =>
-      startAt?.add(Duration(minutes: unitMinutes * duration));
+  DateTime? get endAt {
+    final s = startAt;
+    if (s == null) return null;
+    return bookingEndAt(s, pkg?.priceUnit ?? 'hour', unitMinutes, duration);
+  }
 
   bool get canSubmit =>
       hasSchedule &&

@@ -98,6 +98,21 @@ func (h *Handler) GoogleAuth(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) AppleAuth(c *gin.Context) {
+	var req AppleAuthReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "token Apple wajib diisi"})
+		return
+	}
+	res, err := h.service.AppleAuth(c.Request.Context(), req)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	res.RefreshToken = h.issueRefresh(c, res.Account.ID)
+	c.JSON(http.StatusOK, res)
+}
+
 func (h *Handler) RequestEmailVerification(c *gin.Context) {
 	var req EmailVerificationRequestReq
 	if err := c.ShouldBindJSON(&req); err != nil {

@@ -219,6 +219,17 @@ class AuthRepository {
     return result.account;
   }
 
+  /// Login Apple (account) - POST /auth/apple {id_token, name}. Nama hanya
+  /// dikirim Apple pada login pertama.
+  Future<Account> loginWithApple(String idToken, {String name = ''}) async {
+    final res = await _api.post('/auth/apple', body: {'id_token': idToken, 'name': name});
+    final result = AuthResult.fromJson(Map<String, dynamic>.from(res as Map));
+    _api.setToken(result.token);
+    RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
+    await _store.saveAccount(token: result.token, refreshToken: result.refreshToken, name: result.account.name, email: result.account.email);
+    return result.account;
+  }
+
   /// Daftar akun baru - POST /auth/signup {name,email,password}. Verifikasi
   /// DITUNDA: backend menerbitkan token langsung → user langsung masuk (email
   /// verifikasi tetap dikirim, dipakai sebelum Terbitkan). Set token & simpan
@@ -302,6 +313,32 @@ class AuthRepository {
   /// kategori; true/false → override manual. PUT /admin/tenant/self-order.
   Future<void> setSelfOrderEnabled(bool? enabled) async {
     await _api.put('/admin/tenant/self-order', body: {'enabled': enabled});
+  }
+
+  /// Penanda akun sesi demo (tanpa akun Bookinaja; token tenant demo).
+  static const demoEmail = 'demo@bookinaja.local';
+
+  /// GET /public/demo-tenants - tenant demo yang bisa dicoba tanpa daftar.
+  Future<List<Map<String, dynamic>>> demoTenants() async {
+    final res = await _api.get('/public/demo-tenants');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  /// POST /demo-login {tenant_slug} - masuk tenant demo tanpa password. Token
+  /// yang terbit adalah token tenant (bukan akun), cukup untuk rute admin.
+  Future<(Account, Workspace)> demoLogin(String slug, String name) async {
+    final res = await _api.post('/demo-login', body: {'tenant_slug': slug});
+    final token = '${(res is Map ? res['token'] : null) ?? ''}'.trim();
+    if (token.isEmpty) throw Exception('Demo belum tersedia');
+    _api.setToken(token);
+    _api.setTenant(slug);
+    RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
+    const account = Account(id: '', name: 'Akun Demo', email: demoEmail);
+    final ws = Workspace(id: '', slug: slug, name: name, role: 'owner', plan: '', status: '');
+    await _store.saveAccount(token: token, name: account.name, email: account.email);
+    await _store.saveWorkspace(slug: slug, name: name, role: 'owner');
+    return (account, ws);
   }
 
   /// Langkah 3 - pilih workspace: set konteks tenant untuk request admin.

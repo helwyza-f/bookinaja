@@ -681,6 +681,29 @@ func (r *Repository) UpsertCancellationSettings(ctx context.Context, tenantID uu
 	return r.GetCancellationSettings(ctx, tenantID)
 }
 
+// DemoTenant - tenant demo (login tanpa password) untuk tombol "Coba demo" di app.
+type DemoTenant struct {
+	Slug             string `db:"slug" json:"slug"`
+	Name             string `db:"name" json:"name"`
+	BusinessCategory string `db:"business_category" json:"business_category"`
+	LogoURL          string `db:"logo_url" json:"logo_url"`
+	Tagline          string `db:"tagline" json:"tagline"`
+	BannerURL        string `db:"banner_url" json:"banner_url"`
+	AppMode          string `db:"app_mode" json:"app_mode"`
+}
+
+// ListDemoTenants mengembalikan semua tenant demo, urut nama.
+func (r *Repository) ListDemoTenants(ctx context.Context) ([]DemoTenant, error) {
+	items := []DemoTenant{}
+	err := r.db.SelectContext(ctx, &items, `
+		SELECT slug, name, COALESCE(business_category, '') AS business_category,
+		       COALESCE(logo_url, '') AS logo_url, COALESCE(tagline, '') AS tagline,
+		       COALESCE(banner_url, '') AS banner_url,
+		       COALESCE(NULLIF(booking_form_config->>'app_mode', ''), 'booking_pos') AS app_mode
+		FROM tenants WHERE is_demo = TRUE ORDER BY name`)
+	return items, err
+}
+
 func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryItem, error) {
 	var items []TenantDirectoryItem
 	cacheKey := r.getPublicTenantsCacheKey()
@@ -2454,7 +2477,9 @@ func (r *Repository) OwnerEmailVerified(ctx context.Context, tenantID uuid.UUID)
 			JOIN accounts a ON LOWER(BTRIM(a.email)) = LOWER(BTRIM(u.email))
 			WHERE u.tenant_id = $1 AND u.role = 'owner' AND u.deleted_at IS NULL
 			  AND a.email_verified_at IS NOT NULL
-		)`, tenantID)
+		) OR EXISTS(SELECT 1 FROM tenants WHERE id = $1 AND is_demo)`, tenantID)
+	// Tenant demo tak punya akun Bookinaja (login demo tanpa password), jadi
+	// langkah verifikasi email dianggap selesai - kartu setup tak muncul di demo.
 	return verified, err
 }
 

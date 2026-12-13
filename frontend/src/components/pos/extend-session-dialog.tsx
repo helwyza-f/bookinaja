@@ -1,5 +1,6 @@
 "use client";
 
+import { unitWord } from "@/lib/price-units";
 import { useState, useEffect, useMemo } from "react";
 import {
   Dialog,
@@ -413,7 +414,7 @@ export function ExtendSessionDialog({
                               +{opt.count}
                             </span>
                             <p className="mt-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
-                              {session?.price_unit === "hour" ? "Jam" : "Sesi"}
+                              {unitWord(session?.price_unit)}
                             </p>
                           </div>
                           <div className="text-right">

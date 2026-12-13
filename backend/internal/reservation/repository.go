@@ -574,6 +574,7 @@ type ExtendItem struct {
 	Name         string           `db:"name"`
 	Price        float64          `db:"price"`
 	UnitDuration int              `db:"unit_duration"`
+	PriceUnit    string           `db:"price_unit"`
 	Metadata     *json.RawMessage `db:"metadata"`
 }
 
@@ -582,7 +583,8 @@ func (r *Repository) GetBookingMainItem(ctx context.Context, bookingID uuid.UUID
 	var it ExtendItem
 	err := r.db.GetContext(ctx, &it, `
 		SELECT ri.id, ri.name, COALESCE(ri.price, 0) AS price,
-			COALESCE(NULLIF(ri.unit_duration, 0), 60) AS unit_duration, ri.metadata
+			COALESCE(NULLIF(ri.unit_duration, 0), 60) AS unit_duration,
+			COALESCE(NULLIF(TRIM(ri.price_unit), ''), 'hour') AS price_unit, ri.metadata
 		FROM booking_options bo
 		JOIN resource_items ri ON ri.id = bo.resource_item_id
 		WHERE bo.booking_id = $1 AND ri.item_type IN ('main_option', 'console_option', 'main')
@@ -597,7 +599,8 @@ func (r *Repository) GetBookingMainItem(ctx context.Context, bookingID uuid.UUID
 func (r *Repository) GetExtendItem(ctx context.Context, resourceID, itemID uuid.UUID) (*ExtendItem, error) {
 	var it ExtendItem
 	err := r.db.GetContext(ctx, &it, `
-		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration, metadata
+		SELECT id, name, COALESCE(price, 0) AS price, COALESCE(NULLIF(unit_duration, 0), 60) AS unit_duration,
+			COALESCE(NULLIF(TRIM(price_unit), ''), 'hour') AS price_unit, metadata
 		FROM resource_items
 		WHERE id = $1 AND resource_id = $2 AND item_type IN ('main_option', 'console_option', 'main')`, itemID, resourceID)
 	if err != nil {
@@ -2794,6 +2797,9 @@ func (r *Repository) LogBookingEvent(ctx context.Context, input BookingEventInpu
 func extendDescription(n int, item *ExtendItem) string {
 	if item == nil {
 		return fmt.Sprintf("Durasi ditambah %d sesi.", n)
+	}
+	if isInterdayPriceUnit(item.PriceUnit) {
+		return fmt.Sprintf("Durasi ditambah %d× %s (+%d %s).", n, item.Name, n, priceUnitWord(item.PriceUnit))
 	}
 	return fmt.Sprintf("Durasi ditambah %d× %s (+%d menit).", n, item.Name, n*item.UnitDuration)
 }

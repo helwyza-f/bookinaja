@@ -315,6 +315,11 @@ func (s *Service) decodeBookingFormConfig(tenant *Tenant) BookingFormConfig {
 	return NormalizeBookingFormConfig(config)
 }
 
+// ListDemoTenants - daftar tenant demo untuk app.
+func (s *Service) ListDemoTenants(ctx context.Context) ([]DemoTenant, error) {
+	return s.repo.ListDemoTenants(ctx)
+}
+
 func (s *Service) ListPublicTenants(ctx context.Context) ([]TenantDirectoryItem, error) {
 	items, err := s.repo.ListPublicTenants(ctx)
 	if err != nil {

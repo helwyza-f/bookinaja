@@ -13,7 +13,6 @@ import Image from "next/image";
 import {
   format,
   parse,
-  addMinutes,
   isSameDay,
 } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
@@ -66,6 +65,7 @@ import {
   interdayStartCopy,
   isInterdayUnit,
   maxInterdayUnits,
+  bookingEndDate,
 } from "@/lib/price-units";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
@@ -210,12 +210,6 @@ export default function ResourceBookingDetail() {
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  // Nomor terdaftar & belum login sebagai pemiliknya: booking sudah dibuat,
-  // akses akun menunggu OTP ke nomor tersebut.
-  const [otpGate, setOtpGate] = useState<{ bookingId: string; phone: string } | null>(null);
-  const [otpCode, setOtpCode] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpResending, setOtpResending] = useState(false);
   // Tukar poin loyalti (Fase 1b). Hanya untuk customer login (ambil saldo sendiri
   // via /user/me/loyalty/card - hindari bocor saldo lewat nomor HP). Poin XOR promo.
   const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; min_redeem_points: number } | null>(null);
@@ -240,6 +234,8 @@ export default function ResourceBookingDetail() {
   const [inlineOtpSent, setInlineOtpSent] = useState(false);
   const [inlineOtpSending, setInlineOtpSending] = useState(false);
   const [inlineOtpVerifying, setInlineOtpVerifying] = useState(false);
+  // Jeda kirim ulang OTP (detik) - selaras otpSendCooldown backend (60 dtk).
+  const [otpCooldown, setOtpCooldown] = useState(0);
   // Tamu (belum login) yang nomornya punya hadiah/poin di bisnis ini.
   const [loyaltyHint, setLoyaltyHint] = useState<{ has_reward: boolean; has_points: boolean } | null>(null);
   const customerPrefilledRef = useRef(false);
@@ -517,6 +513,7 @@ export default function ResourceBookingDetail() {
     setPhoneRegistered(false);
     setInlineOtp("");
     setInlineOtpSent(false);
+    setOtpCooldown(0);
     const samePhone = (a: string, b: string) => {
       const n = (v: string) => v.replace(/\D/g, "").replace(/^62/, "0");
       return Boolean(a) && n(a) === n(b);
@@ -706,9 +703,11 @@ export default function ResourceBookingDetail() {
   const smartTimeline = useMemo(() => {
     if (!selectedTime || !selectedItem || !date) return { start: "", end: "" };
     const startObj = parse(selectedTime, "HH:mm", date);
-    const endObj = addMinutes(
+    const endObj = bookingEndDate(
       startObj,
-      (selectedItem.unit_duration || 60) * durationValue,
+      selectedItem.price_unit,
+      selectedItem.unit_duration,
+      durationValue,
     );
 
     return {
@@ -879,14 +878,27 @@ export default function ResourceBookingDetail() {
   // paritas dengan mobile.
   const needsOwnerOtp = phoneStatus === "valid" && phoneRegistered && !ownerVerified;
 
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown((v) => Math.max(0, v - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
+
+  const OTP_COOLDOWN_SECONDS = 60;
+  const isCooldownError = (msg?: string) => Boolean(msg && /tunggu sebentar/i.test(msg));
+
   const requestInlineOtp = async () => {
+    if (otpCooldown > 0) return;
     setInlineOtpSending(true);
     try {
       await api.post("/public/customer/booking-otp", { phone: custPhone.replace(/\D/g, "") });
       setInlineOtpSent(true);
+      setOtpCooldown(OTP_COOLDOWN_SECONDS);
       toast.success("Kode dikirim ke WhatsApp nomor ini.");
     } catch (err: any) {
-      toast.error(err.response?.data?.error || "Gagal mengirim kode");
+      const msg = err.response?.data?.error;
+      if (isCooldownError(msg)) setOtpCooldown(OTP_COOLDOWN_SECONDS);
+      toast.error(msg || "Gagal mengirim kode");
     } finally {
       setInlineOtpSending(false);
     }
@@ -989,14 +1001,11 @@ export default function ResourceBookingDetail() {
       }
       syncTenantCookies(params.tenant as string);
       if (res.data.requires_otp) {
-        setConfirmOpen(false);
-        setOtpCode("");
-        setOtpGate({
-          bookingId: String(res.data.booking_id || booking.id || ""),
-          phone: String(res.data.phone || custPhone),
-        });
-        if (res.data.otp_error) toast.error(String(res.data.otp_error));
-        else toast.success("Booking dibuat. Masukkan kode OTP dari WhatsApp.");
+        // Jarang terjadi: form mengunci booking sampai OTP inline terverifikasi.
+        // Bila sesi hilang di tengah jalan, minta pemilik nomor masuk dulu.
+        const bookingId = String(res.data.booking_id || booking.id || "");
+        toast.success("Booking dibuat. Masuk dengan nomor ini untuk melihatnya.");
+        router.push(`/user/login?next=${encodeURIComponent(`/user/me/bookings/${bookingId}`)}`);
         return;
       }
       const defaultRedirect =
@@ -1023,38 +1032,6 @@ export default function ResourceBookingDetail() {
       toast.error(err.response?.data?.error || "Gagal membuat reservasi");
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const handleOtpVerify = async () => {
-    if (!otpGate) return;
-    const code = otpCode.replace(/\D/g, "");
-    if (code.length !== 6) return toast.error("Kode OTP harus 6 digit");
-    setOtpBusy(true);
-    try {
-      const res = await api.post("/public/customer/verify", {
-        phone: otpGate.phone.replace(/\D/g, ""),
-        code,
-      });
-      setCustomerAuthCookie(res.data.token);
-      // Navigasi penuh: halaman akun membaca cookie sesi yang baru.
-      window.location.assign(`/user/me/bookings/${otpGate.bookingId}`);
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || "Kode OTP salah atau sudah kedaluwarsa");
-      setOtpBusy(false);
-    }
-  };
-
-  const handleOtpResend = async () => {
-    if (!otpGate) return;
-    setOtpResending(true);
-    try {
-      await api.post("/public/customer/login", { phone: otpGate.phone.replace(/\D/g, "") });
-      toast.success("Kode OTP baru sudah dikirim ke WhatsApp.");
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || "Gagal mengirim ulang OTP");
-    } finally {
-      setOtpResending(false);
     }
   };
 
@@ -1792,12 +1769,14 @@ export default function ResourceBookingDetail() {
                             <Button
                               type="button"
                               variant="outline"
-                              disabled={inlineOtpSending || inlineOtpVerifying}
+                              disabled={inlineOtpSending || inlineOtpVerifying || otpCooldown > 0}
                               onClick={requestInlineOtp}
-                              className="h-14 shrink-0 rounded-xl px-4 text-xs font-bold"
+                              className="h-14 min-w-[104px] shrink-0 rounded-xl px-4 text-xs font-bold tabular-nums"
                             >
                               {inlineOtpSending ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : otpCooldown > 0 ? (
+                                `Ulang ${otpCooldown}d`
                               ) : inlineOtpSent ? (
                                 "Kirim ulang"
                               ) : (
@@ -1809,7 +1788,9 @@ export default function ResourceBookingDetail() {
                             {inlineOtpVerifying
                               ? "Memeriksa kode..."
                               : inlineOtpSent
-                                ? "Kode dikirim ke WhatsApp nomor ini. Berlaku 5 menit."
+                                ? otpCooldown > 0
+                                  ? `Kode dikirim ke WhatsApp nomor ini. Belum masuk? Kirim ulang dalam ${otpCooldown} detik.`
+                                  : "Belum menerima kode? Ketuk Kirim ulang. Kode berlaku 5 menit."
                                 : "Untuk keamanan akun, minta kode dulu ke WhatsApp nomor ini."}
                           </p>
                         </div>
@@ -1973,42 +1954,6 @@ export default function ResourceBookingDetail() {
         </div>
       </div>
 
-      {otpGate ? (
-        <div className="fixed inset-0 z-[210] flex items-end justify-center sm:items-center">
-          <div className="absolute inset-0 bg-black/50" />
-          <div className="relative z-10 w-full max-w-[420px] rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
-            <h3 className="text-lg font-black text-slate-950 dark:text-white">
-              Booking dibuat. Verifikasi nomor kamu
-            </h3>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Nomor {otpGate.phone} sudah terdaftar. Masukkan kode 6 digit yang kami kirim ke WhatsApp nomor ini untuk membuka detail & pembayaran booking.
-            </p>
-            <Input
-              value={otpCode}
-              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              onKeyDown={(e) => (e.key === "Enter" ? handleOtpVerify() : null)}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="Kode OTP"
-              className="mt-4 h-12 text-center text-lg font-bold tracking-[0.4em]"
-              autoFocus
-            />
-            <Button
-              className="mt-3 h-12 w-full font-bold"
-              disabled={otpBusy || otpCode.length !== 6}
-              onClick={handleOtpVerify}
-            >
-              {otpBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verifikasi & lanjut"}
-            </Button>
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <button type="button" className="font-semibold underline-offset-2 hover:underline" disabled={otpResending} onClick={handleOtpResend}>
-                {otpResending ? "Mengirim..." : "Kirim ulang kode"}
-              </button>
-              <span>Bukan nomor kamu? Booking tetap tercatat atas nomor ini.</span>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       {/* Sheet konfirmasi (mirror mobile): bottom-sheet di HP, dialog di layar
           lebar. Review jadwal + harga + pembayaran sebelum lanjut. */}

@@ -9,12 +9,14 @@ import { useMemo, useState } from "react";
 import { CalendarClock, Check, Lock, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { bookingEndDate, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
 
 export type ExtendPackageRule = {
   id: string;
   name: string;
   price: number;
   unit_duration: number;
+  price_unit?: string;
   time_from?: string;
   time_to?: string;
   days?: number[];
@@ -33,6 +35,12 @@ function clockMin(v?: string) {
 function hm(min: number) {
   const m = ((min % 1440) + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** "+2 bulan" utk paket inter-hari, "+1 jam 30 mnt" utk paket per jam/sesi. */
+export function fmtPackageDuration(p: ExtendPackageRule, qty: number) {
+  if (isInterdayUnit(p.price_unit)) return `${qty} ${unitWord(p.price_unit)}`;
+  return fmtDuration(qty * Number(p.unit_duration || 60));
 }
 
 export function fmtDuration(m: number) {
@@ -60,6 +68,11 @@ function localEnd(iso?: string, tz?: string) {
 
 // Jumlah unit maksimum yang lolos aturan paket (0 = paket terkunci) + alasan.
 function evaluate(p: ExtendPackageRule, end: { min: number; weekday: number } | null) {
+  // Sewa harian s/d tahunan memang melintasi hari: tak ada batas tengah malam
+  // / jam paket; bentrok dgn booking berikutnya dicek backend.
+  if (isInterdayUnit(p.price_unit)) {
+    return { max: Math.min(maxInterdayUnits(p.price_unit), MAX_UNITS), reason: "" };
+  }
   const dur = Math.max(Number(p.unit_duration || 60), 1);
   if (!end) return { max: MAX_UNITS, reason: "" };
   if (p.days && p.days.length > 0 && !p.days.includes(end.weekday)) {
@@ -107,6 +120,17 @@ export function ExtendPackagePanel({
   const sel = rows.find((r) => r.p.id === selectedId && r.max > 0) ?? null;
   const qty = sel ? Math.min(count, sel.max) : 0;
   const addMin = sel ? qty * Number(sel.p.unit_duration || 60) : 0;
+  const addLabel = sel ? fmtPackageDuration(sel.p, qty) : "";
+  // Inter-hari: tampilkan tanggal selesai baru (bulan kalender, sama dgn backend).
+  const newEndLabel =
+    sel && isInterdayUnit(sel.p.price_unit) && endTime
+      ? bookingEndDate(new Date(endTime), sel.p.price_unit, sel.p.unit_duration, qty).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: timezone || "Asia/Jakarta",
+        })
+      : null;
   const total = sel ? qty * Number(sel.p.price || 0) : 0;
   const rp = (n: number) => `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;
 
@@ -162,7 +186,7 @@ export function ExtendPackagePanel({
                   ) : null}
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {fmtDuration(Number(p.unit_duration || 60))}
+                  {fmtPackageDuration(p, 1)}
                   {rule ? ` · ${rule}` : ""}
                   {p.days?.length ? ` · ${p.days.map((d) => DAY_SHORT[d]).join(", ")}` : ""}
                 </div>
@@ -207,8 +231,8 @@ export function ExtendPackagePanel({
             </div>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <Stat label="Tambah" value={`+${fmtDuration(addMin)}`} />
-            <Stat label="Selesai jadi" value={end ? hm(end.min + addMin) : "-"} />
+            <Stat label="Tambah" value={`+${addLabel}`} />
+            <Stat label="Selesai jadi" value={newEndLabel ?? (end ? hm(end.min + addMin) : "-")} />
             <Stat label="Biaya" value={`+${rp(total)}`} accent />
           </div>
         </div>
@@ -221,7 +245,7 @@ export function ExtendPackagePanel({
         disabled={!sel || submitting}
         onClick={() => sel && onSubmit(qty, sel.p)}
       >
-        {sel ? `Tambah ${fmtDuration(addMin)} · ${rp(total)}` : "Pilih paket"}
+        {sel ? `Tambah ${addLabel} · ${rp(total)}` : "Pilih paket"}
       </Button>
       <p className="text-center text-[11px] text-slate-400">Ditolak otomatis bila bentrok dengan booking berikutnya.</p>
       </div>

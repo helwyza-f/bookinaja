@@ -39,7 +39,9 @@ class PushService {
 
   /// Inisialisasi Firebase + local notifications + listener. Aman dipanggil
   /// sekali di main(); gagal → no-op.
-  Future<void> init() async {
+  /// [askPermission] false → izin notifikasi belum diminta (mis. pemasangan
+  /// pertama: diminta setelah slide onboarding selesai, via [requestPermission]).
+  Future<void> init({bool askPermission = true}) async {
     if (_ready) return;
     try {
       await Firebase.initializeApp();
@@ -49,7 +51,14 @@ class PushService {
     }
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const iosInit = DarwinInitializationSettings();
+      // Jangan minta izin saat inisialisasi (default plugin = langsung minta):
+      // izin diminta lewat FirebaseMessaging.requestPermission, yaitu setelah
+      // slide onboarding pada pemasangan pertama.
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
       await _local.initialize(
         settings: const InitializationSettings(android: androidInit, iOS: iosInit),
         onDidReceiveNotificationResponse: (resp) => _handlePayload(resp.payload),
@@ -58,7 +67,7 @@ class PushService {
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_channel);
 
-      await FirebaseMessaging.instance.requestPermission();
+      if (askPermission) await FirebaseMessaging.instance.requestPermission();
       // iOS: tampilkan notifikasi walau foreground.
       await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
           alert: true, badge: true, sound: true);
@@ -75,6 +84,16 @@ class PushService {
       _ready = true;
     } catch (e) {
       debugPrint('PushService: setup gagal: $e');
+    }
+  }
+
+  /// Minta izin notifikasi (dialog sistem). Aman dipanggil berulang.
+  Future<void> requestPermission() async {
+    if (!_ready) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission();
+    } catch (e) {
+      debugPrint('PushService: requestPermission gagal: $e');
     }
   }
 

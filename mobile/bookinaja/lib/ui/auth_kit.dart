@@ -60,64 +60,82 @@ class BkAuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: BK.bg,
-      appBar: showBack
-          ? AppBar(
-              backgroundColor: BK.bg,
-              elevation: 0,
-              foregroundColor: BK.ink,
-            )
-          : null,
-      body: SafeArea(
-        child: Align(
-          // Header ringkas (form): rata-atas agar field nempel dekat judul, tak
-          // "melayang" di tengah. Header penuh (hub): tetap center vertikal.
-          alignment: compactHeader ? Alignment.topCenter : Alignment.center,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: compactHeader
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.stretch,
-                children: [
-                  if (compactHeader) ...[
-                    Row(
-                      children: [
-                        _AnimatedMascotHeader(pose: pose, size: heroAsset != null ? 52 : 44, ring: false, asset: heroAsset),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                              color: BK.ink,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        subtitle!,
-                        style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4),
+    // Gaya "gradient header": header biru bergradasi (maskot + judul putih),
+    // lalu form di panel putih melengkung yang menumpuk di bawahnya.
+    final top = MediaQuery.paddingOf(context).top;
+    final canPop = showBack || Navigator.of(context).canPop();
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: BK.card,
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(24, top + 8, 24, 60),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [BK.accentDeep, BK.accent, BK.accentGradTop],
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 44,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: canPop
+                            ? IconButton(
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                icon: const Icon(
+                                  Icons.arrow_back_ios_new_rounded,
+                                  size: 20,
+                                  color: Colors.white,
+                                ),
+                                tooltip: 'Kembali',
+                              )
+                            : null,
                       ),
-                    ],
-                    const SizedBox(height: 20),
-                  ] else ...[
-                    _AnimatedMascotHeader(pose: pose, size: heroAsset != null ? 168 : mascotSize, asset: heroAsset),
+                    ),
+                    const SizedBox(height: 8),
+                    // Tile logo Bookinaja: kotak putih membulat berisi "B".
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .16),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Transform.scale(
+                        scale: 1.45,
+                        child: Image.asset(
+                          'assets/branding/splash_mark.png',
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Bookinaja',
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 18),
                     Text(
                       title,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontSize: 23,
+                        fontSize: 24,
                         fontWeight: FontWeight.w900,
-                        color: BK.ink,
+                        color: Colors.white,
+                        letterSpacing: -.3,
                       ),
                     ),
                     if (subtitle != null) ...[
@@ -125,103 +143,50 @@ class BkAuthScaffold extends StatelessWidget {
                       Text(
                         subtitle!,
                         textAlign: TextAlign.center,
-                        style: BKText.bodyN.copyWith(color: BK.ink3, height: 1.4),
+                        style: BKText.bodyN.copyWith(
+                          color: Colors.white.withValues(alpha: .82),
+                          height: 1.4,
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 24),
                   ],
-                  // Field selalu meregang penuh walau header rata-kiri.
-                  ...fields.map((f) => SizedBox(width: double.infinity, child: f)),
-                  if (footer != null) ...[const SizedBox(height: 18), footer!],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AnimatedMascotHeader extends StatefulWidget {
-  const _AnimatedMascotHeader({required this.pose, required this.size, this.ring = true, this.asset});
-  final MascotPose pose;
-  final double size;
-
-  /// Bila diisi, tampilkan ilustrasi (Image.asset) alih-alih maskot pose generik -
-  /// dipakai layar auth dgn hero khusus (customer/bisnis). Tanpa ring/tint.
-  final String? asset;
-
-  /// Lingkaran aksen di belakang maskot. Dimatikan untuk header ringkas (inline)
-  /// agar maskot menempel rapat ke judul.
-  final bool ring;
-
-  @override
-  State<_AnimatedMascotHeader> createState() => _AnimatedMascotHeaderState();
-}
-
-class _AnimatedMascotHeaderState extends State<_AnimatedMascotHeader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 620),
-    )..forward();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = CurvedAnimation(parent: _c, curve: Curves.elasticOut);
-    // Ukuran adaptif: mengecil di layar pendek (tablet kecil / lanskap) agar
-    // hero tak makan ruang vertikal & memaksa scroll ke tombol. Sinkron dengan
-    // Mascot lewat helper yang sama.
-    final eff = Mascot.adaptiveSize(context, widget.size);
-    // Ilustrasi hero khusus (customer/bisnis): tanpa ring, ukuran lebih besar
-    // karena detail. Fallback ke maskot pose generik.
-    if (widget.asset != null) {
-      return Center(
-        child: ScaleTransition(
-          scale: scale,
-          child: Image.asset(widget.asset!, height: eff, fit: BoxFit.contain),
-        ),
-      );
-    }
-    final pad = widget.ring ? 28.0 : 0.0;
-    return Center(
-      child: SizedBox(
-        width: eff + pad,
-        height: eff + pad,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (widget.ring)
-              Container(
-                width: eff + pad,
-                height: eff + pad,
-                decoration: BoxDecoration(
-                  color: BK.accent.withValues(alpha: .08),
-                  shape: BoxShape.circle,
                 ),
               ),
-            ScaleTransition(
-              scale: scale,
-              child: Mascot(
-                pose: widget.pose,
-                size: widget.size,
-                tint: BK.accent,
+              Transform.translate(
+                offset: const Offset(0, -28),
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: BK.card,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(30),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...fields.map(
+                            (f) => SizedBox(width: double.infinity, child: f),
+                          ),
+                          if (footer != null) ...[
+                            const SizedBox(height: 18),
+                            footer!,
+                          ],
+                          SizedBox(
+                            height: MediaQuery.paddingOf(context).bottom + 12,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -288,12 +253,15 @@ class _BkAuthFieldState extends State<BkAuthField> {
         labelText: widget.label,
         helperText: widget.helperText,
         floatingLabelBehavior: FloatingLabelBehavior.auto,
-        floatingLabelStyle: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
+        floatingLabelStyle: BKText.bodySm.copyWith(
+          fontWeight: FontWeight.w700,
+          color: BK.accent,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 18,
         ),
-        prefixIcon: Icon(widget.icon, size: 20, color: BK.ink3),
+        prefixIcon: Icon(widget.icon, size: 20, color: BK.accent),
         suffixIcon: widget.isPassword
             ? IconButton(
                 icon: Icon(
@@ -310,22 +278,22 @@ class _BkAuthFieldState extends State<BkAuthField> {
               )
             : widget.suffix,
         filled: true,
-        fillColor: BK.card,
+        fillColor: const Color(0xFFF4F6FB),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
-          borderSide: const BorderSide(color: BK.line),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
-          borderSide: const BorderSide(color: BK.line),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFF4F6FB)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: BK.accent, width: 1.4),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(BK.rSm),
-          borderSide: const BorderSide(color: BK.line),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFF4F6FB)),
         ),
       ),
     );
@@ -447,7 +415,8 @@ class _BkOtpFieldState extends State<BkOtpField> {
     final filled = i < text.length;
     final char = filled ? text[i] : '';
     // Kotak "aktif" = posisi digit berikutnya yang akan diisi (saat fokus).
-    final isCursor = _focus.hasFocus && i == text.length && text.length < widget.length;
+    final isCursor =
+        _focus.hasFocus && i == text.length && text.length < widget.length;
 
     final Color border;
     double width = 1.4;
@@ -546,7 +515,10 @@ class BkAuthButton extends StatelessWidget {
           onPressed: (loading || onPressed == null) ? null : handle,
           icon: loading
               ? const SizedBox.shrink()
-              : (leading ?? (icon != null ? Icon(icon, size: 20) : const SizedBox.shrink())),
+              : (leading ??
+                    (icon != null
+                        ? Icon(icon, size: 20)
+                        : const SizedBox.shrink())),
           label: child,
         ),
       );
@@ -682,7 +654,9 @@ class _BkGoogleButtonState extends State<BkGoogleButton> {
                           const SizedBox(width: 10),
                           Text(
                             widget.label,
-                            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
+                            style: BKText.titleSm.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ],
                       ),
@@ -701,6 +675,109 @@ class _BkGoogleButtonState extends State<BkGoogleButton> {
                     ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris tombol masuk sosial bulat (Google, Apple) di bawah pemisah "atau".
+class BkSocialRow extends StatelessWidget {
+  const BkSocialRow({
+    super.key,
+    this.onGoogle,
+    this.googleBusy = false,
+    this.onApple,
+    this.appleBusy = false,
+  });
+  final VoidCallback? onGoogle;
+  final bool googleBusy;
+  final VoidCallback? onApple;
+  final bool appleBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = <Widget>[
+      if (onGoogle != null)
+        _BkSocialCircle(
+          label: 'Masuk dengan Google',
+          busy: googleBusy,
+          onTap: onGoogle!,
+          child: SvgPicture.asset(
+            'assets/branding/google-icon-logo-svgrepo-com.svg',
+            width: 24,
+            height: 24,
+          ),
+        ),
+      if (onApple != null)
+        _BkSocialCircle(
+          label: 'Masuk dengan Apple',
+          busy: appleBusy,
+          onTap: onApple!,
+          child: const Icon(Icons.apple, size: 28, color: Colors.black),
+        ),
+    ];
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        const BkAuthDivider(label: 'atau lanjut dengan'),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < buttons.length; i++) ...[
+              if (i > 0) const SizedBox(width: 20),
+              buttons[i],
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BkSocialCircle extends StatelessWidget {
+  const _BkSocialCircle({
+    required this.label,
+    required this.child,
+    required this.onTap,
+    this.busy = false,
+  });
+  final String label;
+  final Widget child;
+  final VoidCallback onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: BK.card,
+        shape: const CircleBorder(side: BorderSide(color: BK.line)),
+        elevation: 0,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: busy
+              ? null
+              : () {
+                  BkHaptic.selection();
+                  onTap();
+                },
+          child: SizedBox(
+            width: 60,
+            height: 60,
+            child: Center(
+              child: busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : child,
             ),
           ),
         ),
@@ -812,7 +889,9 @@ class _SegmentHit extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 label,
-                style: BKText.bodyStrong.copyWith(color: selected ? BK.ink : BK.ink3),
+                style: BKText.bodyStrong.copyWith(
+                  color: selected ? BK.ink : BK.ink3,
+                ),
               ),
             ],
           ),

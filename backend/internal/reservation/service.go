@@ -541,10 +541,12 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 
 	mainItemID, _ := uuid.Parse(req.ItemIDs[0])
 	unitMinutes := 60
+	previewPriceUnit := "hour"
 	var baseLine, addOnTotal float64
 	for _, item := range resDetail.Items {
 		if item.ID == mainItemID {
 			unitMinutes = item.UnitDuration
+			previewPriceUnit = item.PriceUnit
 			baseLine += item.Price * float64(req.Duration)
 			break
 		}
@@ -562,7 +564,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		}
 	}
 
-	end := start.Add(time.Duration(req.Duration*unitMinutes) * time.Minute)
+	end := addBookingUnits(start, req.Duration, unitMinutes, previewPriceUnit, tenantLocation)
 	localStart, _ := bookingWindowInLocation(start, end, tenantLocation)
 
 	// Aturan harga fleksibel (Pro): hanya pada harga baris DASAR (bukan add-on),
@@ -780,8 +782,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
-	totalMinutes := req.Duration * unitMinutes
-	end := start.Add(time.Duration(totalMinutes) * time.Minute)
+	end := addBookingUnits(start, req.Duration, unitMinutes, mainPriceUnit, tenantLocation)
 	localStart, localEnd := bookingWindowInLocation(start, end, tenantLocation)
 	if err := s.validateBookingSchedule(ctx, tID, localStart, localEnd, mainPriceUnit, isManualWalkIn); err != nil {
 		return nil, nil, err
@@ -804,6 +805,15 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		return nil, nil, err
 	}
 
+	// 4a. VALIDASI KETERSEDIAAN SLOT (MENCEGAH DOUBLE BOOKING)
+	// Dicek sebelum mendaftarkan pelanggan: booking yang gagal karena bentrok
+	// tidak boleh meninggalkan akun baru, supaya percobaan berikutnya dengan
+	// nomor yang sama tidak dianggap "nomor terdaftar" dan diminta OTP.
+	available, err := s.repo.CheckAvailability(ctx, rID, start, end)
+	if err != nil || !available {
+		return nil, nil, errors.New("MAAF, SLOT WAKTU TERSEBUT SUDAH TERISI")
+	}
+
 	// 4. SILENT REGISTER / UPSERT PELANGGAN (CRM INTEGRATION)
 	// Nama hanya wajib untuk nomor baru. Nomor terdaftar memakai nama tersimpan
 	// (form booking tidak bisa mengganti nama pemilik nomor).
@@ -823,12 +833,6 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("GAGAL MENGIDENTIFIKASI PELANGGAN: %w", err)
-	}
-
-	// 5. VALIDASI KETERSEDIAAN SLOT (MENCEGAH DOUBLE BOOKING)
-	available, err := s.repo.CheckAvailability(ctx, rID, start, end)
-	if err != nil || !available {
-		return nil, nil, errors.New("MAAF, SLOT WAKTU TERSEBUT SUDAH TERISI")
 	}
 
 	// 6. KONVERSI ITEM IDS KE UUID
@@ -1102,17 +1106,26 @@ func (s *Service) ExtendSessionWithItem(ctx context.Context, bookingID string, t
 		item = it
 		unitMinutes = it.UnitDuration
 	}
-	newEndTime := booking.EndTime.Add(time.Duration(additionalDuration*unitMinutes) * time.Minute)
+	mainItem, _ := s.repo.GetBookingMainItem(ctx, bID)
+	priceUnit := "hour"
+	if item != nil {
+		priceUnit = item.PriceUnit
+	} else if mainItem != nil {
+		priceUnit = mainItem.PriceUnit
+	}
+	loc := s.resolveTenantLocation(ctx, tID)
+	// Bulanan/tahunan = bulan kalender (sama dgn saat booking dibuat).
+	newEndTime := addBookingUnits(booking.EndTime, additionalDuration, unitMinutes, priceUnit, loc)
+	interday := isInterdayPriceUnit(priceUnit)
 
 	// Paket lain: potongan tambahan [end lama, end baru] wajib memenuhi aturan
 	// jam & hari paket itu (mis. paket malam 18–21 tak bisa menyambung 12:00).
 	// Paket saat ini juga (mis. sesi pagi 08–12 tak bisa diperpanjang ke 16:00).
 	rulesItem := item
 	if rulesItem == nil {
-		rulesItem, _ = s.repo.GetBookingMainItem(ctx, bID)
+		rulesItem = mainItem
 	}
-	if rulesItem != nil {
-		loc := s.resolveTenantLocation(ctx, tID)
+	if rulesItem != nil && !interday {
 		ls, le := bookingWindowInLocation(booking.EndTime, newEndTime, loc)
 		if err := validatePackageTimeWindow(rulesItem.Metadata, ls, le); err != nil {
 			return err
@@ -1129,7 +1142,9 @@ func (s *Service) ExtendSessionWithItem(ctx context.Context, bookingID string, t
 		23, 59, 59, 0,
 		booking.EndTime.Location(),
 	)
-	if newEndTime.After(maxEnd) {
+	// Batas "habis hari ini" hanya untuk sesi per jam/sesi; sewa harian s/d
+	// tahunan memang melintasi hari (bentrok tetap dicek di repository).
+	if !interday && newEndTime.After(maxEnd) {
 		return errors.New("MAX EXTENSION SESSION TERCAPAI")
 	}
 

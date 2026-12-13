@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -62,6 +63,9 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'theme.dart';
 import 'screens/splash_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/business_entry_screen.dart';
+import 'screens/business_onboarding_screen.dart';
+import 'app_policy.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
 import 'screens/account_phone_screen.dart';
@@ -138,7 +142,10 @@ void main() async {
       adminNotificationsController.refresh();
     }
   };
-  await PushService.instance.init();
+  // Pemasangan pertama: izin notifikasi baru diminta setelah onboarding.
+  final introSeen =
+      (await SharedPreferences.getInstance()).getBool('intro_seen') ?? false;
+  await PushService.instance.init(askPermission: introSeen);
 
   // Analytics (best-effort, setelah Firebase.initializeApp di PushService).
   AnalyticsService.instance.init();
@@ -424,6 +431,13 @@ class _AuthGateState extends State<_AuthGate> {
     // Tahan splash sampai boot selesai DAN durasi minimum terlewati.
     if (auth.booting || !_minSplashDone) return const SplashScreen();
     // Pemasangan pertama (belum pernah lihat intro & belum login) → onboarding.
+    // App khusus bisnis: tanpa onboarding & jelajah customer → landing bisnis.
+    if (!AppPolicy.customerApp && !auth.isLoggedIn) {
+      if (!auth.introSeen) {
+        return BusinessOnboardingScreen(onDone: auth.markIntroSeen);
+      }
+      return const BusinessEntryScreen();
+    }
     if (!auth.isLoggedIn && !auth.introSeen) {
       return OnboardingScreen(onDone: auth.markIntroSeen);
     }

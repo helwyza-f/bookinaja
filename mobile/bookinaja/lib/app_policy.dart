@@ -20,8 +20,18 @@ import 'config.dart';
 class AppPolicy {
   AppPolicy._();
 
-  /// Boleh daftar akun bisnis / buat workspace baru di dalam app.
-  static bool get inAppBusinessSignup => Platform.isAndroid;
+  /// App khusus bisnis (2026-12-13): sisi customer (jelajah, booking, akun
+  /// pelanggan) dimatikan; pelanggan memesan lewat website tenant. Kode customer
+  /// tetap ada - nyalakan lagi dgn --dart-define=CUSTOMER_APP=true.
+  static const bool customerApp = bool.fromEnvironment('CUSTOMER_APP', defaultValue: false);
+
+  /// Boleh daftar akun bisnis / buat workspace baru di dalam app. Daftar akun
+  /// (gratis, tanpa pembelian) diizinkan Apple, jadi aktif di semua platform.
+  static bool get inAppBusinessSignup => true;
+
+  /// Sign in with Apple: wajib di iOS bila ada login Google (Apple 4.8).
+  /// Butuh capability "Sign in with Apple" di akun Apple Developer.
+  static bool get appleSignIn => Platform.isIOS;
 
   /// Boleh menampilkan harga paket & checkout langganan di dalam app.
   static bool get inAppSubscriptionPurchase => Platform.isAndroid;

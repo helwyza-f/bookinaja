@@ -90,6 +90,16 @@ func (h *Handler) GetPublicLandingData(c *gin.Context) {
 	c.JSON(http.StatusOK, data)
 }
 
+// ListDemoTenants GET /public/demo-tenants - tenant demo untuk "Coba demo" di app.
+func (h *Handler) ListDemoTenants(c *gin.Context) {
+	items, err := h.service.ListDemoTenants(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil daftar demo"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
 func (h *Handler) ListPublicTenants(c *gin.Context) {
 	items, err := h.service.ListPublicTenants(c.Request.Context())
 	if err != nil {

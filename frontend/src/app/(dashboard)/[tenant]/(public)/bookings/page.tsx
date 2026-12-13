@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { unitWord } from "@/lib/price-units";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import api from "@/lib/api";
@@ -95,7 +96,7 @@ export default function PublicResourceCatalog() {
       return {
         value: Number(resource.starting_price),
         unit:
-          resource.starting_price_unit === "hour" ? "Jam" : "Sesi",
+          (w => w.charAt(0).toUpperCase() + w.slice(1))(unitWord(resource.starting_price_unit)),
       };
     }
     const mains = resource.items?.filter(
@@ -107,7 +108,7 @@ export default function PublicResourceCatalog() {
     );
     return {
       value: lowest.price,
-      unit: lowest.price_unit === "hour" ? "Jam" : "Sesi",
+      unit: (w => w.charAt(0).toUpperCase() + w.slice(1))(unitWord(lowest.price_unit)),
     };
   };
 
