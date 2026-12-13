@@ -20,7 +20,7 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 
 **Form booking publik (web, halaman tenant)**
 
-- [ ] A1. Nomor **baru** → nama wajib, booking berhasil
+- [x] A1. Nomor **baru** → nama wajib, booking berhasil
 - [x] A2. Nomor **terdaftar** tanpa login → nama read-only, muncul field OTP + tombol minta kode, booking terkunci sampai OTP valid
 - [ ] A2a. OTP masuk via **WhatsApp resmi (WABA)**; di atas cap harian / WABA gagal → fallback Fonnte (cek log audit OTP di admin platform: provider `whatsapp_waba` / `fonnte`)
 - [ ] A2b. Setelah "Minta kode", tombol jadi hitung mundur "Ulang 60d" dan nonaktif; setelah 0 → "Kirim ulang".
@@ -39,7 +39,7 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 - [ ] B9. Buat booking sewa harian & bulanan (web publik, admin, mobile)
 - [x] B10. Label "1 bulan" / "1 hari" (bukan "720 jam" / "sesi"); jadwal tampil dengan tanggal selesai (bukan 14:00–14:00)
 - [x] B11. Sewa lintas hari muncul di **setiap hari** yang ditempati — kalender & okupansi (web admin + mobile)
-- [ ] B12. Detail booking publik & `user/me/bookings/[id]` menampilkan "Sewa N bulan"
+- [x] B12. Detail booking publik & `user/me/bookings/[id]` menampilkan "Sewa N bulan"
 
 ## C. Demo
 
@@ -61,9 +61,9 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 
 ## E. Pricing & lain-lain
 
-- [ ] E25. Ubah harga paket di admin platform → `/pricing` langsung berubah tanpa redeploy
-- [ ] E26. Baris "Bayar sekali, tanpa perpanjangan" tercentang untuk paket Lifetime
-- [ ] E27. 6 artikel blog baru bisa dibuka
+- [x] E25. Ubah harga paket di admin platform → `/pricing` langsung berubah tanpa redeploy
+- [x] E26. Baris "Bayar sekali, tanpa perpanjangan" tercentang untuk paket Lifetime
+- [x] E27. 6 artikel blog baru bisa dibuka
 
 ---
 
@@ -98,3 +98,9 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 | A2b | 🟡 Sebagian | Setelah Minta kode → "Ulang 60d" nonaktif dan menghitung mundur ✅; tampilan "Kirim ulang" di detik 0 belum dilihat |
 | A3 | ✅ Lulus | Kode salah → "kode verifikasi belum sesuai", tombol tetap nonaktif. Kode benar → "Nomor terverifikasi", booking 6 hari dibuat dan langsung masuk ke detail booking akun |
 | D24 | ✅ Lulus (Android) | `https://bookinaja.com/t/...` dan `/table/...` tidak ditangkap app (tidak ada intent filter); `https://dev.bookinaja.com/t/kafe-demo` terbuka di Chrome |
+| A1 (ulang) | ✅ Lulus setelah 5b030c92 | Nomor baru: percobaan pertama bentrok → 409, percobaan kedua di tanggal kosong langsung dapat `redirect_url` (tanpa OTP) |
+| B12 (ulang) | ✅ Lulus | `/user/me/bookings/[id]`: "BULANAN 2 Bulan · Rp 6.500.000". Booking bulanan baru 2 bulan dari 10 Jul 14:00 berakhir 10 Sep 14:00 (bulan kalender). Booking lama yang dibuat sebelum perubahan tetap memakai tanggal selesai lamanya |
+| E25 | ✅ Lulus | Diuji saat hotfix #171: ubah harga di DB + revalidasi dari container API → /pricing langsung berubah |
+| E26 | ✅ Lulus | /pricing staging: baris "Bayar sekali, tanpa perpanjangan" = Starter -, Pro -, Lifetime ✓ |
+| E27 | ✅ Lulus | 6 artikel blog baru (cuci mobil, spa, les, bakery, laporan keuangan cafe, mini soccer) → 200 |
+| D21, D23 | ⏳ Perlu pemilik akun | Daftar bisnis butuh klik link verifikasi di email, dan login Google butuh akun Google asli; harus dicoba langsung oleh pemilik akun |
