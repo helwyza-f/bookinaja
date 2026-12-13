@@ -37,7 +37,8 @@ class AdvancedSettingsScreen extends StatelessWidget {
             _tile(context, Icons.dashboard_customize_outlined, 'Mode Aplikasi',
                 'Booking, kasir, atau keduanya',
                 () => push(const AppModeSettingsScreen())),
-          if (owner)
+          // Sesi demo tak punya akun Bookinaja → menu akun disembunyikan.
+          if (owner && !auth.isDemo)
             _tile(context, Icons.person_outline, 'Akun owner',
                 'Password, email, linked accounts',
                 () => push(const OwnerAccountSettingsScreen())),

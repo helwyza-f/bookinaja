@@ -1,4 +1,6 @@
 import 'staff_reminders_screen.dart';
+import 'signup_screen.dart';
+import '../ui/nav_key.dart';
 import 'booking_questions_screen.dart';
 import '../widgets/floating_nav_host.dart';
 import 'package:flutter/material.dart';
@@ -144,7 +146,9 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.room_service_outlined,
           'Halaman & pesanan online',
-          selfOrder ? 'Halaman publik, menu, & terima pesanan' : 'Halaman publik & etalase katalog',
+          selfOrder
+              ? 'Halaman publik, menu, & terima pesanan'
+              : 'Halaman publik & etalase katalog',
           () => go(const DineInPublishScreen()),
         ),
     ];
@@ -152,7 +156,7 @@ class MoreHubScreen extends StatelessWidget {
     // PERTUMBUHAN - tuas pendapatan: promo, loyalty, segmentasi, aturan harga.
     final pertumbuhan = <Widget>[
       // Ajak teman (referral v2) - urusan langganan, owner saja.
-      if (owner)
+      if (owner && !auth.isDemo)
         _tile(
           context,
           Icons.card_giftcard_outlined,
@@ -247,7 +251,9 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.credit_card_outlined,
           'Pembayaran & kebijakan',
-          auth.bookingEnabled ? 'Metode, gateway, QRIS, DP & pembatalan' : 'Metode, gateway & QRIS',
+          auth.bookingEnabled
+              ? 'Metode, gateway, QRIS, DP & pembatalan'
+              : 'Metode, gateway & QRIS',
           () => go(const PaymentSettingsHubScreen()),
         ),
     ];
@@ -391,21 +397,24 @@ class MoreHubScreen extends StatelessWidget {
             () => go(const HelpSupportScreen()),
           ),
           const SizedBox(height: 18),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: BK.ink,
-              backgroundColor: BK.card,
-              side: const BorderSide(color: BK.line),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              minimumSize: const Size.fromHeight(0),
+          if (auth.isDemo)
+            const _DemoSignupCard()
+          else
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.ink,
+                backgroundColor: BK.card,
+                side: const BorderSide(color: BK.line),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                minimumSize: const Size.fromHeight(0),
+              ),
+              onPressed: () => context.read<AuthController>().switchWorkspace(),
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              label: const Text(
+                'Ganti workspace',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
-            onPressed: () => context.read<AuthController>().switchWorkspace(),
-            icon: const Icon(Icons.swap_horiz, size: 18),
-            label: const Text(
-              'Ganti workspace',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
           const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
@@ -488,8 +497,11 @@ class MoreHubScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(locked ? Icons.lock_outline : Icons.chevron_right,
-                  color: BK.ink3, size: locked ? 18 : 24),
+              Icon(
+                locked ? Icons.lock_outline : Icons.chevron_right,
+                color: BK.ink3,
+                size: locked ? 18 : 24,
+              ),
             ],
           ),
         ),
@@ -497,7 +509,6 @@ class MoreHubScreen extends StatelessWidget {
     );
   }
 }
-
 
 class _SectionLabel extends StatelessWidget {
   final String text;
@@ -510,4 +521,50 @@ class _SectionLabel extends StatelessWidget {
       style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1),
     ),
   );
+}
+
+/// Sesi "Coba demo": tak ada akun Bookinaja, jadi ganti workspace & menu akun
+/// diganti ajakan daftar. Keluar dulu dari demo, lalu buka form daftar.
+class _DemoSignupCard extends StatelessWidget {
+  const _DemoSignupCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Kamu sedang mencoba demo', style: BKText.titleSm),
+          const SizedBox(height: 4),
+          Text(
+            'Daftar bisnis gratis untuk punya akun & data sendiri.',
+            style: BKText.captionN.copyWith(color: BK.ink2),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: BK.accent,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            onPressed: () async {
+              await context.read<AuthController>().logout();
+              appNavigatorKey.currentState?.push(
+                MaterialPageRoute(builder: (_) => const SignupScreen()),
+              );
+            },
+            child: const Text(
+              'Daftar bisnis gratis',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
