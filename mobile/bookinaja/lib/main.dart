@@ -63,6 +63,7 @@ import 'theme.dart';
 import 'screens/splash_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/business_entry_screen.dart';
+import 'screens/business_onboarding_screen.dart';
 import 'app_policy.dart';
 import 'screens/customer/customer_home_shell.dart';
 import 'screens/workspace_picker_screen.dart';
@@ -427,7 +428,12 @@ class _AuthGateState extends State<_AuthGate> {
     if (auth.booting || !_minSplashDone) return const SplashScreen();
     // Pemasangan pertama (belum pernah lihat intro & belum login) → onboarding.
     // App khusus bisnis: tanpa onboarding & jelajah customer → landing bisnis.
-    if (!AppPolicy.customerApp && !auth.isLoggedIn) return const BusinessEntryScreen();
+    if (!AppPolicy.customerApp && !auth.isLoggedIn) {
+      if (!auth.introSeen) {
+        return BusinessOnboardingScreen(onDone: auth.markIntroSeen);
+      }
+      return const BusinessEntryScreen();
+    }
     if (!auth.isLoggedIn && !auth.introSeen) {
       return OnboardingScreen(onDone: auth.markIntroSeen);
     }
