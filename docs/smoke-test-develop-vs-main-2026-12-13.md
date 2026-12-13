@@ -23,7 +23,7 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 - [x] A1. Nomor **baru** → nama wajib, booking berhasil
 - [x] A2. Nomor **terdaftar** tanpa login → nama read-only, muncul field OTP + tombol minta kode, booking terkunci sampai OTP valid
 - [ ] A2a. OTP masuk via **WhatsApp resmi (WABA)**; di atas cap harian / WABA gagal → fallback Fonnte (cek log audit OTP di admin platform: provider `whatsapp_waba` / `fonnte`)
-- [ ] A2b. Setelah "Minta kode", tombol jadi hitung mundur "Ulang 60d" dan nonaktif; setelah 0 → "Kirim ulang".
+- [x] A2b. Setelah "Minta kode", tombol jadi hitung mundur "Ulang 60d" dan nonaktif; setelah 0 → "Kirim ulang".
 - [x] A3. OTP salah → ditolak
 - [x] A4. Login sebagai pemilik nomor → booking tanpa OTP
 - [x] A5. Booking dengan nomor orang lain tidak memberi akses ke akun tersebut
@@ -36,7 +36,7 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 
 ## B. Sewa harian / mingguan / bulanan / tahunan
 
-- [ ] B9. Buat booking sewa harian & bulanan (web publik, admin, mobile)
+- [x] B9. Buat booking sewa harian & bulanan (web publik, admin, mobile)
 - [x] B10. Label "1 bulan" / "1 hari" (bukan "720 jam" / "sesi"); jadwal tampil dengan tanggal selesai (bukan 14:00–14:00)
 - [x] B11. Sewa lintas hari muncul di **setiap hari** yang ditempati — kalender & okupansi (web admin + mobile)
 - [x] B12. Detail booking publik & `user/me/bookings/[id]` menampilkan "Sewa N bulan"
@@ -104,3 +104,6 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 | E26 | ✅ Lulus | /pricing staging: baris "Bayar sekali, tanpa perpanjangan" = Starter -, Pro -, Lifetime ✓ |
 | E27 | ✅ Lulus | 6 artikel blog baru (cuci mobil, spa, les, bakery, laporan keuangan cafe, mini soccer) → 200 |
 | D21, D23 | ⏳ Perlu pemilik akun | Daftar bisnis butuh klik link verifikasi di email, dan login Google butuh akun Google asli; harus dicoba langsung oleh pemilik akun |
+| A2b (ulang) | ✅ Lulus | Selama hitung mundur tombol "Ulang Nd" nonaktif; di detik 0 berubah jadi "Kirim ulang" dan aktif |
+| A6 | 🟡 Sebagian (Android) | Nomor terdaftar: nama yang sudah diketik admin diganti nama tersimpan ("Uji A2b") dan dikunci, dengan "Pelanggan terdaftar. Nama sesuai data pelanggan." ✅. Nomor baru: nomor fiktif ditolak cek WhatsApp ("Nomor WhatsApp tidak valid"), jadi "nama wajib utk nomor baru" perlu dicoba dengan nomor WA asli |
+| B9 | ✅ Lulus | Web publik (harian 6 hari, A3) dan app admin (BULANAN, 14 Des 14:00 → 14 Jan 14:00, "Sewa 1 bulan", maks 12 bulan, tagihan Rp6.500.000, DP Rp2.600.000). Minor: header beranda app masih "Min, 13 Des" setelah lewat tengah malam sampai app dibuka ulang |
