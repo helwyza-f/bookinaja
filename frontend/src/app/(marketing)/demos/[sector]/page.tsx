@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarCheck,
   Camera,
+  Coffee,
   CheckCircle2,
   CreditCard,
   Monitor,
@@ -22,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   demoAdminUrl,
+  demoCopy,
   demoSiteHost,
   demoSiteUrl,
   demoSectors,
@@ -35,6 +37,7 @@ const icons = {
   trophy: Trophy,
   briefcase: Briefcase,
   building: Building2,
+  coffee: Coffee,
 };
 
 const toneClass = {
@@ -161,7 +164,7 @@ function HeroSection({ sector }: { sector: DemoSector }) {
             </span>
           </div>
           <p className="mt-12 max-w-md text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[2.15rem]">
-            Website booking dan dashboard operasional disesuaikan untuk{" "}
+            {demoCopy(sector).siteIntro}{" "}
             {sector.shortTitle}.
           </p>
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
@@ -187,7 +190,7 @@ function CustomerPreview({ sector }: { sector: DemoSector }) {
         <div className="mb-5 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-500">
-              Website booking pelanggan
+              {demoCopy(sector).siteLabel}
             </p>
             <h2 className="mt-2 text-2xl font-bold tracking-[-0.035em] md:text-[1.8rem]">
               Pelanggan paham alurnya tanpa perlu dijelaskan.
@@ -212,10 +215,10 @@ function CustomerPreview({ sector }: { sector: DemoSector }) {
             )}
           >
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] opacity-80">
-              Halaman booking
+              {demoCopy(sector).pageLabel}
             </p>
             <h3 className="mt-8 max-w-md text-3xl font-bold leading-[1.04] tracking-[-0.03em]">
-              Pilih jadwal, isi data, bayar DP.
+              {demoCopy(sector).pageHeadline}
             </h3>
             <div className="mt-6 grid gap-3 md:grid-cols-4">
               {sector.customerSteps.map((step, index) => (
@@ -237,7 +240,7 @@ function CustomerPreview({ sector }: { sector: DemoSector }) {
           Yang terlihat oleh bisnis
         </p>
         <h2 className="mt-2 text-2xl font-bold tracking-[-0.035em] md:text-[1.8rem]">
-          Detail booking langsung siap ditindaklanjuti.
+          {demoCopy(sector).bizHeadline}
         </h2>
         <div className="mt-6 space-y-3">
           {sector.features.map((feature) => (
@@ -293,7 +296,7 @@ function AdminPreview({ sector }: { sector: DemoSector }) {
         <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.06] p-5">
           <div className="mb-4 flex items-center justify-between">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-200">
-              Status unit dan jadwal
+              {demoCopy(sector).resourcesTitle}
             </p>
             <CalendarCheck className="h-5 w-5 text-blue-300" />
           </div>
@@ -436,12 +439,10 @@ function FinalCta({ sector }: { sector: DemoSector }) {
             Demo {sector.title}
           </p>
           <h2 className="mt-3 max-w-3xl text-3xl font-semibold leading-[1.08] tracking-[-0.035em] md:text-[2.15rem]">
-            Coba website booking dan dashboard owner-nya langsung.
+            {demoCopy(sector).tryHeadline}
           </h2>
           <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-white/55">
-            Buka website booking seperti pelanggan, lalu masuk dashboard
-            owner untuk melihat jadwal, kasir, dan laporan. Tanpa daftar -
-            data demo direset tiap malam.
+            {demoCopy(sector).tryBody}
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
