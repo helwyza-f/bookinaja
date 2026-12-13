@@ -1,0 +1,74 @@
+# Smoke Test E2E — develop vs main (2026-12-13)
+
+Cakupan: semua commit `develop` yang belum ada di `main` (rilis terakhir PR #169, 2026-12-10) + redesign sheet "Coba demo" (belum commit).
+
+**Lingkungan:** staging — web `https://dev.bookinaja.com`, API `https://dev-api.bookinaja.com/api/v1`
+Pastikan staging sudah menjalankan `develop` terbaru dan migrasi `000198_account_apple_subject` sudah jalan.
+
+Run app mobile ke staging:
+
+```bash
+cd mobile/bookinaja
+flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaja.com/api/v1 --dart-define=LINK_HOST=dev.bookinaja.com
+```
+
+**Wajib lulus sebelum merge:** A1–A5, D22, C16.
+
+---
+
+## A. Keamanan booking — OTP nomor terdaftar
+
+**Form booking publik (web, halaman tenant)**
+
+- [ ] A1. Nomor **baru** → nama wajib, booking berhasil
+- [ ] A2. Nomor **terdaftar** tanpa login → nama read-only, muncul field OTP + tombol minta kode, booking terkunci sampai OTP valid
+- [ ] A2a. OTP masuk via **WhatsApp resmi (WABA)**; di atas cap harian / WABA gagal → fallback Fonnte (cek log audit OTP di admin platform: provider `whatsapp_waba` / `fonnte`)
+- [ ] A2b. Setelah "Minta kode", tombol jadi hitung mundur "Ulang 60d" dan nonaktif; setelah 0 → "Kirim ulang".
+- [ ] A3. OTP salah → ditolak
+- [ ] A4. Login sebagai pemilik nomor → booking tanpa OTP
+- [ ] A5. Booking dengan nomor orang lain tidak memberi akses ke akun tersebut
+
+**Booking manual (web admin & mobile)**
+
+- [ ] A6. Nomor terdaftar → nama terkunci; nomor baru / tanpa nama → nama wajib
+- [ ] A7. Ganti nomor → nama dibersihkan
+- [ ] A8. Submit tanpa nama → error rapi (400), bukan 500
+
+## B. Sewa harian / mingguan / bulanan / tahunan
+
+- [ ] B9. Buat booking sewa harian & bulanan (web publik, admin, mobile)
+- [ ] B10. Label "1 bulan" / "1 hari" (bukan "720 jam" / "sesi"); jadwal tampil dengan tanggal selesai (bukan 14:00–14:00)
+- [ ] B11. Sewa lintas hari muncul di **setiap hari** yang ditempati — kalender & okupansi (web admin + mobile)
+- [ ] B12. Detail booking publik & `user/me/bookings/[id]` menampilkan "Sewa N bulan"
+
+## C. Demo
+
+- [ ] C13. Web `/demos`: filter Booking / Kasir / Booking + Kasir; kartu Kafe, Resto, Toko, Apartemen & Kos tampil
+- [ ] C14. Tombol/link website demo mengarah ke domain **staging**, bukan prod
+- [ ] C15. Login owner demo `?demo=1` berfungsi
+- [ ] C16. Mobile "Coba demo tanpa daftar": pilih jenis → pilih bisnis → "Masuk demo" → masuk dashboard (cek juga tampilan sheet baru)
+- [ ] C17. Sesi demo: Akun owner, Ajak teman, Ganti workspace tersembunyi → diganti ajakan "Daftar bisnis gratis"; kartu setup verifikasi email tidak muncul
+- [ ] C18. Setelah reset demo (`backend/scripts/demo/demo_reset.sql`): tenant kasir punya penjualan 7 hari & stok menu pulih; paket harian office-demo tidak kosong
+
+## D. App mobile khusus bisnis
+
+- [ ] D19. Install baru → slide onboarding → izin notifikasi diminta **setelah** onboarding selesai
+- [ ] D20. Landing: Daftar bisnis gratis / Masuk / Coba demo; tidak ada jalur customer
+- [ ] D21. Layar masuk / daftar / lupa password: tampilan baru, alur lengkap sampai daftar bisnis berhasil
+- [ ] D22. **Sign in with Apple** (iOS): akun baru, login ulang, akun yang sudah tertaut
+- [ ] D23. Masuk dengan Google tetap berfungsi
+- [ ] D24. Deep link QR meja / `/t/...` dibuka di **website**, bukan di app
+
+## E. Pricing & lain-lain
+
+- [ ] E25. Ubah harga paket di admin platform → `/pricing` langsung berubah tanpa redeploy
+- [ ] E26. Baris "Bayar sekali, tanpa perpanjangan" tercentang untuk paket Lifetime
+- [ ] E27. 6 artikel blog baru bisa dibuka
+
+---
+
+## Catatan hasil
+
+| Poin | Status | Catatan |
+|------|--------|---------|
+|      |        |         |

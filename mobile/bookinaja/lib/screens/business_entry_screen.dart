@@ -67,10 +67,10 @@ class BusinessEntryScreen extends StatelessWidget {
   void _openDemoSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: BK.bg,
+      backgroundColor: BK.card,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
       ),
       builder: (_) => const _DemoPickerSheet(),
     );
@@ -89,17 +89,20 @@ class _DemoKind {
   final String mode;
   final String title;
   final String desc;
+  final String examples;
   final IconData icon;
-  const _DemoKind(this.mode, this.title, this.desc, this.icon);
+  final Color color;
+  final Color soft;
+  const _DemoKind(this.mode, this.title, this.desc, this.examples, this.icon, this.color, this.soft);
 }
 
 const _kinds = <_DemoKind>[
-  _DemoKind('booking_only', 'Booking', 'Jadwal, reservasi & sewa unit. Cocok untuk studio, lapangan, sewa ruang.',
-      Icons.event_available_outlined),
-  _DemoKind('pos_only', 'Kasir', 'Transaksi, menu & stok. Cocok untuk kafe, resto, toko.',
-      Icons.point_of_sale_outlined),
-  _DemoKind('booking_pos', 'Booking + Kasir', 'Sewa per jam plus jualan F&B di satu tempat. Cocok untuk gaming, billiard, olahraga.',
-      Icons.dashboard_customize_outlined),
+  _DemoKind('booking_only', 'Booking', 'Jadwal, reservasi & sewa unit', 'Studio · Lapangan · Sewa ruang',
+      Icons.event_available_rounded, BK.accent, BK.accentSoft),
+  _DemoKind('pos_only', 'Kasir', 'Transaksi, menu & stok', 'Kafe · Resto · Toko',
+      Icons.point_of_sale_rounded, BK.live, BK.liveSoft),
+  _DemoKind('booking_pos', 'Booking + Kasir', 'Sewa per jam plus jualan F&B', 'Gaming · Billiard · Olahraga',
+      Icons.dashboard_customize_rounded, BK.friction, BK.pendSoft),
 ];
 
 class _DemoPickerSheetState extends State<_DemoPickerSheet> {
@@ -128,7 +131,7 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
         child: FutureBuilder<List<Map<String, dynamic>>>(
           future: _future,
           builder: (context, snap) {
@@ -136,7 +139,8 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
             final all = snap.data ?? const <Map<String, dynamic>>[];
             final kind = _kind;
             return AnimatedSize(
-              duration: const Duration(milliseconds: 200),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -144,33 +148,37 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
                 children: [
                   Center(
                     child: Container(
-                      width: 40,
+                      width: 36,
                       height: 4,
                       decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.rPill)),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
-                      if (kind != null)
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _opening == null ? () => setState(() => _kind = null) : null,
-                          icon: const Icon(Icons.arrow_back),
+                      if (kind != null) ...[
+                        _RoundIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: _opening == null ? () => setState(() => _kind = null) : null,
                         ),
+                        const SizedBox(width: 12),
+                      ],
                       Expanded(
-                        child: Text(kind == null ? 'Mau coba demo apa?' : 'Demo ${kind.title}', style: BKText.title),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(kind == null ? 'Coba demo' : 'Demo ${kind.title}', style: BKText.h2),
+                            const SizedBox(height: 2),
+                            Text(
+                              kind == null ? 'Pilih jenis bisnis yang paling mirip punyamu' : 'Pilih contoh bisnis',
+                              style: BKText.bodySmN.copyWith(color: BK.ink2),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    kind == null
-                        ? 'Pilih jenis bisnismu. Kamu masuk sebagai owner, data demo direset setiap malam.'
-                        : 'Pilih contoh bisnis untuk dicoba.',
-                    style: BKText.captionN.copyWith(color: BK.ink2),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   if (loading)
                     const Padding(
                       padding: EdgeInsets.all(28),
@@ -186,7 +194,7 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
                     for (final k in _kinds)
                       _KindCard(
                         kind: k,
-                        count: all.where((d) => d['app_mode'] == k.mode).length,
+                        enabled: all.any((d) => d['app_mode'] == k.mode),
                         onTap: () => setState(() => _kind = k),
                       )
                   else
@@ -194,8 +202,21 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
                       _DemoBusinessCard(
                         data: d,
                         opening: _opening == d['slug'],
+                        busy: _opening != null,
                         onTap: () => _open(d),
                       ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.refresh_rounded, size: 14, color: BK.ink3),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text('Masuk sebagai owner · data demo direset tiap malam',
+                            style: BKText.hintN, textAlign: TextAlign.center),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             );
@@ -206,66 +227,72 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
   }
 }
 
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  const _RoundIconButton({required this.icon, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: BK.card2,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: 38, height: 38, child: Icon(icon, size: 20, color: BK.ink)),
+        ),
+      );
+}
+
 class _KindCard extends StatelessWidget {
   final _DemoKind kind;
-  final int count;
+  final bool enabled;
   final VoidCallback onTap;
-  const _KindCard({required this.kind, required this.count, required this.onTap});
+  const _KindCard({required this.kind, required this.enabled, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final enabled = count > 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Opacity(
-        opacity: enabled ? 1 : 0.55,
+        opacity: enabled ? 1 : 0.5,
         child: Material(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.r16),
+          color: BK.card2,
+          borderRadius: BorderRadius.circular(BK.r20),
           child: InkWell(
-            borderRadius: BorderRadius.circular(BK.r16),
+            borderRadius: BorderRadius.circular(BK.r20),
             onTap: enabled ? onTap : null,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(BK.r16),
-                border: Border.all(color: BK.line),
-              ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
               child: Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(14)),
-                    child: Icon(kind.icon, color: BK.accent),
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: kind.soft, borderRadius: BorderRadius.circular(BK.r16)),
+                    child: Icon(kind.icon, color: kind.color, size: 26),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Text(kind.title, style: BKText.titleSm),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: enabled ? BK.accentSoft : BK.line,
-                                borderRadius: BorderRadius.circular(BK.rPill),
-                              ),
-                              child: Text(enabled ? '$count demo' : 'Segera hadir',
-                                  style: BKText.captionN.copyWith(
-                                      color: enabled ? BK.accent : BK.ink2, fontWeight: FontWeight.w700)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(kind.desc, style: BKText.captionN.copyWith(color: BK.ink2)),
+                        Text(kind.title, style: BKText.t145),
+                        const SizedBox(height: 2),
+                        Text(kind.desc, style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+                        const SizedBox(height: 4),
+                        Text(enabled ? kind.examples : 'Segera hadir',
+                            style: BKText.hint.copyWith(color: enabled ? kind.color : BK.ink3)),
                       ],
                     ),
                   ),
-                  if (enabled) const Icon(Icons.chevron_right, color: BK.ink3),
+                  if (enabled)
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: const BoxDecoration(color: BK.card, shape: BoxShape.circle),
+                      child: const Icon(Icons.chevron_right_rounded, size: 20, color: BK.ink2),
+                    ),
                 ],
               ),
             ),
@@ -279,69 +306,94 @@ class _KindCard extends StatelessWidget {
 class _DemoBusinessCard extends StatelessWidget {
   final Map<String, dynamic> data;
   final bool opening;
+  final bool busy;
   final VoidCallback onTap;
-  const _DemoBusinessCard({required this.data, required this.opening, required this.onTap});
+  const _DemoBusinessCard({required this.data, required this.opening, required this.busy, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final banner = '${data['banner_url'] ?? ''}';
     final tagline = '${data['tagline'] ?? ''}';
+    final name = '${data['name'] ?? ''}'.replaceFirst(RegExp(r'\s+Demo$'), '');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: BK.card,
-        borderRadius: BorderRadius.circular(BK.r16),
+        borderRadius: BorderRadius.circular(BK.r20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: busy ? null : onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(BK.r16),
+              borderRadius: BorderRadius.circular(BK.r20),
               border: Border.all(color: BK.line),
             ),
-            padding: const EdgeInsets.all(10),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: banner.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: banner,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) => const _BannerFallback(),
-                          )
-                        : const _BannerFallback(),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                AspectRatio(
+                  aspectRatio: 2.2,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Text('${data['name'] ?? ''}', style: BKText.titleSm),
-                      if (tagline.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(tagline,
-                            maxLines: 2,
+                      banner.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: banner,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => const _BannerFallback(),
+                            )
+                          : const _BannerFallback(),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, BK.scrimStrong],
+                            stops: [0.35, 1],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: 12,
+                        child: Text(name,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: BKText.captionN.copyWith(color: BK.ink2)),
-                      ],
+                            style: BKText.t17.copyWith(color: Colors.white)),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (opening)
-                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                else
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.rPill)),
-                    child: Text('Coba',
-                        style: BKText.captionN.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (tagline.isNotEmpty) ...[
+                        Text(tagline,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+                        const SizedBox(height: 12),
+                      ],
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: BK.accent,
+                          minimumSize: const Size.fromHeight(46),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+                        ),
+                        onPressed: busy ? null : onTap,
+                        child: opening
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : Text('Masuk demo', style: BKText.bodyLg.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),
@@ -357,6 +409,6 @@ class _BannerFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         color: BK.accentSoft,
-        child: const Icon(Icons.storefront_outlined, color: BK.accent),
+        child: const Icon(Icons.storefront_outlined, color: BK.accent, size: 36),
       );
 }
