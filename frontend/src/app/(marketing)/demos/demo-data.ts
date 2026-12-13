@@ -22,12 +22,22 @@ export function demoAdminUrl(sector: { demoUrl: string }): string {
   return `${base}${base.includes("?") ? "&" : "?"}demo=1`;
 }
 
+/** Jenis demo = Mode Aplikasi tenant demo (sama dengan pemilih demo di app). */
+export type DemoMode = "booking_only" | "pos_only" | "booking_pos";
+
+export const demoModes: { mode: DemoMode; label: string; helper: string }[] = [
+  { mode: "booking_only", label: "Booking", helper: "Jadwal, reservasi & sewa unit" },
+  { mode: "pos_only", label: "Kasir", helper: "Transaksi, menu & stok" },
+  { mode: "booking_pos", label: "Booking + Kasir", helper: "Sewa per jam plus jualan F&B" },
+];
+
 export type DemoSector = {
   slug: string;
+  mode: DemoMode;
   title: string;
   shortTitle: string;
   category: string;
-  icon: "monitor" | "camera" | "trophy" | "briefcase" | "building";
+  icon: "monitor" | "camera" | "trophy" | "briefcase" | "building" | "coffee";
   color: string;
   accent: string;
   previewUrl: string;
@@ -53,6 +63,7 @@ export type DemoSector = {
 export const demoSectors: DemoSector[] = [
   {
     slug: "gaming-rental",
+    mode: "booking_pos",
     title: "Gaming & Rental",
     shortTitle: "Gaming Rental",
     category: "gaming_hub",
@@ -110,6 +121,7 @@ export const demoSectors: DemoSector[] = [
   },
   {
     slug: "studio-creative",
+    mode: "booking_only",
     title: "Studio & Creative",
     shortTitle: "Studio Creative",
     category: "creative_space",
@@ -157,6 +169,7 @@ export const demoSectors: DemoSector[] = [
   },
   {
     slug: "sport-courts",
+    mode: "booking_pos",
     title: "Sport & Courts",
     shortTitle: "Sport Courts",
     category: "sport_center",
@@ -204,6 +217,7 @@ export const demoSectors: DemoSector[] = [
   },
   {
     slug: "office-space",
+    mode: "booking_only",
     title: "Office Space",
     shortTitle: "Office Space",
     category: "social_space",
@@ -251,6 +265,7 @@ export const demoSectors: DemoSector[] = [
   },
   {
     slug: "apartment-rental",
+    mode: "booking_only",
     title: "Sewa Apartemen & Kos",
     shortTitle: "Sewa Apartemen",
     category: "social_space",
@@ -296,7 +311,72 @@ export const demoSectors: DemoSector[] = [
       { label: "Sewa diperpanjang", value: "58%" },
     ],
   },
+  {
+    slug: "cafe-pos",
+    mode: "pos_only",
+    title: "Kafe, Resto & Toko",
+    shortTitle: "Kafe & Resto",
+    category: "cafe",
+    icon: "coffee",
+    color: "from-amber-600 to-orange-600",
+    accent: "amber",
+    previewUrl: "kafe-demo.bookinaja.com",
+    demoUrl: "https://kafe-demo.bookinaja.com",
+    scheduleUrl: bookinajaWaLink(
+      "Halo Bookinaja, saya ingin jadwalkan demo kasir untuk kafe atau resto.",
+    ),
+    description:
+      "Untuk kafe, coffee shop, resto, bakery, atau toko yang butuh kasir cepat, menu dengan stok, dan laporan penjualan harian.",
+    hero: "Kasir cepat, stok terpantau, laporan langsung jadi.",
+    subhero:
+      "Kasir memilih menu, pelanggan bayar tunai, QRIS, atau transfer, dan struk tercetak. Stok bahan berkurang otomatis, owner melihat omzet dan menu terlaris dari HP.",
+    features: ["Kasir & struk otomatis", "Menu dengan foto & stok", "Tunai, QRIS, transfer", "Laporan penjualan harian"],
+    customerSteps: ["Pesan di kasir", "Pilih menu", "Bayar", "Terima struk"],
+    adminPanels: [
+      { label: "Omzet hari ini", value: "Rp1,2 jt", helper: "48 transaksi" },
+      { label: "Menu terlaris", value: "Kopi Susu", helper: "gula aren" },
+      { label: "Stok menipis", value: "2", helper: "susu & sourdough" },
+    ],
+    resources: [
+      { name: "Kopi Susu Gula Aren", status: "LARIS", meta: "Stok 42 gelas", tone: "green" },
+      { name: "Iced Latte", status: "TERSEDIA", meta: "Stok 35 gelas", tone: "blue" },
+      { name: "Sourdough", status: "MENIPIS", meta: "Sisa 3 potong", tone: "amber" },
+      { name: "Egg Avocado Toast", status: "HABIS", meta: "Restock besok pagi", tone: "rose" },
+    ],
+    payments: [
+      { label: "2 Kopi Susu + Cookies", amount: "Rp62.000", method: "QRIS" },
+      { label: "Cappuccino + Donat", amount: "Rp39.000", method: "Tunai" },
+      { label: "Pesanan kantor 8 cup", amount: "Rp176.000", method: "Transfer" },
+    ],
+    staff: [
+      { role: "Kasir", access: "Input pesanan, pembayaran, dan struk" },
+      { role: "Barista", access: "Lihat pesanan masuk dan stok bahan" },
+      { role: "Owner", access: "Pantau omzet, stok, dan laporan" },
+    ],
+    report: [
+      { label: "Rata-rata struk", value: "Rp52 rb" },
+      { label: "Jam ramai", value: "16.00-19.00" },
+      { label: "Pembayaran QRIS", value: "46%" },
+    ],
+  },
 ];
+
+/** Teks halaman detail demo yang berbeda antara bisnis booking & kasir. */
+export function demoCopy(sector: { mode: DemoMode }) {
+  const pos = sector.mode === "pos_only";
+  return {
+    siteIntro: pos ? "Website menu dan kasir disesuaikan untuk" : "Website booking dan dashboard operasional disesuaikan untuk",
+    siteLabel: pos ? "Website & menu pelanggan" : "Website booking pelanggan",
+    pageLabel: pos ? "Halaman menu" : "Halaman booking",
+    pageHeadline: pos ? "Lihat menu, pesan, bayar." : "Pilih jadwal, isi data, bayar DP.",
+    bizHeadline: pos ? "Pesanan & penjualan langsung tercatat." : "Detail booking langsung siap ditindaklanjuti.",
+    resourcesTitle: pos ? "Menu dan stok" : "Status unit dan jadwal",
+    tryHeadline: pos ? "Coba website menu dan dashboard kasir-nya langsung." : "Coba website booking dan dashboard owner-nya langsung.",
+    tryBody: pos
+      ? "Buka website menu seperti pelanggan, lalu masuk dashboard owner untuk melihat kasir, stok, dan laporan. Tanpa daftar - data demo direset tiap malam."
+      : "Buka website booking seperti pelanggan, lalu masuk dashboard owner untuk melihat jadwal, kasir, dan laporan. Tanpa daftar - data demo direset tiap malam.",
+  };
+}
 
 export function getDemoSector(slug: string) {
   return demoSectors.find((sector) => sector.slug === slug);
