@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/fnb"
+	"github.com/helwiza/backend/internal/middleware"
 )
 
 type Handler struct {
@@ -111,6 +112,20 @@ func (h *Handler) Create(c *gin.Context) {
 	if isManualWalkIn {
 		actor = h.adminActor(c)
 	}
+	// Nomor sudah terdaftar & pemesan belum login sebagai pemilik nomor itu:
+	// booking tetap dibuat, tapi akses akun (kode akses, redirect, profil)
+	// ditahan sampai OTP ke nomor tersebut diverifikasi. Mencegah siapa pun
+	// yang tahu nomor orang lain masuk ke akunnya lewat booking.
+	needsOTP := false
+	if !isManualWalkIn {
+		ownerID, lookupErr := h.service.RegisteredCustomerID(c.Request.Context(), req.CustomerPhone)
+		if lookupErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa nomor. Coba lagi."})
+			return
+		}
+		needsOTP = ownerID != "" && middleware.CustomerIDFromBearer(c) != ownerID
+	}
+
 	b, cust, err := h.service.Create(c.Request.Context(), req, isManualWalkIn, actor)
 	if err != nil {
 		// Jika terjadi bentrok jadwal, return 409 Conflict
@@ -134,6 +149,25 @@ func (h *Handler) Create(c *gin.Context) {
 
 	tenantSlugVal, _ := c.Get("tenantSlug")
 	tenantSlug, _ := tenantSlugVal.(string)
+	if needsOTP {
+		otpErr := h.service.SendBookingOTP(c.Request.Context(), req.CustomerPhone)
+		safe := *b
+		safe.AccessToken = uuid.Nil
+		resp := gin.H{
+			"message":      "BOOKING BERHASIL",
+			"booking_id":   b.ID,
+			"booking":      safe,
+			"requires_otp": true,
+			"phone":        cust.Phone,
+		}
+		if otpErr != nil {
+			resp["otp_error"] = otpErr.Error()
+		}
+		c.JSON(http.StatusCreated, resp)
+		_ = h.service.SendBookingConfirmation(c.Request.Context(), b, cust, tenantSlug)
+		return
+	}
+
 	redirectURL := bookingVerifyURL(tenantSlug, b.AccessToken.String())
 
 	c.JSON(http.StatusCreated, gin.H{
