@@ -7,13 +7,15 @@ import {
   Briefcase,
   Building2,
   Camera,
+  Coffee,
   ChevronRight,
   Monitor,
   Sparkles,
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
-import { demoSectors, demoSiteHost, type DemoSector } from "./demo-data";
+import { useState } from "react";
+import { demoModes, demoSectors, demoSiteHost, type DemoMode, type DemoSector } from "./demo-data";
 
 const icons = {
   monitor: Monitor,
@@ -21,9 +23,12 @@ const icons = {
   trophy: Trophy,
   briefcase: Briefcase,
   building: Building2,
+  coffee: Coffee,
 };
 
 export default function DemosPage() {
+  const [mode, setMode] = useState<DemoMode | "all">("all");
+  const shown = mode === "all" ? demoSectors : demoSectors.filter((s) => s.mode === mode);
   return (
     <div className="relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-24">
       <div className="absolute inset-0 pointer-events-none">
@@ -49,8 +54,33 @@ export default function DemosPage() {
           </p>
         </div>
 
+        <div className="mx-auto mb-8 flex max-w-3xl flex-wrap justify-center gap-2">
+          {[{ mode: "all" as const, label: "Semua", helper: "" }, ...demoModes].map((m) => {
+            const count = m.mode === "all" ? demoSectors.length : demoSectors.filter((s) => s.mode === m.mode).length;
+            return (
+              <button
+                key={m.mode}
+                type="button"
+                onClick={() => setMode(m.mode)}
+                title={m.helper}
+                className={cn(
+                  "rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
+                  mode === m.mode
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-border bg-card/60 text-foreground/80 hover:border-blue-500/60",
+                )}
+              >
+                {m.label}
+                <span className={cn("ml-1.5 text-xs", mode === m.mode ? "text-white/80" : "text-muted-foreground")}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="mx-auto grid max-w-6xl gap-5 md:grid-cols-2">
-          {demoSectors.map((sector) => (
+          {shown.map((sector) => (
             <SectorCard key={sector.slug} sector={sector} />
           ))}
         </div>
@@ -82,9 +112,14 @@ function SectorCard({ sector }: { sector: DemoSector }) {
         >
           <Icon className="h-6 w-6" />
         </div>
-        <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {demoSiteHost(sector)}
-        </span>
+        <div className="flex flex-col items-end gap-1.5">
+          <span className="rounded-full bg-blue-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-600">
+            {demoModes.find((m) => m.mode === sector.mode)?.label}
+          </span>
+          <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {demoSiteHost(sector)}
+          </span>
+        </div>
       </div>
 
       <div className="mt-6">
