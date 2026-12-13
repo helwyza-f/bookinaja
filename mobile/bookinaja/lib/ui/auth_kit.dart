@@ -101,7 +101,33 @@ class BkAuthScaffold extends StatelessWidget {
                             : null,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 8),
+                    // Tile logo Bookinaja: kotak putih membulat berisi "B".
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .16),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Transform.scale(
+                        scale: 1.45,
+                        child: Image.asset(
+                          'assets/branding/splash_mark.png',
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Bookinaja',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
                     Text(
                       title,
                       textAlign: TextAlign.center,
