@@ -396,6 +396,7 @@ func main() {
 	bookinajaPaySvc.StartAutoReconcile(30 * time.Minute)
 	scheduler.Start()
 	accountSvc.StartSubscriptionReminders(context.Background())
+	accountSvc.StartOrphanAccountCleanup(context.Background())
 	waBroadcastSender.Start()
 	demoreset.Start(context.Background(), db) // reset harian tenant demo /demos (03:00 WIB)
 

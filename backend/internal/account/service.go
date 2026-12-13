@@ -99,6 +99,11 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 	}
 	if existing != nil {
 		if existing.EmailVerifiedAt == nil {
+			// Belum punya bisnis → verifikasi belum dikirim; arahkan login utk
+			// lanjut ke "Buat bisnis" (akun dihapus otomatis bila >7 hari diam).
+			if n, _ := s.repo.CountAccountMemberships(ctx, existing.ID); n == 0 {
+				return nil, errors.New("email ini sudah terdaftar. Masuk dengan password kamu untuk lanjut membuat bisnis")
+			}
 			return nil, errors.New("email ini sudah terdaftar tapi belum diverifikasi. Cek inbox atau kirim ulang verifikasi")
 		}
 		return nil, errors.New("email sudah terdaftar")
@@ -265,6 +270,20 @@ func (s *Service) RequestEmailVerification(ctx context.Context, email string) (*
 			Email:   email,
 			Message: "Email akun ini sudah aktif. Silakan login.",
 		}, nil
+	}
+	// Verifikasi baru berguna setelah punya bisnis (syarat Terbitkan). Akun
+	// tanpa bisnis dapat jawaban umum yg sama tanpa email terkirim, supaya
+	// tak jadi pintu kirim email berulang ke alamat yg belum tentu valid.
+	if n, err := s.repo.CountAccountMemberships(ctx, account.ID); err != nil {
+		return nil, err
+	} else if n == 0 {
+		return &EmailVerificationResponse{
+			Email:   email,
+			Message: "Kalau akun tersedia, email verifikasi akan dikirim ke inbox kamu.",
+		}, nil
+	}
+	if !s.allowVerificationSend(ctx, email) {
+		return nil, errors.New("tunggu sebentar sebelum kirim ulang link verifikasi")
 	}
 	if err := s.sendVerificationEmail(ctx, account); err != nil {
 		return nil, err
