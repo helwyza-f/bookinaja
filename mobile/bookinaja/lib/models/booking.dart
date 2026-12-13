@@ -152,7 +152,11 @@ class Booking {
     String hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
     if (startAt == null) return time;
     final s = hm(startAt!);
-    return endAt == null ? s : '$s–${hm(endAt!)}';
+    if (endAt == null) return s;
+    final e = endAt!;
+    final sameDay = startAt!.year == e.year && startAt!.month == e.month && startAt!.day == e.day;
+    // Sewa lintas hari: sertakan tanggal selesai (bukan "14:00–14:00").
+    return sameDay ? '$s–${hm(e)}' : '$s–${hm(e)}, ${e.day}/${e.month}';
   }
 }
 
@@ -166,6 +170,15 @@ String _timeLabel(String startIso, String endIso, {String fallback = '-'}) {
   if (start == null || end == null) return hhmm;
   final mins = end.difference(start).inMinutes;
   if (mins <= 0) return hhmm;
+  // Sewa lintas hari: "14:00 · 1 bulan" / "3 hari", bukan "720 jam".
+  const day = 1440;
+  if (mins >= day && mins % day == 0) {
+    final days = mins ~/ day;
+    if (days % 365 == 0) return '$hhmm · ${days ~/ 365} tahun';
+    if (days % 30 == 0) return '$hhmm · ${days ~/ 30} bulan';
+    if (days % 7 == 0) return '$hhmm · ${days ~/ 7} minggu';
+    return '$hhmm · $days hari';
+  }
   final h = mins ~/ 60;
   final m = mins % 60;
   final dur = m == 0 ? '$h jam' : (h == 0 ? '$m mnt' : '${h}j ${m}m');

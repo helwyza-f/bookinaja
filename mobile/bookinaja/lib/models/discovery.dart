@@ -1,3 +1,4 @@
+import 'price_units.dart';
 import 'fnb_item.dart';
 import 'review.dart';
 
@@ -379,9 +380,9 @@ class TenantResource {
     );
   }
 
-  /// Paket yang memang bisa dipakai di mobile booking flow saat ini.
-  /// Mobile hanya mendukung paket berbasis jam/sesi; paket antar-hari
-  /// sengaja disembunyikan agar tidak masuk ke alur yang belum didukung.
+  /// Paket yang bisa dibooking customer: jam/sesi dan inter-hari
+  /// (hari/minggu/bulan/tahun). Selaras dengan bookableUnit di backend
+  /// (tenant/repository.go) dan alur web.
   List<TenantPackage> get bookablePackages => packages
       .where(_isBookingPackageType)
       .where((p) {
@@ -389,7 +390,8 @@ class TenantResource {
         return unit.isEmpty ||
             unit == 'hour' ||
             unit == 'session' ||
-            unit == 'sesi';
+            unit == 'sesi' ||
+            isInterdayUnit(unit);
       })
       .toList(growable: false);
 
@@ -437,6 +439,8 @@ class TenantPackage {
         ? (j['unit_duration'] as num).toInt()
         : 60,
   );
+
+  bool get isInterday => isInterdayUnit(priceUnit);
 
   String get unitLabel {
     switch (priceUnit.trim().toLowerCase()) {

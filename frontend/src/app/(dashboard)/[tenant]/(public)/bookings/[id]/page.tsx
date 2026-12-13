@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { getCentralCustomerAuthUrl } from "@/lib/tenant";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -51,7 +50,8 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTenant } from "@/context/tenant-context";
-import { syncTenantCookies } from "@/lib/tenant-session";
+import { setCustomerAuthCookie, syncTenantCookies } from "@/lib/tenant-session";
+import { getCookie } from "cookies-next";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { trackSiteEvent } from "@/lib/site-analytics";
 import { normalizeThemeConfig } from "@/lib/page-builder";
@@ -60,6 +60,13 @@ import {
   getThemeVisuals,
 } from "@/components/tenant/public/landing/builder-renderer";
 import { useCustomerSessionPreview } from "@/lib/customer-session-preview";
+import {
+  INTERDAY_PAST_COPY,
+  RANGE_CONFLICT_COPY,
+  interdayStartCopy,
+  isInterdayUnit,
+  maxInterdayUnits,
+} from "@/lib/price-units";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
   BogoExplainerContent,
@@ -203,6 +210,12 @@ export default function ResourceBookingDetail() {
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Nomor terdaftar & belum login sebagai pemiliknya: booking sudah dibuat,
+  // akses akun menunggu OTP ke nomor tersebut.
+  const [otpGate, setOtpGate] = useState<{ bookingId: string; phone: string } | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpResending, setOtpResending] = useState(false);
   // Tukar poin loyalti (Fase 1b). Hanya untuk customer login (ambil saldo sendiri
   // via /user/me/loyalty/card - hindari bocor saldo lewat nomor HP). Poin XOR promo.
   const [pointsInfo, setPointsInfo] = useState<{ available: boolean; balance: number; rp_per_point: number; min_redeem_points: number } | null>(null);
@@ -218,6 +231,15 @@ export default function ResourceBookingDetail() {
     "idle" | "validating" | "valid" | "invalid"
   >("idle");
   const [isReturning, setIsReturning] = useState(false);
+  // Nomor terdaftar: nama tersimpan ditampilkan read-only, dan pemesan wajib
+  // membuktikan kepemilikan nomor lewat OTP (kecuali sudah login sbg pemiliknya).
+  const [registeredName, setRegisteredName] = useState("");
+  const [phoneRegistered, setPhoneRegistered] = useState(false);
+  const [ownerVerified, setOwnerVerified] = useState(false);
+  const [inlineOtp, setInlineOtp] = useState("");
+  const [inlineOtpSent, setInlineOtpSent] = useState(false);
+  const [inlineOtpSending, setInlineOtpSending] = useState(false);
+  const [inlineOtpVerifying, setInlineOtpVerifying] = useState(false);
   // Tamu (belum login) yang nomornya punya hadiah/poin di bisnis ini.
   const [loyaltyHint, setLoyaltyHint] = useState<{ has_reward: boolean; has_points: boolean } | null>(null);
   const customerPrefilledRef = useRef(false);
@@ -331,7 +353,7 @@ export default function ResourceBookingDetail() {
 
   const isInterday = useMemo(() => {
     if (!selectedItem) return false;
-    return ["day", "week", "month", "year"].includes(selectedItem.price_unit);
+    return isInterdayUnit(selectedItem.price_unit);
   }, [selectedItem]);
 
   // Rentang jam paket (kalau dikunci). null = tersedia semua jam.
@@ -491,6 +513,17 @@ export default function ResourceBookingDetail() {
 
   useEffect(() => {
     setLoyaltyHint(null);
+    setRegisteredName("");
+    setPhoneRegistered(false);
+    setInlineOtp("");
+    setInlineOtpSent(false);
+    const samePhone = (a: string, b: string) => {
+      const n = (v: string) => v.replace(/\D/g, "").replace(/^62/, "0");
+      return Boolean(a) && n(a) === n(b);
+    };
+    setOwnerVerified(
+      hasCustomerSession && samePhone(String(sessionCustomer?.phone || ""), custPhone),
+    );
     if (custPhone.length < 9) {
       setPhoneStatus("idle");
       setIsReturning(false);
@@ -503,8 +536,10 @@ export default function ResourceBookingDetail() {
           `/public/validate-customer?phone=${custPhone}`,
         );
         if (resExist.data) {
-          setIsReturning(true);
-          setCustName(resExist.data.name);
+          // Nomor terdaftar tanpa nama tersimpan tetap diminta isi nama.
+          setIsReturning(Boolean(String(resExist.data.name ?? "").trim()));
+          setRegisteredName(String(resExist.data.name ?? "").trim());
+          setPhoneRegistered(true);
           if (!hasCustomerSession && resource?.tenant_id) {
             api
               .get(`/public/loyalty-hint`, { params: { tenant_id: resource.tenant_id, phone: custPhone } })
@@ -512,11 +547,7 @@ export default function ResourceBookingDetail() {
               .catch(() => setLoyaltyHint(null));
           }
           setPhoneStatus("valid");
-          if (customerPrefilledRef.current) {
-            customerPrefilledRef.current = false;
-          } else {
-            toast.success(`Senang melihatmu kembali, ${resExist.data.name}!`);
-          }
+          customerPrefilledRef.current = false;
         } else {
           setIsReturning(false);
           const resVal = await api.get(
@@ -529,7 +560,7 @@ export default function ResourceBookingDetail() {
       }
     }, 800);
     return () => clearTimeout(timer);
-  }, [custPhone, durationValue]);
+  }, [custPhone, durationValue, hasCustomerSession, sessionCustomer?.phone]);
 
   const availableSlots = useMemo(() => {
     if (!selectedItem || !profile || isInterday) return [];
@@ -573,7 +604,7 @@ export default function ResourceBookingDetail() {
 
   const maxAvailableSessions = useMemo(() => {
     if (!selectedTime || !selectedItem || !profile) return 1;
-    if (isInterday) return 12;
+    if (isInterday) return maxInterdayUnits(selectedItem.price_unit);
 
     const [h, m] = selectedTime.split(":").map(Number);
     const startMin = h * 60 + m;
@@ -703,11 +734,14 @@ export default function ResourceBookingDetail() {
     const isPast =
       isSameDay(date, tenantToday) &&
       startMin <= tenantNow.getHours() * 60 + tenantNow.getMinutes();
-    const isBusy = busySlots.some((slot) =>
-      intervalsOverlap(startMin, endMin, slot.start_min, slot.end_min),
-    );
+    // Bentrok lokal (hari terpilih) ATAU dari server sepanjang rentang penuh
+    // (paket inter-hari bisa menabrak booking di hari-hari berikutnya).
+    const isBusy =
+      busySlots.some((slot) =>
+        intervalsOverlap(startMin, endMin, slot.start_min, slot.end_min),
+      ) || rulePreview?.range_available === false;
     return { isPast, isBusy };
-  }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday]);
+  }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday, rulePreview]);
 
   const calculateTotal = () => {
     if (!selectedItem) return 0;
@@ -843,9 +877,44 @@ export default function ResourceBookingDetail() {
 
   // Validasi lalu buka sheet konfirmasi (review sebelum lanjut ke pembayaran) -
   // paritas dengan mobile.
+  const needsOwnerOtp = phoneStatus === "valid" && phoneRegistered && !ownerVerified;
+
+  const requestInlineOtp = async () => {
+    setInlineOtpSending(true);
+    try {
+      await api.post("/public/customer/booking-otp", { phone: custPhone.replace(/\D/g, "") });
+      setInlineOtpSent(true);
+      toast.success("Kode dikirim ke WhatsApp nomor ini.");
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Gagal mengirim kode");
+    } finally {
+      setInlineOtpSending(false);
+    }
+  };
+
+  const verifyInlineOtp = async (code: string) => {
+    setInlineOtpVerifying(true);
+    try {
+      const res = await api.post("/public/customer/verify", {
+        phone: custPhone.replace(/\D/g, ""),
+        code,
+      });
+      setCustomerAuthCookie(res.data.token);
+      setOwnerVerified(true);
+      toast.success("Nomor terverifikasi.");
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Kode salah atau sudah kedaluwarsa");
+    } finally {
+      setInlineOtpVerifying(false);
+    }
+  };
+
   const openConfirm = () => {
     if (phoneStatus !== "valid") return toast.error("Nomor WhatsApp tidak valid");
-    if (!custName || !selectedTime || !date)
+    if (needsOwnerOtp) return toast.error("Verifikasi nomor dengan kode OTP dulu");
+    if (!isReturning && !custName.trim())
+      return toast.error("Isi nama untuk membuat akun");
+    if (!selectedTime || !date)
       return toast.error("Lengkapi formulir booking");
     const missingQ = missingRequired(bookingQuestions, qAnswers);
     if (missingQ) {
@@ -853,19 +922,22 @@ export default function ResourceBookingDetail() {
       return toast.error(`Mohon isi: ${missingQ}`);
     }
     if (selectedRangeState.isPast) return toast.error("Jam booking sudah lewat");
-    if (selectedRangeState.isBusy) return toast.error("Slot ini sudah dibooking");
+    if (selectedRangeState.isBusy) return toast.error(RANGE_CONFLICT_COPY);
     setConfirmOpen(true);
   };
 
   const handleBooking = async () => {
     if (phoneStatus !== "valid")
       return toast.error("Nomor WhatsApp tidak valid");
-    if (!custName || !selectedTime || !date)
+    if (needsOwnerOtp) return toast.error("Verifikasi nomor dengan kode OTP dulu");
+    if (!isReturning && !custName.trim())
+      return toast.error("Isi nama untuk membuat akun");
+    if (!selectedTime || !date)
       return toast.error("Lengkapi formulir booking");
     if (selectedRangeState.isPast)
       return toast.error("Jam booking sudah lewat");
     if (selectedRangeState.isBusy)
-      return toast.error("Slot ini sudah dibooking");
+      return toast.error(RANGE_CONFLICT_COPY);
 
     setConfirmOpen(false);
     setIsSubmitting(true);
@@ -873,7 +945,7 @@ export default function ResourceBookingDetail() {
       const fullDate = buildTenantDateTime(date, selectedTime, tenantTimezone);
       const payload = {
         tenant_id: resource.tenant_id,
-        customer_name: custName.trim(),
+        customer_name: isReturning ? "" : custName.trim(),
         customer_phone: custPhone,
         resource_id: resource.id,
         item_ids: [selectedMainId, ...selectedAddons],
@@ -886,7 +958,14 @@ export default function ResourceBookingDetail() {
         ...(custNote.trim() ? { customer_note: custNote.trim() } : {}),
       };
 
-      const res = await api.post("/public/bookings", payload);
+      // Kirim sesi customer (bila ada) secara eksplisit: backend memakainya
+      // untuk mengenali pemilik nomor tanpa OTP.
+      const customerToken = getCookie("customer_auth");
+      const res = await api.post(
+        "/public/bookings",
+        payload,
+        customerToken ? { headers: { Authorization: `Bearer ${customerToken}` } } : undefined,
+      );
       trackSiteEvent(params.tenant as string, "booking_submit");
       const booking = res.data.booking || {};
       const sourcePost = searchParams.get("source_post");
@@ -909,6 +988,17 @@ export default function ResourceBookingDetail() {
         });
       }
       syncTenantCookies(params.tenant as string);
+      if (res.data.requires_otp) {
+        setConfirmOpen(false);
+        setOtpCode("");
+        setOtpGate({
+          bookingId: String(res.data.booking_id || booking.id || ""),
+          phone: String(res.data.phone || custPhone),
+        });
+        if (res.data.otp_error) toast.error(String(res.data.otp_error));
+        else toast.success("Booking dibuat. Masukkan kode OTP dari WhatsApp.");
+        return;
+      }
       const defaultRedirect =
         res.data.redirect_url ||
         `/user/verify?code=${encodeURIComponent(booking.access_token || "")}`;
@@ -933,6 +1023,38 @@ export default function ResourceBookingDetail() {
       toast.error(err.response?.data?.error || "Gagal membuat reservasi");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleOtpVerify = async () => {
+    if (!otpGate) return;
+    const code = otpCode.replace(/\D/g, "");
+    if (code.length !== 6) return toast.error("Kode OTP harus 6 digit");
+    setOtpBusy(true);
+    try {
+      const res = await api.post("/public/customer/verify", {
+        phone: otpGate.phone.replace(/\D/g, ""),
+        code,
+      });
+      setCustomerAuthCookie(res.data.token);
+      // Navigasi penuh: halaman akun membaca cookie sesi yang baru.
+      window.location.assign(`/user/me/bookings/${otpGate.bookingId}`);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Kode OTP salah atau sudah kedaluwarsa");
+      setOtpBusy(false);
+    }
+  };
+
+  const handleOtpResend = async () => {
+    if (!otpGate) return;
+    setOtpResending(true);
+    try {
+      await api.post("/public/customer/login", { phone: otpGate.phone.replace(/\D/g, "") });
+      toast.success("Kode OTP baru sudah dikirim ke WhatsApp.");
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Gagal mengirim ulang OTP");
+    } finally {
+      setOtpResending(false);
     }
   };
 
@@ -1207,10 +1329,10 @@ export default function ResourceBookingDetail() {
                 />
                 <p className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.strongBodyClass)}>
                   {selectedRangeState.isPast
-                    ? "Jam mulai hari ini sudah lewat"
+                    ? INTERDAY_PAST_COPY
                     : selectedRangeState.isBusy
-                      ? "Tanggal mulai ini sudah punya booking"
-                      : "Akses aktif otomatis dari jam buka toko"}
+                      ? RANGE_CONFLICT_COPY
+                      : interdayStartCopy(selectedItem?.price_unit, selectedTime || profile?.open_time || "")}
                 </p>
               </div>
             )}
@@ -1607,12 +1729,14 @@ export default function ResourceBookingDetail() {
                     ) : phoneStatus === "valid" && isReturning ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
                         <ShieldCheck className="size-3" />
-                        Nomor dikenali, selamat datang kembali.
+                        {ownerVerified
+                          ? "Nomor terverifikasi. Booking masuk ke akunmu."
+                          : "Nomor terdaftar. Verifikasi dengan kode dari WhatsApp."}
                       </p>
                     ) : phoneStatus === "valid" ? (
                       <p className="ml-1 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
                         <ShieldCheck className="size-3" />
-                        Nomor valid. E-ticket & akses booking dikirim ke sini.
+                        Nomor belum terdaftar. Isi nama, akunmu dibuat otomatis.
                       </p>
                     ) : (
                       <p className={cn("ml-1 text-[11px] font-medium", themeVisuals.mutedClass)}>
@@ -1626,31 +1750,76 @@ export default function ResourceBookingDetail() {
                           {loyaltyHint.has_reward
                             ? "Kamu punya hadiah siap dipakai di sini."
                             : "Kamu punya poin loyalti di sini."}{" "}
-                          Masuk untuk memakainya.
+                          Pakai di detail booking setelah booking dibuat.
                         </p>
-                        <a
-                          href={getCentralCustomerAuthUrl("login", {
-                            tenantSlug: String(params.tenant || ""),
-                            next: typeof window !== "undefined" ? window.location.pathname + window.location.search : null,
-                          })}
-                          className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-                        >
-                          Masuk
-                        </a>
                       </div>
                     ) : null}
                   </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between px-1">
-                      <Label className={cn("text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                  {phoneStatus === "valid" && isReturning ? (
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <Label className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                          Nama
+                        </Label>
+                        <Input
+                          value={registeredName || String(sessionCustomer?.name || "")}
+                          readOnly
+                          className="h-14 cursor-default rounded-xl border border-slate-100 bg-slate-100 px-4 text-base font-semibold text-slate-600 dark:border-white/5 dark:bg-white/5 dark:text-slate-300"
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                  {needsOwnerOtp ? (
+                    <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <Label className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
+                            Kode OTP
+                          </Label>
+                          <div className="flex gap-2">
+                            <Input
+                              value={inlineOtp}
+                              onChange={(e) => {
+                                const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                                setInlineOtp(v);
+                                if (v.length === 6 && !inlineOtpVerifying) verifyInlineOtp(v);
+                              }}
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              placeholder="6 digit"
+                              disabled={inlineOtpVerifying}
+                              className="h-14 flex-1 rounded-xl border border-slate-100 bg-slate-50 px-4 text-base font-semibold tracking-[0.3em] shadow-inner dark:border-white/5 dark:bg-black"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={inlineOtpSending || inlineOtpVerifying}
+                              onClick={requestInlineOtp}
+                              className="h-14 shrink-0 rounded-xl px-4 text-xs font-bold"
+                            >
+                              {inlineOtpSending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : inlineOtpSent ? (
+                                "Kirim ulang"
+                              ) : (
+                                "Minta kode"
+                              )}
+                            </Button>
+                          </div>
+                          <p className={cn("ml-1 text-[11px] font-medium", themeVisuals.mutedClass)}>
+                            {inlineOtpVerifying
+                              ? "Memeriksa kode..."
+                              : inlineOtpSent
+                                ? "Kode dikirim ke WhatsApp nomor ini. Berlaku 5 menit."
+                                : "Untuk keamanan akun, minta kode dulu ke WhatsApp nomor ini."}
+                          </p>
+                        </div>
+                    </div>
+                  ) : null}
+                  {phoneStatus === "valid" && !isReturning ? (
+                    <div className="space-y-1.5">
+                      <Label className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
                         Nama
                       </Label>
-                      {isReturning && (
-                        <span className="text-[8px] font-semibold uppercase text-emerald-500">
-                          Nama tersimpan
-                        </span>
-                      )}
-                      </div>
                       <Input
                         value={custName}
                         onChange={(e) => {
@@ -1659,8 +1828,9 @@ export default function ResourceBookingDetail() {
                         }}
                         className="h-14 rounded-xl border border-slate-100 bg-slate-50 px-4 text-base font-semibold shadow-inner dark:border-white/5 dark:bg-black"
                         placeholder="Nama lengkap"
-                    />
-                  </div>
+                      />
+                    </div>
+                  ) : null}
                 </div>
                 {bookingQuestions.length > 0 ? (
                   <BookingQuestionsFields
@@ -1777,7 +1947,8 @@ export default function ResourceBookingDetail() {
                 phoneStatus !== "valid" ||
                 !selectedTime ||
                 isSubmitting ||
-                !custName ||
+                (!isReturning && !custName.trim()) ||
+                needsOwnerOtp ||
                 selectedRangeState.isPast ||
                 selectedRangeState.isBusy
               }
@@ -1801,6 +1972,43 @@ export default function ResourceBookingDetail() {
           </div>
         </div>
       </div>
+
+      {otpGate ? (
+        <div className="fixed inset-0 z-[210] flex items-end justify-center sm:items-center">
+          <div className="absolute inset-0 bg-black/50" />
+          <div className="relative z-10 w-full max-w-[420px] rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+            <h3 className="text-lg font-black text-slate-950 dark:text-white">
+              Booking dibuat. Verifikasi nomor kamu
+            </h3>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Nomor {otpGate.phone} sudah terdaftar. Masukkan kode 6 digit yang kami kirim ke WhatsApp nomor ini untuk membuka detail & pembayaran booking.
+            </p>
+            <Input
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onKeyDown={(e) => (e.key === "Enter" ? handleOtpVerify() : null)}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="Kode OTP"
+              className="mt-4 h-12 text-center text-lg font-bold tracking-[0.4em]"
+              autoFocus
+            />
+            <Button
+              className="mt-3 h-12 w-full font-bold"
+              disabled={otpBusy || otpCode.length !== 6}
+              onClick={handleOtpVerify}
+            >
+              {otpBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verifikasi & lanjut"}
+            </Button>
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <button type="button" className="font-semibold underline-offset-2 hover:underline" disabled={otpResending} onClick={handleOtpResend}>
+                {otpResending ? "Mengirim..." : "Kirim ulang kode"}
+              </button>
+              <span>Bukan nomor kamu? Booking tetap tercatat atas nomor ini.</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Sheet konfirmasi (mirror mobile): bottom-sheet di HP, dialog di layar
           lebar. Review jadwal + harga + pembayaran sebelum lanjut. */}
@@ -1839,7 +2047,8 @@ export default function ResourceBookingDetail() {
                   {smartTimeline.fullDate}
                 </div>
                 <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
-                  {smartTimeline.start} – {smartTimeline.end} · {durationValue} sesi
+                  {smartTimeline.start} – {smartTimeline.end} · {durationValue}{" "}
+                  {durationCountLabel(selectedItem?.price_unit)}
                 </div>
               </div>
 

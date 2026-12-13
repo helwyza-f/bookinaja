@@ -8,6 +8,7 @@ import '../../ui/error_text.dart';
 import '../../ui/mascot.dart';
 import '../../models/bogo_promo.dart';
 import '../../models/discovery.dart';
+import '../../models/price_units.dart';
 import '../../state/auth_controller.dart';
 import '../../state/my_bookings_controller.dart';
 import '../../state/customer_booking_controller.dart';
@@ -397,7 +398,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                   Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
-                      'Unit ini belum punya paket yang didukung booking mobile. Coba unit lain atau gunakan web.',
+                      'Unit ini belum punya paket yang bisa dibooking. Coba unit lain.',
                       style: BKText.bodyMdN.copyWith(color: BK.ink3),
                     ),
                   )
@@ -411,12 +412,17 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                     padding: const EdgeInsets.only(top: 8, left: 2, bottom: 14),
                     child: Text(_fullDate(c.date), style: BKText.bodySm),
                   ),
-                  if (c.busyLoading) _slotSkeleton() else _slotSection(c),
+                  if (c.busyLoading)
+                    _slotSkeleton()
+                  else if (c.isInterday)
+                    _interdayNote(c)
+                  else
+                    _slotSection(c),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOut,
                     alignment: Alignment.topCenter,
-                    child: c.slot != null
+                    child: c.hasSchedule
                         ? Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -426,6 +432,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                                 const SizedBox(height: 14),
                                 _scheduleSummary(c),
                               ],
+                              if (c.rangeConflict) _conflictNote(),
                               if (c.addons.isNotEmpty) ...[
                                 _label('ADD-ON'),
                                 _addonsRow(c),
@@ -465,7 +472,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 ],
               ],
             ),
-            bottomNavigationBar: c.pkg != null && c.slot != null
+            bottomNavigationBar: c.hasSchedule
                 ? _submitBar(c)
                 : null,
           );
@@ -615,6 +622,72 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
 
   // Skeleton saat memuat ketersediaan - tinggi mirip picker (tab + label + grid)
   // supaya ganti tanggal tak menyentak (selaras admin).
+  /// Paket inter-hari: tanpa pilih jam - mulai di jam buka tenant. Teks
+  /// paritas dengan web (bookings/[id]) & admin (create_booking).
+  Widget _interdayNote(CustomerBookingController c) {
+    final String? problem = c.isClosedDay
+        ? 'Tutup di tanggal ini. Pilih tanggal lain.'
+        : c.interdayStartPast
+            ? kInterdayPastCopy
+            : null;
+    final bad = problem != null;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bad ? BK.critSoft : BK.accentSoft,
+        borderRadius: BorderRadius.circular(BK.rSm),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            bad ? Icons.error_outline : Icons.info_outline,
+            size: 18,
+            color: bad ? BK.crit : BK.accent,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              problem ?? interdayStartCopy(c.unitLabel, c.openTimeLabel),
+              style: BKText.caption.copyWith(
+                fontWeight: FontWeight.w600,
+                color: bad ? BK.crit : BK.accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Server (preview) menyatakan rentang terpilih menabrak booking lain.
+  Widget _conflictNote() => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: BK.critSoft,
+            borderRadius: BorderRadius.circular(BK.rSm),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.event_busy, size: 18, color: BK.crit),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  kRangeConflictCopy,
+                  style: BKText.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: BK.crit,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
   Widget _slotSkeleton() {
     Widget box(double h, {double w = double.infinity, double r = BK.rSm}) =>
         Container(
@@ -924,7 +997,9 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
+                    c.isInterday
+                        ? 'Sewa ${c.duration} ${c.unitLabel}'
+                        : 'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
                     style: BKText.captionN.copyWith(
                       fontWeight: FontWeight.w700,
                       color: BK.ink2,

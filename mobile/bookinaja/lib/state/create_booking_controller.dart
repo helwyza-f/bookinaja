@@ -9,6 +9,7 @@ import '../repositories/customer_reservation_repository.dart'
     show BookingPreview;
 import '../repositories/customers_repository.dart';
 import '../models/customer.dart';
+import '../models/price_units.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
 import '../models/pos_promo_option.dart';
@@ -107,6 +108,10 @@ class CreateBookingController extends ChangeNotifier {
   // Status validasi nomor WA + apakah pelanggan lama (mengikuti web).
   PhoneStatus phoneStatus = PhoneStatus.idle;
   bool isReturning = false;
+
+  /// Nomor terdaftar & punya nama tersimpan → nama dikunci (backend memakai
+  /// nama tersimpan, input admin diabaikan). Paritas form publik & web admin.
+  bool get nameLocked => isReturning && (foundCustomer?.name.trim().isNotEmpty ?? false);
 
   // Promo (opsional). Di-preview sebelum submit.
   ({bool valid, int discount, int finalAmount, String label, String message})?
@@ -245,10 +250,10 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   /// Maksimum durasi yang muat dari slot terpilih sampai busy berikutnya / jam
-  /// tutup (mengikuti maxAvailableSessions di web). Interday dibatasi 12.
+  /// tutup (mengikuti maxAvailableSessions di web). Interday dibatasi per satuan (maxInterdayUnits).
   int get maxDuration {
     if (pkg == null) return 1;
-    if (isInterday) return 12;
+    if (isInterday) return maxInterdayUnits(pkg!.priceUnit);
     if (slot == null) return 30;
     final startMin = _selStartMin(); // menit-mentah (bisa ≥24j utk overnight)
     final step = unitMinutes;
@@ -739,7 +744,17 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   bool get canSubmit =>
-      pkg != null && (isInterday || slot != null) && !submitting;
+      pkg != null &&
+      (isInterday || slot != null) &&
+      !submitting &&
+      !rangeConflict;
+
+  /// Rentang terpilih bentrok (dari preview server, sepanjang durasi).
+  bool get rangeConflict => preview?.rangeAvailable == false;
+
+  /// Jam buka (HH:mm) tanggal terpilih - untuk teks jadwal inter-hari.
+  String get openTimeLabel =>
+      '${(_openMin ~/ 60 % 24).toString().padLeft(2, '0')}:${(_openMin % 60).toString().padLeft(2, '0')}';
 
   /// Submit → kembalikan Booking untuk daftar (null kalau gagal).
   Future<Booking?> submit({required String name, required String phone}) async {

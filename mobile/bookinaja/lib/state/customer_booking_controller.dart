@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/booking_question.dart';
 import '../models/catalog.dart';
+import '../models/admin_resource.dart' show defaultUnitMinutes;
 import '../models/discovery.dart';
+import '../models/price_units.dart';
 import '../repositories/customer_reservation_repository.dart';
 import '../utils/slot_engine.dart';
 
@@ -202,12 +204,32 @@ class CustomerBookingController extends ChangeNotifier {
   /// Perlu bayar di muka sekarang (DP/lunas)? Mode "none" = bayar di tempat.
   bool get payNow => paymentMode == 'partial' || paymentMode == 'full';
 
-  // Paket customer di sini semuanya berbasis jam/sesi (interday belum didukung
-  // di alur mobile - resource interday tetap bisa dibooking lewat web).
-  int get unitMinutes {
-    final minutes = pkg?.unitDuration ?? 60;
-    return minutes > 0 ? minutes : 60;
+  /// Paket inter-hari (hari/minggu/bulan/tahun): tanpa slot jam, mulai di jam
+  /// buka tenant pada tanggal terpilih - sama seperti web & sisi admin.
+  bool get isInterday => pkg?.isInterday ?? false;
+
+  /// Jadwal sudah lengkap: paket inter-hari cukup tanggal, lainnya butuh slot.
+  bool get hasSchedule => pkg != null && (isInterday || slot != null);
+
+  /// Jam mulai inter-hari (jam buka) hari ini sudah lewat → server menolak.
+  bool get interdayStartPast {
+    if (!isInterday || !isToday) return false;
+    final now = DateTime.now();
+    return now.hour * 60 + now.minute >= _openMin;
   }
+
+  /// Rentang terpilih bentrok (dari preview server, sepanjang durasi).
+  bool get rangeConflict => preview?.rangeConflict ?? false;
+
+  int get unitMinutes {
+    final minutes = pkg?.unitDuration ?? 0;
+    if (minutes > 0) return minutes;
+    return defaultUnitMinutes(pkg?.priceUnit ?? 'hour');
+  }
+
+  /// Jam buka tenant (HH:mm) pada tanggal terpilih - untuk teks jadwal inter-hari.
+  String get openTimeLabel =>
+      '${(_openMin ~/ 60 % 24).toString().padLeft(2, '0')}:${(_openMin % 60).toString().padLeft(2, '0')}';
 
   String get unitLabel => pkg?.unitLabel ?? 'jam';
 
@@ -246,6 +268,7 @@ class CustomerBookingController extends ChangeNotifier {
       date.day == DateTime.now().day;
 
   int get maxDuration {
+    if (pkg != null && isInterday) return maxInterdayUnits(pkg!.priceUnit);
     if (pkg == null || slot == null) return 1;
     return maxUnitsFrom(
       startMin: _selStartMin(), // menit-mentah (overnight → ≥24j)
@@ -258,7 +281,7 @@ class CustomerBookingController extends ChangeNotifier {
   /// Apa yang membatasi [maxDuration]: 'busy' (slot terisi berikutnya) atau
   /// 'close' (jam tutup). Untuk hint di bawah pilihan durasi (selaras admin).
   String get maxDurationCapReason {
-    if (pkg == null || slot == null) return 'none';
+    if (pkg == null || slot == null || isInterday) return 'none';
     final startMin = _selStartMin();
     final closeRoom = _closeMin - startMin;
     final nextBusy = _busy
@@ -282,7 +305,7 @@ class CustomerBookingController extends ChangeNotifier {
 
   /// Slot mulai (per 1 unit) + status. Dihitung lewat slot-engine bersama.
   List<DaySlot> get slots {
-    if (pkg == null || _dayClosed) return const [];
+    if (pkg == null || _dayClosed || isInterday) return const [];
     return buildDaySlots(
       openMin: _openMin,
       closeMin: _closeMin,
@@ -295,6 +318,10 @@ class CustomerBookingController extends ChangeNotifier {
   }
 
   DateTime _startLocal() {
+    if (isInterday) {
+      return DateTime(date.year, date.month, date.day)
+          .add(Duration(minutes: _openMin));
+    }
     // Menit-mentah + Duration → slot dini hari (≥24j) jatuh ke tanggal berikutnya.
     return DateTime(
       date.year,
@@ -303,11 +330,15 @@ class CustomerBookingController extends ChangeNotifier {
     ).add(Duration(minutes: _selStartMin()));
   }
 
-  DateTime? get startAt => (pkg == null || slot == null) ? null : _startLocal();
+  DateTime? get startAt => hasSchedule ? _startLocal() : null;
   DateTime? get endAt =>
       startAt?.add(Duration(minutes: unitMinutes * duration));
 
-  bool get canSubmit => pkg != null && slot != null && !submitting;
+  bool get canSubmit =>
+      hasSchedule &&
+      !submitting &&
+      !rangeConflict &&
+      !(isInterday && (_dayClosed || interdayStartPast));
 
   Future<void> selectPackage(TenantPackage p) async {
     _previewVersion++;
@@ -363,7 +394,7 @@ class CustomerBookingController extends ChangeNotifier {
     final version = ++_previewVersion;
     _previewDebounce?.cancel();
     previewFailed = false;
-    if (pkg == null || slot == null) {
+    if (!hasSchedule) {
       preview = null; // clear hanya saat tak ada pilihan
       previewing = false;
       return;
@@ -379,7 +410,7 @@ class CustomerBookingController extends ChangeNotifier {
   }
 
   Future<void> _refreshPreview(int version) async {
-    if (pkg == null || slot == null) return;
+    if (!hasSchedule) return;
     notifyListeners();
     try {
       final res = await _repo.preview(
@@ -429,6 +460,8 @@ class CustomerBookingController extends ChangeNotifier {
     busyLoading = false;
     _consumePendingSlot();
     notifyListeners();
+    // Inter-hari tak punya slot → jadwal langsung lengkap; segarkan preview.
+    if (isInterday) _schedulePreview();
   }
 
   /// Pre-select slot yg dibawa dari PDP (peek) sekali availability termuat.
@@ -450,7 +483,7 @@ class CustomerBookingController extends ChangeNotifier {
 
   Future<void> applyPromo(String code) async {
     final trimmed = code.trim();
-    if (trimmed.isEmpty || pkg == null || slot == null) {
+    if (trimmed.isEmpty || !hasSchedule) {
       promo = null;
       notifyListeners();
       return;

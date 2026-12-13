@@ -649,7 +649,17 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	// sesi, jadi amount_due_now = 0 (bukan grand total).
 	amountDueNow := depositAmount
 
+	// Cek bentrok sepanjang rentang (sama dgn validasi Create) - hanya bila jam
+	// mulai dikirim. Gagal query → biarkan nil (tak memblokir preview).
+	var rangeAvailable *bool
+	if strings.TrimSpace(req.StartTime) != "" && s.repo != nil {
+		if ok, cerr := s.repo.CheckAvailability(ctx, rID, start, end); cerr == nil {
+			rangeAvailable = &ok
+		}
+	}
+
 	return &BookingPreviewResult{
+		RangeAvailable:      rangeAvailable,
 		GrandTotal:          grandTotal,
 		OriginalGrandTotal:  originalGrandTotal,
 		DiscountAmount:      discountAmount,
@@ -665,6 +675,25 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 		BogoNextFree:        bogoNextFree,
 		BogoPromoName:       bogoPromoName,
 	}, nil
+}
+
+// RegisteredCustomerID mengembalikan id pelanggan pemilik nomor bila sudah
+// terdaftar. Error database dikembalikan agar pemanggil tidak salah anggap
+// nomor baru.
+func (s *Service) RegisteredCustomerID(ctx context.Context, phone string) (string, error) {
+	cust, err := s.customerService.CheckExistence(ctx, phone)
+	if err != nil {
+		return "", err
+	}
+	if cust == nil {
+		return "", nil
+	}
+	return cust.ID.String(), nil
+}
+
+// SendBookingOTP mengirim OTP ke pemilik nomor terdaftar.
+func (s *Service) SendBookingOTP(ctx context.Context, phone string) error {
+	return s.customerService.RequestBookingOTP(ctx, phone)
 }
 
 func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalkIn bool, actor ActorContext) (*Booking, *customer.Customer, error) {
@@ -776,6 +805,18 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 	}
 
 	// 4. SILENT REGISTER / UPSERT PELANGGAN (CRM INTEGRATION)
+	// Nama hanya wajib untuk nomor baru. Nomor terdaftar memakai nama tersimpan
+	// (form booking tidak bisa mengganti nama pemilik nomor).
+	req.CustomerName = strings.TrimSpace(req.CustomerName)
+	existing, err := s.customerService.CheckExistence(ctx, req.CustomerPhone)
+	if err != nil {
+		return nil, nil, fmt.Errorf("GAGAL MENGIDENTIFIKASI PELANGGAN: %w", err)
+	}
+	if existing != nil && strings.TrimSpace(existing.Name) != "" {
+		req.CustomerName = existing.Name
+	} else if req.CustomerName == "" {
+		return nil, nil, ErrCustomerNameRequired
+	}
 	cust, err := s.customerService.Register(ctx, customer.RegisterReq{
 		Name:  req.CustomerName,
 		Phone: req.CustomerPhone,

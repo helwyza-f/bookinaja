@@ -1,0 +1,91 @@
+// Satuan harga paket (resource_items.price_unit) - satu sumber untuk web.
+// Paritas dengan mobile: lib/models/price_units.dart. Ubah keduanya bersamaan.
+
+/** Satuan inter-hari: booking melintasi hari, mulai di jam buka tenant. */
+export const INTERDAY_UNITS = ["day", "week", "month", "year"] as const;
+
+export function isInterdayUnit(unit?: string | null): boolean {
+  return (INTERDAY_UNITS as readonly string[]).includes(
+    String(unit || "").trim().toLowerCase(),
+  );
+}
+
+/** Kata satuan untuk hitungan: "3 bulan", "1 jam". */
+export function unitWord(unit?: string | null): string {
+  switch (String(unit || "").trim().toLowerCase()) {
+    case "hour":
+      return "jam";
+    case "day":
+      return "hari";
+    case "week":
+      return "minggu";
+    case "month":
+      return "bulan";
+    case "year":
+      return "tahun";
+    case "pcs":
+      return "pcs";
+    default:
+      return "sesi";
+  }
+}
+
+/** Durasi 1 unit dalam menit (backend membaca unit_duration sebagai menit). */
+export function defaultUnitMinutes(unit?: string | null): number {
+  switch (String(unit || "").trim().toLowerCase()) {
+    case "day":
+      return 1440;
+    case "week":
+      return 10080;
+    case "month":
+      return 43200; // 30 hari
+    case "year":
+      return 525600; // 365 hari
+    default:
+      return 60; // hour + session
+  }
+}
+
+/** Batas jumlah unit yang bisa dipilih sekali booking untuk satuan inter-hari. */
+export function maxInterdayUnits(unit?: string | null): number {
+  switch (String(unit || "").trim().toLowerCase()) {
+    case "day":
+      return 30;
+    case "week":
+      return 12;
+    case "month":
+      return 12;
+    case "year":
+      return 5;
+    default:
+      return 12;
+  }
+}
+
+// Teks jadwal inter-hari - sama persis di web (publik + admin) & mobile
+// (customer_booking_flow + create_booking). Ubah bersamaan.
+export function interdayStartCopy(unit: string | null | undefined, openTime: string): string {
+  return `Sewa per ${unitWord(unit)} mulai jam ${openTime} di tanggal terpilih. Tidak perlu pilih jam.`;
+}
+export const INTERDAY_PAST_COPY = "Jam mulai hari ini sudah lewat. Pilih tanggal lain.";
+export const RANGE_CONFLICT_COPY =
+  "Jadwal ini bentrok dengan booking lain. Ganti tanggal atau kurangi durasi.";
+
+/**
+ * Label jam selesai booking. Sewa lintas hari (harian/bulanan/tahunan)
+ * menyertakan tanggal supaya tidak tampil "14:00 - 14:00".
+ * Contoh: sehari → "16:00"; lintas hari → "14:00, 14 Jan".
+ */
+export function bookingEndLabel(
+  start: Date | string | null | undefined,
+  end: Date | string | null | undefined,
+): string {
+  if (!end) return "-";
+  const e = new Date(end);
+  if (Number.isNaN(e.getTime())) return "-";
+  const hhmm = `${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}`;
+  const s = start ? new Date(start) : null;
+  if (s && !Number.isNaN(s.getTime()) && s.toDateString() === e.toDateString()) return hhmm;
+  const dayMonth = e.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  return `${hhmm}, ${dayMonth}`;
+}

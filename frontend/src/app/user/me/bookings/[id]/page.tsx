@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps */
 "use client";
 
+import { bookingEndLabel } from "@/lib/price-units";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -773,7 +774,7 @@ export default function CustomerBookingDetail() {
                 <Clock3 className="h-3.5 w-3.5" /> Jam
               </div>
               <p className="mt-1 text-sm font-semibold">
-                {format(parseISO(booking.start_time), "HH:mm")} - {format(parseISO(booking.end_time), "HH:mm")}
+                {format(parseISO(booking.start_time), "HH:mm")} - {bookingEndLabel(booking.start_time, booking.end_time)}
               </p>
             </div>
           </div>

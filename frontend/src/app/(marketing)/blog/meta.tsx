@@ -82,6 +82,12 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "aplikasi-booking-lapangan-padel": "studio",
   "aplikasi-kasir-vs-excel": "kasir",
   "aplikasi-kasir-restoran": "fnb",
+  "aplikasi-booking-cuci-mobil": "operasional",
+  "aplikasi-booking-spa-pijat": "operasional",
+  "aplikasi-booking-les-kursus": "operasional",
+  "aplikasi-kasir-toko-kue-bakery": "kasir",
+  "cara-membuat-laporan-keuangan-cafe": "fnb",
+  "aplikasi-booking-mini-soccer": "studio",
 };
 
 // Foto sampul (Unsplash License, hotlink images.unsplash.com) + kredit.

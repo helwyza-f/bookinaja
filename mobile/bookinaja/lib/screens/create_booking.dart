@@ -10,6 +10,7 @@ import '../ui/skeletons.dart';
 import '../ui/slot_picker.dart';
 import '../utils/cdn_image.dart';
 import '../models/catalog.dart';
+import '../models/price_units.dart';
 import '../models/customer.dart';
 import '../widgets/booking_questions_fields.dart';
 import '../repositories/catalog_repository.dart';
@@ -67,6 +68,7 @@ class _FlowState extends State<_Flow> {
   String _resQuery = '';
   String _resCat = 'Semua';
   Timer? _crmDebounce;
+  bool _nameAutoFilled = false;
 
   // Auto-scroll ke step yang baru terungkap - hanya reveal pertama (mengikuti
   // web), supaya mengubah pilihan lama tidak menyentak halaman.
@@ -94,12 +96,17 @@ class _FlowState extends State<_Flow> {
     _crmDebounce?.cancel();
     _crmDebounce = Timer(const Duration(milliseconds: 800), () async {
       if (!mounted) return;
-      final name = await context
-          .read<CreateBookingController>()
-          .validatePhoneNumber(_phone.text);
+      final c = context.read<CreateBookingController>();
+      final name = await c.validatePhoneNumber(_phone.text);
       if (!mounted) return;
-      if (name != null && _name.text.trim().isEmpty) {
-        _name.text = name; // auto-fill kalau nama masih kosong
+      if (c.nameLocked && name != null) {
+        // Nomor terdaftar: pakai nama tersimpan (dikunci).
+        _name.text = name;
+        _nameAutoFilled = true;
+      } else if (_nameAutoFilled) {
+        // Nomor berganti: buang nama pelanggan sebelumnya.
+        _name.clear();
+        _nameAutoFilled = false;
       }
     });
   }
@@ -500,6 +507,7 @@ class _FlowState extends State<_Flow> {
                   Expanded(
                     child: TextField(
                       controller: _name,
+                      readOnly: c.nameLocked,
                       textCapitalization: TextCapitalization.words,
                       style: BKText.titleSm.copyWith(
                         fontWeight: FontWeight.w600,
@@ -573,7 +581,7 @@ class _FlowState extends State<_Flow> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'Paket ${c.unitLabel} mulai otomatis di jam buka tenant, tanpa pilih slot jam.',
+                        interdayStartCopy(c.unitLabel, c.openTimeLabel),
                         style: BKText.caption.copyWith(
                           fontWeight: FontWeight.w600,
                           color: BK.accent,
@@ -613,6 +621,28 @@ class _FlowState extends State<_Flow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (c.startAt != null) _scheduleSummary(c),
+                      if (c.rangeConflict)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: BK.critSoft,
+                              borderRadius: BorderRadius.circular(BK.rSm),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.event_busy, size: 18, color: BK.crit),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  kRangeConflictCopy,
+                                  style: BKText.caption.copyWith(fontWeight: FontWeight.w600, color: BK.crit),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
 
                       if (c.addons.isNotEmpty &&
                           (c.isInterday || c.slot != null)) ...[
@@ -783,14 +813,19 @@ class _FlowState extends State<_Flow> {
         'Nomor WhatsApp tidak valid.',
         BK.crit,
       ),
+      PhoneStatus.valid when c.nameLocked => (
+        Icons.check_circle_outline,
+        'Pelanggan terdaftar. Nama sesuai data pelanggan.',
+        BK.live,
+      ),
       PhoneStatus.valid when c.isReturning => (
         Icons.check_circle_outline,
-        'Pelanggan terdaftar.',
+        'Nomor terdaftar tanpa nama. Isi nama customer.',
         BK.live,
       ),
       PhoneStatus.valid => (
         Icons.check_circle_outline,
-        'Nomor terverifikasi.',
+        'Nomor baru. Isi nama, akun customer dibuat otomatis.',
         BK.live,
       ),
       PhoneStatus.idle => (
@@ -1748,7 +1783,9 @@ class _FlowState extends State<_Flow> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
+                    c.isInterday
+                        ? 'Sewa ${c.duration} ${c.unitLabel}'
+                        : 'Sesi ${hm(s)}–${hm(e)} · ${_humanMinutes(c.unitMinutes * c.duration)}',
                     style: BKText.captionN.copyWith(
                       fontWeight: FontWeight.w700,
                       color: BK.ink2,

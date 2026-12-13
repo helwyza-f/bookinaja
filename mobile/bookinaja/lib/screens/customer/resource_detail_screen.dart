@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/catalog.dart';
 import '../../models/discovery.dart';
+import '../../models/price_units.dart';
 import '../../repositories/discovery_repository.dart';
 import '../../theme.dart';
 import '../../ui/skeletons.dart';
@@ -451,9 +452,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
 
   Widget _priceCard(_ResourceItemData item) {
     final unitLabel = item.priceUnitLabel;
-    final durationLabel = item.unitDuration > 0
-        ? humanizeDuration(item.unitDuration)
-        : '';
+    // Paket inter-hari: "1 bulan", bukan "720 jam" (paritas web resources/[id]).
+    final durationLabel = isInterdayUnit(item.priceUnit)
+        ? '1 ${item.priceUnitLabel}'
+        : item.unitDuration > 0
+            ? humanizeDuration(item.unitDuration)
+            : '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: BKCard(

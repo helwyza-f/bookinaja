@@ -2372,7 +2372,13 @@ func (r *Repository) FindAllByTenant(ctx context.Context, tenantID uuid.UUID, st
 	tzExpr := "COALESCE(NULLIF(BTRIM(t.timezone), ''), 'Asia/Jakarta')"
 	if from != "" {
 		args = append(args, from)
-		query += fmt.Sprintf(" AND %s >= ($%d::date::timestamp AT TIME ZONE %s)", dateCol, len(args), tzExpr)
+		if by == "created" {
+			query += fmt.Sprintf(" AND %s >= ($%d::date::timestamp AT TIME ZONE %s)", dateCol, len(args), tzExpr)
+		} else {
+			// Jadwal: ambil booking yang BERIRISAN dgn rentang (bukan cuma yang
+			// mulai di dalamnya) - sewa bulanan yang mulai bulan lalu tetap tampil.
+			query += fmt.Sprintf(" AND b.end_time > ($%d::date::timestamp AT TIME ZONE %s)", len(args), tzExpr)
+		}
 	}
 	if to != "" {
 		args = append(args, to)

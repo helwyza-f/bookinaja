@@ -29,6 +29,10 @@ type SetMemberReq struct {
 
 var ErrMemberCustomerNotFound = errors.New("customer tidak ditemukan pada tenant ini")
 
+// ErrCustomerNameRequired: nomor belum punya nama tersimpan dan form tidak
+// mengirim nama. Dipetakan ke 400 oleh handler.
+var ErrCustomerNameRequired = errors.New("Isi nama untuk membuat akun dengan nomor ini")
+
 // ── Repository ──────────────────────────────────────────────────────────────
 
 // ListMembers - anggota aktif tenant, terbaru dulu, dengan nama & nomor HP.

@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingEndLabel } from "@/lib/price-units";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { loadTenantSnap, waitForSnap, fetchTenantGatewayConfig } from "@/lib/snap-loader";
@@ -428,7 +429,7 @@ export default function AdminBookingPaymentPage() {
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Jam</div>
               <p className="mt-2 text-sm font-semibold text-slate-950 dark:text-white">
-                {booking.start_time ? format(new Date(booking.start_time), "HH:mm") : "-"} - {booking.end_time ? format(new Date(booking.end_time), "HH:mm") : "-"}
+                {booking.start_time ? format(new Date(booking.start_time), "HH:mm") : "-"} - {bookingEndLabel(booking.start_time, booking.end_time)}
               </p>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">

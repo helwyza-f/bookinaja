@@ -94,7 +94,7 @@ type BookingOption struct {
 
 type CreateBookingReq struct {
 	ResourceID    string   `json:"resource_id" binding:"required"`
-	CustomerName  string   `json:"customer_name" binding:"required"`
+	CustomerName  string   `json:"customer_name"` // opsional bila nomor sudah terdaftar
 	CustomerPhone string   `json:"customer_phone" binding:"required"`
 	ItemIDs       []string `json:"item_ids"`
 	StartTime     string   `json:"start_time" binding:"required"`
@@ -146,6 +146,10 @@ type BookingPreviewResult struct {
 	BogoFree      bool   `json:"bogo_free"`
 	BogoNextFree  bool   `json:"bogo_next_free"`
 	BogoPromoName string `json:"bogo_promo_name,omitempty"`
+	// RangeAvailable = rentang start..end (sepanjang durasi, termasuk lintas
+	// hari untuk paket hari/minggu/bulan/tahun) bebas bentrok. Nil bila preview
+	// tanpa jam mulai. Dipakai web & mobile utk memberi tahu sebelum submit.
+	RangeAvailable *bool `json:"range_available,omitempty"`
 }
 
 type OrderItem struct {

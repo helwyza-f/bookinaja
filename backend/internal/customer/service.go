@@ -250,6 +250,18 @@ func (s *Service) RequestOTP(ctx context.Context, phone string) error {
 	return s.sendOTP(ctx, otpRedisKey(otpScopeAuth, cust.Phone), cust.Phone, cust.Name, "login")
 }
 
+// RequestBookingOTP mengirim OTP login ke pemilik nomor yang sudah terdaftar
+// setelah booking dibuat tanpa sesi akun. Akses akun baru diberikan setelah
+// kode ini diverifikasi lewat /public/customer/verify.
+func (s *Service) RequestBookingOTP(ctx context.Context, phone string) error {
+	phone = normalizePhone(phone)
+	cust, err := s.repo.FindByPhone(ctx, phone)
+	if err != nil || cust == nil {
+		return fmt.Errorf("akun pelanggan belum ditemukan")
+	}
+	return s.sendOTP(ctx, otpRedisKey(otpScopeAuth, cust.Phone), cust.Phone, cust.Name, "login")
+}
+
 func (s *Service) ResendRegistrationOTP(ctx context.Context, phone string) error {
 	phone = normalizePhone(phone)
 

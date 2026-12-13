@@ -67,6 +67,9 @@ BEGIN
     ORDER BY res.name
   LOOP
     ridx := ridx + 1;
+    -- Paket default per hari/minggu/bulan/tahun (sewa apartemen/kos): jangan
+    -- isi booking jam-an, supaya kalender kosong untuk demo sewa panjang.
+    CONTINUE WHEN r.price_unit IN ('day','week','month','year');
     dur_min := CASE WHEN r.price_unit = 'hour' THEN 120 ELSE r.unit_duration END;
     FOR d IN -6..6 LOOP
       hours := CASE (ridx + d + 20) % 3

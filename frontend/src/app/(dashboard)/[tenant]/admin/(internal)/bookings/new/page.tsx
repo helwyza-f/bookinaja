@@ -58,6 +58,7 @@ import { useTenant } from "@/context/tenant-context";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
+import { interdayStartCopy, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
 
 type ResourceItem = {
   id: string;
@@ -180,6 +181,10 @@ export default function NewManualBookingPage() {
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
+  // Nomor terdaftar & punya nama → nama dikunci (backend memakai nama
+  // tersimpan). Paritas form publik & app mobile.
+  const [nameLocked, setNameLocked] = useState(false);
+  const nameAutoFilledRef = useRef(false);
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
   // Jam-mulai custom (di luar grid) - dari "Mulai sekarang"/"Jam custom", boleh
@@ -316,9 +321,7 @@ export default function NewManualBookingPage() {
 
   const isInterday = useMemo(() => {
     if (!selectedItem) return false;
-    return ["day", "week", "month", "year"].includes(
-      selectedItem.price_unit || "",
-    );
+    return isInterdayUnit(selectedItem.price_unit);
   }, [selectedItem]);
 
   const tenantTimezone = profile?.timezone || "Asia/Jakarta";
@@ -398,6 +401,11 @@ export default function NewManualBookingPage() {
   useEffect(() => {
     if (custPhone.length < 9) {
       setIsReturning(false);
+      setNameLocked(false);
+      if (nameAutoFilledRef.current) {
+        setCustName("");
+        nameAutoFilledRef.current = false;
+      }
       setCustomerId("");
       setPointsInfo(null);
       setPointsToRedeem(0);
@@ -410,8 +418,20 @@ export default function NewManualBookingPage() {
         );
         if (resExist.data) {
           setIsReturning(true);
-          setCustName(resExist.data.name);
-          toast.info(`Pelanggan Terdaftar: ${resExist.data.name}`);
+          const storedName = String(resExist.data.name ?? "").trim();
+          if (storedName) {
+            setCustName(storedName.toUpperCase());
+            setNameLocked(true);
+            nameAutoFilledRef.current = true;
+            toast.info(`Pelanggan terdaftar: ${storedName}`);
+          } else {
+            setNameLocked(false);
+            if (nameAutoFilledRef.current) {
+              setCustName("");
+              nameAutoFilledRef.current = false;
+            }
+            toast.info("Nomor terdaftar tanpa nama. Isi nama customer.");
+          }
           const cid = resExist.data.id ? String(resExist.data.id) : "";
           setCustomerId(cid);
           // Ambil saldo poin untuk opsi tukar poin (diam-diam no-op bila bukan poin).
@@ -427,12 +447,18 @@ export default function NewManualBookingPage() {
           }
         } else {
           setIsReturning(false);
+          setNameLocked(false);
+          if (nameAutoFilledRef.current) {
+            setCustName("");
+            nameAutoFilledRef.current = false;
+          }
           setCustomerId("");
           setPointsInfo(null);
           setPointsToRedeem(0);
         }
       } catch {
         setIsReturning(false);
+        setNameLocked(false);
       }
     }, 800);
     return () => clearTimeout(timer);
@@ -539,7 +565,8 @@ export default function NewManualBookingPage() {
   }, [availableSlots, busySlots, bookingMode, date, tenantToday, tenantNow, selectedItem]);
 
   const maxAvailableSessions = useMemo(() => {
-    if (!selectedTime || !selectedItem || isInterday) return 12;
+    if (selectedItem && isInterday) return maxInterdayUnits(selectedItem.price_unit);
+    if (!selectedTime || !selectedItem) return 12;
     const [h, m] = selectedTime.split(":").map(Number);
     const startMin = h * 60 + m;
     const nextBusy = busySlots
@@ -996,6 +1023,7 @@ export default function NewManualBookingPage() {
                   <Input
                     value={custName}
                     onChange={(e) => setCustName(e.target.value.toUpperCase())}
+                    readOnly={nameLocked}
                     placeholder="Nama customer"
                     className="h-11 border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
                   />
@@ -1003,7 +1031,11 @@ export default function NewManualBookingPage() {
               </Card>
               <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-slate-400">
                 <Smartphone className="h-3 w-3" />
-                {isReturning ? "Pelanggan terdaftar." : "Nota & akses booking dikirim ke nomor ini."}
+                {nameLocked
+                  ? "Pelanggan terdaftar. Nama sesuai data pelanggan."
+                  : isReturning
+                    ? "Nomor terdaftar tanpa nama. Isi nama customer."
+                    : "Nota & akses booking dikirim ke nomor ini."}
               </p>
             </div>
 
@@ -1026,11 +1058,11 @@ export default function NewManualBookingPage() {
                   {mainServiceOptions.map((item) => (
                     <Choice
                       key={item.id}
-                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${item.price_unit}` : ""}`}
+                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${unitWord(item.price_unit)}` : ""}`}
                       active={selectedMainId === item.id}
                       onClick={() => {
                         setSelectedMainId(item.id);
-                        if (!["day", "week", "month", "year"].includes(item.price_unit || "")) {
+                        if (!isInterdayUnit(item.price_unit)) {
                           setSelectedTime("");
                           setIsCustomStart(false);
                         }
@@ -1128,7 +1160,7 @@ export default function NewManualBookingPage() {
                   <div className="flex items-center gap-3 rounded-xl bg-[var(--bookinaja-50)] p-3 dark:bg-[var(--bookinaja-600)]/10">
                     <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--bookinaja-600)]" />
                     <p className="text-xs font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Paket {selectedItem?.price_unit} mulai otomatis pukul {tenantOpenTime} sesuai jam buka tenant, tanpa pilih slot jam.
+                      {interdayStartCopy(selectedItem?.price_unit, tenantOpenTime)}
                     </p>
                   </div>
                 ) : (

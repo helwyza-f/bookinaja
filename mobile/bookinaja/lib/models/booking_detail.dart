@@ -640,7 +640,11 @@ class BookingDetail {
     if (s == null) return '-';
     final e = DateTime.tryParse(endTime)?.toLocal();
     String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    return e == null ? hm(s) : '${hm(s)} – ${hm(e)}';
+    if (e == null) return hm(s);
+    // Sewa lintas hari (harian/bulanan/tahunan): sertakan tanggal selesai,
+    // jangan "14:00 – 14:00". Selaras bookingEndLabel di web.
+    final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
+    return sameDay ? '${hm(s)} – ${hm(e)}' : '${hm(s)} – ${hm(e)}, ${e.day} ${_mon[e.month - 1]}';
   }
 
   bool get hasSchedule => DateTime.tryParse(startTime) != null;

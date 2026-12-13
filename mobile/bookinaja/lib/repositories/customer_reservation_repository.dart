@@ -33,6 +33,9 @@ class BookingPreview {
   // Lapangan ini bayar, tapi 1 booking identik berikutnya GRATIS (nudge).
   final bool bogoNextFree;
   final String bogoPromoName;
+  // Rentang jadwal (sepanjang durasi, termasuk lintas hari) bebas bentrok.
+  // null = server tak mengirim (preview tanpa jam / server lama).
+  final bool? rangeAvailable;
 
   const BookingPreview({
     this.grandTotal = 0,
@@ -49,7 +52,11 @@ class BookingPreview {
     this.bogoFree = false,
     this.bogoNextFree = false,
     this.bogoPromoName = '',
+    this.rangeAvailable,
   });
+
+  /// Server menyatakan rentang terpilih bentrok dengan booking lain.
+  bool get rangeConflict => rangeAvailable == false;
 
   /// Perlu bayar DP di muka (bukan lunas & bukan bayar-di-tempat)?
   bool get hasDeposit => depositAmount > 0 && depositAmount < grandTotal;
@@ -74,6 +81,7 @@ class BookingPreview {
         bogoFree: j['bogo_free'] == true,
         bogoNextFree: j['bogo_next_free'] == true,
         bogoPromoName: '${j['bogo_promo_name'] ?? ''}',
+        rangeAvailable: j['range_available'] is bool ? j['range_available'] as bool : null,
       );
 }
 

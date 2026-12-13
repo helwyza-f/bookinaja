@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingEndLabel } from "@/lib/price-units";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
+  addDays,
   addMonths,
   addWeeks,
   eachDayOfInterval,
@@ -121,8 +123,17 @@ export function BookingsCalendarView({
   const countsByDay = useMemo(() => {
     const counts = new Map<string, number>();
     bookings.forEach((booking) => {
-      const key = format(getBookingDate(booking.start_time), "yyyy-MM-dd");
-      counts.set(key, (counts.get(key) || 0) + 1);
+      // Sewa lintas hari dihitung di setiap hari yang ditempati.
+      const start = startOfDay(getBookingDate(booking.start_time));
+      const endMs = getBookingDate(booking.end_time).getTime() - 1;
+      for (let d = start, i = 0; d.getTime() <= endMs && i < 400; d = addDays(d, 1), i++) {
+        const key = format(d, "yyyy-MM-dd");
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      if (Number.isNaN(endMs) || endMs < start.getTime()) {
+        const key = format(start, "yyyy-MM-dd");
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
     });
     return counts;
   }, [bookings]);
@@ -182,7 +193,14 @@ export function BookingsCalendarView({
   const selectedDayBookings = useMemo(
     () =>
       bookings
-        .filter((booking) => isSameDay(getBookingDate(booking.start_time), selectedDate))
+        .filter((booking) => {
+          const start = getBookingDate(booking.start_time);
+          const end = getBookingDate(booking.end_time);
+          if (isSameDay(start, selectedDate)) return true;
+          // Sewa lintas hari yang masih berjalan di hari terpilih.
+          const dayStart = startOfDay(selectedDate).getTime();
+          return start.getTime() < dayStart + 86400000 && end.getTime() > dayStart;
+        })
         .sort(
           (a, b) =>
             getBookingDate(a.start_time).getTime() - getBookingDate(b.start_time).getTime(),
@@ -364,9 +382,9 @@ export function BookingsCalendarView({
                   <span className={cn("h-10 w-1 shrink-0 rounded-full", BOOKING_TONE[bookingTone(booking)].bar)} />
                   <div className="w-12 shrink-0">
                     <div className="text-sm font-extrabold text-slate-950 dark:text-white">
-                      {format(start, "HH:mm")}
+                      {isSameDay(start, selectedDate) ? format(start, "HH:mm") : format(start, "dd/MM")}
                     </div>
-                    <div className="text-[11px] text-slate-400">{format(end, "HH:mm")}</div>
+                    <div className="text-[11px] text-slate-400">{bookingEndLabel(start, end)}</div>
                   </div>
                   <div className="h-9 w-px shrink-0 bg-slate-100 dark:bg-white/10" />
                   <div className="min-w-0 flex-1">
