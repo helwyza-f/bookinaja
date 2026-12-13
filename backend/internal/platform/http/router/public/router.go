@@ -82,5 +82,6 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.POST("/customer/register/claim", cfg.CustomerHandler.CustomerClaimAccount)
 		public.POST("/customer/register/resend", cfg.CustomerHandler.ResendRegistrationOTP)
 		public.POST("/customer/verify", cfg.CustomerHandler.VerifyOTP)
+		public.POST("/customer/booking-otp", cfg.CustomerHandler.RequestBookingOTP)
 	}
 }
