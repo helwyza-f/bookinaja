@@ -21,10 +21,10 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 **Form booking publik (web, halaman tenant)**
 
 - [ ] A1. Nomor **baru** → nama wajib, booking berhasil
-- [ ] A2. Nomor **terdaftar** tanpa login → nama read-only, muncul field OTP + tombol minta kode, booking terkunci sampai OTP valid
+- [x] A2. Nomor **terdaftar** tanpa login → nama read-only, muncul field OTP + tombol minta kode, booking terkunci sampai OTP valid
 - [ ] A2a. OTP masuk via **WhatsApp resmi (WABA)**; di atas cap harian / WABA gagal → fallback Fonnte (cek log audit OTP di admin platform: provider `whatsapp_waba` / `fonnte`)
 - [ ] A2b. Setelah "Minta kode", tombol jadi hitung mundur "Ulang 60d" dan nonaktif; setelah 0 → "Kirim ulang".
-- [ ] A3. OTP salah → ditolak
+- [x] A3. OTP salah → ditolak
 - [x] A4. Login sebagai pemilik nomor → booking tanpa OTP
 - [x] A5. Booking dengan nomor orang lain tidak memberi akses ke akun tersebut
 
@@ -57,7 +57,7 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 - [ ] D21. Layar masuk / daftar / lupa password: tampilan baru, alur lengkap sampai daftar bisnis berhasil
 - [ ] D22. **Sign in with Apple** (iOS): akun baru, login ulang, akun yang sudah tertaut
 - [ ] D23. Masuk dengan Google tetap berfungsi
-- [ ] D24. Deep link QR meja / `/t/...` dibuka di **website**, bukan di app
+- [x] D24. Deep link QR meja / `/t/...` dibuka di **website**, bukan di app
 
 ## E. Pricing & lain-lain
 
@@ -92,3 +92,9 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=https://dev-api.bookinaj
 | C17 | ✅ Lulus | Lainnya: kartu "Kamu sedang mencoba demo" + Daftar bisnis gratis + Keluar; Ajak teman & Ganti workspace tidak ada; Pengaturan lanjutan tanpa Akun owner. Minor: subjudul menu masih "Mode aplikasi, akun owner, umpan balik, log" |
 | C18 | ✅ Lulus (staging) | kafe-demo: 105 penjualan 7 hari terakhir (7 hari berbeda), 10 menu berstok, tidak ada yang habis. office-demo tidak ada di staging |
 | D20 | ✅ Lulus (Android) | Landing: Daftar bisnis gratis / Masuk / Coba demo tanpa daftar; tidak ada jalur customer |
+| A1 | ⚠️ Temuan → diperbaiki (5b030c92) | Nomor baru tanpa nama → 400 ✅. Tapi booking yang gagal karena slot bentrok tetap membuat akun customer, jadi percobaan berikutnya dengan nomor yang sama diminta OTP. Kini slot dicek sebelum akun dibuat. Uji ulang setelah deploy |
+| A2 | ✅ Lulus (web staging) | Nomor terdaftar: nama terkunci, field OTP + "Minta kode", Simpan & Lanjut nonaktif sampai terverifikasi |
+| A2a | ⏳ Tidak bisa diuji | Kode terkirim (otp_logs: whatsapp, sent), tapi log tidak mencatat provider WABA/Fonnte; WABA belum aktif |
+| A2b | 🟡 Sebagian | Setelah Minta kode → "Ulang 60d" nonaktif dan menghitung mundur ✅; tampilan "Kirim ulang" di detik 0 belum dilihat |
+| A3 | ✅ Lulus | Kode salah → "kode verifikasi belum sesuai", tombol tetap nonaktif. Kode benar → "Nomor terverifikasi", booking 6 hari dibuat dan langsung masuk ke detail booking akun |
+| D24 | ✅ Lulus (Android) | `https://bookinaja.com/t/...` dan `/table/...` tidak ditangkap app (tidak ada intent filter); `https://dev.bookinaja.com/t/kafe-demo` terbuka di Chrome |
