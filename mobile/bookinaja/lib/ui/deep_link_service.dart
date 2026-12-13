@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../state/auth_controller.dart';
+import '../app_policy.dart';
+import '../config.dart';
 import '../state/customer_shell_tab.dart';
 import '../models/booking.dart';
 import '../screens/admin_notifications_screen.dart';
@@ -94,6 +96,26 @@ class DeepLinkService {
     ].where((s) => s.isNotEmpty).toList();
     if (segs.isEmpty) return;
     final token = uri.queryParameters['token']?.trim() ?? '';
+
+    // App khusus bisnis: link milik pelanggan tak punya layar di app.
+    // QR meja & halaman tenant → buka website; jalur customer lain → beranda.
+    if (!AppPolicy.customerApp) {
+      final staff = _auth?.workspace != null;
+      final first = segs.first;
+      if ((first == 'table' || first == 't' || first == 'tenant') && segs.length > 1) {
+        final web = first == 'table'
+            ? Uri.parse('https://${AppConfig.linkHost}/table/${segs[1]}')
+            : Uri.parse('https://${AppConfig.linkHost}/t/${segs[1]}');
+        // ignore: discarded_futures
+        launchUrl(web, mode: LaunchMode.externalApplication);
+        return;
+      }
+      if (first == 'customer' ||
+          (!staff && const {'order', 'booking', 'notifications', 'home'}.contains(first))) {
+        _openRoot(nav);
+        return;
+      }
+    }
 
     // Tujuan generik broadcast. Route ini sengaja role-aware supaya satu
     // kontrak deep-link tidak pernah mendaratkan customer di layar staff atau

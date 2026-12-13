@@ -2477,7 +2477,9 @@ func (r *Repository) OwnerEmailVerified(ctx context.Context, tenantID uuid.UUID)
 			JOIN accounts a ON LOWER(BTRIM(a.email)) = LOWER(BTRIM(u.email))
 			WHERE u.tenant_id = $1 AND u.role = 'owner' AND u.deleted_at IS NULL
 			  AND a.email_verified_at IS NOT NULL
-		)`, tenantID)
+		) OR EXISTS(SELECT 1 FROM tenants WHERE id = $1 AND is_demo)`, tenantID)
+	// Tenant demo tak punya akun Bookinaja (login demo tanpa password), jadi
+	// langkah verifikasi email dianggap selesai - kartu setup tak muncul di demo.
 	return verified, err
 }
 
