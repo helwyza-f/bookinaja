@@ -67,6 +67,22 @@ func (h *Handler) RequestOTP(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Kode verifikasi sudah dikirim ke WhatsApp kamu"})
 }
 
+// RequestBookingOTP mengirim OTP ke nomor terdaftar dari form booking publik,
+// termasuk akun yang belum aktif (mis. dibuat admin). Kode diverifikasi lewat
+// /public/customer/verify.
+func (h *Handler) RequestBookingOTP(c *gin.Context) {
+	var req LoginReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nomor WhatsApp wajib diisi"})
+		return
+	}
+	if err := h.service.RequestBookingOTP(c.Request.Context(), req.Phone); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Kode verifikasi sudah dikirim ke WhatsApp kamu"})
+}
+
 // Identify - cek nomor WA sudah terdaftar (untuk auto-isi nama di checkout).
 func (h *Handler) Identify(c *gin.Context) {
 	var req LoginReq
