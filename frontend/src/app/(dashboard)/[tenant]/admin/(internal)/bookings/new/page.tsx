@@ -181,6 +181,10 @@ export default function NewManualBookingPage() {
   const [date, setDate] = useState<Date | undefined>(undefined);
   const [custName, setCustName] = useState("");
   const [custPhone, setCustPhone] = useState("");
+  // Nomor terdaftar & punya nama → nama dikunci (backend memakai nama
+  // tersimpan). Paritas form publik & app mobile.
+  const [nameLocked, setNameLocked] = useState(false);
+  const nameAutoFilledRef = useRef(false);
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [selectedTime, setSelectedTime] = useState("");
   // Jam-mulai custom (di luar grid) - dari "Mulai sekarang"/"Jam custom", boleh
@@ -397,6 +401,11 @@ export default function NewManualBookingPage() {
   useEffect(() => {
     if (custPhone.length < 9) {
       setIsReturning(false);
+      setNameLocked(false);
+      if (nameAutoFilledRef.current) {
+        setCustName("");
+        nameAutoFilledRef.current = false;
+      }
       setCustomerId("");
       setPointsInfo(null);
       setPointsToRedeem(0);
@@ -409,8 +418,20 @@ export default function NewManualBookingPage() {
         );
         if (resExist.data) {
           setIsReturning(true);
-          setCustName(resExist.data.name);
-          toast.info(`Pelanggan Terdaftar: ${resExist.data.name}`);
+          const storedName = String(resExist.data.name ?? "").trim();
+          if (storedName) {
+            setCustName(storedName.toUpperCase());
+            setNameLocked(true);
+            nameAutoFilledRef.current = true;
+            toast.info(`Pelanggan terdaftar: ${storedName}`);
+          } else {
+            setNameLocked(false);
+            if (nameAutoFilledRef.current) {
+              setCustName("");
+              nameAutoFilledRef.current = false;
+            }
+            toast.info("Nomor terdaftar tanpa nama. Isi nama customer.");
+          }
           const cid = resExist.data.id ? String(resExist.data.id) : "";
           setCustomerId(cid);
           // Ambil saldo poin untuk opsi tukar poin (diam-diam no-op bila bukan poin).
@@ -426,12 +447,18 @@ export default function NewManualBookingPage() {
           }
         } else {
           setIsReturning(false);
+          setNameLocked(false);
+          if (nameAutoFilledRef.current) {
+            setCustName("");
+            nameAutoFilledRef.current = false;
+          }
           setCustomerId("");
           setPointsInfo(null);
           setPointsToRedeem(0);
         }
       } catch {
         setIsReturning(false);
+        setNameLocked(false);
       }
     }, 800);
     return () => clearTimeout(timer);
@@ -996,6 +1023,7 @@ export default function NewManualBookingPage() {
                   <Input
                     value={custName}
                     onChange={(e) => setCustName(e.target.value.toUpperCase())}
+                    readOnly={nameLocked}
                     placeholder="Nama customer"
                     className="h-11 border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
                   />
@@ -1003,7 +1031,11 @@ export default function NewManualBookingPage() {
               </Card>
               <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium text-slate-400">
                 <Smartphone className="h-3 w-3" />
-                {isReturning ? "Pelanggan terdaftar." : "Nota & akses booking dikirim ke nomor ini."}
+                {nameLocked
+                  ? "Pelanggan terdaftar. Nama sesuai data pelanggan."
+                  : isReturning
+                    ? "Nomor terdaftar tanpa nama. Isi nama customer."
+                    : "Nota & akses booking dikirim ke nomor ini."}
               </p>
             </div>
 

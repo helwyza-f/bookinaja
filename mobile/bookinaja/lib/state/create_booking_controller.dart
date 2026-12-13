@@ -109,6 +109,10 @@ class CreateBookingController extends ChangeNotifier {
   PhoneStatus phoneStatus = PhoneStatus.idle;
   bool isReturning = false;
 
+  /// Nomor terdaftar & punya nama tersimpan → nama dikunci (backend memakai
+  /// nama tersimpan, input admin diabaikan). Paritas form publik & web admin.
+  bool get nameLocked => isReturning && (foundCustomer?.name.trim().isNotEmpty ?? false);
+
   // Promo (opsional). Di-preview sebelum submit.
   ({bool valid, int discount, int finalAmount, String label, String message})?
   promo;

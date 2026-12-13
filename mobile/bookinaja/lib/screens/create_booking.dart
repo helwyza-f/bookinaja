@@ -68,6 +68,7 @@ class _FlowState extends State<_Flow> {
   String _resQuery = '';
   String _resCat = 'Semua';
   Timer? _crmDebounce;
+  bool _nameAutoFilled = false;
 
   // Auto-scroll ke step yang baru terungkap - hanya reveal pertama (mengikuti
   // web), supaya mengubah pilihan lama tidak menyentak halaman.
@@ -95,12 +96,17 @@ class _FlowState extends State<_Flow> {
     _crmDebounce?.cancel();
     _crmDebounce = Timer(const Duration(milliseconds: 800), () async {
       if (!mounted) return;
-      final name = await context
-          .read<CreateBookingController>()
-          .validatePhoneNumber(_phone.text);
+      final c = context.read<CreateBookingController>();
+      final name = await c.validatePhoneNumber(_phone.text);
       if (!mounted) return;
-      if (name != null && _name.text.trim().isEmpty) {
-        _name.text = name; // auto-fill kalau nama masih kosong
+      if (c.nameLocked && name != null) {
+        // Nomor terdaftar: pakai nama tersimpan (dikunci).
+        _name.text = name;
+        _nameAutoFilled = true;
+      } else if (_nameAutoFilled) {
+        // Nomor berganti: buang nama pelanggan sebelumnya.
+        _name.clear();
+        _nameAutoFilled = false;
       }
     });
   }
@@ -501,6 +507,7 @@ class _FlowState extends State<_Flow> {
                   Expanded(
                     child: TextField(
                       controller: _name,
+                      readOnly: c.nameLocked,
                       textCapitalization: TextCapitalization.words,
                       style: BKText.titleSm.copyWith(
                         fontWeight: FontWeight.w600,
@@ -806,14 +813,19 @@ class _FlowState extends State<_Flow> {
         'Nomor WhatsApp tidak valid.',
         BK.crit,
       ),
+      PhoneStatus.valid when c.nameLocked => (
+        Icons.check_circle_outline,
+        'Pelanggan terdaftar. Nama sesuai data pelanggan.',
+        BK.live,
+      ),
       PhoneStatus.valid when c.isReturning => (
         Icons.check_circle_outline,
-        'Pelanggan terdaftar.',
+        'Nomor terdaftar tanpa nama. Isi nama customer.',
         BK.live,
       ),
       PhoneStatus.valid => (
         Icons.check_circle_outline,
-        'Nomor terverifikasi.',
+        'Nomor baru. Isi nama, akun customer dibuat otomatis.',
         BK.live,
       ),
       PhoneStatus.idle => (
