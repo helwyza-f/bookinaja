@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps */
 "use client";
 
-import { bookingEndLabel } from "@/lib/price-units";
+import { bookingEndLabel, unitWordFromMinutes } from "@/lib/price-units";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -579,8 +579,8 @@ export default function CustomerBookingDetail() {
   };
 
   const getUnitLabel = (duration: number) => {
-    if (duration === 60) return "Jam";
-    return "Sesi";
+    const w = unitWordFromMinutes(duration);
+    return w.charAt(0).toUpperCase() + w.slice(1);
   };
 
   const handleActivateSession = async () => {

@@ -48,6 +48,24 @@ export function defaultUnitMinutes(unit?: string | null): number {
   }
 }
 
+/** Label satuan dari durasi 1 unit (menit), mis. booking.unit_duration. */
+export function unitWordFromMinutes(minutes?: number | null): string {
+  switch (Number(minutes || 0)) {
+    case 60:
+      return "jam";
+    case 1440:
+      return "hari";
+    case 10080:
+      return "minggu";
+    case 43200:
+      return "bulan";
+    case 525600:
+      return "tahun";
+    default:
+      return "sesi";
+  }
+}
+
 /**
  * Waktu selesai booking = mulai + n unit. Bulanan/tahunan memakai bulan
  * KALENDER (13 Des + 1 bulan = 13 Jan; 31 Jan + 1 bulan = akhir Feb), sama
