@@ -6,6 +6,8 @@ import '../config.dart';
 import '../repositories/customers_repository.dart';
 import '../theme.dart';
 import '../ui/auth_kit.dart';
+import '../ui/apple_auth_service.dart';
+import '../app_policy.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/mascot.dart';
 import '../ui/signup_steps.dart';
@@ -32,6 +34,7 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _busy = false;
   bool _sent = false;
   bool _googleBusy = false;
+  bool _appleBusy = false;
   // Status validasi No. WA: idle | validating | valid | invalid. Cek keaktifan
   // nomor (debounce 700ms) lewat /public/validate-phone (Fonnte), tanpa OTP.
   String _phoneStatus = 'idle';
@@ -57,7 +60,9 @@ class _SignupScreenState extends State<SignupScreen> {
     setState(() => _phoneStatus = 'validating');
     _phoneTimer = Timer(const Duration(milliseconds: 700), () async {
       try {
-        final ok = await context.read<CustomersRepository>().validatePhone(v.trim());
+        final ok = await context.read<CustomersRepository>().validatePhone(
+          v.trim(),
+        );
         if (mounted) setState(() => _phoneStatus = ok ? 'valid' : 'invalid');
       } catch (_) {
         if (mounted) setState(() => _phoneStatus = 'invalid');
@@ -70,7 +75,11 @@ class _SignupScreenState extends State<SignupScreen> {
       case 'validating':
         return const Padding(
           padding: EdgeInsets.all(14),
-          child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
         );
       case 'valid':
         return const Icon(Icons.check_circle_rounded, color: BK.live, size: 20);
@@ -101,7 +110,11 @@ class _SignupScreenState extends State<SignupScreen> {
       } else {
         // Fallback (backend tak menerbitkan token): layar verifikasi lama.
         setState(() => _sent = true);
-        BkToast.success(context, 'Akun dibuat', subtitle: 'Cek email untuk verifikasi.');
+        BkToast.success(
+          context,
+          'Akun dibuat',
+          subtitle: 'Cek email untuk verifikasi.',
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -121,6 +134,40 @@ class _SignupScreenState extends State<SignupScreen> {
   /// Daftar/masuk pakai Google - akun dibuat instan & sudah pre-verified oleh
   /// Google (tanpa tembok verifikasi email). Sukses → langsung masuk; AuthGate
   /// menampilkan pemilih/pembuatan workspace.
+  Future<void> _apple() async {
+    setState(() => _appleBusy = true);
+    try {
+      final cred = await AppleAuthService.signIn();
+      if (cred == null || !mounted) return; // dibatalkan
+      final auth = context.read<AuthController>();
+      final ok = await auth.loginStaffApple(cred.idToken, name: cred.name);
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      } else {
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Gagal daftar dengan Apple',
+          message: auth.error,
+          primaryLabel: 'Tutup',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        BkStatus.sheet<void>(
+          context,
+          kind: BkStatusKind.error,
+          title: 'Sign in with Apple gagal',
+          message: '$e'.replaceFirst('Exception: ', ''),
+          primaryLabel: 'Tutup',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _appleBusy = false);
+    }
+  }
+
   Future<void> _google() async {
     setState(() => _googleBusy = true);
     try {
@@ -176,8 +223,9 @@ class _SignupScreenState extends State<SignupScreen> {
         fields: [
           BkAuthButton(
             label: 'Kembali ke masuk',
-            onPressed: () => Navigator.of(context)
-                .pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen())),
+            onPressed: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const LoginScreen()),
+            ),
           ),
           const SizedBox(height: 10),
           TextButton(
@@ -200,29 +248,25 @@ class _SignupScreenState extends State<SignupScreen> {
         footer: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Sudah punya akun?', style: BKText.bodyMdN.copyWith(color: BK.ink3)),
+            Text(
+              'Sudah punya akun?',
+              style: BKText.bodyMdN.copyWith(color: BK.ink3),
+            ),
             TextButton(
               // Toggle ke Login via pushReplacement (entry Signup bisa dari
               // Landing atau Login → tak menumpuk route berulang).
-              onPressed: () => Navigator.of(context)
-                  .pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen())),
-              child: const Text('Masuk',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent)),
+              onPressed: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+              ),
+              child: const Text(
+                'Masuk',
+                style: TextStyle(fontWeight: FontWeight.w800, color: BK.accent),
+              ),
             ),
           ],
         ),
         fields: [
-          const SignupSteps(current: 'account'),
-          const SizedBox(height: 16),
           const ReferralInviteBanner(),
-          // Google = jalur tercepat: akun instan & pre-verified (tanpa tembok
-          // verifikasi email). Ditaruh paling atas sebagai aksi utama.
-          if (AppConfig.googleEnabled) ...[
-            BkGoogleButton(loading: _googleBusy, onPressed: _google),
-            const SizedBox(height: 16),
-            const BkAuthDivider(),
-            const SizedBox(height: 16),
-          ],
           BkAuthField(
             controller: _name,
             label: 'Nama',
@@ -255,10 +299,14 @@ class _SignupScreenState extends State<SignupScreen> {
             suffix: _phoneSuffix(),
             helperText: _phoneStatus == 'invalid'
                 ? 'Nomor ini tidak aktif di WhatsApp.'
-                : (_phoneStatus == 'valid' ? 'Nomor WhatsApp aktif.' : 'Dipakai untuk notifikasi & bantuan.'),
+                : (_phoneStatus == 'valid'
+                      ? 'Nomor WhatsApp aktif.'
+                      : 'Dipakai untuk notifikasi & bantuan.'),
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'No. WhatsApp wajib diisi';
-              if (_phoneStatus != 'valid') return 'Pastikan nomor WhatsApp aktif dulu.';
+              if (v == null || v.trim().isEmpty)
+                return 'No. WhatsApp wajib diisi';
+              if (_phoneStatus != 'valid')
+                return 'Pastikan nomor WhatsApp aktif dulu.';
               return null;
             },
           ),
@@ -277,11 +325,16 @@ class _SignupScreenState extends State<SignupScreen> {
                 (v == null || v.length < 6) ? 'Minimal 6 karakter' : null,
           ),
           const SizedBox(height: 20),
-          BkAuthButton(
-            label: 'Daftar',
-            loading: _busy,
-            onPressed: _submit,
-          ),
+          BkAuthButton(label: 'Daftar', loading: _busy, onPressed: _submit),
+          if (AppConfig.googleEnabled || AppPolicy.appleSignIn) ...[
+            const SizedBox(height: 22),
+            BkSocialRow(
+              onGoogle: AppConfig.googleEnabled ? _google : null,
+              googleBusy: _googleBusy,
+              onApple: AppPolicy.appleSignIn ? _apple : null,
+              appleBusy: _appleBusy,
+            ),
+          ],
         ],
       ),
     );

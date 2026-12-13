@@ -29,6 +29,10 @@ class AppPolicy {
   /// (gratis, tanpa pembelian) diizinkan Apple, jadi aktif di semua platform.
   static bool get inAppBusinessSignup => true;
 
+  /// Sign in with Apple: wajib di iOS bila ada login Google (Apple 4.8).
+  /// Butuh capability "Sign in with Apple" di akun Apple Developer.
+  static bool get appleSignIn => Platform.isIOS;
+
   /// Boleh menampilkan harga paket & checkout langganan di dalam app.
   static bool get inAppSubscriptionPurchase => Platform.isAndroid;
 

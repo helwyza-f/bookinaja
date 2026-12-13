@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
-import '../ui/signup_steps.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 import '../data/pending_referral.dart';
@@ -857,15 +856,6 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Bisnis pertama = langkah terakhir alur daftar → stepper paritas web.
-            if (context.watch<AuthController>().workspaces.data?.isEmpty ?? false)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: SignupSteps(
-                  current: 'business',
-                  withWhatsapp: context.watch<AuthController>().usedPhoneStep,
-                ),
-              ),
             _progressBar(),
             Expanded(
               child: PageView(

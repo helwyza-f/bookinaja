@@ -402,6 +402,27 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Login Apple (staff/account), sama seperti [loginStaffGoogle].
+  Future<bool> loginStaffApple(String idToken, {String name = ''}) async {
+    _submitting = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _account = await _repo.loginWithApple(idToken, name: name);
+      _needsPhone = _account!.phone.trim().isEmpty;
+      _role = AuthRole.tenantStaff;
+      await _autoSelectLastWorkspace();
+      _submitting = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _submitting = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Daftar akun staff/owner. Verifikasi email DITUNDA: sukses → langsung masuk
   /// (backend menerbitkan token) dan auto-pilih last workspace bila ada.
   /// Mengembalikan true bila langsung masuk; false bila backend tak menerbitkan

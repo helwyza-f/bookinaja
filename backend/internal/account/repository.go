@@ -77,6 +77,34 @@ func (r *Repository) GetAccountByGoogleSubject(ctx context.Context, subject stri
 	return &item, nil
 }
 
+func (r *Repository) GetAccountByAppleSubject(ctx context.Context, subject string) (*Account, error) {
+	var item Account
+	err := r.db.GetContext(ctx, &item, `
+		SELECT id, name, email, phone, password_hash, google_subject, email_verified_at, password_setup_required, created_at, updated_at
+		FROM accounts
+		WHERE apple_subject = $1
+	`, subject)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+// LinkAppleSubject menautkan akun ke Apple ID (sub) & menandai email verified.
+func (r *Repository) LinkAppleSubject(ctx context.Context, accountID uuid.UUID, subject string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE accounts
+		SET apple_subject = $2,
+			email_verified_at = COALESCE(email_verified_at, NOW()),
+			updated_at = NOW()
+		WHERE id = $1
+	`, accountID, subject)
+	return err
+}
+
 func (r *Repository) GetAccountByID(ctx context.Context, id uuid.UUID) (*Account, error) {
 	var item Account
 	err := r.db.GetContext(ctx, &item, `

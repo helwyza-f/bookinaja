@@ -219,6 +219,17 @@ class AuthRepository {
     return result.account;
   }
 
+  /// Login Apple (account) - POST /auth/apple {id_token, name}. Nama hanya
+  /// dikirim Apple pada login pertama.
+  Future<Account> loginWithApple(String idToken, {String name = ''}) async {
+    final res = await _api.post('/auth/apple', body: {'id_token': idToken, 'name': name});
+    final result = AuthResult.fromJson(Map<String, dynamic>.from(res as Map));
+    _api.setToken(result.token);
+    RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
+    await _store.saveAccount(token: result.token, refreshToken: result.refreshToken, name: result.account.name, email: result.account.email);
+    return result.account;
+  }
+
   /// Daftar akun baru - POST /auth/signup {name,email,password}. Verifikasi
   /// DITUNDA: backend menerbitkan token langsung → user langsung masuk (email
   /// verifikasi tetap dikirim, dipakai sebelum Terbitkan). Set token & simpan
