@@ -29,6 +29,8 @@ function occupiesSlot(b: BookingRow) {
 }
 
 function endHour(start: Date, end: Date) {
+  // Booking lintas hari yang dipotong sampai akhir hari (23:59) menutup jam 23.
+  if (end.getHours() === 23 && end.getMinutes() === 59) return 24;
   const sh = start.getHours();
   const eh = end.getHours();
   return eh <= sh ? sh + 1 : eh;
@@ -109,16 +111,26 @@ export function BookingsOccupancyView({
   const model = useMemo(() => {
     const now = new Date();
     const today = startOfDay(now);
+    const tomorrow = new Date(today.getTime() + 86400000);
+    const endOfToday = new Date(tomorrow.getTime() - 60000); // 23:59
     const nowH = now.getHours();
 
     const todays = bookings
       .filter((b) => {
         const s = new Date(b.start_time);
         if (Number.isNaN(s.getTime())) return false;
-        if (startOfDay(s).getTime() !== today.getTime()) return false;
+        const e = new Date(b.end_time);
+        // Beririsan dgn hari ini (sewa harian/bulanan yang mulai kemarin atau
+        // bulan lalu tetap menempati unit hari ini).
+        if (s.getTime() >= tomorrow.getTime() || !(e.getTime() > today.getTime())) return false;
         return occupiesSlot(b);
       })
-      .map((b) => ({ b, start: new Date(b.start_time), end: new Date(b.end_time) }));
+      .map((b) => {
+        // Potong ke jendela hari ini supaya bar & jam sibuk tidak meluber.
+        const start = new Date(Math.max(new Date(b.start_time).getTime(), today.getTime()));
+        const end = new Date(Math.min(new Date(b.end_time).getTime(), endOfToday.getTime()));
+        return { b, start, end };
+      });
 
     let minH = Math.floor(hours.openMin / 60);
     let maxH = Math.ceil(hours.closeMin / 60);

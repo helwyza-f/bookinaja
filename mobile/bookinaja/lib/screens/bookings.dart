@@ -244,13 +244,28 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         final now = DateTime.now();
         final today = DateUtils.dateOnly(now);
         // Booking hari ini yang memakai slot (batal & tidak hadir tak menghalangi).
+        // Sewa lintas hari yang beririsan dgn hari ini ikut dihitung, lalu
+        // dipotong ke jendela hari ini (00:00-23:59) agar bar tak meluber.
+        final tomorrow = today.add(const Duration(days: 1));
+        final endOfToday = tomorrow.subtract(const Duration(minutes: 1));
         final todays = (ctrl.state.data ?? const <Booking>[]).where((b) {
           final s = b.startAt;
-          if (s == null || DateUtils.dateOnly(s) != today) return false;
+          if (s == null) return false;
+          final e = b.endAt ?? s.add(const Duration(hours: 1));
+          if (!s.isBefore(tomorrow) || !e.isAfter(today)) return false;
           return b.status != BookingStatus.cancelled && b.status != BookingStatus.noShow;
+        }).map((b) {
+          final s = b.startAt!;
+          final e = b.endAt ?? s.add(const Duration(hours: 1));
+          return b.copyWith(
+            startAt: s.isBefore(today) ? today : s,
+            endAt: e.isAfter(endOfToday) ? endOfToday : e,
+          );
         }).toList();
 
         int endHour(Booking b) {
+          final en = b.endAt;
+          if (en != null && en.hour == 23 && en.minute == 59) return 24;
           final sh = b.startAt!.hour;
           final eh = (b.endAt ?? b.startAt!.add(const Duration(hours: 1))).hour;
           return eh <= sh ? sh + 1 : eh;
@@ -873,8 +888,16 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         for (final b in all) {
           final d = b.startAt;
           if (d == null) continue;
-          final key = DateUtils.dateOnly(d);
-          (byDay[key] ??= []).add(b);
+          // Sewa lintas hari tampil di setiap hari yang ditempati.
+          var key = DateUtils.dateOnly(d);
+          final last = b.endAt == null
+              ? key
+              : DateUtils.dateOnly(b.endAt!.subtract(const Duration(milliseconds: 1)));
+          for (var i = 0; i < 400; i++) {
+            (byDay[key] ??= []).add(b);
+            if (!key.isBefore(last)) break;
+            key = DateUtils.dateOnly(key.add(const Duration(days: 1)));
+          }
         }
         List<Booking> eventsFor(DateTime day) => byDay[DateUtils.dateOnly(day)] ?? const [];
 
@@ -1040,7 +1063,10 @@ class _AgendaRow extends StatelessWidget {
                       : '--:--',
                   style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
               if (b.endAt != null)
-                Text('${b.endAt!.hour.toString().padLeft(2, '0')}:${b.endAt!.minute.toString().padLeft(2, '0')}',
+                Text(
+                    b.startAt != null && DateUtils.isSameDay(b.startAt, b.endAt)
+                        ? '${b.endAt!.hour.toString().padLeft(2, '0')}:${b.endAt!.minute.toString().padLeft(2, '0')}'
+                        : '${b.endAt!.day}/${b.endAt!.month}',
                     style: BKText.smallN),
             ]),
           ),
