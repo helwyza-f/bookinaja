@@ -497,8 +497,52 @@ class _NotifBell extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _Header extends StatefulWidget {
   const _Header();
+
+  @override
+  State<_Header> createState() => _HeaderState();
+}
+
+/// Sapaan & tanggal di header ikut berganti saat lewat tengah malam / ganti
+/// jam sapaan, dan saat app kembali ke depan (sebelumnya tetap tanggal lama
+/// sampai app dibuka ulang).
+class _HeaderState extends State<_Header> with WidgetsBindingObserver {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _schedule();
+  }
+
+  void _schedule() {
+    _tick?.cancel();
+    final now = DateTime.now();
+    // Bangun lagi di awal jam berikutnya: cukup untuk sapaan & ganti hari.
+    final next = DateTime(now.year, now.month, now.day, now.hour + 1);
+    _tick = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      _schedule();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+      _schedule();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

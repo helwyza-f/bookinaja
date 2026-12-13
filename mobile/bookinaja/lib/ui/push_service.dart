@@ -51,7 +51,14 @@ class PushService {
     }
     try {
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const iosInit = DarwinInitializationSettings();
+      // Jangan minta izin saat inisialisasi (default plugin = langsung minta):
+      // izin diminta lewat FirebaseMessaging.requestPermission, yaitu setelah
+      // slide onboarding pada pemasangan pertama.
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
       await _local.initialize(
         settings: const InitializationSettings(android: androidInit, iOS: iosInit),
         onDidReceiveNotificationResponse: (resp) => _handlePayload(resp.payload),

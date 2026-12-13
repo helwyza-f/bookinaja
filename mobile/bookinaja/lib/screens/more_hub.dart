@@ -328,7 +328,9 @@ class MoreHubScreen extends StatelessWidget {
           context,
           Icons.tune,
           'Pengaturan lanjutan',
-          'Mode aplikasi, akun owner, umpan balik, log',
+          auth.isDemo
+              ? 'Mode aplikasi, umpan balik, log'
+              : 'Mode aplikasi, akun owner, umpan balik, log',
           () => go(const AdvancedSettingsScreen()),
         ),
     ];
