@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingEndLabel } from "@/lib/price-units";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -366,7 +367,7 @@ export function BookingsCalendarView({
                     <div className="text-sm font-extrabold text-slate-950 dark:text-white">
                       {format(start, "HH:mm")}
                     </div>
-                    <div className="text-[11px] text-slate-400">{format(end, "HH:mm")}</div>
+                    <div className="text-[11px] text-slate-400">{bookingEndLabel(start, end)}</div>
                   </div>
                   <div className="h-9 w-px shrink-0 bg-slate-100 dark:bg-white/10" />
                   <div className="min-w-0 flex-1">

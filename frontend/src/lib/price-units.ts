@@ -70,3 +70,22 @@ export function interdayStartCopy(unit: string | null | undefined, openTime: str
 export const INTERDAY_PAST_COPY = "Jam mulai hari ini sudah lewat. Pilih tanggal lain.";
 export const RANGE_CONFLICT_COPY =
   "Jadwal ini bentrok dengan booking lain. Ganti tanggal atau kurangi durasi.";
+
+/**
+ * Label jam selesai booking. Sewa lintas hari (harian/bulanan/tahunan)
+ * menyertakan tanggal supaya tidak tampil "14:00 - 14:00".
+ * Contoh: sehari → "16:00"; lintas hari → "14:00, 14 Jan".
+ */
+export function bookingEndLabel(
+  start: Date | string | null | undefined,
+  end: Date | string | null | undefined,
+): string {
+  if (!end) return "-";
+  const e = new Date(end);
+  if (Number.isNaN(e.getTime())) return "-";
+  const hhmm = `${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}`;
+  const s = start ? new Date(start) : null;
+  if (s && !Number.isNaN(s.getTime()) && s.toDateString() === e.toDateString()) return hhmm;
+  const dayMonth = e.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  return `${hhmm}, ${dayMonth}`;
+}

@@ -1844,7 +1844,8 @@ export default function ResourceBookingDetail() {
                   {smartTimeline.fullDate}
                 </div>
                 <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
-                  {smartTimeline.start} – {smartTimeline.end} · {durationValue} sesi
+                  {smartTimeline.start} – {smartTimeline.end} · {durationValue}{" "}
+                  {durationCountLabel(selectedItem?.price_unit)}
                 </div>
               </div>
 

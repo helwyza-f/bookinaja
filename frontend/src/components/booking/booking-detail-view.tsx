@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingEndLabel } from "@/lib/price-units";
 import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { ProofAttach } from "@/components/booking/proof-attach";
 import { type BookingFormAnswer } from "@/components/booking/booking-questions";
@@ -1752,7 +1753,7 @@ export function BookingDetailView({
               </div>
               <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-white">
                 <Clock className="h-3.5 w-3.5" />
-                {formatShortTime(booking.start_time)} - {formatShortTime(booking.end_time)}
+                {formatShortTime(booking.start_time)} - {bookingEndLabel(booking.start_time, booking.end_time)}
               </div>
             </div>
           </div>

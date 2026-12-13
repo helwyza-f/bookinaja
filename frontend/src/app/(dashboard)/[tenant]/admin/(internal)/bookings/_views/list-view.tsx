@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingEndLabel } from "@/lib/price-units";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -294,7 +295,7 @@ export function BookingsListView({
               const payMeta = getPaymentMeta(b);
               const start = new Date(b.start_time);
               const end = new Date(b.end_time);
-              const schedule = `${bookingDateShort(start)} · ${format(start, "HH:mm")}-${format(end, "HH:mm")}`;
+              const schedule = `${bookingDateShort(start)} · ${format(start, "HH:mm")}-${bookingEndLabel(start, end)}`;
               return (
                 <button
                   key={b.id}
