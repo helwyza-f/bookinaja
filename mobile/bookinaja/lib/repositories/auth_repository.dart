@@ -304,6 +304,32 @@ class AuthRepository {
     await _api.put('/admin/tenant/self-order', body: {'enabled': enabled});
   }
 
+  /// Penanda akun sesi demo (tanpa akun Bookinaja; token tenant demo).
+  static const demoEmail = 'demo@bookinaja.local';
+
+  /// GET /public/demo-tenants - tenant demo yang bisa dicoba tanpa daftar.
+  Future<List<Map<String, dynamic>>> demoTenants() async {
+    final res = await _api.get('/public/demo-tenants');
+    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
+    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  /// POST /demo-login {tenant_slug} - masuk tenant demo tanpa password. Token
+  /// yang terbit adalah token tenant (bukan akun), cukup untuk rute admin.
+  Future<(Account, Workspace)> demoLogin(String slug, String name) async {
+    final res = await _api.post('/demo-login', body: {'tenant_slug': slug});
+    final token = '${(res is Map ? res['token'] : null) ?? ''}'.trim();
+    if (token.isEmpty) throw Exception('Demo belum tersedia');
+    _api.setToken(token);
+    _api.setTenant(slug);
+    RealtimeClient.instance.updateContext(token: _api.token, tenantSlug: _api.tenantSlug);
+    const account = Account(id: '', name: 'Akun Demo', email: demoEmail);
+    final ws = Workspace(id: '', slug: slug, name: name, role: 'owner', plan: '', status: '');
+    await _store.saveAccount(token: token, name: account.name, email: account.email);
+    await _store.saveWorkspace(slug: slug, name: name, role: 'owner');
+    return (account, ws);
+  }
+
   /// Langkah 3 - pilih workspace: set konteks tenant untuk request admin.
   Future<void> selectWorkspace(Workspace w) async {
     _api.setTenant(w.slug); // token account tetap dipakai

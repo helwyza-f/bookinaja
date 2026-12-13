@@ -681,6 +681,25 @@ func (r *Repository) UpsertCancellationSettings(ctx context.Context, tenantID uu
 	return r.GetCancellationSettings(ctx, tenantID)
 }
 
+// DemoTenant - tenant demo (login tanpa password) untuk tombol "Coba demo" di app.
+type DemoTenant struct {
+	Slug             string `db:"slug" json:"slug"`
+	Name             string `db:"name" json:"name"`
+	BusinessCategory string `db:"business_category" json:"business_category"`
+	LogoURL          string `db:"logo_url" json:"logo_url"`
+	Tagline          string `db:"tagline" json:"tagline"`
+}
+
+// ListDemoTenants mengembalikan semua tenant demo, urut nama.
+func (r *Repository) ListDemoTenants(ctx context.Context) ([]DemoTenant, error) {
+	items := []DemoTenant{}
+	err := r.db.SelectContext(ctx, &items, `
+		SELECT slug, name, COALESCE(business_category, '') AS business_category,
+		       COALESCE(logo_url, '') AS logo_url, COALESCE(tagline, '') AS tagline
+		FROM tenants WHERE is_demo = TRUE ORDER BY name`)
+	return items, err
+}
+
 func (r *Repository) ListPublicTenants(ctx context.Context) ([]TenantDirectoryItem, error) {
 	var items []TenantDirectoryItem
 	cacheKey := r.getPublicTenantsCacheKey()

@@ -17,6 +17,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		}
 		public.GET("/tenant-id", cfg.TenantHandler.GetIDBySlug)
 		public.GET("/tenants", cfg.TenantHandler.ListPublicTenants)
+		public.GET("/demo-tenants", cfg.TenantHandler.ListDemoTenants)
 		public.GET("/business-categories", cfg.TenantHandler.PublicBusinessCategories)
 		public.GET("/discover/feed", cfg.TenantHandler.PublicDiscoverFeed)
 		public.GET("/discover/posts/:id", cfg.TenantHandler.PublicDiscoveryPostDetail)
