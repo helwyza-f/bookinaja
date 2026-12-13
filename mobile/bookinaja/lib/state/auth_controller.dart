@@ -271,6 +271,8 @@ class AuthController extends ChangeNotifier {
   Future<void> markIntroSeen() async {
     _introSeen = true;
     notifyListeners();
+    // Izin notifikasi diminta tepat setelah slide onboarding selesai.
+    unawaited(PushService.instance.requestPermission());
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_kIntroSeen, true);

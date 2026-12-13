@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -141,7 +142,10 @@ void main() async {
       adminNotificationsController.refresh();
     }
   };
-  await PushService.instance.init();
+  // Pemasangan pertama: izin notifikasi baru diminta setelah onboarding.
+  final introSeen =
+      (await SharedPreferences.getInstance()).getBool('intro_seen') ?? false;
+  await PushService.instance.init(askPermission: introSeen);
 
   // Analytics (best-effort, setelah Firebase.initializeApp di PushService).
   AnalyticsService.instance.init();

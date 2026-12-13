@@ -39,7 +39,9 @@ class PushService {
 
   /// Inisialisasi Firebase + local notifications + listener. Aman dipanggil
   /// sekali di main(); gagal → no-op.
-  Future<void> init() async {
+  /// [askPermission] false → izin notifikasi belum diminta (mis. pemasangan
+  /// pertama: diminta setelah slide onboarding selesai, via [requestPermission]).
+  Future<void> init({bool askPermission = true}) async {
     if (_ready) return;
     try {
       await Firebase.initializeApp();
@@ -58,7 +60,7 @@ class PushService {
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_channel);
 
-      await FirebaseMessaging.instance.requestPermission();
+      if (askPermission) await FirebaseMessaging.instance.requestPermission();
       // iOS: tampilkan notifikasi walau foreground.
       await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
           alert: true, badge: true, sound: true);
@@ -75,6 +77,16 @@ class PushService {
       _ready = true;
     } catch (e) {
       debugPrint('PushService: setup gagal: $e');
+    }
+  }
+
+  /// Minta izin notifikasi (dialog sistem). Aman dipanggil berulang.
+  Future<void> requestPermission() async {
+    if (!_ready) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission();
+    } catch (e) {
+      debugPrint('PushService: requestPermission gagal: $e');
     }
   }
 
