@@ -688,6 +688,8 @@ type DemoTenant struct {
 	BusinessCategory string `db:"business_category" json:"business_category"`
 	LogoURL          string `db:"logo_url" json:"logo_url"`
 	Tagline          string `db:"tagline" json:"tagline"`
+	BannerURL        string `db:"banner_url" json:"banner_url"`
+	AppMode          string `db:"app_mode" json:"app_mode"`
 }
 
 // ListDemoTenants mengembalikan semua tenant demo, urut nama.
@@ -695,7 +697,9 @@ func (r *Repository) ListDemoTenants(ctx context.Context) ([]DemoTenant, error) 
 	items := []DemoTenant{}
 	err := r.db.SelectContext(ctx, &items, `
 		SELECT slug, name, COALESCE(business_category, '') AS business_category,
-		       COALESCE(logo_url, '') AS logo_url, COALESCE(tagline, '') AS tagline
+		       COALESCE(logo_url, '') AS logo_url, COALESCE(tagline, '') AS tagline,
+		       COALESCE(banner_url, '') AS banner_url,
+		       COALESCE(NULLIF(booking_form_config->>'app_mode', ''), 'booking_pos') AS app_mode
 		FROM tenants WHERE is_demo = TRUE ORDER BY name`)
 	return items, err
 }
