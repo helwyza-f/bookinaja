@@ -28,6 +28,7 @@ DECLARE
   bid uuid;
   t_idx int;
   mode text;
+  open_h int;
   oid uuid;
   ototal bigint;
   nitems int;
@@ -36,8 +37,9 @@ DECLARE
   it record;
 BEGIN
   SELECT COALESCE(NULLIF(timezone,''),'Asia/Jakarta'),
-         COALESCE(NULLIF(booking_form_config->>'app_mode',''),'booking_pos')
-    INTO tz, mode FROM tenants WHERE id = p_tenant;
+         COALESCE(NULLIF(booking_form_config->>'app_mode',''),'booking_pos'),
+         COALESCE(NULLIF(split_part(open_time, ':', 1), '')::int, 9)
+    INTO tz, mode, open_h FROM tenants WHERE id = p_tenant;
   t_idx := abs(hashtext(p_tenant::text)) % 9000;
 
   -- 1. bersihkan transaksi
@@ -76,18 +78,25 @@ BEGIN
     ORDER BY res.name
   LOOP
     ridx := ridx + 1;
-    -- Paket default per hari/minggu/bulan/tahun (sewa apartemen/kos): jangan
-    -- isi booking jam-an, supaya kalender kosong untuk demo sewa panjang.
-    CONTINUE WHEN r.price_unit IN ('day','week','month','year');
-    dur_min := CASE WHEN r.price_unit = 'hour' THEN 120 ELSE r.unit_duration END;
+    -- Paket default per minggu/bulan/tahun (sewa apartemen/kos): kosongkan,
+    -- supaya sewa panjang bisa langsung dicoba tanpa bentrok.
+    CONTINUE WHEN r.price_unit IN ('week','month','year');
+    dur_min := CASE WHEN r.price_unit = 'hour' THEN 120
+                    WHEN r.price_unit = 'day' THEN 1440 ELSE r.unit_duration END;
     FOR d IN -6..6 LOOP
+      -- Paket harian: satu sewa sehari penuh mulai jam buka, hari berselang.
+      IF r.price_unit = 'day' THEN
+        CONTINUE WHEN (ridx + d + 20) % 2 = 0;
+        hours := ARRAY[open_h];
+      ELSE
       hours := CASE (ridx + d + 20) % 3
         WHEN 0 THEN ARRAY[10,14,19]
         WHEN 1 THEN ARRAY[13,18]
         ELSE ARRAY[11,16,20] END;
+      END IF;
       FOREACH h IN ARRAY hours LOOP
         -- sisakan slot kosong supaya jadwal terlihat realistis
-        CONTINUE WHEN (ridx * 7 + d * 3 + h) % 4 = 0;
+        CONTINUE WHEN r.price_unit <> 'day' AND (ridx * 7 + d * 3 + h) % 4 = 0;
         st := ((date_trunc('day', now() AT TIME ZONE tz) + make_interval(days => d, hours => h)) AT TIME ZONE tz);
         total := CASE WHEN r.price_unit = 'hour' THEN r.price * (dur_min / 60) ELSE r.price END;
         bid := NULL;
