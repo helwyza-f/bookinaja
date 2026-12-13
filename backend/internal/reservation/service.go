@@ -677,6 +677,25 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	}, nil
 }
 
+// RegisteredCustomerID mengembalikan id pelanggan pemilik nomor bila sudah
+// terdaftar. Error database dikembalikan agar pemanggil tidak salah anggap
+// nomor baru.
+func (s *Service) RegisteredCustomerID(ctx context.Context, phone string) (string, error) {
+	cust, err := s.customerService.CheckExistence(ctx, phone)
+	if err != nil {
+		return "", err
+	}
+	if cust == nil {
+		return "", nil
+	}
+	return cust.ID.String(), nil
+}
+
+// SendBookingOTP mengirim OTP ke pemilik nomor terdaftar.
+func (s *Service) SendBookingOTP(ctx context.Context, phone string) error {
+	return s.customerService.RequestBookingOTP(ctx, phone)
+}
+
 func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalkIn bool, actor ActorContext) (*Booking, *customer.Customer, error) {
 	// 1. PARSE RESOURCE ID & AMBIL DATA TENANT (KEAMANAN: TenantID dari DB, bukan JSON)
 	rID, err := uuid.Parse(req.ResourceID)
