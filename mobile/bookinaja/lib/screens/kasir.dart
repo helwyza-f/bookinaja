@@ -9,6 +9,8 @@ import '../utils/cdn_image.dart';
 import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
+import '../ui/success_screen.dart';
+import 'kasir_order_detail.dart';
 import '../ui/qty_input_sheet.dart';
 import '../ui/option_picker_sheet.dart';
 import '../ui/responsive.dart';
@@ -533,13 +535,30 @@ class _KasirScreenState extends State<KasirScreen> {
         if (context.mounted) autoPrintReceipt(context, PosResult.fromOrder(o, paymentMethod: ''));
       }).catchError((_) {});
     }
-    ok
-        ? BkToast.success(
-            context,
-            'Pesanan dibuka',
-            subtitle: 'Tersimpan di Pesanan terbuka.',
-          )
-        : BkToast.error(context, ctrl.checkoutError ?? 'Gagal membuka pesanan');
+    if (!ok) {
+      BkToast.error(context, ctrl.checkoutError ?? 'Gagal membuka pesanan');
+      return;
+    }
+    // Momen penting → success screen (centang + bunyi), CTA ke detail bon.
+    BkSuccess.show<void>(
+      context,
+      title: 'Pesanan dibuka',
+      message: 'Tersimpan di Pesanan terbuka. Bayar nanti saat pelanggan selesai.',
+      actions: [
+        if (openedId != null)
+          BkSuccessAction(
+            'Lihat detail pesanan',
+            icon: Icons.receipt_long_rounded,
+            onTap: () {
+              if (!context.mounted) return;
+              Navigator.of(context).push(
+                adaptiveRoute(KasirOrderDetailScreen(orderId: openedId)),
+              );
+            },
+          ),
+        const BkSuccessAction('Pesanan baru', filled: false),
+      ],
+    );
   }
 
   Future<void> _openOpenOrders(BuildContext context) async {
