@@ -133,7 +133,9 @@ func (r *Repository) ledger(ctx context.Context, tenantID uuid.UUID, limit, offs
 			CASE WHEN l.direction = 'credit' THEN COALESCE((SELECT SUM(r.gross_amount) FROM tenant_ledger_entries r
 				WHERE r.tenant_id = l.tenant_id AND r.source_type = 'bpay_refund' AND r.source_ref = l.source_ref), 0)
 			ELSE 0 END AS refunded,
-			CASE WHEN l.source_type = 'bpay_refund' THEN 'Refund ke pelanggan · ' || l.source_ref
+			CASE WHEN l.source_type = 'bpay_refund' AND l.raw_payload->>'mode' = 'tenant_paid'
+					THEN 'Refund dicatat (dibayar kasir) · ' || l.source_ref
+				WHEN l.source_type = 'bpay_refund' THEN 'Refund ke pelanggan · ' || l.source_ref
 				WHEN l.direction = 'debit' THEN 'Pencairan' ELSE `+ledgerLabelSQL+` END AS label
 		FROM tenant_ledger_entries l
 		WHERE l.tenant_id = $1 AND l.source_type LIKE 'bpay_%' AND l.status = 'settled'

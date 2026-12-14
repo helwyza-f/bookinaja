@@ -409,9 +409,34 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             ]),
           ),
           const SizedBox(width: BK.s2),
-          Text('Rp${rupiah(l.net)}', style: BKText.bodyStrong),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('Rp${rupiah(l.net)}', style: BKText.bodyStrong),
+            if (l.refundable > 0)
+              InkWell(
+                onTap: () => _openRefund(l),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.undo_rounded, size: 13, color: BK.ink3),
+                    const SizedBox(width: 3),
+                    Text('Refund', style: BKText.hintN.copyWith(fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+          ]),
         ]),
       );
+
+  Future<void> _openRefund(BPayLedgerItem l) async {
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+      builder: (_) => _RefundSheet(l: l, repo: _repo),
+    );
+    if (done == true && mounted) await _load();
+  }
 
   Widget _payoutRow(BPayWithdrawal w) => InkWell(
         onTap: () => _openPayout(w),
@@ -773,4 +798,99 @@ class _PayoutDetailState extends State<_PayoutDetail> {
           Text(v, style: strong ? BKText.bodyStrong : BKText.bodySm),
         ]),
       );
+}
+
+
+// Catat refund. QiosPay tak punya API refund: kasir mengembalikan uang langsung
+// ke pelanggan, sistem hanya mencatat. Saldo & pencairan tak berubah; biaya
+// transaksi tetap berlaku.
+class _RefundSheet extends StatefulWidget {
+  final BPayLedgerItem l;
+  final SettingsRepository repo;
+  const _RefundSheet({required this.l, required this.repo});
+
+  @override
+  State<_RefundSheet> createState() => _RefundSheetState();
+}
+
+class _RefundSheetState extends State<_RefundSheet> {
+  late final _amount = TextEditingController(text: '${widget.l.refundable}');
+  final _reason = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  int get _n => int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+  bool get _valid => _n > 0 && _n <= widget.l.refundable && _reason.text.trim().isNotEmpty;
+
+  Future<void> _submit() async {
+    if (!_valid || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repo.bpayRefund(ledgerId: widget.l.id, amount: _n, reason: _reason.text.trim());
+      if (!mounted) return;
+      BkToast.success(context, 'Refund Rp${rupiah(_n)} dicatat');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal mencatat refund', subtitle: friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(BK.s4, BK.s4, BK.s4, BK.s4 + MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Catat refund', style: BKText.title),
+          const SizedBox(height: 2),
+          Text('${l.label.isEmpty ? 'Pembayaran' : l.label} · dibayar Rp${rupiah(l.gross)}', style: BKText.hintN),
+          const SizedBox(height: BK.s3),
+          Container(
+            padding: const EdgeInsets.all(BK.s3),
+            decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r14)),
+            child: Text(
+              'Kembalikan uangnya langsung ke pelanggan (tunai atau transfer dari kasir). Bookinaja hanya mencatat refund ini. '
+              'Saldo dan pencairan Bookinaja Pay tidak berubah, dan biaya transaksi tetap berlaku.',
+              style: BKText.bodySm,
+            ),
+          ),
+          const SizedBox(height: BK.s3),
+          bkFieldLabel('Nominal refund', required: true),
+          TextField(
+            controller: _amount,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: bkInputDecoration('0'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 4),
+          Text('Maksimal Rp${rupiah(l.refundable)}', style: BKText.hintN),
+          const SizedBox(height: BK.s3),
+          bkFieldLabel('Alasan', required: true),
+          TextField(
+            controller: _reason,
+            decoration: bkInputDecoration('Mis. pesanan dibatalkan'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: BK.s4),
+          FilledButton(
+            onPressed: _valid && !_busy ? _submit : null,
+            child: _busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Catat refund'),
+          ),
+        ]),
+      ),
+    );
+  }
 }

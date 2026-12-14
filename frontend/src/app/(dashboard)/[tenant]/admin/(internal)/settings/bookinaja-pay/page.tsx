@@ -38,6 +38,7 @@ import {
   listBPayWithdrawals,
   maskedDest,
   pct,
+  refundBPay,
   saveBPayAccount,
   setBPayChannels,
   type BPayLedgerItem,
@@ -129,7 +130,14 @@ export default function BookinajaPayPage() {
           }}
         />
       ) : (
-        <Home ov={ov} ledger={ledger} payouts={payouts} onChange={setOv} onEditDest={() => setStep("form")} />
+        <Home
+          ov={ov}
+          ledger={ledger}
+          payouts={payouts}
+          onChange={setOv}
+          onEditDest={() => setStep("form")}
+          onReload={load}
+        />
       )}
     </div>
   );
@@ -322,16 +330,19 @@ function Home({
   payouts,
   onChange,
   onEditDest,
+  onReload,
 }: {
   ov: BPayOverview;
   ledger: BPayLedgerItem[];
   payouts: BPayWithdrawal[];
   onChange: (o: BPayOverview) => void;
   onEditDest: () => void;
+  onReload: () => Promise<void>;
 }) {
   const a = ov.account;
   const [tab, setTab] = useState<"tx" | "payout">("tx");
   const [detail, setDetail] = useState<BPayWithdrawal | null>(null);
+  const [refundOf, setRefundOf] = useState<BPayLedgerItem | null>(null);
   const credits = ledger.filter((l) => l.direction === "credit" && l.source_type !== "bpay_refund");
   const shown = payouts.filter((p) => p.status === "paid" || p.status === "requested" || p.status === "approved");
 
@@ -428,7 +439,7 @@ function Home({
           credits.length ? (
             <ul className="divide-y dark:divide-white/10">
               {credits.map((l) => (
-                <TxRow key={l.id} l={l} />
+                <TxRow key={l.id} l={l} onRefund={() => setRefundOf(l)} />
               ))}
             </ul>
           ) : (
@@ -464,12 +475,14 @@ function Home({
       </p>
 
       <PayoutDetail w={detail} onClose={() => setDetail(null)} />
+      <RefundDialog l={refundOf} onClose={() => setRefundOf(null)} onDone={onReload} />
     </div>
   );
 }
 
-function TxRow({ l }: { l: BPayLedgerItem }) {
+function TxRow({ l, onRefund }: { l: BPayLedgerItem; onRefund?: () => void }) {
   const fee = l.mdr + l.fee;
+  const canRefund = onRefund && l.gross - l.refunded > 0;
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-500/10">
@@ -487,8 +500,95 @@ function TxRow({ l }: { l: BPayLedgerItem }) {
           ) : null}
         </span>
       </span>
-      <span className="text-right text-sm font-bold tabular-nums">{formatIDR(l.net)}</span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="text-right text-sm font-bold tabular-nums">{formatIDR(l.net)}</span>
+        {canRefund ? (
+          <button
+            type="button"
+            onClick={onRefund}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <RotateCcw className="h-3 w-3" /> Refund
+          </button>
+        ) : null}
+      </span>
     </li>
+  );
+}
+
+// ---------- Catat refund ----------
+// QiosPay tak punya API refund: kasir mengembalikan uang langsung ke pelanggan,
+// sistem hanya mencatat. Saldo & pencairan tak berubah; biaya transaksi tetap.
+
+function RefundDialog({ l, onClose, onDone }: { l: BPayLedgerItem | null; onClose: () => void; onDone: () => Promise<void> }) {
+  const max = l ? l.gross - l.refunded : 0;
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (l) {
+      setAmount(String(l.gross - l.refunded));
+      setReason("");
+    }
+  }, [l]);
+  const n = Number(amount.replace(/\D/g, "")) || 0;
+  const valid = n > 0 && n <= max && reason.trim().length > 0;
+
+  const submit = async () => {
+    if (!l || !valid) return;
+    setBusy(true);
+    try {
+      const res = await refundBPay({ ledger_id: l.id, amount: n, reason: reason.trim() });
+      toast.success(
+        res.status === "recorded"
+          ? `Refund ${formatIDR(n)} dicatat`
+          : `Refund ${formatIDR(n)} dikirim ke pelanggan`,
+      );
+      onClose();
+      await onDone();
+    } catch (e) {
+      toast.error((e as ApiErr).response?.data?.error || "Gagal mencatat refund");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!l} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Catat refund</DialogTitle>
+          <DialogDescription>{l?.label || "Pembayaran"} · dibayar {formatIDR(l?.gross ?? 0)}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            Kembalikan uangnya langsung ke pelanggan (tunai atau transfer dari kasir). Bookinaja hanya mencatat refund ini.
+            Saldo dan pencairan Bookinaja Pay tidak berubah, dan biaya transaksi tetap berlaku.
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold">Nominal refund</label>
+            <Input
+              inputMode="numeric"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+            />
+            <p className="text-[11px] text-muted-foreground">Maksimal {formatIDR(max)}</p>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold">Alasan</label>
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Mis. pesanan dibatalkan" />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" onClick={onClose} disabled={busy}>
+              Batal
+            </Button>
+            <Button onClick={() => void submit()} disabled={!valid || busy}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Catat refund"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

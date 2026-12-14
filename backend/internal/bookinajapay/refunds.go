@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
+	"github.com/helwiza/backend/internal/platform/qiospay"
 )
 
 // LedgerSourceRefund = debit ledger saat dana dikembalikan ke pelanggan.
@@ -33,8 +34,9 @@ type RefundResult struct {
 	Status    string `json:"status"`
 }
 
-// Refund mengembalikan dana pelanggan lewat Midtrans (akun platform) lalu
-// mendebit saldo tenant. Nominal ≤ (dibayar − sudah di-refund). Saldo tenant
+// Refund: transaksi QiosPay → hanya dicatat (tenant mengembalikan uang sendiri,
+// saldo tak berubah). Transaksi Midtrans → dana dikembalikan lewat Midtrans
+// (akun platform) lalu saldo tenant didebit. Nominal ≤ (dibayar − sudah di-refund). Saldo tenant
 // (tersedia + tertahan) harus cukup karena dana refund diambil dari saldo itu.
 func (s *Service) Refund(ctx context.Context, tenantID uuid.UUID, actor string, req RefundReq) (*RefundResult, error) {
 	reason := strings.TrimSpace(req.Reason)
@@ -75,33 +77,52 @@ func (s *Service) Refund(ctx context.Context, tenantID uuid.UUID, actor string, 
 	if req.Amount > src.Gross-refunded {
 		return nil, invalid(fmt.Sprintf("Maksimal refund Rp%s", rupiah(src.Gross-refunded)))
 	}
-	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleCutoff(time.Now()))
+	tenantPaid, err := isQiosPayOrder(ctx, src.OrderID)
 	if err != nil {
-		return nil, err
+		return nil, invalid("Gagal cek transaksi: " + err.Error())
 	}
-	if req.Amount > bal.Available+bal.Pending {
-		return nil, invalid(fmt.Sprintf("Saldo tidak cukup untuk refund (tersedia + tertahan Rp%s)", rupiah(max64(bal.Available+bal.Pending, 0))))
+	// Saldo hanya perlu cukup bila platform yg mengembalikan dana (Midtrans).
+	if !tenantPaid {
+		bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleCutoff(time.Now()))
+		if err != nil {
+			return nil, err
+		}
+		if req.Amount > bal.Available+bal.Pending {
+			return nil, invalid(fmt.Sprintf("Saldo tidak cukup untuk refund (tersedia + tertahan Rp%s)", rupiah(max64(bal.Available+bal.Pending, 0))))
+		}
 	}
 
 	refundKey := fmt.Sprintf("rf-%s", uuid.NewString()[:18])
-	status, err := midtransRefund(ctx, platformmidtrans.AllCreds(ctx, s.db), src.OrderID, refundKey, req.Amount, reason)
-	if err != nil {
-		_ = audit(ctx, s.db, tenantID, actor, "refund.failed", map[string]any{
-			"order_id": src.OrderID, "amount": req.Amount, "error": err.Error(),
-		})
-		return nil, invalid("Refund ditolak Midtrans: " + err.Error())
+	// QiosPay tak punya API refund: tenant mengembalikan uang sendiri ke
+	// pelanggan, sistem hanya MENCATAT (net 0 → saldo & pencairan tak berubah;
+	// biaya transaksi tetap ditanggung tenant). Midtrans: dana dikembalikan
+	// platform lewat API → saldo tenant didebit.
+	var status string
+	net := req.Amount
+	payload := ""
+	if tenantPaid {
+		status, net = "recorded", 0
+		payload = fmt.Sprintf(`{"refund_key":%q,"reason":%q,"mode":"tenant_paid"}`, refundKey, reason)
+	} else {
+		status, err = midtransRefund(ctx, platformmidtrans.AllCreds(ctx, s.db), src.OrderID, refundKey, req.Amount, reason)
+		if err != nil {
+			_ = audit(ctx, s.db, tenantID, actor, "refund.failed", map[string]any{
+				"order_id": src.OrderID, "amount": req.Amount, "error": err.Error(),
+			})
+			return nil, invalid("Refund ditolak Midtrans: " + err.Error())
+		}
+		payload = fmt.Sprintf(`{"refund_key":%q,"reason":%q,"midtrans_status":%q}`, refundKey, reason, status)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_ref, midtrans_order_id, direction,
 			gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
-		VALUES ($1, $2, $3, $3, 'debit', $4, 0, 0, $4, 0, 'settled', $5, $6::jsonb)
+		VALUES ($1, $2, $3, $3, 'debit', $4, 0, 0, $5, 0, 'settled', $6, $7::jsonb)
 		ON CONFLICT (dedupe_key) DO NOTHING`,
-		tenantID, LedgerSourceRefund, src.OrderID, req.Amount, "bpay-refund:"+refundKey,
-		fmt.Sprintf(`{"refund_key":%q,"reason":%q,"midtrans_status":%q}`, refundKey, reason, status)); err != nil {
+		tenantID, LedgerSourceRefund, src.OrderID, req.Amount, net, "bpay-refund:"+refundKey, payload); err != nil {
 		return nil, err
 	}
 	if err := audit(ctx, tx, tenantID, actor, "refund.created", map[string]any{
-		"order_id": src.OrderID, "amount": req.Amount, "reason": reason, "refund_key": refundKey,
+		"order_id": src.OrderID, "amount": req.Amount, "reason": reason, "refund_key": refundKey, "tenant_paid": tenantPaid,
 	}); err != nil {
 		return nil, err
 	}
@@ -109,6 +130,20 @@ func (s *Service) Refund(ctx context.Context, tenantID uuid.UUID, actor string, 
 		return nil, err
 	}
 	return &RefundResult{OrderID: src.OrderID, RefundKey: refundKey, Amount: req.Amount, Status: status}, nil
+}
+
+// isQiosPayOrder: order dikenal QiosPay → refund dicatat (dibayar tenant).
+func isQiosPayOrder(ctx context.Context, orderID string) (bool, error) {
+	if !qiospay.Configured() {
+		return false, nil
+	}
+	if _, err := qiospay.GetInvoice(ctx, nil, orderID); err != nil {
+		if errors.Is(err, qiospay.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }
 
 // midtransRefund mencari dulu akun platform pemilik order lewat Status API,
