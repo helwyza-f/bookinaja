@@ -132,6 +132,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [proofUrl, setProofUrl] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [printingReceipt, setPrintingReceipt] = useState(false);
+  const [completing, setCompleting] = useState(false);
   // Loyalti pelanggan di order ini - type-aware: poin (tukar poin) / stempel penuh
   // (tebus hadiah). Backend tahu program tenant; UI ikut. Gantikan blok reward legacy.
   const [loyalty, setLoyalty] = useState<{
@@ -550,7 +551,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                 : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
             )}
           >
-            {unpaid ? "Belum dibayar" : "Lunas"}
+            {order.status === "completed" ? "Selesai" : unpaid ? "Belum dibayar" : "Lunas"}
           </span>
         </div>
         {order.customer_name || order.table_label ? (
@@ -561,6 +562,48 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           </div>
         ) : null}
       </div>
+
+      {/* Lunas tapi belum selesai → satu penanda "sudah diantar/diambil"
+          (= tutup bon). Customer ikut melihat status selesai. */}
+      {!["completed", "cancelled"].includes(order.status) && order.balance_due <= 0 && order.paid_amount > 0 ? (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/5">
+          <div className="text-sm font-bold text-slate-900 dark:text-white">
+            {order.channel === "dinein" || order.table_label
+              ? "Antar pesanan ke meja"
+              : order.channel === "takeaway"
+                ? "Serahkan pesanan ke customer"
+                : "Pesanan sudah lunas"}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Tandai setelah pesanan diserahkan. Customer akan melihat pesanannya selesai.
+          </div>
+          <button
+            type="button"
+            disabled={completing}
+            onClick={async () => {
+              setCompleting(true);
+              try {
+                await api.post(`/sales-orders/${order.id}/close`);
+                toast.success("Pesanan selesai");
+                const res = await api.get(`/sales-orders/${order.id}`);
+                if (res.data) setOrder(res.data);
+              } catch (e) {
+                toast.error((e as { response?: { data?: { error?: string } } }).response?.data?.error || "Gagal menandai selesai");
+              } finally {
+                setCompleting(false);
+              }
+            }}
+            className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {completing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {order.channel === "dinein" || order.table_label
+              ? "Sudah diantar"
+              : order.channel === "takeaway"
+                ? "Sudah diambil"
+                : "Tandai selesai"}
+          </button>
+        </div>
+      ) : null}
 
       {/* Nota: cetak struk (printer BLE) + kirim via WA. Tampil begitu ada
           pembayaran masuk. Web Bluetooth: Chrome/Edge desktop & Android. */}

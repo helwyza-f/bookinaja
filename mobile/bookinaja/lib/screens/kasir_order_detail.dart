@@ -745,7 +745,11 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       ),
                       onPressed: _acting ? null : () => _closeBon(order),
                       icon: const Icon(Icons.check_circle_rounded, size: 20),
-                      label: Text('Tutup bon',
+                      label: Text(
+                          // Self-order lunas: tutup bon = pesanan diserahkan.
+                          order.isSelfOrder
+                              ? (order.tableLabel.trim().isNotEmpty ? 'Sudah diantar' : 'Sudah diambil')
+                              : 'Tutup bon',
                           maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                     )
                   : FilledButton.icon(

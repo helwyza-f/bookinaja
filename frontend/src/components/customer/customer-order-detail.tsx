@@ -483,11 +483,11 @@ function deriveMeta(o: CustomerOrderDetail | null) {
       ? `Bayar dulu ${rupiah(balance)} agar pesanan diproses.`
       : `Bayar di kasir, atau bayar online sekarang (${rupiah(balance)}).`;
   const fIdx = fulfillmentIndex(o?.fulfillment_status);
-  const showFulfillment = isSelfOrder && !isCancelled && !isCompleted;
+  const showFulfillment = isSelfOrder && !isCancelled;
   // Tanpa langkah penyiapan: belum lunas & boleh bayar belakangan → tunjukkan
   // nomor pesanan ke kasir.
-  const readyUnsettled = !isSettled && !payFirst && !hasPending;
-  const canCancel = isSelfOrder && fIdx === 0 && !isCancelled && !isSettled;
+  const readyUnsettled = !isSettled && !payFirst && !hasPending && !isCompleted;
+  const canCancel = isSelfOrder && fIdx === 0 && !isCancelled && !isSettled && !isCompleted;
 
   const kindLabel = isDineIn ? "Pesan di Meja" : o?.resource_name || "Order";
   const subtitle = [
@@ -507,8 +507,16 @@ function deriveMeta(o: CustomerOrderDetail | null) {
         : { label: "Berjalan", tone: "pend" };
 
   const waitingPay = !isSettled && payFirst;
-  const fulfillHeadline = waitingPay ? "Menunggu pembayaran" : "Pesanan diterima";
-  const fulfillSub = waitingPay
+  const fulfillHeadline = isCompleted
+    ? isDineIn
+      ? "Pesanan sudah diantar"
+      : "Pesanan sudah diambil"
+    : waitingPay
+      ? "Menunggu pembayaran"
+      : "Pesanan diterima";
+  const fulfillSub = isCompleted
+    ? "Terima kasih sudah memesan. Selamat menikmati!"
+    : waitingPay
     ? "Pesanan disiapkan setelah pembayaran diterima."
     : !isSettled
       ? "Pesanan sedang disiapkan. Bayar di kasir dengan menunjukkan nomor pesanan ini."

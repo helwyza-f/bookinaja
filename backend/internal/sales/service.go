@@ -1430,10 +1430,23 @@ func (s *Service) Close(ctx context.Context, tenantID, orderID uuid.UUID) error 
 	if err := s.repo.Close(ctx, tenantID, orderID); err != nil {
 		return err
 	}
-	s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
+	// Self-order: menutup bon = pesanan sudah diantar (meja) / diambil.
+	desc := "Bon ditutup"
+	switch order.Channel {
+	case "dinein":
+		desc = "Pesanan sudah diantar"
+	case "takeaway":
+		desc = "Pesanan sudah diambil"
+	}
+	s.recordEvent(ctx, tenantID, orderID, "closed", desc, 0, "")
 	s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
 		"flow": "direct_sale",
 	})
+	if desc != "Bon ditutup" && s.custNotifier != nil && order.CustomerID != nil {
+		go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID,
+			"order_completed", desc, "Terima kasih sudah memesan. Selamat menikmati!",
+			map[string]string{"order_id": orderID.String(), "type": "order"})
+	}
 	s.syncCustomerVisit(ctx, order)
 	return nil
 }
