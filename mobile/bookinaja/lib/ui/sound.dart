@@ -52,6 +52,25 @@ class BkSound {
     ..setReleaseMode(ReleaseMode.stop);
 
   static final AudioPlayer _alert = AudioPlayer(playerId: 'bk-alert');
+
+  /// Ding-dong & batal: jalur volume ALARM yg sama dgn "pembayaran masuk"
+  /// (kerasnya setara), tapi tanpa merebut audio focus (musik tak dijeda).
+  static final AudioPlayer _chime = AudioPlayer(playerId: 'bk-chime')
+    ..setReleaseMode(ReleaseMode.stop);
+  static bool _chimeReady = false;
+  static final AudioContext _chimeContext = AudioContext(
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: false,
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.alarm,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const {AVAudioSessionOptions.mixWithOthers},
+    ),
+  );
   static bool _alertReady = false;
   static Timer? _alertTimeout;
   static BkSoundEvent? _lastAlert;
@@ -98,9 +117,17 @@ class BkSound {
         : BkFeedbackSettings.instance.sound.value;
     if (!on) return;
     try {
+      if (order) {
+        if (!_chimeReady) {
+          await _chime.setAudioContext(_chimeContext);
+          _chimeReady = true;
+        }
+        await _chime.stop();
+        await _chime.play(AssetSource('sound/${event.file}'), volume: 0.85);
+        return;
+      }
       await _sfx.stop();
-      await _sfx.play(AssetSource('sound/${event.file}'),
-          volume: order ? 1.0 : 0.7);
+      await _sfx.play(AssetSource('sound/${event.file}'), volume: 0.7);
     } catch (_) {
       // File tak ada / platform tak dukung → diam.
     }
