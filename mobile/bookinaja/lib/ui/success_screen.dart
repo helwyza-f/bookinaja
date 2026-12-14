@@ -286,7 +286,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
         Positioned.fill(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(color: BK.bg.withValues(alpha: 0.65)),
+            child: Container(color: BK.bg.withValues(alpha: 0.92)),
           ),
         ),
         if (widget.celebrate)
