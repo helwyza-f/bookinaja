@@ -1268,71 +1268,80 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final createdBy = order.createdByName.trim();
     if (!order.isSelfOrder && !order.byStaff && !hasCustomer && !hasNotes && !hasTable) return const [];
 
-    // Sumber order (dari mana / di mana).
-    final table = hasTable ? ' · Meja ${order.tableLabel}' : '';
-    final String srcLabel = order.byStaff
-        ? 'Kasir$table'
+    // Meja: label bisa "Table 6"/"Meja 6"/"6" → tampilkan "Meja 6".
+    final tableNo = order.tableLabel.trim().replaceFirst(RegExp(r'^(meja|table)\s*', caseSensitive: false), '');
+    final String source = order.byStaff
+        ? (createdBy.isNotEmpty ? 'Kasir · $createdBy' : 'Kasir')
         : order.isDineIn
-            ? 'Pesan di Meja$table'
+            ? 'Pesan sendiri di meja'
             : order.isTakeaway
-                ? 'App · Bawa pulang'
-                : 'Kasir$table';
+                ? 'Pesan sendiri · bawa pulang'
+                : (createdBy.isNotEmpty ? 'Kasir · $createdBy' : 'Kasir');
+    final IconData sourceIcon = order.byStaff
+        ? Icons.point_of_sale_rounded
+        : order.isTakeaway
+            ? Icons.shopping_bag_outlined
+            : Icons.qr_code_2_rounded;
 
-    final displayName = name.isNotEmpty ? name : (hasCustomer ? 'Pelanggan' : 'Pelanggan umum');
+    final displayName = name.isNotEmpty ? name : 'Pelanggan umum';
     final initials = name.isEmpty
         ? ''
         : name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
 
-    Widget info(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            Text(label, style: BKText.bodySm.copyWith(color: BK.ink3)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w600)),
-            ),
-          ]),
-        );
-
     return [
       Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: BK.card,
           borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: order.isSelfOrder ? BK.accent.withValues(alpha: 0.3) : BK.line),
+          border: Border.all(color: BK.line),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: hasCustomer ? BK.accent.withValues(alpha: 0.12) : BK.line,
-              child: initials.isNotEmpty
-                  ? Text(initials, style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w800))
-                  : const Icon(Icons.person_outline_rounded, size: 20, color: BK.ink3),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700, color: hasCustomer ? BK.ink : BK.ink3)),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: hasCustomer ? BK.accent.withValues(alpha: 0.12) : BK.bg,
+            child: initials.isNotEmpty
+                ? Text(initials, style: BKText.bodyMd.copyWith(color: BK.accent, fontWeight: FontWeight.w800))
+                : const Icon(Icons.person_outline_rounded, size: 22, color: BK.ink3),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
+              if (phone.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(phone.isNotEmpty ? '$phone · Pelanggan' : 'Pelanggan',
-                    style: BKText.small.copyWith(color: BK.ink3)),
+                Text(phone, style: BKText.small.copyWith(color: BK.ink3)),
+              ],
+              const SizedBox(height: 4),
+              Row(children: [
+                Icon(sourceIcon, size: 14, color: BK.ink3),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BKText.small.copyWith(color: BK.ink3, fontWeight: FontWeight.w600)),
+                ),
+              ]),
+            ]),
+          ),
+          if (hasTable) ...[
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: BK.accent.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(BK.r16),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('MEJA', style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w700, fontSize: 10, letterSpacing: .6)),
+                Text(tableNo, style: BKText.titleSm.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
               ]),
             ),
-          ]),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: BK.line),
-          const SizedBox(height: 4),
-          info('Sumber', srcLabel),
-          if (createdBy.isNotEmpty) info('Dibuat oleh', createdBy),
+          ],
         ]),
       ),
       if (hasNotes) ...[
