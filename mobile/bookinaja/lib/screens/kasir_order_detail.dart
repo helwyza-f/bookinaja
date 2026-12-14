@@ -842,7 +842,11 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
       builder: (_) => ChangeNotifierProvider<PosController>.value(
         value: ctrl,
-        child: PosPaymentSheet(total: billed, methods: ctrl.paymentMethods, orderId: order.id),
+        child: PosPaymentSheet(
+            total: billed,
+            methods: ctrl.paymentMethods,
+            orderId: order.id,
+            hasTable: order.tableLabel.trim().isNotEmpty),
       ),
     );
     if (outcome == null || !mounted) return;

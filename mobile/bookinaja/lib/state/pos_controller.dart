@@ -1026,9 +1026,11 @@ class PosController extends ChangeNotifier {
   }
 
   /// QR sudah lunas (webhook) → tutup bon; dari keranjang juga finalisasi nota.
-  Future<bool> finishAutoQris(String orderId, {required bool fromCart}) async {
+  Future<bool> finishAutoQris(String orderId, {required bool fromCart, bool keepOpen = false}) async {
     return _run(() async {
-      await _repo.closeOrder(orderId).catchError((_) {});
+      // keepOpen (pesanan pakai meja): lunas tapi bon dibiarkan terbuka sampai
+      // ditandai "Sudah diantar".
+      if (!keepOpen) await _repo.closeOrder(orderId).catchError((_) {});
       RealtimeBus.instance.publish(
         RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
       );

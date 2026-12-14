@@ -38,7 +38,10 @@ class PosPaymentSheet extends StatefulWidget {
   final int total;
   final List<PosPaymentMethod> methods;
   final String? orderId;
-  const PosPaymentSheet({super.key, required this.total, required this.methods, this.orderId});
+  /// Pesanan pakai meja → default bon tetap terbuka setelah bayar (dilacak
+  /// sampai "Sudah diantar"). null = baca dari keranjang kasir.
+  final bool? hasTable;
+  const PosPaymentSheet({super.key, required this.total, required this.methods, this.orderId, this.hasTable});
 
   @override
   State<PosPaymentSheet> createState() => _PosPaymentSheetState();
@@ -59,6 +62,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   void initState() {
     super.initState();
     _method = _methods.isNotEmpty ? _methods.first : null;
+    _keepOpen = widget.hasTable ?? context.read<PosController>().hasTable;
   }
 
   @override
@@ -207,11 +211,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       setState(() => _busy = false);
       return;
     }
-    final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null);
+    final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null, keepOpen: _keepOpen);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      Navigator.of(context).pop(const PosPaymentOutcome(keptOpen: false, methodLabel: 'QRIS'));
+      Navigator.of(context).pop(PosPaymentOutcome(keptOpen: _keepOpen, methodLabel: 'QRIS'));
     } else {
       BkToast.error(context, ctrl.checkoutError ?? 'Pembayaran tercatat, tapi bon gagal ditutup');
     }
@@ -314,7 +318,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 if (m != null && m.isCash && !_keepOpen) ...[const SizedBox(height: 16), ..._cashFields()],
                 if (m != null && m.isManual) ...[const SizedBox(height: 16), ..._manualFields()],
                 const SizedBox(height: 12),
-                if (m == null || !m.isAutoQris) _keepOpenSwitch(),
+                _keepOpenSwitch(),
               ]),
             ),
           ),
@@ -425,11 +429,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         activeThumbColor: BK.accent,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         onChanged: (v) => setState(() => _keepOpen = v),
-        title: Text('Bon tetap terbuka setelah bayar',
+        title: Text(_keepOpen ? 'Antar dulu, tutup nanti' : 'Bon tetap terbuka setelah bayar',
             style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         subtitle: Text(
           _keepOpen
-              ? 'Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
+              ? 'Pesanan tetap terbuka sampai ditandai "Sudah diantar". Item masih bisa ditambah.'
               : 'Bayar & tutup transaksi sekarang.',
           style: BKText.hintN,
         ),
