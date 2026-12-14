@@ -98,9 +98,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Order masih terbuka (bon berjalan) → boleh tambah item / bayar-tutup.
+  /// 'paid' = lunas lewat QRIS/webhook tapi belum ditutup (belum diantar).
   bool get _isOpen {
     final s = _order?.status.toLowerCase() ?? '';
-    return s == 'open' || s == 'pending_payment';
+    return s == 'open' || s == 'pending_payment' || s == 'paid';
   }
 
   @override
