@@ -95,6 +95,9 @@ class _SuccessScreen<T> extends StatefulWidget {
   State<_SuccessScreen<T>> createState() => _SuccessScreenState<T>();
 }
 
+// Centang mulai digambar pada 35% dari durasi masuk (720 ms).
+const _checkDrawStart = Duration(milliseconds: 250);
+
 class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     with TickerProviderStateMixin {
   late final AnimationController _in; // entrance (mascot + konten)
@@ -106,8 +109,13 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 720));
     _confetti = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
     // Umpan balik "menang" - sekali saat muncul.
-    BkHaptic.success();
-    BkSound.play(BkSoundEvent.success);
+    // Suara & haptic tepat saat centang mulai tergambar (bukan saat layar
+    // muncul) agar bunyi "kring" pas dengan animasinya.
+    Future.delayed(_checkDrawStart, () {
+      if (!mounted) return;
+      BkHaptic.success();
+      BkSound.play(BkSoundEvent.orderChime);
+    });
     _in.forward();
     if (widget.celebrate) _confetti.forward();
   }
@@ -172,7 +180,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
             ],
             ScaleTransition(
               scale: mascotScale,
-              child: Mascot(pose: widget.pose, size: mEff, tint: widget.accent),
+              child: _AnimatedCheck(progress: _in, size: mEff, color: widget.accent),
             ),
           ]),
         ),
@@ -397,4 +405,59 @@ class _Particle {
   });
   final double x, delay, speed, drift, size, rot;
   final int hue;
+}
+
+/// Lingkaran + centang yang tergambar (stroke draw) - pengganti maskot.
+class _AnimatedCheck extends StatelessWidget {
+  const _AnimatedCheck({required this.progress, required this.size, required this.color});
+  final Animation<double> progress;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final draw = CurvedAnimation(parent: progress, curve: const Interval(0.35, 0.8, curve: Curves.easeOutCubic));
+    return SizedBox(
+      width: size,
+      height: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 8))],
+        ),
+        child: AnimatedBuilder(
+          animation: draw,
+          builder: (_, _) => CustomPaint(painter: _CheckPainter(draw.value)),
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckPainter extends CustomPainter {
+  _CheckPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0) return;
+    final w = size.width;
+    final path = Path()
+      ..moveTo(w * 0.28, w * 0.52)
+      ..lineTo(w * 0.44, w * 0.67)
+      ..lineTo(w * 0.73, w * 0.37);
+    final paint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.09
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (final m in path.computeMetrics()) {
+      canvas.drawPath(m.extractPath(0, m.length * t.clamp(0.0, 1.0)), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => old.t != t;
 }
