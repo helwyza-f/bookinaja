@@ -48,6 +48,8 @@ const _actions = [
       'Refund pembayaran & tarik saldo Bookinaja Pay.'),
   _ActionDef('member_manage', Icons.card_membership_outlined, 'Member & stempel',
       'Tandai/cabut member dan atur jumlah stempel pelanggan secara manual.'),
+  _ActionDef('order_refund', Icons.undo_rounded, 'Refund pesanan',
+      'Catat uang yang dikembalikan ke pelanggan (batal setelah bayar, bayar dobel, item dikurangi).'),
 ];
 
 class _ManagerPinScreenState extends State<ManagerPinScreen> {

@@ -22,6 +22,7 @@ import '../state/auth_controller.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
 import '../widgets/pos_promo_picker.dart';
+import '../widgets/order_refund_sheet.dart';
 import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
@@ -143,13 +144,36 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ],
           // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 -
           // jarang dipakai & tak perlu dominan. Hanya order terminal + izin.
-          if (order != null && _canDeleteOrder(order))
+          if (order != null && (_canDeleteOrder(order) || _canRefund(order)))
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (v) {
                 if (v == 'delete') _confirmDeleteOrder(order);
+                if (v == 'refund') _refund(order);
+                if (v == 'refund_cancel') _refund(order, cancel: true);
               },
               itemBuilder: (_) => [
+                if (_canRefund(order)) ...[
+                  PopupMenuItem(
+                    value: 'refund',
+                    enabled: !_acting,
+                    child: Row(children: [
+                      const Icon(Icons.undo_rounded, size: 18, color: BK.ink2),
+                      const SizedBox(width: 10),
+                      Text(order.overpaid > 0 ? 'Kembalikan kelebihan bayar' : 'Refund sebagian'),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'refund_cancel',
+                    enabled: !_acting,
+                    child: Row(children: const [
+                      Icon(Icons.block_rounded, size: 18, color: BK.crit),
+                      SizedBox(width: 10),
+                      Text('Batalkan & refund', style: TextStyle(color: BK.crit)),
+                    ]),
+                  ),
+                ],
+                if (_canDeleteOrder(order))
                 PopupMenuItem(
                   value: 'delete',
                   enabled: !_acting,
@@ -301,6 +325,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         StatListCard([
           StatRow('Total', 'Rp${rupiah(order.grandTotal)}'),
           StatRow('Dibayar', 'Rp${rupiah(order.paidAmount)}', valueColor: order.paidAmount > 0 ? BK.live : null),
+          if (order.refundedAmount > 0)
+            StatRow('Dikembalikan', 'Rp${rupiah(order.refundedAmount)}', valueColor: BK.pend),
+          if (order.overpaid > 0 && order.status.toLowerCase() != 'cancelled')
+            StatRow('Kelebihan bayar', 'Rp${rupiah(order.overpaid)}', valueColor: BK.crit),
           order.status.toLowerCase() == 'cancelled'
               ? StatRow('Status', order.paidAmount > 0 ? 'Dibatalkan · perlu refund' : 'Dibatalkan', valueColor: BK.crit)
               : hasBalance
@@ -629,6 +657,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         return _TlEvent(e.createdAt!, Icons.check_circle_rounded, BK.live, 'Bon ditutup', null);
       case 'cancelled':
         return _TlEvent(e.createdAt!, Icons.block_rounded, BK.crit, 'Pesanan dibatalkan', null);
+      case 'refunded':
+        return _TlEvent(e.createdAt!, Icons.undo_rounded, BK.pend, 'Refund ${amount ?? ''}'.trim(),
+            e.description.isEmpty ? null : e.description.replaceFirst(RegExp(r'^Refund Rp[\d.]+ '), ''));
       default:
         return _TlEvent(e.createdAt!, Icons.circle, BK.ink3,
             e.description.isEmpty ? e.type : e.description, amount);
@@ -709,15 +740,17 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // menutup bon (/close), bukan membayar lagi - settle manual akan ditolak
     // karena balance sudah 0.
     final prepaid = order.isPrepaidSettled;
-    final canCancel = order.canCancel;
+    // Sudah ada pembayaran → batal wajib lewat refund (uang dikembalikan tercatat).
+    final paidCancel = !order.canCancel && _canRefund(order);
+    final canCancel = order.canCancel || paidCancel;
     return StickyActionBar(
       children: [
           if (canCancel) ...[
             _SquareAction(
               icon: Icons.delete_outline_rounded,
-              tooltip: 'Batalkan',
+              tooltip: paidCancel ? 'Batalkan & refund' : 'Batalkan',
               danger: true,
-              onTap: _acting ? null : () => _cancelOrder(order),
+              onTap: _acting ? null : () => paidCancel ? _refund(order, cancel: true) : _cancelOrder(order),
             ),
             const SizedBox(width: 10),
           ],
@@ -884,6 +917,19 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       presentPosSuccess(context, r, onDone: () {
         if (mounted) Navigator.of(context).pop();
       });
+    }
+  }
+
+  bool _canRefund(PosOrder order) =>
+      order.canRefund && context.read<AuthController>().can(Perm.ordersCancel);
+
+  Future<void> _refund(PosOrder order, {bool cancel = false, int? amount, String? reason}) async {
+    final ok = await showOrderRefundSheet(context, order, cancel: cancel, amount: amount, reason: reason);
+    if (!ok || !mounted) return;
+    if (cancel) {
+      Navigator.of(context).pop();
+    } else {
+      await _load();
     }
   }
 
@@ -1417,8 +1463,22 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       if (qty == 0) BkToast.success(context, '${item.name} dihapus');
       await _load();
     } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (mounted && msg.contains('kurangi lewat refund') && _canRefund(order)) {
+        // Mengurangi item pesanan yg sudah dibayar → kembalikan selisihnya
+        // dulu, lalu ulangi perubahan item.
+        setState(() => _acting = false);
+        final unit = item.quantity > 0 ? (item.subtotal / item.quantity).round() : item.unitPrice;
+        final newTotal = order.grandTotal - unit * (item.quantity - qty);
+        final diff = order.paidAmount - newTotal;
+        final ok = diff > 0 &&
+            await showOrderRefundSheet(context, order, amount: diff, reason: 'Item dikurangi: ${item.name}');
+        if (ok && mounted) return _applyEdit(order, item, qty: qty, choiceIds: choiceIds, variantId: variantId);
+        if (mounted) await _load();
+        return;
+      }
       if (mounted) {
-        BkToast.error(context, 'Gagal mengubah item', subtitle: e.toString().replaceFirst('Exception: ', ''));
+        BkToast.error(context, 'Gagal mengubah item', subtitle: msg);
         await _load();
       }
     } finally {

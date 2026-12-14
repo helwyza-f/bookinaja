@@ -1345,6 +1345,14 @@ class PosController extends ChangeNotifier {
       _repo.setFulfillment(orderId, status);
 
   /// Batalkan order yang belum terbayar (mis. pembayaran manual ditolak).
+  Future<void> refundOrder(String orderId,
+      {required int amount, required String method, required String reason, bool cancel = false}) async {
+    await _repo.refundOrder(orderId, amount: amount, method: method, reason: reason, cancel: cancel);
+    RealtimeBus.instance.publish(
+      RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+    );
+  }
+
   Future<void> cancelOrder(String orderId) async {
     await _repo.cancelOrder(orderId);
     PosFeedController.muteIncomingSound();

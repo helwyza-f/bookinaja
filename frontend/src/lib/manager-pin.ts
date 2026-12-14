@@ -17,7 +17,8 @@ export type ManagerPinAction =
   | "payment_verify"
   | "shift_adjust"
   | "bpay_payout"
-  | "member_manage";
+  | "member_manage"
+  | "order_refund";
 
 export const MANAGER_PIN_ACTIONS: {
   key: ManagerPinAction;
@@ -45,9 +46,11 @@ export const MANAGER_PIN_ACTIONS: {
     title: "Member & stempel",
     desc: "Tandai/cabut member dan atur jumlah stempel pelanggan secara manual.",
   },
+  { key: "order_refund", title: "Refund pesanan", desc: "Catat uang yang dikembalikan ke pelanggan (batal setelah bayar, bayar dobel, item dikurangi)." },
 ];
 
 export const ACTION_LABEL: Record<string, string> = {
+  order_refund: "Refund pesanan",
   order_delete: "Hapus transaksi",
   order_cancel: "Batalkan pesanan",
   drawer_open: "Buka laci",

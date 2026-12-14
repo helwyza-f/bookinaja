@@ -311,6 +311,15 @@ class PosRepository {
   }
 
   /// [background]=true untuk buang draft kasir di latar (tanpa keypad PIN Manajer).
+  /// Catat refund (uang dikembalikan tenant: tunai/transfer). [cancel] =
+  /// sekaligus batalkan pesanan (wajib refund penuh). PIN manajer bila diset.
+  Future<void> refundOrder(String orderId,
+      {required int amount, required String method, required String reason, bool cancel = false}) async {
+    BkSoundGate.markLocal(orderId);
+    await _api.post('/sales-orders/$orderId/refund',
+        body: {'amount': amount, 'method': method, 'reason': reason, 'cancel': cancel});
+  }
+
   Future<void> cancelOrder(String orderId, {bool background = false}) async {
     BkSoundGate.markLocal(orderId);
     await _api.post('/sales-orders/$orderId/cancel', skipManagerPin: background);
