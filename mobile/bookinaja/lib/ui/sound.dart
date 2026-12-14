@@ -22,6 +22,9 @@ enum BkSoundEvent {
   /// Ding-dong sederhana: pesanan kasir dibuka / pesanan selesai.
   orderChime('order_chime.mp3'),
 
+  /// Pesanan dibatalkan (mis. oleh pelanggan) - nada turun yg jelas.
+  orderCancelled('error.mp3'),
+
   success('success.mp3'),
   error('error.mp3'),
   orderDone('order_done.mp3'),
@@ -89,14 +92,15 @@ class BkSound {
     if (event.alert) return alert(event);
     // Ding-dong pesanan ikut setelan "Bunyi pesanan masuk" (default ON);
     // SFX lain ikut "Suara efek".
-    final on = event == BkSoundEvent.orderChime
+    final order = event == BkSoundEvent.orderChime || event == BkSoundEvent.orderCancelled;
+    final on = order
         ? BkFeedbackSettings.instance.alerts.value
         : BkFeedbackSettings.instance.sound.value;
     if (!on) return;
     try {
       await _sfx.stop();
       await _sfx.play(AssetSource('sound/${event.file}'),
-          volume: event == BkSoundEvent.orderChime ? 1.0 : 0.7);
+          volume: order ? 1.0 : 0.7);
     } catch (_) {
       // File tak ada / platform tak dukung → diam.
     }
@@ -189,5 +193,6 @@ BkSoundEvent? alertSoundForType(String? type) {
 BkSoundEvent? orderSoundForType(String? type) {
   final t = (type ?? '').toLowerCase().trim();
   if (t == 'order.menu.created' || t == 'order.completed') return BkSoundEvent.orderChime;
+  if (t == 'order.cancelled') return BkSoundEvent.orderCancelled;
   return alertSoundForType(t);
 }
