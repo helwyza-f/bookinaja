@@ -336,7 +336,14 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
     if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return const _StatusMeta('Belum bayar', BK.pend);
-    if (s == 'paid') return const _StatusMeta('Lunas · belum diantar', Color(0xFF1D4ED8)); // design-ok: aksen varian one-off
+    // Lunas tapi bon belum ditutup: QRIS/webhook (paid) atau bayar kasir
+    // dengan bon tetap terbuka (open, sisa 0).
+    final settledOpen = s == 'paid' || (s == 'open' && it.total > 0 && it.balanceDue <= 0);
+    if (settledOpen) {
+      return _StatusMeta(
+          it.tableLabel.trim().isNotEmpty || s == 'paid' ? 'Lunas · belum diantar' : 'Lunas · terbuka',
+          const Color(0xFF1D4ED8)); // design-ok: aksen varian one-off
+    } // design-ok: aksen varian one-off
     if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58)); // design-ok: aksen varian one-off
     if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
     return const _StatusMeta('Transaksi', BK.accent);

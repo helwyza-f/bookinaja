@@ -1922,7 +1922,7 @@ class _AttentionOrderRow extends StatelessWidget {
     final (String stateLabel, Color stateColor) = needsVerify
         ? ('Perlu verifikasi', BK.pend)
         : order.isPrepaidSettled
-            ? ('Lunas · terbuka', BK.live)
+            ? (order.tableLabel.trim().isNotEmpty || order.isSelfOrder ? 'Lunas · belum diantar' : 'Lunas · terbuka', BK.live)
             : ('Bon terbuka', BK.crit);
     final meta = [
       if (order.items.isNotEmpty) '${order.items.fold<int>(0, (a, l) => a + l.quantity)} item',
