@@ -114,7 +114,7 @@ class BkSound {
       _alertTimeout?.cancel();
       await _alert.stop();
       await _alert.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
-      await _alert.play(AssetSource('sound/${event.file}'), volume: 1.0);
+      await _alert.play(AssetSource('sound/${event.file}'), volume: 0.85);
       _looping = loop;
       if (loop) _alertTimeout = Timer(alertMaxDuration, stopAlert);
     } catch (e) {
