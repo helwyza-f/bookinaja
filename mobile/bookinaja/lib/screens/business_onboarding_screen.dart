@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme.dart';
+
 /// Slide perkenalan sekali-tampil untuk app khusus bisnis (pemasangan pertama,
 /// sebelum landing bisnis). Ilustrasi = potongan UI Bookinaja dengan data
 /// contoh (jadwal, struk, omzet), dibangun sebagai widget agar tajam & ringan.
@@ -13,15 +15,15 @@ class BusinessOnboardingScreen extends StatefulWidget {
       _BusinessOnboardingScreenState();
 }
 
-const _blue = Color(0xFF2F6BFF);
-const _ink = Color(0xFF141B2D);
-const _muted = Color(0xFF8A93A6);
-const _body = Color(0xFF6B7486);
-const _green = Color(0xFF22B07D);
-const _greenSoft = Color(0xFFE6F7EF);
-const _greenInk = Color(0xFF0F7A52);
-const _amber = Color(0xFFF5A524);
-const _line = Color(0xFFE3E9F6);
+const _blue = BK.accent;
+const _ink = BK.ink;
+const _muted = BK.ink3;
+const _body = Color(0xFF6B7486); // design-ok: teks ilustrasi onboarding, di antara ink2 & ink3
+const _green = BK.live;
+const _greenSoft = BK.liveSoft;
+const _greenInk = Color(0xFF0F7A52); // design-ok: teks di atas liveSoft (kontras)
+const _amber = BK.pend;
+const _line = BK.line;
 
 class _Slide {
   const _Slide(this.lead, this.accent, this.tail, this.body, this.art);
@@ -108,7 +110,7 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
                             width: i == _page ? 22 : 7,
                             height: 7,
                             decoration: BoxDecoration(
-                              color: i == _page ? _blue : const Color(0xFFDCE3F0),
+                              color: i == _page ? _blue : BK.line,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
@@ -204,8 +206,8 @@ class _Stage extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(colors: [
-                    const Color(0xFFE3EBFF),
-                    const Color(0xFFE3EBFF).withValues(alpha: 0),
+                    BK.accentSoft,
+                    BK.accentSoft.withValues(alpha: 0),
                   ]),
                 ),
               ),
@@ -236,11 +238,11 @@ class _Card extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
-              color: const Color(0xFF1E3C8C).withValues(alpha: .13),
+              color: BK.accentDeep.withValues(alpha: .13),
               blurRadius: 26,
               offset: const Offset(0, 10)),
           BoxShadow(
-              color: const Color(0xFF1E3C8C).withValues(alpha: .07),
+              color: BK.accentDeep.withValues(alpha: .07),
               blurRadius: 2,
               offset: const Offset(0, 1)),
         ],
@@ -408,8 +410,8 @@ class _BookingArt extends StatelessWidget {
               Text('3 booking', style: _m),
             ]),
             const SizedBox(height: 4),
-            _row('13.00', 'Studio 1A', 'Budi', _blue, const Color(0xFFEAF0FF)),
-            _row('15.00', 'Lapangan 2', 'Rina', _amber, const Color(0xFFFFF4E2)),
+            _row('13.00', 'Studio 1A', 'Budi', _blue, BK.accentSoft),
+            _row('15.00', 'Lapangan 2', 'Rina', _amber, BK.pendSoft),
             _row('17.00', '1 Bedroom', '1 bulan', _green, _greenSoft),
           ]),
         ),
@@ -461,11 +463,11 @@ class _KasirArt extends StatelessWidget {
             ]),
             const SizedBox(height: 10),
             const Row(children: [
-              _Pill('Tunai', Color(0xFFF3F6FC), _body),
+              _Pill('Tunai', BK.card2, _body),
               SizedBox(width: 6),
               _Pill('QRIS', _blue, Colors.white),
               SizedBox(width: 6),
-              _Pill('Transfer', Color(0xFFF3F6FC), _body),
+              _Pill('Transfer', BK.card2, _body),
             ]),
           ]),
         ),
@@ -513,7 +515,7 @@ class _ReportArt extends StatelessWidget {
                       heightFactor: bars[i],
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: i == 5 ? _blue : const Color(0xFFD5E1FF),
+                          color: i == 5 ? _blue : BK.accentSoft,
                           borderRadius: BorderRadius.circular(5),
                         ),
                       ),

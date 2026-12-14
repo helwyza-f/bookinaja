@@ -278,14 +278,14 @@ class _BkAuthFieldState extends State<BkAuthField> {
               )
             : widget.suffix,
         filled: true,
-        fillColor: const Color(0xFFF4F6FB),
+        fillColor: BK.card2,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFF4F6FB)),
+          borderSide: const BorderSide(color: BK.card2),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -293,7 +293,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFF4F6FB)),
+          borderSide: const BorderSide(color: BK.card2),
         ),
       ),
     );

@@ -60,6 +60,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   bool _timingBusy = false;
   // Aktivasi kapabilitas self-order (opt-in, override default kategori).
   bool _selfBusy = false;
+  // Pesanan bawa pulang (takeaway_enabled). null = belum termuat.
+  bool? _takeawayEnabled;
+  bool _takeawayBusy = false;
 
   @override
   void initState() {
@@ -107,6 +110,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
         _ready = r['ready'] == true;
         _blocking = (r['blocking'] as List?)?.map((e) => '$e').toList() ?? const [];
         _warnings = (r['warnings'] as List?)?.map((e) => '$e').toList() ?? const [];
+        _takeawayEnabled = r['takeaway_enabled'] is bool ? r['takeaway_enabled'] as bool : null;
         _etalasePublished = etalase;
         _canPublishEtalase = canPublish;
         _etalaseBlocking = etalaseBlock;
@@ -280,7 +284,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
   String _warnLabel(String code) {
     switch (code) {
       case 'tables':
-        return 'Belum ada meja aktif, pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
+        return _takeawayEnabled == false
+            ? 'Belum ada ${selfOrderSpot(_cat)} aktif dan bawa pulang dimatikan. Tambahkan ${selfOrderSpot(_cat)} agar pelanggan bisa memesan lewat QR.'
+            : 'Belum ada ${selfOrderSpot(_cat)} aktif. Tambahkan ${selfOrderSpot(_cat)} agar pelanggan bisa memesan lewat QR.';
       default:
         return code;
     }
@@ -347,6 +353,8 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                 _intro(),
                 const SizedBox(height: 14),
                 _switchCard(),
+                const SizedBox(height: 14),
+                _takeawayCard(),
                 if (_published) ...[
                   const SizedBox(height: 14),
                   _timingCard(),
@@ -425,9 +433,9 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               _selfBusy
                   ? 'Menyimpan…'
                   : on
-                      ? 'Bisnismu melayani pesan-sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Toko/bengkel yang cuma pakai kasir: matikan, bagian pesanan di bawah disembunyikan.'
+                      ? 'Bisnismu melayani pesan-sendiri lewat scan QR ${selfOrderSpot(_cat)} atau halaman web. Toko/bengkel yang cuma pakai kasir: matikan, bagian pesanan di bawah disembunyikan.'
                       : isDefaultCat
-                          ? 'Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web).'
+                          ? 'Aktifkan agar bisnismu bisa melayani pesan-sendiri (scan QR atau web).'
                           : 'Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online, mis. jual makanan/minuman sambil menunggu.',
               style: BKText.captionN.copyWith(height: 1.4),
             ),
@@ -449,7 +457,7 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
               style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
           SizedBox(height: 6),
           Text(
-            'Aktif: bisnismu tampil di "${dineInChannelLabel(_cat)}" dan customer bisa memesan sendiri lewat app, scan QR ${selfOrderSpot(_cat)}, atau web. Pesanan masuk ke kasir untuk dibayar.\n\n'
+            'Aktif: bisnismu tampil di "${dineInChannelLabel(_cat)}" dan customer bisa memesan sendiri lewat scan QR ${selfOrderSpot(_cat)} atau halaman web. Pesanan masuk ke kasir untuk dibayar.\n\n'
             'Nonaktif: mode pure kasir, tak tampil ke customer dan semua pesanan dari luar ditolak. Kasir internalmu tetap jalan seperti biasa.',
             style: TextStyle(fontSize: 12.8, color: BK.ink2, height: 1.5),
           ),
@@ -584,6 +592,51 @@ class _DineInPublishScreenState extends State<DineInPublishScreen> {
                     : canEnable
                         ? 'Buka terima pesanan sekarang, bisnismu juga muncul di Jelajah.'
                         : 'Lengkapi syarat di bawah dulu untuk bisa membuka.',
+            style: BKText.captionN.copyWith(height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleTakeaway(bool value) async {
+    if (_takeawayBusy) return;
+    setState(() => _takeawayBusy = true);
+    try {
+      await context.read<SettingsRepository>().setTakeawayEnabled(value);
+      if (!mounted) return;
+      setState(() => _takeawayEnabled = value);
+      BkToast.success(context, value ? 'Pesanan bawa pulang diaktifkan' : 'Pesanan bawa pulang dimatikan');
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: '$e');
+    } finally {
+      if (mounted) setState(() => _takeawayBusy = false);
+    }
+  }
+
+  // Pesanan bawa pulang (tanpa meja) dari halaman publik. Mirror web
+  // settings/terima-pesanan.
+  Widget _takeawayCard() {
+    final on = _takeawayEnabled == true;
+    return Container(
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r16),
+        border: Border.all(color: on ? BK.accent.withValues(alpha: 0.5) : BK.line),
+      ),
+      child: SwitchListTile(
+        value: on,
+        onChanged: (_takeawayBusy || _takeawayEnabled == null) ? null : _toggleTakeaway,
+        activeThumbColor: BK.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: const Text('Terima pesanan bawa pulang', style: BKText.t145),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _takeawayBusy
+                ? 'Menyimpan…'
+                : 'Izinkan pengunjung checkout dari halaman publik saat pesanan online aktif. '
+                    'Matikan agar menu publik menjadi katalog dan pelanggan di tempat memesan lewat QR ${selfOrderSpot(_cat)}.',
             style: BKText.captionN.copyWith(height: 1.4),
           ),
         ),

@@ -525,6 +525,11 @@ class SettingsRepository {
   Future<void> setFnbPublished(bool published) =>
       _api.post('/admin/tenant/fnb-publish', body: {'published': published});
 
+  /// PUT /admin/tenant/takeaway-enabled {enabled} → izinkan pesanan bawa pulang
+  /// (tanpa meja) dari halaman publik. Terpisah dari fnb_published.
+  Future<void> setTakeawayEnabled(bool enabled) =>
+      _api.put('/admin/tenant/takeaway-enabled', body: {'enabled': enabled});
+
   /// POST /admin/tenant/discover-listed {listed} → tampil/sembunyikan bisnis dari
   /// Jelajah Bookinaja (unlisted). Halaman & link booking tetap aktif.
   Future<void> setDiscoverListed(bool listed) =>

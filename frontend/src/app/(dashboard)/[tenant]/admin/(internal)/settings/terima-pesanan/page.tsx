@@ -45,12 +45,12 @@ const blockLabel = (code: string): string => {
   }
 };
 
-const warnLabel = (code: string, takeawayEnabled: boolean | null): string => {
+const warnLabel = (code: string, takeawayEnabled: boolean | null, spot: string): string => {
   switch (code) {
     case "tables":
       return takeawayEnabled === false
-        ? "Belum ada meja aktif dan bawa pulang dimatikan. Tambahkan meja agar pelanggan bisa memesan lewat QR."
-        : "Belum ada meja aktif. Tambahkan meja agar pelanggan bisa memesan lewat QR.";
+        ? `Belum ada ${spot} aktif dan bawa pulang dimatikan. Tambahkan ${spot} agar pelanggan bisa memesan lewat QR.`
+        : `Belum ada ${spot} aktif. Tambahkan ${spot} agar pelanggan bisa memesan lewat QR.`;
     default:
       return code;
   }
@@ -100,9 +100,9 @@ function SelfOrderEnableCard({ enabled, category }: { enabled: boolean; category
         </div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           {enabled
-            ? "Bisnismu melayani pesan-sendiri lewat app, scan QR, atau web. Toko/bengkel yang cuma pakai kasir: matikan, bagian pesanan di bawah disembunyikan."
+            ? "Bisnismu melayani pesan-sendiri lewat scan QR atau halaman web. Toko/bengkel yang cuma pakai kasir: matikan, bagian pesanan di bawah disembunyikan."
             : isDefaultCat
-              ? "Aktifkan agar bisnismu bisa melayani pesan-sendiri (QR/app/web)."
+              ? "Aktifkan agar bisnismu bisa melayani pesan-sendiri (scan QR atau web)."
               : "Default-nya katalog saja (POS kasir). Aktifkan kalau mau melayani pesan online, mis. jual makanan/minuman sambil menunggu."}
         </p>
       </div>
@@ -425,7 +425,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
               Aktif: bisnismu tampil di &ldquo;{channel}&rdquo; dan customer bisa memesan
-              sendiri lewat app, scan QR {spot}, atau web. Pesanan masuk ke kasir untuk dibayar.
+              sendiri lewat scan QR {spot} atau halaman web. Pesanan masuk ke kasir untuk dibayar.
               Nonaktif: mode pure kasir, tak tampil ke customer dan semua pesanan dari luar
               ditolak. Kasir internalmu tetap jalan seperti biasa.
             </p>
@@ -525,7 +525,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
       )}
 
       {warnings.length > 0 && (
-        <ReasonsCard tone="warn" title="Perlu diperhatikan" items={warnings.map((code) => warnLabel(code, takeawayEnabled))} />
+        <ReasonsCard tone="warn" title="Perlu diperhatikan" items={warnings.map((code) => warnLabel(code, takeawayEnabled, spot))} />
       )}
       </>
       )}
