@@ -1311,7 +1311,7 @@ class PosController extends ChangeNotifier {
   /// Tutup pesanan terbuka yang tagihannya sudah lunas (mis. prabayar).
   Future<void> closeOpenOrder(String orderId) async {
     await _repo.closeOrder(orderId);
-    BkSound.play(BkSoundEvent.orderDone);
+    BkSound.play(BkSoundEvent.orderChime);
     PosFeedController.muteIncomingSound();
     RealtimeBus.instance.publish(
       RealtimeEvent(

@@ -150,7 +150,7 @@ func alertSoundFor(typ string) *alertSound {
 	switch {
 	case t == "":
 		return nil
-	case strings.HasSuffix(t, ".created"):
+	case t == "order.created" || t == "booking.created":
 		return &soundOrderIncoming
 	case strings.Contains(t, "awaiting_verification"):
 		return &soundPaymentReview

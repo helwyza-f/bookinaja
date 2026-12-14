@@ -19,6 +19,9 @@ enum BkSoundEvent {
   /// Bukti transfer perlu dicek - menghentikan musik sebentar.
   paymentReview('payment_review.mp3', alert: true),
 
+  /// Ding-dong sederhana: pesanan kasir dibuka / pesanan selesai.
+  orderChime('order_chime.mp3'),
+
   success('success.mp3'),
   error('error.mp3'),
   orderDone('order_done.mp3'),
@@ -84,7 +87,12 @@ class BkSound {
 
   static Future<void> play(BkSoundEvent event) async {
     if (event.alert) return alert(event);
-    if (!BkFeedbackSettings.instance.sound.value) return;
+    // Ding-dong pesanan ikut setelan "Bunyi pesanan masuk" (default ON);
+    // SFX lain ikut "Suara efek".
+    final on = event == BkSoundEvent.orderChime
+        ? BkFeedbackSettings.instance.alerts.value
+        : BkFeedbackSettings.instance.sound.value;
+    if (!on) return;
     try {
       await _sfx.stop();
       await _sfx.play(AssetSource('sound/${event.file}'), volume: 0.7);
@@ -162,7 +170,9 @@ class BkSound {
 BkSoundEvent? alertSoundForType(String? type) {
   final t = (type ?? '').toLowerCase().trim();
   if (t.isEmpty) return null;
-  if (t.endsWith('.created')) return BkSoundEvent.orderIncoming;
+  // Pesanan dari pelanggan (self-order) & booking baru → dering keras.
+  // Pesanan kasir (order.menu.created) cukup ding-dong (lihat orderSoundForType).
+  if (t == 'order.created' || t == 'booking.created') return BkSoundEvent.orderIncoming;
   if (t.contains('awaiting_verification')) return BkSoundEvent.paymentReview;
   if (t.contains('.paid') ||
       t.contains('settlement') ||
@@ -171,4 +181,12 @@ BkSoundEvent? alertSoundForType(String? type) {
     return BkSoundEvent.paymentReceived;
   }
   return null;
+}
+
+/// Suara untuk event realtime pesanan: alert keras utk pesanan pelanggan,
+/// ding-dong utk pesanan kasir dibuka & pesanan selesai.
+BkSoundEvent? orderSoundForType(String? type) {
+  final t = (type ?? '').toLowerCase().trim();
+  if (t == 'order.menu.created' || t == 'order.completed') return BkSoundEvent.orderChime;
+  return alertSoundForType(t);
 }
