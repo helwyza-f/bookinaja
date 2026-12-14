@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   BadgeCheck,
+  BookOpen,
+  ChevronRight,
   Banknote,
   CalendarClock,
   Check,
@@ -342,6 +344,7 @@ function Home({
   const [tab, setTab] = useState<"tx" | "payout">("tx");
   const [detail, setDetail] = useState<BPayWithdrawal | null>(null);
   const [detailOf, setDetailOf] = useState<BPayLedgerItem | null>(null);
+  const [termsOpen, setTermsOpen] = useState(false);
   const router = useRouter();
   // Transaksi pesanan (atau refund-nya) → buka detail pesanan; refund &
   // pembatalan diurus di sana. Booking → rincian ringkas.
@@ -479,12 +482,26 @@ function Home({
         )}
       </Card>
 
+      <button
+        type="button"
+        onClick={() => setTermsOpen(true)}
+        className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
+      >
+        <BookOpen className="h-5 w-5 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">Cara kerja & ketentuan</span>
+          <span className="block text-xs text-muted-foreground">Alur dana, biaya, pencairan, refund & S&K</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </button>
+
       <p className="px-1 text-center text-[11px] text-muted-foreground">
         Angka penjualan di sini sama dengan Laporan & Z-Report. Biaya {pct(ov.mdr_bps + ov.fee_bps)} per transaksi, tanpa biaya lain.
       </p>
 
       <PayoutDetail w={detail} onClose={() => setDetail(null)} />
       <TxDetailDialog l={detailOf} onClose={() => setDetailOf(null)} />
+      <TermsDialog ov={ov} open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
   );
 }
@@ -601,6 +618,65 @@ function PayoutDetail({ w, onClose }: { w: BPayWithdrawal | null; onClose: () =>
             </ul>
           </div>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Cara kerja + S&K yang sudah disetujui - bisa dibaca ulang kapan saja.
+function TermsDialog({ ov, open, onClose }: { ov: BPayOverview; open: boolean; onClose: () => void }) {
+  const bps = ov.mdr_bps + ov.fee_bps;
+  const example = 100000;
+  const fee = Math.ceil((example * bps) / 10000);
+  const steps: [string, string][] = [
+    ["Pelanggan scan & bayar", "QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas, tanpa cek mutasi."],
+    ["Uang masuk saldo", `Dana diterima di rekening Bookinaja lalu dicatat sebagai saldo bisnismu, dipotong biaya ${pct(bps)}.`],
+    ["Cair otomatis besok", "Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB."],
+    [
+      "Kalau perlu refund",
+      "Kembalikan uang langsung ke pelanggan (tunai/transfer), lalu catat dari detail pesanan: Batalkan & refund, atau kembalikan kelebihan bayar. Biaya transaksi tidak dikembalikan.",
+    ],
+  ];
+  const a = ov.account;
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Cara kerja</DialogTitle>
+          <DialogDescription>QRIS otomatis Bookinaja Pay</DialogDescription>
+        </DialogHeader>
+        <ol className="space-y-3">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600 dark:bg-blue-500/10">
+                {i + 1}
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">{t}</span>
+                <span className="block text-xs text-muted-foreground">{d}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/5">
+          <Row k="Pelanggan bayar" v={formatIDR(example)} />
+          <Row k={`Biaya (${pct(bps)})`} v={`− ${formatIDR(fee)}`} />
+          <Row k="Kamu terima" v={formatIDR(example - fee)} strong />
+        </div>
+        <div>
+          <div className="mb-2 text-sm font-bold">Syarat & ketentuan</div>
+          <ul className="list-disc space-y-1.5 pl-5 text-xs text-muted-foreground">
+            {ov.terms.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          {a.terms_accepted_at ? (
+            <p className="mt-3 text-[11px] text-muted-foreground">
+              Disetujui {fmtDate(a.terms_accepted_at)}
+              {a.terms_version ? ` · versi ${a.terms_version}` : ""}
+            </p>
+          ) : null}
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -15,6 +15,8 @@ class BPayAccount {
   /// Ganti nomor yg menunggu dicek (pencairan ditahan): kosong = tak ada.
   final String pendingType, pendingBank, pendingNumber;
   final bool termsCurrent;
+  final DateTime? termsAcceptedAt;
+  final String termsVersion;
   final DateTime? submittedAt, verifiedAt;
   final String rejectionReason;
 
@@ -35,6 +37,8 @@ class BPayAccount {
     this.pendingBank = '',
     this.pendingNumber = '',
     this.termsCurrent = false,
+    this.termsAcceptedAt,
+    this.termsVersion = '',
     this.submittedAt,
     this.verifiedAt,
     this.rejectionReason = '',
@@ -57,6 +61,8 @@ class BPayAccount {
         pendingBank: j['pending_change'] is Map ? _s(j['pending_change']['bank_name']) : '',
         pendingNumber: j['pending_change'] is Map ? _s(j['pending_change']['account_number']) : '',
         termsCurrent: j['terms_current'] == true,
+        termsAcceptedAt: _dt(j['terms_accepted_at']),
+        termsVersion: _s(j['terms_version']),
         submittedAt: _dt(j['submitted_at']),
         verifiedAt: _dt(j['verified_at']),
         rejectionReason: _s(j['rejection_reason']),

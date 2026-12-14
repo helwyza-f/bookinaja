@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -111,7 +112,7 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 		SettleDays:     cfg.SettleDays,
 		MinWithdraw:    cfg.MinWithdraw,
 		TermsVersion:   TermsVersion,
-		Terms:          Terms,
+		Terms:          termsFor(cfg),
 		Account:        view,
 		Balance:        bal,
 	}, nil
@@ -368,4 +369,18 @@ func last4(s string) string {
 		return s
 	}
 	return s[len(s)-4:]
+}
+
+// termsFor mengisi S&K dgn persentase biaya aktual (MDR + fee) dari setelan
+// platform, agar teks tak menyebut angka usang saat biaya diubah admin.
+func termsFor(cfg bpay.Config) []string {
+	const base = 1_000_000
+	mdr, fee, _ := cfg.Fees(base)
+	pct := strconv.FormatFloat(float64(mdr+fee)*100/base, 'f', -1, 64)
+	pct = strings.ReplaceAll(pct, ".", ",") + "%"
+	out := make([]string, len(Terms))
+	for i, t := range Terms {
+		out[i] = strings.ReplaceAll(t, "{fee}", pct)
+	}
+	return out
 }

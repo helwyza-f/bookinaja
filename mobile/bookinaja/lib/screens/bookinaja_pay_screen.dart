@@ -377,6 +377,17 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         ]),
       ),
       const SizedBox(height: BK.s3),
+      _card(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(Icons.menu_book_outlined, color: BK.ink2),
+          title: Text('Cara kerja & ketentuan', style: BKText.bodyStrong),
+          subtitle: Text('Alur dana, biaya, pencairan, refund & S&K', style: BKText.hintN),
+          trailing: const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+          onTap: () => _openTerms(ov),
+        ),
+      ),
+      const SizedBox(height: BK.s3),
       Text(
         'Angka penjualan di sini sama dengan Laporan & Z-Report. Biaya ${bpayPct(_feeBps)} per transaksi, tanpa biaya lain.',
         textAlign: TextAlign.center,
@@ -420,6 +431,82 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
           const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
         ]),
       ));
+
+  /// Cara kerja + S&K yang sudah disetujui - bisa dibaca ulang kapan saja.
+  void _openTerms(BPayOverview ov) {
+    const example = 100000;
+    final fee = (example * _feeBps / 10000).ceil();
+    Widget step(int n, String title, String sub) => Padding(
+          padding: const EdgeInsets.only(bottom: BK.s3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: BK.accentSoft,
+              child: Text('$n', style: BKText.small.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: BK.s3),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(sub, style: BKText.bodySmN),
+              ]),
+            ),
+          ]),
+        );
+    final a = ov.account;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (_, sc) => ListView(
+          controller: sc,
+          padding: const EdgeInsets.fromLTRB(BK.s4, BK.s4, BK.s4, BK.s6),
+          children: [
+            Text('Cara kerja', style: BKText.h2),
+            const SizedBox(height: BK.s3),
+            step(1, 'Pelanggan scan & bayar', 'QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas, tanpa cek mutasi.'),
+            step(2, 'Uang masuk saldo', 'Dana diterima di rekening Bookinaja lalu dicatat sebagai saldo bisnismu, dipotong biaya ${bpayPct(_feeBps)}.'),
+            step(3, 'Cair otomatis besok', 'Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB.'),
+            step(4, 'Kalau perlu refund', 'Kembalikan uang langsung ke pelanggan (tunai/transfer), lalu catat dari detail pesanan: Batalkan & refund, atau kembalikan kelebihan bayar. Biaya transaksi tidak dikembalikan.'),
+            Container(
+              padding: const EdgeInsets.all(BK.s3),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: Column(children: [
+                _row('Pelanggan bayar', 'Rp${rupiah(example)}'),
+                _row('Biaya (${bpayPct(_feeBps)})', '− Rp${rupiah(fee)}'),
+                const Divider(height: 14),
+                _row('Kamu terima', 'Rp${rupiah(example - fee)}', strong: true),
+              ]),
+            ),
+            const SizedBox(height: BK.s5),
+            Text('Syarat & ketentuan', style: BKText.h2),
+            const SizedBox(height: BK.s2),
+            for (final t in ov.terms)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('•  ', style: BKText.bodySm),
+                  Expanded(child: Text(t, style: BKText.bodySm)),
+                ]),
+              ),
+            if (a.termsAcceptedAt != null) ...[
+              const SizedBox(height: BK.s2),
+              Text(
+                'Disetujui ${_fmt(a.termsAcceptedAt)}${a.termsVersion.isEmpty ? '' : ' · versi ${a.termsVersion}'}',
+                style: BKText.hintN,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   /// Transaksi pesanan (atau refund-nya) → buka detail pesanan: refund &
   /// pembatalan diurus di sana sesuai keadaan pesanan. Booking → rincian ringkas.
