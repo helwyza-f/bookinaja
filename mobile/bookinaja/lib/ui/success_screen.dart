@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'haptics.dart';
 import 'sound.dart';
+import '../state/pos_feed_controller.dart';
 import 'mascot.dart';
 import 'responsive.dart';
 
@@ -111,10 +112,12 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     // Umpan balik "menang" - sekali saat muncul.
     // Suara & haptic tepat saat centang mulai tergambar (bukan saat layar
     // muncul) agar bunyi "kring" pas dengan animasinya.
+    // Redam kring realtime (order.menu.created/completed) dari transaksi ini.
+    PosFeedController.muteIncomingSound();
     Future.delayed(_checkDrawStart, () {
       if (!mounted) return;
       BkHaptic.success();
-      BkSound.play(BkSoundEvent.orderChime);
+      BkSound.play(BkSoundEvent.orderChime, force: true);
     });
     _in.forward();
     if (widget.celebrate) _confetti.forward();

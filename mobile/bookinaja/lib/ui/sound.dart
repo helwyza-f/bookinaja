@@ -108,7 +108,9 @@ class BkSound {
   /// Flag sendiri (state player diperbarui async & bisa telat).
   static bool get isAlerting => _looping || _alert.state == PlayerState.playing;
 
-  static Future<void> play(BkSoundEvent event) async {
+  /// [force] (success screen): selalu bunyi tepat saat dipanggil - kring dari
+  /// realtime yg baru saja jalan dihentikan & diganti (sinkron dgn animasi).
+  static Future<void> play(BkSoundEvent event, {bool force = false}) async {
     if (event.alert) return alert(event);
     // Ding-dong pesanan ikut setelan "Bunyi pesanan masuk" (default ON);
     // SFX lain ikut "Suara efek".
@@ -122,7 +124,7 @@ class BkSound {
         // Satu transaksi bisa memicu kring dari beberapa sumber (success
         // screen + realtime order.menu.created/completed) → bunyi sekali.
         final now = DateTime.now();
-        if (now.difference(_lastChimeAt) < const Duration(seconds: 3)) return;
+        if (!force && now.difference(_lastChimeAt) < const Duration(seconds: 3)) return;
         _lastChimeAt = now;
         if (!_chimeReady) {
           await _chime.setAudioContext(_chimeContext);
