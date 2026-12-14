@@ -290,15 +290,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           subtitle: _time(order.createdAt),
           chips: [
             DetailHeroChip(_statusLabel(order.status), dot: _statusColor(order.status)),
+            // Pesanan batal tak punya tagihan → chip bayar & metode disembunyikan.
+            if (order.status.toLowerCase() != 'cancelled') ...[
             DetailHeroChip(_payLabel(order.paymentStatus), dot: _paymentColor(order.paymentStatus)),
             DetailHeroChip(_methodLabel(order.paymentMethod, order.paymentMethodLabel), icon: Icons.payments_rounded),
+            ],
           ],
         ),
         const SizedBox(height: 14),
         StatListCard([
           StatRow('Total', 'Rp${rupiah(order.grandTotal)}'),
           StatRow('Dibayar', 'Rp${rupiah(order.paidAmount)}', valueColor: order.paidAmount > 0 ? BK.live : null),
-          hasBalance
+          order.status.toLowerCase() == 'cancelled'
+              ? StatRow('Status', order.paidAmount > 0 ? 'Dibatalkan · perlu refund' : 'Dibatalkan', valueColor: BK.crit)
+              : hasBalance
               ? StatRow('Sisa', 'Rp${rupiah(order.balanceDue)}', valueColor: BK.pend)
               : const StatRow('Status', 'Lunas', valueColor: BK.live),
         ]),
