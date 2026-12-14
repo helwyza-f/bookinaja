@@ -5,7 +5,7 @@ import { getCookie } from "cookies-next";
 import { toast } from "sonner";
 import { Minus, Plus, ShoppingBag, Loader2 } from "lucide-react";
 import api from "@/lib/api";
-import { guestOrderPath } from "@/lib/guest-order";
+import { guestOrderPath, guestOrderToken as storedGuestToken, listGuestOrders, saveGuestOrderToken } from "@/lib/guest-order";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getCentralCustomerAuthUrl, getRootPortalUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
@@ -164,9 +164,19 @@ export function MenuOrderProvider({
   const [priceChecking, setPriceChecking] = useState(false);
   const [priceCheckFailed, setPriceCheckFailed] = useState(false);
   const [pricingRuleSeen, setPricingRuleSeen] = useState(false);
+  // Pesanan tamu terakhir dari perangkat ini di tenant ini → pintasan "lihat
+  // pesanan" (sesi perangkat, tanpa login/OTP).
+  const [recentOrderUrl, setRecentOrderUrl] = useState("");
   useEffect(() => {
     setLoggedIn(Boolean(getCookie("customer_auth")));
-  }, []);
+    const recent = listGuestOrders(config.tenantId).find((o) => Date.now() - o.createdAt < 24 * 60 * 60 * 1000);
+    const token = recent ? storedGuestToken(recent.id) : "";
+    if (recent && token) {
+      const url = new URL(getRootPortalUrl(guestOrderPath(recent.id)), window.location.origin);
+      url.hash = new URLSearchParams({ access: token }).toString();
+      setRecentOrderUrl(url.toString());
+    }
+  }, [config.tenantId]);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
   // belum login kami arahkan ke halaman login lalu balik ke landing - tanpa
@@ -400,14 +410,10 @@ export function MenuOrderProvider({
         destination.hash = new URLSearchParams({ access: guestOrderToken }).toString();
         orderUrl = destination.toString();
         endpoint = `/public/guest-orders/${orderId}`;
-        // Token tamu juga dipakai di halaman ini (interceptor api membaca
-        // sessionStorage per-order) agar bisa bayar langsung di sheet.
-        try {
-          window.sessionStorage.setItem(`bookinaja:guest-order:${orderId}`, guestOrderToken);
-        } catch {
-          /* sessionStorage diblok → jatuh ke halaman pesanan */
-          endpoint = "";
-        }
+        // Sesi perangkat: akses pesanan disimpan di perangkat ini (dipakai
+        // interceptor api) → bisa bayar di sheet & dibuka lagi nanti.
+        saveGuestOrderToken(orderId, guestOrderToken, config.tenantId);
+        if (!storedGuestToken(orderId)) endpoint = "";
       } else if (orderId && token) {
         orderUrl = `/user/me/orders/${orderId}`;
         endpoint = `/user/me/orders/${orderId}`;
@@ -494,6 +500,16 @@ export function MenuOrderProvider({
           </p>
         </div>
       </div>
+
+      {recentOrderUrl ? (
+        <a
+          href={recentOrderUrl}
+          className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white"
+        >
+          <span>Lihat pesanan kamu</span>
+          <span style={{ color: primaryColor }}>Buka →</span>
+        </a>
+      ) : null}
 
       {children}
 

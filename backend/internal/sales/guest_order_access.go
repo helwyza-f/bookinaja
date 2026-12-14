@@ -19,6 +19,10 @@ type guestOrderClaims struct {
 	jwt.RegisteredClaims
 }
 
+// GuestOrderAccessTTL = umur akses pesanan tamu (sesi perangkat tanpa OTP).
+// Token hanya membuka SATU pesanan, bukan akun pelanggan.
+const GuestOrderAccessTTL = 30 * 24 * time.Hour
+
 func issueGuestOrderToken(order *Order) (string, error) {
 	if order == nil || order.CustomerID == nil {
 		return "", errors.New("data akses pesanan tidak tersedia")
@@ -29,7 +33,7 @@ func issueGuestOrderToken(order *Order) (string, error) {
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   order.ID.String(),
 			Audience:  jwt.ClaimStrings{security.GuestOrderAudience},
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(72 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(GuestOrderAccessTTL)),
 		},
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(security.JWTSecret()))

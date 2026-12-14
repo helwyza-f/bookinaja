@@ -126,7 +126,9 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
           const status = (error as { response?: { status?: number } })?.response?.status;
           if (status === 401 || status === 403 || status === 404) {
             setOrder(null);
-            setLoadError("Akses pesanan tidak tersedia di tab ini atau sudah kedaluwarsa.");
+            setLoadError(
+              "Pesanan ini tidak bisa dibuka dari perangkat ini. Buka lagi dari perangkat yang dipakai memesan, atau tanyakan ke kasir.",
+            );
           } else if (!bg) {
             setLoadError("Pesanan belum bisa dimuat. Coba muat ulang halaman.");
           }
