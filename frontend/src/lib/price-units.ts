@@ -87,6 +87,35 @@ export function bookingEndDate(
   }
 }
 
+/** Format the end date using the tenant's calendar, independently of the browser's timezone. */
+export function bookingEndDateLabel(
+  start: Date,
+  unit: string | null | undefined,
+  unitMinutes: number | null | undefined,
+  n: number,
+  timeZone: string,
+): string {
+  const options = { day: "numeric", month: "short", year: "numeric" } as const;
+  const normalizedUnit = String(unit || "").trim().toLowerCase();
+  if (normalizedUnit !== "month" && normalizedUnit !== "year") {
+    return bookingEndDate(start, unit, unitMinutes, n).toLocaleDateString("id-ID", {
+      ...options,
+      timeZone,
+    });
+  }
+
+  // UTC serves as a calendar for the tenant's date without browser DST shifts.
+  const parts = new Intl.DateTimeFormat("en-GB", { ...options, month: "numeric", timeZone })
+    .formatToParts(start);
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value) - 1;
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  const targetMonth = month + (normalizedUnit === "year" ? 12 * n : n);
+  const lastDay = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
+  const endDate = new Date(Date.UTC(year, targetMonth, Math.min(day, lastDay)));
+  return endDate.toLocaleDateString("id-ID", { ...options, timeZone: "UTC" });
+}
+
 /** Batas jumlah unit yang bisa dipilih sekali booking untuk satuan inter-hari. */
 export function maxInterdayUnits(unit?: string | null): number {
   switch (String(unit || "").trim().toLowerCase()) {

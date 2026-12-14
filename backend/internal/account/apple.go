@@ -164,6 +164,9 @@ func (s *Service) AppleAuth(ctx context.Context, req AppleAuthReq) (*AuthRespons
 		if identity.Email == "" {
 			return nil, errors.New("email Apple tidak tersedia, coba masuk dengan email")
 		}
+		if !identity.EmailVerified {
+			return nil, errors.New("email Apple harus sudah terverifikasi")
+		}
 		now := time.Now()
 		existing, err := s.repo.GetAccountByEmail(ctx, identity.Email)
 		if err != nil {
@@ -179,7 +182,7 @@ func (s *Service) AppleAuth(ctx context.Context, req AppleAuthReq) (*AuthRespons
 			if name == "" {
 				name = strings.Split(identity.Email, "@")[0]
 			}
-			hash, err := bcrypt.GenerateFromPassword([]byte(fmt.Sprintf("apple:%s:%s", identity.Subject, uuid.NewString())), bcrypt.DefaultCost)
+			hash, err := bcrypt.GenerateFromPassword([]byte(uuid.NewString()), bcrypt.DefaultCost)
 			if err != nil {
 				return nil, err
 			}
@@ -188,6 +191,7 @@ func (s *Service) AppleAuth(ctx context.Context, req AppleAuthReq) (*AuthRespons
 				Name:                  name,
 				Email:                 identity.Email,
 				PasswordHash:          string(hash),
+				AppleSubject:          &identity.Subject,
 				EmailVerifiedAt:       &now,
 				PasswordSetupRequired: true,
 			}
@@ -196,13 +200,10 @@ func (s *Service) AppleAuth(ctx context.Context, req AppleAuthReq) (*AuthRespons
 			if err != nil {
 				return nil, err
 			}
-			if err := s.repo.LinkAppleSubject(ctx, account.ID, identity.Subject); err != nil {
-				return nil, err
-			}
 			isNew = true
 		}
 	}
-	token, err := s.authSvc.GenerateAccountToken(account.ID)
+	token, err := s.issueAccountLogin(ctx, account)
 	if err != nil {
 		return nil, err
 	}

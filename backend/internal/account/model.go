@@ -15,6 +15,7 @@ type Account struct {
 	Phone           string     `db:"phone" json:"phone,omitempty"`
 	PasswordHash    string     `db:"password_hash" json:"-"`
 	GoogleSubject   *string    `db:"google_subject" json:"google_subject,omitempty"`
+	AppleSubject    *string    `db:"apple_subject" json:"-"`
 	EmailVerifiedAt *time.Time `db:"email_verified_at" json:"email_verified_at,omitempty"`
 	// PasswordSetupRequired = akun ini belum pernah set password sendiri (mis.
 	// baru daftar via Google). App memakainya untuk menuntun "Buat password".

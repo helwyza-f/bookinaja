@@ -26,6 +26,29 @@ func (r *Repository) CountAccountMemberships(ctx context.Context, accountID uuid
 	return n, err
 }
 
+func (r *Repository) touchAccount(ctx context.Context, accountID uuid.UUID) (time.Time, error) {
+	var updatedAt time.Time
+	err := r.db.GetContext(ctx, &updatedAt, `
+		UPDATE accounts SET updated_at = NOW() WHERE id = $1
+		RETURNING updated_at`, accountID)
+	return updatedAt, err
+}
+
+// issueAccountLogin records activity before returning a usable session. If cleanup
+// deleted the account concurrently, the UPDATE returns no row and login fails.
+func (s *Service) issueAccountLogin(ctx context.Context, account *Account) (string, error) {
+	token, err := s.authSvc.GenerateAccountToken(account.ID)
+	if err != nil {
+		return "", err
+	}
+	updatedAt, err := s.repo.touchAccount(ctx, account.ID)
+	if err != nil {
+		return "", err
+	}
+	account.UpdatedAt = updatedAt
+	return token, nil
+}
+
 // DeleteOrphanAccounts menghapus akun yg tak punya keanggotaan bisnis apa pun
 // (termasuk staff) dan tak berubah sejak `olderThan`. FK ke accounts CASCADE.
 func (r *Repository) DeleteOrphanAccounts(ctx context.Context, olderThan time.Time) ([]string, error) {
