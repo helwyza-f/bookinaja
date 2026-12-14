@@ -95,7 +95,8 @@ class BkSound {
     if (!on) return;
     try {
       await _sfx.stop();
-      await _sfx.play(AssetSource('sound/${event.file}'), volume: 0.7);
+      await _sfx.play(AssetSource('sound/${event.file}'),
+          volume: event == BkSoundEvent.orderChime ? 1.0 : 0.7);
     } catch (_) {
       // File tak ada / platform tak dukung → diam.
     }
