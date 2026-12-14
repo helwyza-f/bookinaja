@@ -44,6 +44,7 @@ import '../ui/tour_targets.dart';
 import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/qris_balance_card.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -123,6 +124,7 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 KeyedSubtree(key: TourTargets.summaryKey, child: _Hero(dash: dash)),
                 const SizedBox(height: 16),
+                const QrisBalanceCard(),
                 lower,
               ],
             ),
@@ -1603,6 +1605,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
                 const SizedBox(height: 14),
                 _KasirHero(state: state, yesterday: _yesterday, locked: !canSummary),
                 const SizedBox(height: 16),
+                const QrisBalanceCard(),
                 lower,
               ],
             ),

@@ -17,6 +17,7 @@ import '../widgets/langganan_hero.dart';
 import 'customers.dart';
 import 'business_profile_hub.dart';
 import 'payment_settings_hub.dart';
+import 'bookinaja_pay_screen.dart';
 import 'fnb_menu_screen.dart';
 import 'inventory_screen.dart';
 import 'inventory_settings_screen.dart';
@@ -217,6 +218,16 @@ class MoreHubScreen extends StatelessWidget {
 
     // KEUANGAN - laporan, biaya, dan hub pembayaran terkonsolidasi.
     final keuangan = <Widget>[
+      // Bookinaja Pay (QRIS otomatis): saldo, transaksi & pencairan - akses
+      // cepat, bukan terkubur di Pengaturan → Metode pembayaran.
+      if (auth.can(Perm.settingsPayments))
+        _tile(
+          context,
+          Icons.account_balance_wallet_outlined,
+          'Saldo QRIS otomatis',
+          'Saldo, transaksi masuk & pencairan',
+          () => go(const BookinajaPayScreen()),
+        ),
       if (auth.canAny(const [Perm.reportsCashier, Perm.reportsBooking]))
         _tile(
           context,
