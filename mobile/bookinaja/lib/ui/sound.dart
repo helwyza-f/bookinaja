@@ -52,7 +52,7 @@ class BkSound {
   static DateTime _lastAlertAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Lama maksimum pesanan masuk berdering bila tak disentuh.
-  static const alertMaxDuration = Duration(seconds: 30);
+  static const alertMaxDuration = Duration(seconds: 20);
 
   static final AudioContext _alertContext = AudioContext(
     android: const AudioContextAndroid(
@@ -77,7 +77,10 @@ class BkSound {
     _alertReady = true;
   }
 
-  static bool get isAlerting => _alert.state == PlayerState.playing;
+  static bool _looping = false;
+
+  /// Flag sendiri (state player diperbarui async & bisa telat).
+  static bool get isAlerting => _looping || _alert.state == PlayerState.playing;
 
   static Future<void> play(BkSoundEvent event) async {
     if (event.alert) return alert(event);
@@ -112,6 +115,7 @@ class BkSound {
       await _alert.stop();
       await _alert.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
       await _alert.play(AssetSource('sound/${event.file}'), volume: 1.0);
+      _looping = loop;
       if (loop) _alertTimeout = Timer(alertMaxDuration, stopAlert);
     } catch (e) {
       debugPrint('BkSound.alert gagal: $e');
@@ -122,10 +126,13 @@ class BkSound {
   static Future<void> stopAlert() async {
     _alertTimeout?.cancel();
     _alertTimeout = null;
+    _looping = false;
     try {
-      if (_alert.state == PlayerState.playing) await _alert.stop();
+      await _alert.setReleaseMode(ReleaseMode.stop);
+      await _alert.stop();
     } catch (_) {}
   }
+
 
   /// iOS: suara notifikasi push khusus harus ada di Library/Sounds. Salin dari
   /// aset sekali saat start (server mengirim `sound: <name>.caf`).
