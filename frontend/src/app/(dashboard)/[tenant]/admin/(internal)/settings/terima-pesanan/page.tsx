@@ -22,6 +22,7 @@ type Readiness = {
   ready: boolean;
   blocking: string[];
   warnings: string[];
+  takeawayEnabled: boolean | null;
 };
 
 type Timing = "pay_first" | "pay_later";
@@ -44,10 +45,12 @@ const blockLabel = (code: string): string => {
   }
 };
 
-const warnLabel = (code: string): string => {
+const warnLabel = (code: string, takeawayEnabled: boolean | null): string => {
   switch (code) {
     case "tables":
-      return 'Belum ada meja aktif, pesanan customer hanya bisa "bawa pulang" sampai kamu tambah meja (QR).';
+      return takeawayEnabled === false
+        ? "Belum ada meja aktif dan bawa pulang dimatikan. Tambahkan meja agar pelanggan bisa memesan lewat QR."
+        : "Belum ada meja aktif. Tambahkan meja agar pelanggan bisa memesan lewat QR.";
     default:
       return code;
   }
@@ -122,12 +125,14 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
   const [busy, setBusy] = useState(false);
   const [etalaseBusy, setEtalaseBusy] = useState(false);
   const [timingBusy, setTimingBusy] = useState(false);
+  const [takeawayBusy, setTakeawayBusy] = useState(false);
 
   const [readiness, setReadiness] = useState<Readiness>({
     published: false,
     ready: false,
     blocking: [],
     warnings: [],
+    takeawayEnabled: null,
   });
   const [etalasePublished, setEtalasePublished] = useState(false);
   const [canPublishEtalase, setCanPublishEtalase] = useState(false);
@@ -155,6 +160,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
           ready: r.ready === true,
           blocking: Array.isArray(r.blocking) ? r.blocking.map(String) : [],
           warnings: Array.isArray(r.warnings) ? r.warnings.map(String) : [],
+          takeawayEnabled: typeof r.takeaway_enabled === "boolean" ? r.takeaway_enabled : null,
         });
       } else {
         throw rRes.reason;
@@ -254,6 +260,20 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
     }
   };
 
+  const toggleTakeaway = async (enabled: boolean) => {
+    if (takeawayBusy) return;
+    setTakeawayBusy(true);
+    try {
+      const { data } = await api.put("/admin/tenant/takeaway-enabled", { enabled });
+      setReadiness((current) => ({ ...current, takeawayEnabled: data.takeaway_enabled === true }));
+      toast.success(enabled ? "Pesanan bawa pulang diaktifkan" : "Pesanan bawa pulang dimatikan");
+    } catch (e) {
+      toast.error("Gagal menyimpan", { description: errText(e, "Coba lagi.") });
+    } finally {
+      setTakeawayBusy(false);
+    }
+  };
+
   const changeTiming = async (value: Timing) => {
     if (timingBusy || value === timing) return;
     const prev = timing;
@@ -285,7 +305,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
     );
   }
 
-  const { published, ready, blocking, warnings } = readiness;
+  const { published, ready, blocking, warnings, takeawayEnabled } = readiness;
   const etalaseEffectiveOn = etalasePublished || published;
   const etalaseLocked = etalaseBusy || published || (!etalasePublished && !canPublishEtalase);
   const canEnable = published || (ready && canPublishEtalase);
@@ -442,6 +462,27 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
         </div>
       </Card>
 
+      <Card className="rounded-2xl border border-slate-200 p-5 dark:border-white/10 dark:bg-[#0f0f17]">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div id="takeaway-setting-label" className="text-sm font-semibold text-slate-900 dark:text-white">
+              Terima pesanan bawa pulang
+            </div>
+            <p id="takeaway-setting-description" className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Izinkan pengunjung checkout dari halaman publik saat pesanan online aktif.
+              Matikan agar menu publik menjadi katalog dan pelanggan di tempat memesan lewat QR {spot}.
+            </p>
+          </div>
+          <Switch
+            checked={takeawayEnabled === true}
+            disabled={takeawayBusy || takeawayEnabled === null}
+            onCheckedChange={(value) => void toggleTakeaway(value)}
+            aria-labelledby="takeaway-setting-label"
+            aria-describedby="takeaway-setting-description"
+          />
+        </div>
+      </Card>
+
       {/* Alur pembayaran self-order */}
       {published && (
         <Card className="rounded-2xl border border-slate-200 p-5 dark:border-white/10 dark:bg-[#0f0f17]">
@@ -484,7 +525,7 @@ function TerimaPesananInner({ selfOrderOn }: { selfOrderOn: boolean }) {
       )}
 
       {warnings.length > 0 && (
-        <ReasonsCard tone="warn" title="Perlu diperhatikan" items={warnings.map(warnLabel)} />
+        <ReasonsCard tone="warn" title="Perlu diperhatikan" items={warnings.map((code) => warnLabel(code, takeawayEnabled))} />
       )}
       </>
       )}

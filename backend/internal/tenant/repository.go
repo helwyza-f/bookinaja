@@ -36,7 +36,7 @@ func (r *Repository) getProfileCacheKey(slug string) string {
 }
 
 func (r *Repository) getPublicProfileCacheKey(slug string) string {
-	return fmt.Sprintf("tenant:public_profile:slug:%s", strings.ToLower(strings.TrimSpace(slug)))
+	return fmt.Sprintf("tenant:public_profile:v2:slug:%s", strings.ToLower(strings.TrimSpace(slug)))
 }
 
 func (r *Repository) getProfileByIDCacheKey(id string) string {
@@ -354,6 +354,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.is_published, false) AS is_published,
 			COALESCE(owner.email, '') AS owner_email,
 			COALESCE(t.fnb_published, false) AS fnb_published,
+			t.takeaway_enabled,
 			COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') AS self_order_payment_timing,
 			COALESCE(t.menu_public, true) AS menu_public,
 			COALESCE(t.discover_listed, true) AS discover_listed,
@@ -2391,6 +2392,25 @@ func (r *Repository) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bo
 		return false, nil
 	}
 	return published, err
+}
+
+func (r *Repository) TakeawayEnabled(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var enabled bool
+	err := r.db.GetContext(ctx, &enabled, `SELECT takeaway_enabled FROM tenants WHERE id = $1`, tenantID)
+	return enabled, err
+}
+
+func (r *Repository) SetTakeawayEnabled(ctx context.Context, tenantID uuid.UUID, enabled bool) error {
+	var slug string
+	if err := r.db.GetContext(ctx, &slug, `
+		UPDATE tenants SET takeaway_enabled = $2, updated_at = NOW()
+		WHERE id = $1 RETURNING slug`, tenantID, enabled); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, r.getPublicProfileCacheKey(slug))
+	}
+	return nil
 }
 
 // GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant

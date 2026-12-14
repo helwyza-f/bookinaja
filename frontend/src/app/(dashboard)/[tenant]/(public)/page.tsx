@@ -199,6 +199,7 @@ export default function TenantPublicLanding() {
   // landing-menu-section-spec §6.
   const isPublished = resolvedProfile.is_published === true;
   const landingLive = isPublished || fnbPublished;
+  const acceptsTakeaway = wantsMenu && fnbPublished && resolvedProfile.takeaway_enabled !== false;
   if (!landingLive && !editorPreview) {
     return <NotPublishedUI />;
   }
@@ -211,9 +212,7 @@ export default function TenantPublicLanding() {
         resources={loadingResources ? [] : resources}
         menuItems={menuItems}
         menuOrdering={
-          // Order web aktif untuk tenant F&B yang tayang dine-in (fnb_published).
-          // Landing umum menerima pesanan bawa pulang.
-          wantsMenu && fnbPublished && !editorPreview
+          acceptsTakeaway && !editorPreview
             ? {
                 enabled: true,
                 tenantId: String(resolvedProfile.id),
@@ -222,9 +221,7 @@ export default function TenantPublicLanding() {
               }
             : null
         }
-        // Tenant menerima order online? Bedakan landing pos mode katalog-saja
-        // (etalase) dari mode bisa-order untuk banner ajakan yang tepat.
-        acceptsOrders={fnbPublished}
+        acceptsOrders={acceptsTakeaway}
         pageConfig={resolvedProfile?.landing_page_config}
         themeConfig={resolvedProfile?.landing_theme_config}
         bookingFormConfig={resolvedProfile?.booking_form_config}

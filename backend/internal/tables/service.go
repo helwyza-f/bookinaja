@@ -83,7 +83,7 @@ func (s *Service) Resolve(ctx context.Context, token string) (*ResolvedTable, er
 // booking_only) - kalau tidak, kembalikan kosong agar UI (mis. ajakan "scan QR
 // meja" di cart) tak muncul saat meja lama masih ada tapi dine-in dimatikan.
 func (s *Service) ListActivePublic(ctx context.Context, tenantID uuid.UUID) ([]PublicTable, error) {
-	allowed, err := s.repo.TenantAllowsDineIn(ctx, tenantID)
+	allowed, err := s.repo.allowsOnlineOrders(ctx, tenantID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -93,15 +93,14 @@ func (s *Service) ListActivePublic(ctx context.Context, tenantID uuid.UUID) ([]P
 	return s.repo.ListActivePublic(ctx, tenantID)
 }
 
-// ValidateTenantForDineIn memastikan tenant menerima order dine-in tanpa meja
-// (takeaway/bawa pulang): opt-in fnb_published & bukan booking_only.
-func (s *Service) ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUID) error {
-	ok, err := s.repo.TenantAllowsDineIn(ctx, tenantID)
+// ValidateTakeaway checks whether the tenant accepts public orders without a table.
+func (s *Service) ValidateTakeaway(ctx context.Context, tenantID uuid.UUID) error {
+	ok, err := s.repo.allowsOnlineOrders(ctx, tenantID, true)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return errors.New("tenant ini tidak menerima pesanan di tempat")
+		return errors.New("Bisnis ini sedang tidak menerima pesanan bawa pulang")
 	}
 	return nil
 }

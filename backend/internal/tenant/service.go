@@ -3304,6 +3304,14 @@ func (s *Service) SetMenuPublic(ctx context.Context, tenantID uuid.UUID, public 
 	return s.repo.SetMenuPublic(ctx, tenantID, public)
 }
 
+func (s *Service) TakeawayEnabled(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	return s.repo.TakeawayEnabled(ctx, tenantID)
+}
+
+func (s *Service) SetTakeawayEnabled(ctx context.Context, tenantID uuid.UUID, enabled bool) error {
+	return s.repo.SetTakeawayEnabled(ctx, tenantID, enabled)
+}
+
 // GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant.
 func (s *Service) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID) (string, error) {
 	return s.repo.GetSelfOrderPaymentTiming(ctx, tenantID)

@@ -186,8 +186,8 @@ func (s *Service) RemovePoints(ctx context.Context, tenantID, orderID uuid.UUID)
 type TableValidator interface {
 	Resolve(ctx context.Context, token string) (*tables.ResolvedTable, error)
 	ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error)
-	// ValidateTenantForDineIn mengizinkan order dine-in tanpa meja (takeaway).
-	ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUID) error
+	// ValidateTakeaway checks whether public ordering without a table is enabled.
+	ValidateTakeaway(ctx context.Context, tenantID uuid.UUID) error
 }
 
 // SetTableValidator menyuntik validator meja (best-effort; boleh nil).
@@ -474,7 +474,7 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		}
 		tableLabel = lbl
 	} else {
-		if err := s.tables.ValidateTenantForDineIn(ctx, tenantID); err != nil {
+		if err := s.tables.ValidateTakeaway(ctx, tenantID); err != nil {
 			return nil, err
 		}
 		channel = "takeaway"
@@ -636,6 +636,12 @@ func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, o
 func (s *Service) CreateGuestDineInOrder(ctx context.Context, tenantID uuid.UUID, name, phone string, tableID *uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, string, error) {
 	if s.customerSvc == nil {
 		return nil, "", errors.New("layanan pelanggan tidak tersedia")
+	}
+	// Reject a closed takeaway channel before preparing a guest customer.
+	if tableID == nil && s.tables != nil {
+		if err := s.tables.ValidateTakeaway(ctx, tenantID); err != nil {
+			return nil, "", err
+		}
 	}
 	cust, err := s.customerSvc.EnsureGuest(ctx, name, phone)
 	if err != nil {

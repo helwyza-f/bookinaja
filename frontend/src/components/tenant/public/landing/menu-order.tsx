@@ -409,28 +409,28 @@ export function MenuOrderProvider({
         onClose={() => setOptionTarget(null)}
         onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty, variantId)}
       />
-      {dineIn ? (
-        <div
-          className="mb-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5"
-          role="status"
+      <div
+        className="mb-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5"
+        role="status"
+      >
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base text-white"
+          style={{ backgroundColor: primaryColor }}
+          aria-hidden
         >
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base text-white"
-            style={{ backgroundColor: primaryColor }}
-            aria-hidden
-          >
-            🍽️
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">
-              Pesan untuk {tableName}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Pesanan diantar ke meja. {paymentHint}
-            </p>
-          </div>
+          🍽️
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-slate-900 dark:text-white">
+            {dineIn ? `Pesan untuk ${tableName}` : "Pesan untuk dibawa pulang"}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {dineIn
+              ? `Pesanan diantar ke meja. ${paymentHint}`
+              : "Makan di tempat? Pindai QR di meja untuk memesan."}
+          </p>
         </div>
-      ) : null}
+      </div>
 
       {children}
 
