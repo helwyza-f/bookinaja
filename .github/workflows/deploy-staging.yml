@@ -77,6 +77,7 @@ jobs:
       - name: Build Frontend Standalone (staging)
         env:
           NEXT_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
+          NEXT_PUBLIC_ROOT_DOMAIN: dev.bookinaja.com
           NEXT_PUBLIC_CF_IMAGES: "1"
           # Mode SUBDOMAIN (parity prod): tenant = <slug>.dev.bookinaja.com,
           # ter-cover LE wildcard *.dev.bookinaja.com. Tidak pakai path routing.

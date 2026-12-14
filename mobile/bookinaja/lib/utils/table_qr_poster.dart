@@ -8,6 +8,12 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../theme.dart';
 
+/// Legacy tables only store a number. Custom labels already include a name.
+String formatTableLabel(String label, {String defaultPrefix = 'Meja'}) {
+  final name = label.trim();
+  return RegExp(r'^\d+$').hasMatch(name) ? '$defaultPrefix $name' : name;
+}
+
 /// Satu meja untuk export batch - hanya yang dibutuhkan poster.
 class TableQrEntry {
   final String url;
@@ -98,7 +104,7 @@ Future<Uint8List> buildTableQrPoster({
 
   // --- Label meja ---
   y = cardTop + cardW + 56;
-  final mejaLabel = tableLabel.trim().isEmpty ? 'Meja' : 'Meja ${tableLabel.trim()}';
+  final mejaLabel = tableLabel.trim().isEmpty ? 'Meja' : formatTableLabel(tableLabel);
   final mejaTp = _text(mejaLabel, 76, FontWeight.w900, BK.ink, letterSpacing: -1);
   mejaTp.paint(canvas, Offset((w - mejaTp.width) / 2, y));
   y += mejaTp.height + 22;

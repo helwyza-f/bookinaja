@@ -5,6 +5,8 @@ import { SearchX } from "lucide-react";
 import { useParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import api from "@/lib/api";
+import { selfOrderSpotCap } from "@/lib/category-taxonomy";
+import { formatTableLabel } from "@/lib/table-label";
 import { LandingBuilderRenderer, getThemeVisuals } from "@/components/tenant/public/landing/builder-renderer";
 import { MenuOrderProvider } from "@/components/tenant/public/landing/menu-order";
 import { MenuSectionBody } from "@/components/tenant/public/landing/menu-section";
@@ -135,6 +137,7 @@ export default function TenantPublicLanding() {
   if (tableToken && !editorPreview) {
     if (!tableResolved) return <FullPageSkeleton />;
     const matchedTable = table?.tenant_id === String(resolvedProfile.id) ? table : null;
+    const tableLabel = formatTableLabel(matchedTable?.table_label || "", selfOrderSpotCap(resolvedProfile.business_category));
     const canOrder = Boolean(matchedTable?.allows_dinein && fnbPublished && wantsMenu);
     const theme = normalizeThemeConfig(resolvedProfile.landing_theme_config, resolvedProfile.primary_color);
     const visuals = getThemeVisuals(theme);
@@ -150,7 +153,7 @@ export default function TenantPublicLanding() {
             </p>
           ) : !canOrder ? (
             <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-              {matchedTable.table_label ? `${matchedTable.table_label}. ` : ""}
+              {tableLabel ? `${tableLabel}. ` : ""}
               Pesan lewat QR sedang tidak tersedia. Hubungi staf untuk memesan.
             </p>
           ) : menuData === undefined ? (
@@ -163,7 +166,7 @@ export default function TenantPublicLanding() {
                 tenantId: String(resolvedProfile.id),
                 tenantSlug: typeof tenantSlug === "string" ? tenantSlug : undefined,
                 tableToken,
-                tableLabel: matchedTable.table_label,
+                tableLabel,
                 paymentTiming: resolvedProfile.self_order_payment_timing,
               }}
             >

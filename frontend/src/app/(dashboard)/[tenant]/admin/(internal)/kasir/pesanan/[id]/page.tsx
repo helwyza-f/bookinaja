@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Loader2, Minus, Pencil, Plus, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { formatTableLabel } from "@/lib/table-label";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { PromoPicker } from "@/components/pos/promo-picker";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
@@ -534,7 +535,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             {order.customer_name || ""}
             {order.customer_name && order.table_label ? " · " : ""}
-            {order.table_label ? `Meja ${order.table_label}` : ""}
+            {order.table_label ? formatTableLabel(order.table_label) : ""}
           </div>
         ) : null}
       </div>

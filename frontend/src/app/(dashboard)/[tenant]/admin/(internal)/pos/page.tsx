@@ -18,6 +18,7 @@ import {
   Check,
 } from "lucide-react";
 import api from "@/lib/api";
+import { formatTableLabel } from "@/lib/table-label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/admin-access";
@@ -856,7 +857,7 @@ export default function POSPage() {
         const due = Math.round(Number(r.balance_due || 0));
         const paid = badge.label === "Lunas" && due <= 0;
         const ch = String(r.channel || "kasir");
-        const channel = ch === "dinein" ? (r.table_label?.trim() ? `Meja ${r.table_label.trim()}` : "Pesan di Meja") : ch === "takeaway" ? "Bawa pulang" : "Kasir";
+        const channel = ch === "dinein" ? (r.table_label?.trim() ? formatTableLabel(r.table_label.trim()) : "Pesan di Meja") : ch === "takeaway" ? "Bawa pulang" : "Kasir";
         out.push({
           key: `s:${r.id}`,
           at: r.created_at || "",

@@ -111,7 +111,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       BkToast.success(
         context,
         added.length == 1
-            ? '$_spotCap ${added.first.label} ditambahkan'
+            ? '${formatTableLabel(added.first.label, defaultPrefix: _spotCap)} ditambahkan'
             : '${added.length} $_spot ditambahkan',
       );
     }
@@ -212,7 +212,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
     try {
       final bytes = await buildTableQrPoster(
         url: url,
-        tableLabel: t.label,
+        tableLabel: formatTableLabel(t.label, defaultPrefix: _spotCap),
         tenantName: tenantName,
       );
       final dir = await getTemporaryDirectory();
@@ -225,7 +225,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
-          subject: 'QR $_spotCap ${t.label}',
+          subject: 'QR ${formatTableLabel(t.label, defaultPrefix: _spotCap)}',
           text: 'QR $_board: ${t.label}',
         ),
       );
@@ -253,7 +253,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
         for (final t in _tables)
           TableQrEntry(
             url: AppConfig.tableQrUrl(t.qrToken),
-            tableLabel: t.label,
+            tableLabel: formatTableLabel(t.label, defaultPrefix: _spotCap),
           ),
       ];
       final bytes = await buildTablesQrPdf(
@@ -285,14 +285,12 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   }
 
   void _showQr(TenantTable t) {
-    // Universal link (apex): app terinstall → buka app; tak ada → web
-    // /table/<token> → redirect ke landing tenant + konteks meja. Token
-    // me-resolve tenant di server, jadi tak perlu slug.
+    // Kamera HP membuka menu web. Token di-resolve ke tenant di server.
     final url = AppConfig.tableQrUrl(t.qrToken);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('QR $_spotCap ${t.label}'),
+        title: Text('QR ${formatTableLabel(t.label, defaultPrefix: _spotCap)}'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -307,7 +305,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Cetak & tempel QR ini di $_spot. Customer scan → buka katalog (di app bila terpasang, atau langsung di web) → pesan tanpa antre di kasir.',
+                'Cetak & tempel QR ini di $_spot. Pelanggan memindai dengan kamera HP untuk membuka menu di browser.',
                 textAlign: TextAlign.center,
                 style: BKText.captionN.copyWith(height: 1.4),
               ),
@@ -738,7 +736,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$_spotCap ${t.label}',
+                          formatTableLabel(t.label, defaultPrefix: _spotCap),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: BKText.bodyMd,

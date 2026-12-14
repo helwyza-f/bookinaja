@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { formatTableLabel } from "@/lib/table-label";
 import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
 import { useRealtime } from "@/lib/realtime/use-realtime";
@@ -269,7 +270,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
                 {o.order_number || String(o.id || "").slice(0, 6).toUpperCase()}
               </div>
               {o.table_label ? (
-                <div className="mt-0.5 text-[12px] font-bold text-white/80">Meja {o.table_label}</div>
+                <div className="mt-0.5 text-[12px] font-bold text-white/80">{formatTableLabel(o.table_label)}</div>
               ) : null}
               <div className="mt-1 text-[13px] font-extrabold text-[#8fb3ff]">Total {rupiah(o.grand_total)}</div>
             </div>
@@ -489,7 +490,7 @@ function deriveMeta(o: CustomerOrderDetail | null) {
   const kindLabel = isDineIn ? "Pesan di Meja" : o?.resource_name || "Order";
   const subtitle = [
     isDineIn ? "Pesan di Meja" : kindLabel,
-    isDineIn && o?.table_label ? `Meja ${o.table_label}` : "",
+    isDineIn && o?.table_label ? formatTableLabel(o.table_label) : "",
     !isDineIn && o?.resource_name ? o.resource_name : "",
   ]
     .filter(Boolean)
