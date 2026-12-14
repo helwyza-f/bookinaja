@@ -1,3 +1,4 @@
+import '../ui/sound.dart';
 import '../models/booking_question.dart';
 import '../api/api_client.dart';
 import '../config.dart';
@@ -160,6 +161,7 @@ class BookingRepository {
   /// [reason] dipakai khusus saat cancel (disimpan + masuk timeline audit).
   /// [refund] khusus batal booking yg sudah dibayar: 'full' | 'forfeit' ('' = kebijakan tenant).
   Future<void> updateStatus(String id, String status, {String reason = '', String refund = ''}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -170,6 +172,7 @@ class BookingRepository {
   /// Pindah jadwal booking yang belum berjalan (pending/confirmed).
   /// PUT /bookings/:id/reschedule {start_time, end_time, reason}.
   Future<void> reschedule(String id, {required DateTime startLocal, required DateTime endLocal, String reason = ''}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -183,6 +186,7 @@ class BookingRepository {
 
   /// Simpan catatan internal admin (tidak terlihat customer). PUT /bookings/:id/note.
   Future<void> updateNote(String id, String note) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       return;
@@ -193,6 +197,7 @@ class BookingRepository {
   /// Catat DP (cash). POST /bookings/:id/record-deposit.
   /// [amount] > 0 = nominal DP yg benar-benar diterima (override DP booking).
   Future<void> recordDeposit(String id, {String notes = '', int amount = 0}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -202,6 +207,7 @@ class BookingRepository {
 
   /// Lunasi cash penuh. POST /bookings/:id/settle-cash.
   Future<void> settleCash(String id) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -211,6 +217,7 @@ class BookingRepository {
 
   /// Mulai sesi tanpa DP (override). POST /bookings/:id/override-deposit.
   Future<void> overrideDeposit(String id, {String reason = ''}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -220,6 +227,7 @@ class BookingRepository {
 
   /// Tandai refund manual sudah dilakukan. POST /bookings/:id/refunded.
   Future<void> markRefunded(String id, {String note = ''}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) return;
     await _api.post('/bookings/$id/refunded', body: {'note': note});
   }
@@ -253,6 +261,7 @@ class BookingRepository {
   /// Perpanjang sesi. POST /bookings/:id/extend {additional_duration} (unit).
   /// [itemId] terisi = perpanjang dgn paket utama lain (resource_item_id).
   Future<void> extendSession(String id, int additionalUnits, {String? itemId}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -267,10 +276,12 @@ class BookingRepository {
   /// Hapus (soft-delete) booking dari laporan/daftar. Butuh permission
   /// bookings.delete (owner-only default). Alasan wajib untuk audit.
   Future<void> deleteBooking(String id, {required String reason}) async {
+    BkSoundGate.markLocal(id);
     await _api.delete('/bookings/$id', body: {'reason': reason});
   }
 
   Future<void> addFnb(String id, String fnbItemId, int qty, {List<String> choiceIds = const []}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -284,16 +295,19 @@ class BookingRepository {
 
   /// Pasang hadiah stempel ke booking yg sudah ada. POST /bookings/:id/loyalty-reward.
   Future<void> attachLoyaltyReward(String id) async {
+    BkSoundGate.markLocal(id);
     await _api.post('/bookings/$id/loyalty-reward', body: const {});
   }
 
   /// Lepas hadiah stempel dari booking (hadiah kembali tersedia). DELETE /bookings/:id/loyalty-reward.
   Future<void> detachLoyaltyReward(String id) async {
+    BkSoundGate.markLocal(id);
     await _api.delete('/bookings/$id/loyalty-reward');
   }
 
   /// Tambah add-on ke booking. POST /bookings/:id/addons {item_id}.
   Future<void> addAddon(String id, String itemId) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;
@@ -304,6 +318,7 @@ class BookingRepository {
   /// Tambah item ke rincian. kind: package | addon | fnb (itemId) | custom (label+amount).
   Future<void> addBookingItem(String id,
       {required String kind, String? itemId, String? label, int? amount, List<String> choiceIds = const []}) async {
+    BkSoundGate.markLocal(id);
     await _api.post('/bookings/$id/items', body: {
       'kind': kind,
       if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
@@ -316,11 +331,13 @@ class BookingRepository {
 
   /// Ganti paket awal booking. PUT /bookings/:id/package-swap/:optionId {item_id}.
   Future<void> swapBookingPackage(String id, String optionId, String newItemId) async {
+    BkSoundGate.markLocal(id);
     await _api.put('/bookings/$id/package-swap/$optionId', body: {'item_id': newItemId});
   }
 
   /// Kurangi 1 unit item rincian (kind: option | order). PIN manajer via ApiClient.
   Future<void> reduceBookingItem(String id, String kind, String itemId) async {
+    BkSoundGate.markLocal(id);
     await _api.delete('/bookings/$id/items/$kind/$itemId');
   }
 
@@ -328,6 +345,7 @@ class BookingRepository {
   /// Menghasilkan attempt awaiting_verification yang lalu diverifikasi admin.
   /// scope: 'deposit' (DP) | 'settlement' (pelunasan). POST /bookings/:id/manual-payment.
   Future<void> submitManualPayment(String id, {required String scope, required String method, String proofUrl = '', String note = '', int amount = 0}) async {
+    BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
       return;

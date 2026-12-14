@@ -231,3 +231,58 @@ BkSoundEvent? orderSoundForType(String? type) {
   if (t == 'order.cancelled') return BkSoundEvent.orderCancelled;
   return alertSoundForType(t);
 }
+
+/// Gerbang anti-dobel untuk bunyi yang dipicu event (realtime & push).
+///
+/// Sumber bunyi dobel yang ditangani di sini:
+/// 1. Satu event dikirim ke 2 channel (tenant:orders + tenant:dashboard).
+/// 2. Event yang sama datang lewat realtime DAN push (app terbuka).
+/// 3. Event dari aksi HP ini sendiri (kasir buat/bayar/tutup/batal) - bunyinya
+///    sudah ditangani layar lokal (success screen), jadi event-nya diam.
+class BkSoundGate {
+  BkSoundGate._();
+
+  static final Map<String, DateTime> _local = {};
+  static final Map<String, DateTime> _played = {};
+  static DateTime _staffMuteUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Tandai pesanan sedang diubah dari HP ini → event-nya tak berbunyi.
+  static void markLocal(String? orderId, [Duration ttl = const Duration(seconds: 30)]) {
+    final id = (orderId ?? '').trim();
+    if (id.isEmpty) return;
+    _local[id] = DateTime.now().add(ttl);
+  }
+
+  /// Saat id pesanan belum diketahui (sedang membuat pesanan): redam bunyi
+  /// staf (kring/batal) sebentar. Dering pesanan PELANGGAN tak ikut diredam.
+  static void muteStaffSounds([Duration window = const Duration(seconds: 5)]) {
+    _staffMuteUntil = DateTime.now().add(window);
+  }
+
+  static bool _isLocal(String id) {
+    final until = _local[id];
+    if (until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _local.remove(id);
+      return false;
+    }
+    return true;
+  }
+
+  /// Satu-satunya pintu bunyi dari event. [entityId] = id pesanan/booking.
+  static void playForEvent(String type, {String? entityId}) {
+    final sound = orderSoundForType(type);
+    if (sound == null) return;
+    final id = (entityId ?? '').trim();
+    final now = DateTime.now();
+    if (id.isNotEmpty && _isLocal(id)) return;
+    final staffSound = sound == BkSoundEvent.orderChime || sound == BkSoundEvent.orderCancelled;
+    if (staffSound && now.isBefore(_staffMuteUntil)) return;
+    final key = '${id.isEmpty ? type : id}|${sound.name}';
+    final last = _played[key];
+    if (last != null && now.difference(last) < const Duration(seconds: 8)) return;
+    _played[key] = now;
+    _played.removeWhere((_, t) => now.difference(t) > const Duration(minutes: 2));
+    BkSound.play(sound);
+  }
+}

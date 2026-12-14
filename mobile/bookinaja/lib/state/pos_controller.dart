@@ -657,8 +657,6 @@ class PosController extends ChangeNotifier {
   Future<String> _ensureOrder() async {
     final existing = _pendingOrderId;
     if (existing != null) return existing;
-    // Pesanan dibuat dari HP ini → jangan bunyikan kring realtime-nya.
-    PosFeedController.muteIncomingSound(const Duration(seconds: 8));
     final id = await _repo.createMenuOrder(
       cart,
       customerId: customerId,
@@ -1121,8 +1119,6 @@ class PosController extends ChangeNotifier {
       } else {
         if (_pendingOrderId != null)
           _repo.cancelOrder(_pendingOrderId!, background: true).catchError((_) {});
-        // Pesanan dibuat dari HP ini → jangan bunyikan kring realtime-nya.
-        PosFeedController.muteIncomingSound(const Duration(seconds: 8));
         id = await _repo.createMenuOrder(
           cart,
           notes: notes,

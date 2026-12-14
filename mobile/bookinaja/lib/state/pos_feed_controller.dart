@@ -127,21 +127,21 @@ class PosFeedController extends ChangeNotifier {
   /// melakukan aksi lokal (bayar/buka bon), supaya event realtime dari aksi
   /// sendiri tak ikut berbunyi. Statis: PosController tak perlu referensi
   /// instance feed.
-  static DateTime _muteNotifyUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Panggil setelah aksi tulis lokal (checkout, buka/ubah bon) agar notify
   /// pesanan masuk tidak berbunyi untuk aksi sendiri.
-  static void muteIncomingSound([Duration window = const Duration(seconds: 5)]) {
-    _muteNotifyUntil = DateTime.now().add(window);
-  }
+  static void muteIncomingSound([Duration window = const Duration(seconds: 5)]) =>
+      BkSoundGate.muteStaffSounds(window);
 
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!_isRelevantEvent(type, event)) return;
     debugPrint('[realtime.posfeed] react $type → reload');
-    final alert = orderSoundForType(type);
-    if (alert != null && DateTime.now().isAfter(_muteNotifyUntil)) BkSound.play(alert);
+    BkSoundGate.playForEvent(
+      type,
+      entityId: '${event.refs['order_id'] ?? event.refs['booking_id'] ?? event.entityId ?? ''}',
+    );
     _scheduleReload();
   }
 

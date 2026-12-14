@@ -170,8 +170,11 @@ class PushService {
     if (n == null) return;
     // App terbuka: suara keras diputar di dalam app (merebut audio focus →
     // musik berhenti); notifikasi lokalnya dibuat senyap agar tak dobel.
-    final alert = alertSoundForType('${m.data['type'] ?? ''}');
-    if (alert != null) BkSound.play(alert);
+    final alert = orderSoundForType('${m.data['type'] ?? ''}');
+    if (alert != null) {
+      BkSoundGate.playForEvent('${m.data['type']}',
+          entityId: '${m.data['order_id'] ?? m.data['booking_id'] ?? ''}');
+    }
     _local.show(
       id: n.hashCode,
       title: n.title,

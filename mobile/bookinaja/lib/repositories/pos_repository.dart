@@ -1,3 +1,4 @@
+import '../ui/sound.dart';
 import '../models/customer_payment.dart';
 import '../api/api_client.dart';
 import '../config.dart';
@@ -40,6 +41,7 @@ class PosRepository {
     String? customerPhone,
     String? tableId,
   }) async {
+    BkSoundGate.muteStaffSounds();
     final res = await _api.post('/sales-orders/menu', body: {
       'items': lines
           .map((l) => {
@@ -56,6 +58,7 @@ class PosRepository {
     });
     final id = '${_asMap(res)['id'] ?? ''}';
     if (id.isEmpty) throw Exception('Order gagal dibuat (id kosong)');
+    BkSoundGate.markLocal(id);
     return id;
   }
 
@@ -115,12 +118,14 @@ class PosRepository {
   /// Terapkan kode promo pada order kasir (server hitung diskon + total).
   /// POST /sales-orders/:id/apply-promo. Melempar bila kode tak valid.
   Future<PosOrder> applyPromo(String orderId, String code) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.post('/sales-orders/$orderId/apply-promo', body: {'code': code});
     return PosOrder.fromJson(_asMap(res));
   }
 
   /// Lepas promo dari order kasir. DELETE /sales-orders/:id/promo.
   Future<PosOrder> removePromo(String orderId) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.delete('/sales-orders/$orderId/promo');
     return PosOrder.fromJson(_asMap(res));
   }
@@ -128,12 +133,14 @@ class PosRepository {
   /// Tebus reward membership pada order kasir (server hitung diskon + reserve).
   /// POST /sales-orders/:id/apply-reward. Melempar bila tak ada reward/pelanggan.
   Future<PosOrder> applyReward(String orderId) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.post('/sales-orders/$orderId/apply-reward', body: {});
     return PosOrder.fromJson(_asMap(res));
   }
 
   /// Lepas reward dari order kasir. DELETE /sales-orders/:id/reward.
   Future<PosOrder> removeReward(String orderId) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.delete('/sales-orders/$orderId/reward');
     return PosOrder.fromJson(_asMap(res));
   }
@@ -141,12 +148,14 @@ class PosRepository {
   /// Tukar poin loyalti jadi diskon pada order kasir (Fase 1b). Server membatasi
   /// poin ke saldo & subtotal. POST /sales-orders/:id/apply-points.
   Future<PosOrder> applyPoints(String orderId, int points) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.post('/sales-orders/$orderId/apply-points', body: {'points': points});
     return PosOrder.fromJson(_asMap(res));
   }
 
   /// Lepas tukar poin dari order kasir. DELETE /sales-orders/:id/points.
   Future<PosOrder> removePoints(String orderId) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.delete('/sales-orders/$orderId/points');
     return PosOrder.fromJson(_asMap(res));
   }
@@ -248,24 +257,28 @@ class PosRepository {
   }
 
   Future<void> deleteItem(String orderId, String itemId) async {
+    BkSoundGate.markLocal(orderId);
     await _api.delete('/sales-orders/$orderId/items/$itemId');
   }
 
   /// Buat QR dinamis Bookinaja Pay untuk order (kasir). Idempoten: QR segar
   /// dengan nominal sama dipakai ulang oleh backend.
   Future<GatewayCheckout> autoQrisCheckout(String orderId) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.post('/sales-orders/$orderId/payment-checkout', body: {'method': 'bookinaja_qris'});
     return GatewayCheckout.fromJson(res);
   }
 
   /// Tutup order yang sudah lunas (balance 0). POST /sales-orders/:id/close.
   Future<void> closeOrder(String orderId) async {
+    BkSoundGate.markLocal(orderId);
     await _api.post('/sales-orders/$orderId/close');
   }
 
   /// Lunasi tunai. [keepOpen] = catat pelunasan tapi biarkan bon tetap terbuka
   /// (prabayar bon berjalan) - item masih bisa ditambah, tutup menyusul.
   Future<void> settleCash(String orderId, {String method = 'cash', String? notes, bool keepOpen = false}) async {
+    BkSoundGate.markLocal(orderId);
     await _api.post('/sales-orders/$orderId/settle-cash', body: {
       'payment_method': method,
       if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
@@ -285,6 +298,7 @@ class PosRepository {
   /// Geser status penyiapan self-order (placed/preparing/ready). Mengembalikan
   /// order terbaru.
   Future<PosOrder> setFulfillment(String orderId, String status) async {
+    BkSoundGate.markLocal(orderId);
     final res = await _api.post('/sales-orders/$orderId/fulfillment', body: {'status': status});
     return PosOrder.fromJson(Map<String, dynamic>.from(res as Map));
   }
@@ -292,17 +306,20 @@ class PosRepository {
   /// Hapus (soft-delete) order dari laporan/daftar. Butuh permission
   /// orders.delete (owner-only default). Alasan wajib diisi (untuk audit).
   Future<void> deleteOrder(String orderId, {required String reason}) async {
+    BkSoundGate.markLocal(orderId);
     await _api.delete('/sales-orders/$orderId', body: {'reason': reason});
   }
 
   /// [background]=true untuk buang draft kasir di latar (tanpa keypad PIN Manajer).
   Future<void> cancelOrder(String orderId, {bool background = false}) async {
+    BkSoundGate.markLocal(orderId);
     await _api.post('/sales-orders/$orderId/cancel', skipManagerPin: background);
   }
 
   /// Kirim pembayaran manual (transfer/QRIS) → menunggu verifikasi.
   /// [proofUrl] & [note] opsional.
   Future<void> submitManual(String orderId, {required String method, String? proofUrl, String? note, bool keepOpen = false}) async {
+    BkSoundGate.markLocal(orderId);
     await _api.post('/sales-orders/$orderId/manual-payment', body: {
       'method': method,
       if (proofUrl != null && proofUrl.trim().isNotEmpty) 'proof_url': proofUrl.trim(),
