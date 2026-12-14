@@ -38,7 +38,8 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
     try {
       final ov = await repo.bpayOverview();
       final st = ov.account.status;
-      final registered = st == 'submitted' || st == 'verified' || st == 'suspended';
+      // Belum terverifikasi → kartu tak tampil di Beranda.
+      final registered = st == 'verified' || st == 'suspended';
       if (!registered) return;
       final ledger = await repo.bpayLedger(limit: 100).catchError((_) => <BPayLedgerItem>[]);
       final now = DateTime.now();
