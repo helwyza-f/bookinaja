@@ -339,7 +339,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 		val, err := r.rdb.Get(ctx, cacheKey).Result()
 		if err == nil {
 			var profile PublicTenantProfile
-			if err := json.Unmarshal([]byte(val), &profile); err == nil {
+			if err := json.Unmarshal([]byte(val), &profile); err == nil && profile.SelfOrderPaymentTiming != "" {
 				return &profile, nil
 			}
 		}
@@ -354,6 +354,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.is_published, false) AS is_published,
 			COALESCE(owner.email, '') AS owner_email,
 			COALESCE(t.fnb_published, false) AS fnb_published,
+			COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') AS self_order_payment_timing,
 			COALESCE(t.menu_public, true) AS menu_public,
 			COALESCE(t.discover_listed, true) AS discover_listed,
 			COALESCE(t.business_category, '') AS business_category,
@@ -2406,10 +2407,16 @@ func (r *Repository) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uui
 
 // SetSelfOrderPaymentTiming menyetel konfig alur bayar self-order tenant.
 func (r *Repository) SetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID, timing string) error {
-	_, err := r.db.ExecContext(ctx,
-		`UPDATE tenants SET self_order_payment_timing = $2, updated_at = NOW() WHERE id = $1`,
-		tenantID, timing)
-	return err
+	var slug string
+	if err := r.db.GetContext(ctx, &slug,
+		`UPDATE tenants SET self_order_payment_timing = $2, updated_at = NOW() WHERE id = $1 RETURNING slug`,
+		tenantID, timing); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, r.getPublicProfileCacheKey(strings.ToLower(strings.TrimSpace(slug))))
+	}
+	return nil
 }
 
 // DineInDiscoverFeed mengembalikan tenant yang opt-in dine-in (fnb_published) &

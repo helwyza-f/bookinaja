@@ -5,10 +5,10 @@ import { getCookie } from "cookies-next";
 import { toast } from "sonner";
 import { Minus, Plus, ShoppingBag, Loader2 } from "lucide-react";
 import api from "@/lib/api";
+import { guestOrderPath } from "@/lib/guest-order";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { getCentralCustomerAuthUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
-import { setCustomerAuthCookie } from "@/lib/tenant-session";
+import { getCentralCustomerAuthUrl, getRootPortalUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
@@ -23,6 +23,7 @@ export type MenuOrderingConfig = {
   tableToken?: string;
   /** Label meja hasil resolve QR (mis. "Meja 1") - konteks dine-in yang tampil. */
   tableLabel?: string;
+  paymentTiming?: string;
 };
 
 type MenuCart = {
@@ -145,67 +146,15 @@ export function MenuOrderProvider({
   const [guestPhone, setGuestPhone] = useState("");
   const [nameError, setNameError] = useState("");
   const [phoneError, setPhoneError] = useState("");
-  // Hasil cek nomor: null = belum dicek, true/false = terdaftar/tidak.
-  const [phoneKnown, setPhoneKnown] = useState<boolean | null>(null);
-  // Nomor belum terdaftar & Fonnte bilang bukan WA aktif → blokir + pesan error.
-  const [waInactive, setWaInactive] = useState(false);
-  const [checkingPhone, setCheckingPhone] = useState(false);
   // Preview harga efektif (aturan fleksibel). pricingRuleSeen: pernah kena rule,
   // agar teks "memeriksa harga" hanya muncul bila memang relevan.
   const [pricePreview, setPricePreview] = useState<PricePreview | null>(null);
   const [priceChecking, setPriceChecking] = useState(false);
   const [priceCheckFailed, setPriceCheckFailed] = useState(false);
   const [pricingRuleSeen, setPricingRuleSeen] = useState(false);
-  const nameAutofilled = useRef(false);
   useEffect(() => {
     setLoggedIn(Boolean(getCookie("customer_auth")));
   }, []);
-
-  // Cek nomor WA ke server (debounce) → bila terdaftar, isi otomatis nama &
-  // tandai "nomor terdaftar atas nama X". Hanya saat belum login.
-  useEffect(() => {
-    if (loggedIn) return;
-    const digitsOnly = guestPhone.replace(/\D/g, "");
-    if (digitsOnly.length < 9) {
-      setPhoneKnown(null);
-      setWaInactive(false);
-      return;
-    }
-    let alive = true;
-    setCheckingPhone(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await api.post("/public/customer/identify", { phone: digitsOnly });
-        if (!alive) return;
-        const exists = res.data?.exists === true;
-        const waActive = res.data?.wa_active !== false;
-        setPhoneKnown(exists);
-        const inactive = !exists && !waActive;
-        setWaInactive(inactive);
-        if (inactive) {
-          setPhoneError("Nomor WhatsApp ini sepertinya tidak aktif. Coba cek lagi.");
-        }
-        const name = String(res.data?.name || "").trim();
-        // Isi nama otomatis bila kosong / hasil autofill sebelumnya (jangan timpa
-        // ketikan manual user).
-        if (exists && name && (!guestName.trim() || nameAutofilled.current)) {
-          nameAutofilled.current = true;
-          setGuestName(name);
-          setNameError("");
-        }
-        if (!exists) nameAutofilled.current = false;
-      } catch {
-        if (alive) setPhoneKnown(null);
-      } finally {
-        if (alive) setCheckingPhone(false);
-      }
-    }, 500);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guestPhone, loggedIn]);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
   // belum login kami arahkan ke halaman login lalu balik ke landing - tanpa
@@ -369,9 +318,6 @@ export function MenuOrderProvider({
       if (cleanedPhone.length < 9) {
         setPhoneError("Masukkan nomor WhatsApp yang valid");
         bad = true;
-      } else if (waInactive) {
-        setPhoneError("Nomor WhatsApp ini sepertinya tidak aktif. Coba cek lagi.");
-        bad = true;
       } else {
         setPhoneError("");
       }
@@ -385,26 +331,17 @@ export function MenuOrderProvider({
     }
     setSubmitting(true);
     try {
-      // Resolve meja dari QR (opsional). Gagal resolve → lanjut takeaway (tanpa meja).
-      let tableId = "";
-      if (config.tableToken) {
-        try {
-          const res = await api.get(`/public/customer/tables/${config.tableToken}`);
-          if (res.data?.table_id) tableId = String(res.data.table_id);
-        } catch {
-          /* takeaway fallback */
-        }
-      }
       const items = cartLines.map((l) => ({
         fnb_item_id: l.item.id,
         quantity: l.qty,
         ...(l.choiceIds?.length ? { choice_ids: l.choiceIds } : {}),
       }));
       let orderId: string | undefined;
+      let guestOrderToken = "";
       if (token) {
         const orderRes = await api.post("/customer/orders", {
           tenant_id: config.tenantId,
-          table_id: tableId,
+          table_token: config.tableToken,
           notes: notes.trim(),
           items,
         });
@@ -413,15 +350,14 @@ export function MenuOrderProvider({
         // Jalur tamu (provisioned, tanpa OTP) → kembalikan order + token sesi.
         const orderRes = await api.post("/public/customer/self-order", {
           tenant_id: config.tenantId,
-          table_id: tableId,
+          table_token: config.tableToken,
           name: guestName.trim(),
           phone: guestPhone.replace(/\D/g, ""),
           notes: notes.trim(),
           items,
         });
         orderId = orderRes.data?.order?.id;
-        const sessionToken = String(orderRes.data?.token || "").trim();
-        if (sessionToken) setCustomerAuthCookie(sessionToken);
+        guestOrderToken = String(orderRes.data?.guest_order_token || "").trim();
       }
       toast.success("Pesanan terkirim ke kasir");
       setLines({});
@@ -431,7 +367,13 @@ export function MenuOrderProvider({
       // proxy me-redirect /user/* ke apex - jadi WAJIB hard-nav (seperti
       // goLogin): soft router.push memicu RSC fetch lintas-origin yg bisa
       // gagal (CORS) & user nyangkut di landing walau order sukses.
-      if (orderId) window.location.assign(`/user/me/orders/${orderId}`);
+      if (orderId && guestOrderToken) {
+        const destination = new URL(getRootPortalUrl(guestOrderPath(orderId)), window.location.origin);
+        destination.hash = new URLSearchParams({ access: guestOrderToken }).toString();
+        window.location.assign(destination);
+      } else if (orderId && token) {
+        window.location.assign(`/user/me/orders/${orderId}`);
+      }
     } catch (err) {
       const message =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
@@ -456,6 +398,9 @@ export function MenuOrderProvider({
   // dituju agar customer yakin pesanannya diantar ke meja yang benar.
   const dineIn = Boolean(config.tableToken);
   const tableName = config.tableLabel?.trim() || (dineIn ? "meja kamu" : "");
+  const paymentHint = config.paymentTiming === "pay_later"
+    ? "Bayar di kasir atau online."
+    : "Bayar dulu agar pesanan diproses.";
 
   return (
     <MenuCartContext.Provider value={cart}>
@@ -481,7 +426,7 @@ export function MenuOrderProvider({
               Pesan untuk {tableName}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Pesanan diantar ke meja • bayar di kasir
+              Pesanan diantar ke meja. {paymentHint}
             </p>
           </div>
         </div>
@@ -619,7 +564,6 @@ export function MenuOrderProvider({
             </div>
             {!loggedIn ? (
               <div className="mb-3 space-y-3">
-                {/* Nomor WA dulu: kalau terdaftar, nama terisi otomatis. */}
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Nomor WhatsApp <span className="text-rose-500">*</span>
@@ -630,7 +574,6 @@ export function MenuOrderProvider({
                       onChange={(e) => {
                         setGuestPhone(e.target.value.replace(/[^\d]/g, ""));
                         setPhoneError("");
-                        setWaInactive(false);
                       }}
                       inputMode="numeric"
                       placeholder="0812xxxxxxxx"
@@ -641,16 +584,9 @@ export function MenuOrderProvider({
                           : "border-slate-300 focus:border-slate-400 focus:ring-slate-200 dark:border-white/15",
                       )}
                     />
-                    {checkingPhone ? (
-                      <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
-                    ) : null}
                   </div>
                   {phoneError ? (
                     <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{phoneError}</p>
-                  ) : phoneKnown === true ? (
-                    <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""}: nama sudah kami isi.
-                    </p>
                   ) : null}
                 </div>
 
@@ -662,7 +598,6 @@ export function MenuOrderProvider({
                     value={guestName}
                     onChange={(e) => {
                       setGuestName(e.target.value);
-                      nameAutofilled.current = false;
                       setNameError("");
                     }}
                     placeholder="Nama untuk pesanan"
@@ -691,8 +626,8 @@ export function MenuOrderProvider({
             />
             <p className="mb-3 text-xs leading-5 text-slate-400">
               {dineIn
-                ? `Pesanan dikirim ke kasir dan diantar ke ${tableName}. Pembayaran di kasir.`
-                : "Pesanan bawa pulang akan disiapkan kasir. Pembayaran di kasir."}
+                ? `Pesanan akan diantar ke ${tableName}. ${paymentHint}`
+                : `Pesanan bawa pulang akan disiapkan kasir. ${paymentHint}`}
             </p>
             <Button
               className="h-12 w-full rounded-xl text-sm font-black text-white"

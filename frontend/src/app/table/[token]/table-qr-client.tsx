@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/// Fallback client: dipakai hanya bila resolve server gagal (mis. Next server
-/// tak bisa menjangkau API saat SSR). Perilaku sama seperti versi lama -
-/// resolve token → redirect ke subdomain tenant `?table=` (+`t_label` bila ada).
+// Fallback bila server web tidak dapat menjangkau API saat membuka QR.
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
 
@@ -26,16 +24,13 @@ export default function TableQrClientFallback({ token }: { token: string }) {
         if (!res.ok) throw new Error("resolve gagal");
         const data = (await res.json()) as {
           tenant_slug?: string;
-          table_label?: string;
         };
         const slug = String(data?.tenant_slug || "").trim();
         if (!slug) throw new Error("slug kosong");
-        const label = String(data?.table_label || "").trim();
         // Bangun subdomain dari host saat ini (apex): <slug>.<host>.
         const host = window.location.host; // mis. bookinaja.com
         if (!cancelled) {
           const qs = new URLSearchParams({ table: t });
-          if (label) qs.set("t_label", label);
           window.location.replace(
             `${window.location.protocol}//${slug}.${host}/?${qs.toString()}`,
           );

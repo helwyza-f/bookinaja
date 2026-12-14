@@ -166,21 +166,23 @@ type CreateMenuOrderInput struct {
 // item F&B, terikat ke meja (channel=dinein). tenant_id & table_id di-resolve
 // dari QR; customer diambil dari sesi login.
 type CreateDineInOrderInput struct {
-	TenantID string               `json:"tenant_id"`
-	TableID  string               `json:"table_id"`
-	Notes    string               `json:"notes"`
-	Items    []MenuOrderItemInput `json:"items"`
+	TableToken string               `json:"table_token"`
+	TenantID   string               `json:"tenant_id"`
+	TableID    string               `json:"table_id"`
+	Notes      string               `json:"notes"`
+	Items      []MenuOrderItemInput `json:"items"`
 }
 
 // CreateGuestDineInOrderInput: self-order dine-in TANPA login. Customer disiapkan
 // dari nama+nomor WA (provisioned). Dipakai publik saat scan QR meja.
 type CreateGuestDineInOrderInput struct {
-	TenantID string               `json:"tenant_id"`
-	TableID  string               `json:"table_id"`
-	Name     string               `json:"name"`
-	Phone    string               `json:"phone"`
-	Notes    string               `json:"notes"`
-	Items    []MenuOrderItemInput `json:"items"`
+	TableToken string               `json:"table_token"`
+	TenantID   string               `json:"tenant_id"`
+	TableID    string               `json:"table_id"`
+	Name       string               `json:"name"`
+	Phone      string               `json:"phone"`
+	Notes      string               `json:"notes"`
+	Items      []MenuOrderItemInput `json:"items"`
 }
 
 type CheckoutInput struct {
@@ -198,7 +200,8 @@ type CashSettleInput struct {
 }
 
 type PaymentCheckoutInput struct {
-	Method string `json:"method"`
+	guestOrder bool
+	Method     string `json:"method"`
 }
 
 type ManualPaymentInput struct {

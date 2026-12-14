@@ -4,6 +4,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/helwiza/backend/internal/middleware"
 	"github.com/helwiza/backend/internal/platform/http/routecfg"
+	"github.com/helwiza/backend/internal/platform/http/upload"
+	"github.com/helwiza/backend/internal/sales"
 )
 
 func Register(r *gin.RouterGroup, cfg routecfg.Config) {
@@ -61,6 +63,15 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		public.POST("/sales-orders/exchange", cfg.SalesHandler.ExchangeAccessToken)
 		// Self-order dine-in TANPA login/OTP (scan QR meja) → provisioned customer.
 		public.POST("/customer/self-order", cfg.SalesHandler.PublicCreateGuestDineInOrder)
+		guestOrder := public.Group("/guest-orders/:id", sales.GuestOrderOnly)
+		guestOrder.GET("", cfg.SalesHandler.GetMyDetail)
+		guestOrder.POST("/cancel", cfg.SalesHandler.CustomerCancelDineInOrder)
+		guestOrder.POST("/payment-checkout", cfg.SalesHandler.CustomerCheckoutPayment)
+		guestOrder.POST("/manual-payment", cfg.SalesHandler.CustomerSubmitManualPayment)
+		guestOrder.POST("/cancel-payment", cfg.SalesHandler.CustomerWithdrawManualPayment)
+		guestOrder.POST("/upload-proof", func(c *gin.Context) {
+			upload.HandleSingleUpload(c, "payments/proofs")
+		})
 		public.POST("/bookings/:id/checkout", cfg.BillingHandler.BookingCheckout)
 		public.POST("/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)
 		public.POST("/bookings/:id/sync", cfg.ReservationHandler.SyncSession)

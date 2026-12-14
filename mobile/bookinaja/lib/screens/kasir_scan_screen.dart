@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
+import '../app_policy.dart';
 import '../repositories/loyalty_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
@@ -10,8 +11,8 @@ import 'kasir_order_detail.dart';
 import 'customer/dinein_menu_screen.dart';
 
 /// Scanner QR sisi kasir: baca QR "tunjukkan ke kasir" milik customer
-/// (`bookinaja://order/<id>`) lalu buka detail order kasir. Juga mengenali QR
-/// meja (`bookinaja://table/<token>`) sebagai jalan pintas self-order.
+/// (`bookinaja://order/<id>`) lalu buka detail order kasir. Pelanggan membuka
+/// QR meja lewat kamera HP dan memesan di website.
 ///
 /// QR encode UUID order (bukan nomor SO-...), jadi scan langsung membuka detail
 /// tanpa perlu pencarian. Bila kasir tak bisa scan, mereka tetap bisa mengetik
@@ -29,6 +30,7 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
     facing: CameraFacing.back,
   );
   bool _handled = false;
+  bool _tableHintShown = false;
 
   @override
   void dispose() {
@@ -59,6 +61,17 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
       }
       final tableToken = _tableTokenFrom(raw);
       if (tableToken != null) {
+        if (!AppPolicy.customerApp) {
+          if (!_tableHintShown) {
+            _tableHintShown = true;
+            BkToast.info(
+              context,
+              'Ini QR meja',
+              subtitle: 'Pindai dengan kamera HP untuk membuka menu di website.',
+            );
+          }
+          return;
+        }
         _handled = true;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(

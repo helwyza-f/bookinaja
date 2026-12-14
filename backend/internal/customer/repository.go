@@ -483,24 +483,15 @@ func (r *Repository) GetOrCreateGuest(ctx context.Context, name, phone string) (
 			phone_verified_at, country_code, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, 0, 0,
-			'verified', 'provisioned', 'self_order', NOW(),
-			NOW(), 'ID', NOW(), NOW()
+			'unverified', 'provisioned', 'self_order', NOW(),
+			NULL, 'ID', NOW(), NOW()
 		)
-		ON CONFLICT (phone)
-		DO UPDATE SET
-			name = CASE
-				WHEN COALESCE(BTRIM(customers.name), '') = '' THEN EXCLUDED.name
-				ELSE customers.name
-			END,
-			silent_registered_at = COALESCE(customers.silent_registered_at, NOW()),
-			registration_source = COALESCE(NULLIF(customers.registration_source, ''), 'self_order'),
-			account_stage = CASE
-				WHEN COALESCE(customers.account_stage, '') = '' THEN 'provisioned'
-				ELSE customers.account_stage
-			END,
-			updated_at = NOW()
+		ON CONFLICT (phone) DO NOTHING
 		RETURNING id`
 	if err := r.db.GetContext(ctx, &id, query, uuid.New(), strings.TrimSpace(name), phone); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return r.FindByPhone(ctx, phone)
+		}
 		return nil, wrapCustomerRepoErr("repo: gagal siapkan customer tamu", err)
 	}
 	return r.FindByID(ctx, id)

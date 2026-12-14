@@ -38,14 +38,10 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 		return
 	}
 	// table_id opsional: kosong = takeaway/bawa pulang (order dine-in tanpa meja).
-	var tableID *uuid.UUID
-	if raw := strings.TrimSpace(req.TableID); raw != "" {
-		parsed, perr := uuid.Parse(raw)
-		if perr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
-			return
-		}
-		tableID = &parsed
+	tableID, err := h.service.selfOrderTable(reqCtx(c), tenantID, req.TableID, req.TableToken)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	order, err := h.service.CreateDineInOrder(reqCtx(c), tenantID, customerID, tableID, req.Items, req.Notes)
 	if err != nil {
@@ -57,8 +53,7 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 
 // PublicCreateGuestDineInOrder membuat self-order dine-in TANPA login/OTP dari
 // halaman publik (scan QR meja). Menyiapkan customer 'provisioned' dari
-// nama+nomor WA, membuat order bayar-di-kasir, lalu mengembalikan order + token
-// sesi customer agar klien langsung bisa melacak pesanan tanpa gesekan login.
+// nama+nomor WA, lalu mengembalikan akses ke pesanan yang baru dibuat.
 func (h *Handler) PublicCreateGuestDineInOrder(c *gin.Context) {
 	var req CreateGuestDineInOrderInput
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -74,21 +69,18 @@ func (h *Handler) PublicCreateGuestDineInOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
 		return
 	}
-	var tableID *uuid.UUID
-	if raw := strings.TrimSpace(req.TableID); raw != "" {
-		parsed, perr := uuid.Parse(raw)
-		if perr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
-			return
-		}
-		tableID = &parsed
+	tableID, err := h.service.selfOrderTable(reqCtx(c), tenantID, req.TableID, req.TableToken)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	order, token, err := h.service.CreateGuestDineInOrder(reqCtx(c), tenantID, req.Name, req.Phone, tableID, req.Items, req.Notes)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"order": order, "token": token})
+	c.Header("Cache-Control", "private, no-store")
+	c.JSON(http.StatusCreated, gin.H{"order": gin.H{"id": order.ID}, "guest_order_token": token})
 }
 
 func tenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
@@ -229,6 +221,11 @@ func (h *Handler) ExchangeAccessToken(c *gin.Context) {
 		return
 	}
 
+	c.Header("Cache-Control", "private, no-store")
+	if cust == nil {
+		c.JSON(http.StatusOK, gin.H{"order_id": order.ID, "guest_order_token": sessionToken})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"message":        "AKSES ORDER BERHASIL DITUKAR",
 		"order_id":       order.ID,
@@ -273,6 +270,10 @@ func (h *Handler) GetMyDetail(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return
+	}
+	if c.GetString("authType") == "guest_order" {
+		order.AccessToken = uuid.Nil
+		order.CustomerID = nil
 	}
 	c.JSON(http.StatusOK, order)
 }
@@ -588,6 +589,7 @@ func (h *Handler) CustomerCheckoutPayment(c *gin.Context) {
 	}
 	var req PaymentCheckoutInput
 	_ = c.ShouldBindJSON(&req)
+	req.guestOrder = c.GetString("authType") == "guest_order"
 	res, err := h.service.CheckoutPayment(reqCtx(c), order.TenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

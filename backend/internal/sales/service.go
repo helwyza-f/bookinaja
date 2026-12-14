@@ -23,6 +23,7 @@ import (
 	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
+	"github.com/helwiza/backend/internal/tables"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -183,6 +184,7 @@ func (s *Service) RemovePoints(ctx context.Context, tenantID, orderID uuid.UUID)
 // label meja untuk snapshot order. Diimplementasi oleh tables.Service; di-set via
 // SetTableValidator (opsional - dipakai hanya oleh alur dine-in).
 type TableValidator interface {
+	Resolve(ctx context.Context, token string) (*tables.ResolvedTable, error)
 	ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error)
 	// ValidateTenantForDineIn mengizinkan order dine-in tanpa meja (takeaway).
 	ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUID) error
@@ -630,9 +632,7 @@ func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, o
 }
 
 // CreateGuestDineInOrder membuat self-order dine-in TANPA login/OTP: siapkan
-// customer 'provisioned' dari nama+nomor WA (silent registration), buat order
-// bayar-di-kasir, lalu terbitkan token sesi customer agar klien bisa langsung
-// melacak pesanannya. Menghapus friksi login di alur scan QR meja.
+// customer dari nama dan nomor WA, lalu berikan akses ke pesanan itu saja.
 func (s *Service) CreateGuestDineInOrder(ctx context.Context, tenantID uuid.UUID, name, phone string, tableID *uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, string, error) {
 	if s.customerSvc == nil {
 		return nil, "", errors.New("layanan pelanggan tidak tersedia")
@@ -641,17 +641,15 @@ func (s *Service) CreateGuestDineInOrder(ctx context.Context, tenantID uuid.UUID
 	if err != nil {
 		return nil, "", err
 	}
+	if cust == nil {
+		return nil, "", errors.New("data pelanggan berubah. Coba kirim pesanan lagi")
+	}
 	order, err := s.CreateDineInOrder(ctx, tenantID, cust.ID, tableID, items, notes)
 	if err != nil {
 		return nil, "", err
 	}
-	tenantSlug, _ := s.repo.GetTenantSlug(ctx, tenantID)
-	token, err := customer.GenerateAuthToken(cust.ID.String(), tenantID.String(), tenantSlug, time.Hour*72)
-	if err != nil {
-		// Order sudah dibuat; kembalikan tanpa token (klien fallback ke access link).
-		return order, "", nil
-	}
-	return order, token, nil
+	token, err := issueGuestOrderToken(order)
+	return order, token, err
 }
 
 func (s *Service) ExchangeAccessToken(ctx context.Context, accessToken string) (*Order, *customer.Customer, string, error) {
@@ -663,6 +661,10 @@ func (s *Service) ExchangeAccessToken(ctx context.Context, accessToken string) (
 	order, err := s.repo.GetByToken(ctx, tokenUUID)
 	if err != nil || order == nil || order.CustomerID == nil {
 		return nil, nil, "", errors.New("LINK SUDAH KADALUARSA ATAU TIDAK VALID")
+	}
+	if order.Channel == "dinein" || order.Channel == "dine_in" || order.Channel == "takeaway" {
+		token, err := issueGuestOrderToken(order)
+		return order, nil, token, err
 	}
 	if s.customerSvc == nil {
 		return nil, nil, "", errors.New("CUSTOMER SERVICE TIDAK TERSEDIA")
@@ -966,7 +968,11 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		rawInit["bookinaja_pay"] = true
 	} else {
 		var err error
-		snapToken, redirectURL, err = billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/orders/"+orderID.String()), orderRef, payAmount, "Pelunasan Direct Sale")
+		returnPath := "/user/me/orders/" + orderID.String()
+		if input.guestOrder {
+			returnPath = "/user/order/" + orderID.String()
+		}
+		snapToken, redirectURL, err = billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL(returnPath), orderRef, payAmount, "Pelunasan Direct Sale")
 		if err != nil {
 			return PaymentCheckoutRes{}, err
 		}

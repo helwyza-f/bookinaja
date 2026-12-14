@@ -38,6 +38,12 @@ export default function UserVerifyClient() {
         if (cancelled) return;
 
         const entityID = accessKind === "order" ? res.data?.order_id : res.data?.booking_id;
+        if (accessKind === "order" && entityID && res.data?.guest_order_token) {
+          const hash = new URLSearchParams({ access: res.data.guest_order_token });
+          router.replace(`/user/order/${entityID}#${hash}`);
+          return;
+        }
+
         if (!res.data?.customer_token || !entityID) {
           router.replace("/user/verify/failed?reason=invalid_response");
           return;

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { SearchX } from "lucide-react";
 import { useParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import api from "@/lib/api";
-import { LandingBuilderRenderer } from "@/components/tenant/public/landing/builder-renderer";
+import { LandingBuilderRenderer, getThemeVisuals } from "@/components/tenant/public/landing/builder-renderer";
+import { MenuOrderProvider } from "@/components/tenant/public/landing/menu-order";
+import { MenuSectionBody } from "@/components/tenant/public/landing/menu-section";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +17,7 @@ import {
   appModeFromConfig,
   extractBuilderMenuPayload,
   extractBuilderResourcesPayload,
+  normalizeThemeConfig,
 } from "@/lib/page-builder";
 
 const fetcher = (url: string) => api.get(url).then((res) => res.data);
@@ -32,7 +35,12 @@ export default function TenantPublicLanding() {
   // Token meja dari QR (?table=<qr_token>) → order dine-in terikat meja (Fase 2).
   const [tableToken, setTableToken] = useState<string>("");
   // Label meja hasil resolve (mis. "Meja 1") → tampil sebagai konteks dine-in.
-  const [tableLabel, setTableLabel] = useState<string>("");
+  const [table, setTable] = useState<{
+    tenant_id: string;
+    table_label: string;
+    allows_dinein: boolean;
+  } | null>(null);
+  const [tableResolved, setTableResolved] = useState(false);
   useEffect(() => {
     // Init sekali dari URL saat mount (window tak tersedia saat SSR). setState
     // sinkron di sini disengaja & aman - hanya jalan sekali, bukan cascade.
@@ -43,34 +51,16 @@ export default function TenantPublicLanding() {
     setFlagsResolved(true);
   }, []);
 
-  // Resolve token meja → label, agar customer melihat "Meja X" sepanjang alur.
-  // Bila label sudah dioper apex via ?t_label= (jalur QR), pakai itu & lewati
-  // fetch - hemat 1 resolve per scan.
   useEffect(() => {
     if (!tableToken) return;
     let cancelled = false;
-    (async () => {
-      const preLabel = (new URLSearchParams(window.location.search).get("t_label") || "").trim();
-      if (preLabel) {
-        if (!cancelled) setTableLabel(preLabel);
-        return;
-      }
-      try {
-        const res = await api.get(`/public/customer/tables/${encodeURIComponent(tableToken)}`);
-        if (!cancelled) setTableLabel(String(res.data?.table_label || "").trim());
-      } catch {
-        /* token tak resolve → banner tetap generik "meja kamu" */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    api.get(`/public/customer/tables/${encodeURIComponent(tableToken)}`)
+      .then(({ data }) => { if (!cancelled) setTable(data); })
+      .catch(() => { if (!cancelled) setTable(null); })
+      .finally(() => { if (!cancelled) setTableResolved(true); });
+    return () => { cancelled = true; };
   }, [tableToken]);
 
-  // Menu-first: datang dari QR meja → auto-scroll ke #menu sekali saja. Efek
-  // scroll-nya di bawah, dipicu SETELAH data menu siap (bukan polling buta),
-  // agar tak scroll sebelum blok menu ter-render. Ref ini menjaga sekali jalan.
-  const didScrollToMenu = useRef(false);
   const { mutate } = useSWRConfig();
   const { profile: initialProfile } = useTenant();
 
@@ -90,7 +80,7 @@ export default function TenantPublicLanding() {
 
   // 2. FETCH RESOURCES
   const { data: resourceData, isLoading: loadingResources } = useSWR(
-    resolvedProfile?.id ? "/public/resources" : null,
+    resolvedProfile?.id && flagsResolved && !tableToken ? "/public/resources" : null,
     fetcher,
     { dedupingInterval: 1000 },
   );
@@ -107,29 +97,12 @@ export default function TenantPublicLanding() {
 
   // 3. FETCH MENU (F&B) - hanya bila landing memuat blok menu.
   const menuTenantId = resolvedProfile?.id;
-  const { data: menuData } = useSWR(
+  const { data: menuData, error: menuError } = useSWR(
     menuTenantId && wantsMenu ? `/public/tenants/${menuTenantId}/menu` : null,
     fetcher,
     { dedupingInterval: 1000 },
   );
   const menuItems = extractBuilderMenuPayload(menuData);
-
-  // Auto-scroll ke #menu untuk kedatangan dari QR meja. Dipicu setelah data
-  // menu siap (menuItems terisi) → blok menu pasti sudah ter-render. rAF
-  // memberi satu frame agar layout final. Sekali saja (didScrollToMenu).
-  useEffect(() => {
-    if (didScrollToMenu.current) return;
-    if (!tableToken || !flagsResolved || !wantsMenu) return;
-    if (menuItems.length === 0) return;
-    const raf = requestAnimationFrame(() => {
-      const el = document.getElementById("menu");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        didScrollToMenu.current = true;
-      }
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [tableToken, flagsResolved, wantsMenu, menuItems.length]);
 
   // Re-sync saat tab kembali aktif
   useEffect(() => {
@@ -156,6 +129,63 @@ export default function TenantPublicLanding() {
     return <NotFoundUI />;
   }
 
+  if (!flagsResolved) return <FullPageSkeleton />;
+
+  // QR opens the ordering surface directly, independently of landing blocks.
+  if (tableToken && !editorPreview) {
+    if (!tableResolved) return <FullPageSkeleton />;
+    const matchedTable = table?.tenant_id === String(resolvedProfile.id) ? table : null;
+    const canOrder = Boolean(matchedTable?.allows_dinein && fnbPublished && wantsMenu);
+    const theme = normalizeThemeConfig(resolvedProfile.landing_theme_config, resolvedProfile.primary_color);
+    const visuals = getThemeVisuals(theme);
+    return (
+      <main className="min-h-dvh bg-white px-4 pb-28 pt-6 font-plus-jakarta dark:bg-[#050505]">
+        <div className="mx-auto max-w-4xl">
+          <h1 className="mb-4 text-2xl font-bold text-slate-900 dark:text-white">{resolvedProfile.name}</h1>
+          {!matchedTable || menuError ? (
+            <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              {menuError
+                ? "Menu belum bisa dimuat. Coba muat ulang halaman atau hubungi staf."
+                : "Meja tidak dapat diverifikasi. Scan ulang QR meja atau hubungi staf."}
+            </p>
+          ) : !canOrder ? (
+            <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              {matchedTable.table_label ? `${matchedTable.table_label}. ` : ""}
+              Pesan lewat QR sedang tidak tersedia. Hubungi staf untuk memesan.
+            </p>
+          ) : menuData === undefined ? (
+            <Skeleton className="h-36 w-full rounded-xl" />
+          ) : (
+            <MenuOrderProvider
+              primaryColor={theme.primary_color}
+              config={{
+                enabled: true,
+                tenantId: String(resolvedProfile.id),
+                tenantSlug: typeof tenantSlug === "string" ? tenantSlug : undefined,
+                tableToken,
+                tableLabel: matchedTable.table_label,
+                paymentTiming: resolvedProfile.self_order_payment_timing,
+              }}
+            >
+              <MenuSectionBody
+                items={menuItems}
+                variant="grouped"
+                showUnavailable
+                showPrices
+                orderHint="none"
+                primaryColor={theme.primary_color}
+                preset={theme.preset}
+                radiusStyle={theme.radius_style}
+                previewMode="desktop"
+                themeVisuals={visuals}
+              />
+            </MenuOrderProvider>
+          )}
+        </div>
+      </main>
+    );
+  }
+
   // Gate landing terpadu: tayang bila LIVE di salah satu kanal -
   //   • is_published → halaman publik tenant. Untuk booking = etalase booking,
   //     untuk pos_only = ETALASE KATALOG (menu) tanpa order online.
@@ -167,12 +197,6 @@ export default function TenantPublicLanding() {
   const isPublished = resolvedProfile.is_published === true;
   const landingLive = isPublished || fnbPublished;
   if (!landingLive && !editorPreview) {
-    // Flag URL belum terbaca → jangan pastikan "belum tayang" dulu (bisa jadi
-    // ini pratinjau owner ?preview=1). Tampilkan skeleton, bukan layar blok,
-    // agar tak kedip. Lihat flagsResolved.
-    if (!flagsResolved) {
-      return <FullPageSkeleton />;
-    }
     return <NotPublishedUI />;
   }
 
@@ -185,24 +209,19 @@ export default function TenantPublicLanding() {
         menuItems={menuItems}
         menuOrdering={
           // Order web aktif untuk tenant F&B yang tayang dine-in (fnb_published).
-          // Non-aktif di pratinjau owner. Meja dari ?table=; kosong = takeaway.
+          // Landing umum menerima pesanan bawa pulang.
           wantsMenu && fnbPublished && !editorPreview
             ? {
                 enabled: true,
                 tenantId: String(resolvedProfile.id),
                 tenantSlug: typeof tenantSlug === "string" ? tenantSlug : undefined,
-                tableToken: tableToken || undefined,
-                tableLabel: tableLabel || undefined,
+                paymentTiming: resolvedProfile.self_order_payment_timing,
               }
             : null
         }
         // Tenant menerima order online? Bedakan landing pos mode katalog-saja
         // (etalase) dari mode bisa-order untuk banner ajakan yang tepat.
         acceptsOrders={fnbPublished}
-        // Datang dari scan QR meja (?table=) → biar banner menu sadar-meja saat
-        // order online OFF (bukan katalog generik). Label meja untuk teks banner.
-        scannedFromTable={tableToken.trim().length > 0}
-        tableLabel={tableLabel}
         pageConfig={resolvedProfile?.landing_page_config}
         themeConfig={resolvedProfile?.landing_theme_config}
         bookingFormConfig={resolvedProfile?.booking_form_config}
