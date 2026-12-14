@@ -97,7 +97,7 @@ class _SuccessScreen<T> extends StatefulWidget {
 }
 
 // Centang mulai digambar pada 35% dari durasi masuk (720 ms).
-const _checkDrawStart = Duration(milliseconds: 250);
+const _checkDrawStart = Duration(milliseconds: 120);
 
 class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     with TickerProviderStateMixin {
@@ -117,7 +117,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     Future.delayed(_checkDrawStart, () {
       if (!mounted) return;
       BkHaptic.success();
-      BkSound.play(BkSoundEvent.orderChime, force: true);
+      BkSound.play(BkSoundEvent.success);
     });
     _in.forward();
     if (widget.celebrate) _confetti.forward();
