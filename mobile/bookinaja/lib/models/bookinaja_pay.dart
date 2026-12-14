@@ -127,12 +127,16 @@ class BPayOverview {
 
 class BPayLedgerItem {
   final String id, direction, label, reference;
+  /// Asal transaksi: bpay_order (pesanan) / bpay_booking / bpay_refund, & id-nya.
+  final String sourceType, sourceId;
   final int gross, mdr, fee, net, refunded;
   final DateTime? createdAt, availableAt;
   const BPayLedgerItem({
     this.refunded = 0,
     required this.id,
     this.direction = 'credit',
+    this.sourceType = '',
+    this.sourceId = '',
     this.label = '',
     this.reference = '',
     this.gross = 0,
@@ -145,6 +149,8 @@ class BPayLedgerItem {
   bool get isCredit => direction == 'credit';
   int get refundable => isCredit ? gross - refunded : 0;
   factory BPayLedgerItem.fromJson(Map<String, dynamic> j) => BPayLedgerItem(
+        sourceType: _s(j['source_type']),
+        sourceId: _s(j['source_id']),
         id: _s(j['id']),
         direction: _s(j['direction']),
         label: _s(j['label']),

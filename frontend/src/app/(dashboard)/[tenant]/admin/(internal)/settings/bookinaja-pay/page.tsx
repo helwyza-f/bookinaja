@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -38,7 +39,6 @@ import {
   listBPayWithdrawals,
   maskedDest,
   pct,
-  refundBPay,
   saveBPayAccount,
   setBPayChannels,
   type BPayLedgerItem,
@@ -330,7 +330,6 @@ function Home({
   payouts,
   onChange,
   onEditDest,
-  onReload,
 }: {
   ov: BPayOverview;
   ledger: BPayLedgerItem[];
@@ -342,8 +341,17 @@ function Home({
   const a = ov.account;
   const [tab, setTab] = useState<"tx" | "payout">("tx");
   const [detail, setDetail] = useState<BPayWithdrawal | null>(null);
-  const [refundOf, setRefundOf] = useState<BPayLedgerItem | null>(null);
   const [detailOf, setDetailOf] = useState<BPayLedgerItem | null>(null);
+  const router = useRouter();
+  // Transaksi pesanan (atau refund-nya) → buka detail pesanan; refund &
+  // pembatalan diurus di sana. Booking → rincian ringkas.
+  const openTx = (l: BPayLedgerItem) => {
+    if ((l.source_type === "bpay_order" || l.source_type === "bpay_refund") && l.source_id) {
+      router.push(`/admin/pos?active=${l.source_id}`);
+      return;
+    }
+    setDetailOf(l);
+  };
   const credits = ledger.filter((l) => l.direction === "credit" && l.source_type !== "bpay_refund");
   const shown = payouts.filter((p) => p.status === "paid" || p.status === "requested" || p.status === "approved");
 
@@ -440,7 +448,7 @@ function Home({
           credits.length ? (
             <ul className="divide-y dark:divide-white/10">
               {credits.map((l) => (
-                <TxRow key={l.id} l={l} onOpen={() => setDetailOf(l)} />
+                <TxRow key={l.id} l={l} onOpen={() => openTx(l)} />
               ))}
             </ul>
           ) : (
@@ -476,15 +484,7 @@ function Home({
       </p>
 
       <PayoutDetail w={detail} onClose={() => setDetail(null)} />
-      <TxDetailDialog
-        l={detailOf}
-        onClose={() => setDetailOf(null)}
-        onRefund={(l) => {
-          setDetailOf(null);
-          setRefundOf(l);
-        }}
-      />
-      <RefundDialog l={refundOf} onClose={() => setRefundOf(null)} onDone={onReload} />
+      <TxDetailDialog l={detailOf} onClose={() => setDetailOf(null)} />
     </div>
   );
 }
@@ -525,8 +525,7 @@ function TxRow({ l, onOpen }: { l: BPayLedgerItem; onOpen?: () => void }) {
 }
 
 // Rincian satu transaksi; "Catat refund" hanya di sini (jarang dipakai).
-function TxDetailDialog({ l, onClose, onRefund }: { l: BPayLedgerItem | null; onClose: () => void; onRefund: (l: BPayLedgerItem) => void }) {
-  const refundable = l ? l.gross - l.refunded : 0;
+function TxDetailDialog({ l, onClose }: { l: BPayLedgerItem | null; onClose: () => void }) {
   return (
     <Dialog open={!!l} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
@@ -544,92 +543,8 @@ function TxDetailDialog({ l, onClose, onRefund }: { l: BPayLedgerItem | null; on
               {l.available_at ? <Row k="Bisa dicairkan" v={fmtDate(l.available_at)} /> : null}
               {l.reference ? <Row k="Referensi" v={l.reference} /> : null}
             </div>
-            {refundable > 0 ? (
-              <div className="space-y-1">
-                <Button variant="outline" className="w-full" onClick={() => onRefund(l)}>
-                  <RotateCcw className="mr-1.5 h-4 w-4" /> Catat refund
-                </Button>
-                <p className="text-center text-xs text-muted-foreground">Untuk mencatat uang yang kamu kembalikan sendiri ke pelanggan.</p>
-              </div>
-            ) : null}
           </>
         ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ---------- Catat refund ----------
-// QiosPay tak punya API refund: kasir mengembalikan uang langsung ke pelanggan,
-// sistem hanya mencatat. Saldo & pencairan tak berubah; biaya transaksi tetap.
-
-function RefundDialog({ l, onClose, onDone }: { l: BPayLedgerItem | null; onClose: () => void; onDone: () => Promise<void> }) {
-  const max = l ? l.gross - l.refunded : 0;
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (l) {
-      setAmount(String(l.gross - l.refunded));
-      setReason("");
-    }
-  }, [l]);
-  const n = Number(amount.replace(/\D/g, "")) || 0;
-  const valid = n > 0 && n <= max && reason.trim().length > 0;
-
-  const submit = async () => {
-    if (!l || !valid) return;
-    setBusy(true);
-    try {
-      const res = await refundBPay({ ledger_id: l.id, amount: n, reason: reason.trim() });
-      toast.success(
-        res.status === "recorded"
-          ? `Refund ${formatIDR(n)} dicatat`
-          : `Refund ${formatIDR(n)} dikirim ke pelanggan`,
-      );
-      onClose();
-      await onDone();
-    } catch (e) {
-      toast.error((e as ApiErr).response?.data?.error || "Gagal mencatat refund");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog open={!!l} onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Catat refund</DialogTitle>
-          <DialogDescription>{l?.label || "Pembayaran"} · dibayar {formatIDR(l?.gross ?? 0)}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-            Kembalikan uangnya langsung ke pelanggan (tunai atau transfer dari kasir). Bookinaja hanya mencatat refund ini.
-            Saldo dan pencairan Bookinaja Pay tidak berubah, dan biaya transaksi tetap berlaku.
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Nominal refund</label>
-            <Input
-              inputMode="numeric"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
-            />
-            <p className="text-[11px] text-muted-foreground">Maksimal {formatIDR(max)}</p>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold">Alasan</label>
-            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Mis. pesanan dibatalkan" />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="ghost" onClick={onClose} disabled={busy}>
-              Batal
-            </Button>
-            <Button onClick={() => void submit()} disabled={!valid || busy}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Catat refund"}
-            </Button>
-          </div>
-        </div>
       </DialogContent>
     </Dialog>
   );
