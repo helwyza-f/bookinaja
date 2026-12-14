@@ -497,48 +497,9 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
     }
   }
 
-  /// Sakelar utama: matikan = QRIS otomatis hilang dari SEMUA alur bayar
-  /// (online & kasir). Saldo tetap aman & tetap bisa dicairkan.
-  Future<void> _toggleMaster(bool on) async {
-    if (!on) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Nonaktifkan QRIS otomatis?'),
-          content: const Text(
-              'QRIS otomatis tidak muncul lagi di pembayaran pelanggan maupun kasir. '
-              'Saldo tetap aman dan tetap bisa dicairkan. Bisa diaktifkan lagi kapan saja tanpa verifikasi ulang.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: BK.crit),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Nonaktifkan'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    await _saveChannels(on, on);
-  }
-
-  Widget _channelCard() {
-    final active = _online || _kasir;
-    return _card(
+  Widget _channelCard() => _card(
         padding: EdgeInsets.zero,
         child: Column(children: [
-          SwitchListTile.adaptive(
-            value: active,
-            onChanged: _savingCh ? null : _toggleMaster,
-            title: Text('QRIS otomatis', style: BKText.bodyStrong),
-            subtitle: Text(
-              active ? 'Aktif - pelanggan bisa bayar QRIS, lunas otomatis.' : 'Nonaktif - tidak muncul di pembayaran mana pun.',
-              style: BKText.hintN,
-            ),
-          ),
-          if (active) ...[
-          const Divider(height: 1),
           SwitchListTile.adaptive(
             value: _online,
             onChanged: _savingCh ? null : (v) => _saveChannels(v, _kasir),
@@ -552,10 +513,8 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             title: Text('Kasir', style: BKText.bodyStrong),
             subtitle: Text('QRIS tampil di layar kasir, pelanggan scan di tempat.', style: BKText.hintN),
           ),
-          ],
         ]),
       );
-  }
 
   static String _fmt(DateTime? d) {
     if (d == null) return '-';

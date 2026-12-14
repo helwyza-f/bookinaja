@@ -670,31 +670,9 @@ function ChannelToggles({ ov, onChange }: { ov: BPayOverview; onChange: (o: BPay
     ["Bayar online pelanggan", "QRIS muncul saat pelanggan bayar booking/pesanan dari HP.", ov.online_enabled, (v) => save(v, ov.kasir_enabled)],
     ["Kasir", "QRIS tampil di layar kasir, pelanggan scan di tempat.", ov.kasir_enabled, (v) => save(ov.online_enabled, v)],
   ];
-  // Sakelar utama: matikan = QRIS hilang dari semua alur bayar; saldo aman.
-  const active = ov.online_enabled || ov.kasir_enabled;
-  const toggleMaster = (on: boolean) => {
-    if (
-      !on &&
-      !window.confirm(
-        "Nonaktifkan QRIS otomatis?\n\nQRIS tidak muncul lagi di pembayaran pelanggan maupun kasir. Saldo tetap aman dan tetap bisa dicairkan. Bisa diaktifkan lagi kapan saja tanpa verifikasi ulang.",
-      )
-    ) {
-      return;
-    }
-    void save(on, on);
-  };
   return (
     <Card className="divide-y p-0 dark:divide-white/10">
-      <label className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold">QRIS otomatis</span>
-          <span className="block text-xs text-muted-foreground">
-            {active ? "Aktif - pelanggan bisa bayar QRIS, lunas otomatis." : "Nonaktif - tidak muncul di pembayaran mana pun."}
-          </span>
-        </span>
-        <Switch checked={active} disabled={busy} onCheckedChange={toggleMaster} />
-      </label>
-      {active && rows.map(([title, sub, on, set]) => (
+      {rows.map(([title, sub, on, set]) => (
         <label key={title} className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
           <span className="min-w-0">
             <span className="block text-sm font-medium">{title}</span>
