@@ -388,7 +388,9 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         child: Text(t, textAlign: TextAlign.center, style: BKText.bodySmN),
       );
 
-  Widget _txRow(BPayLedgerItem l) => Padding(
+  Widget _txRow(BPayLedgerItem l) => InkWell(
+      onTap: () => _openTx(l),
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(children: [
           const CircleAvatar(
@@ -411,21 +413,57 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
           const SizedBox(width: BK.s2),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text('Rp${rupiah(l.net)}', style: BKText.bodyStrong),
-            if (l.refundable > 0)
-              InkWell(
-                onTap: () => _openRefund(l),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.undo_rounded, size: 13, color: BK.ink3),
-                    const SizedBox(width: 3),
-                    Text('Refund', style: BKText.hintN.copyWith(fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-              ),
           ]),
+          const SizedBox(width: 2),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: BK.ink3),
         ]),
-      );
+      ));
+
+  /// Rincian satu transaksi QRIS; "Catat refund" hanya di sini (jarang dipakai).
+  Future<void> _openTx(BPayLedgerItem l) async {
+    final refund = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(BK.s4, BK.s4, BK.s4, BK.s4),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(l.label.isEmpty ? 'Pembayaran QRIS' : l.label, style: BKText.title),
+            const SizedBox(height: 2),
+            Text(_fmt(l.createdAt), style: BKText.hintN),
+            const SizedBox(height: BK.s3),
+            Container(
+              padding: const EdgeInsets.all(BK.s3),
+              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
+              child: Column(children: [
+                _row('Dibayar pelanggan', 'Rp${rupiah(l.gross)}'),
+                _row('Biaya', '− Rp${rupiah(l.mdr + l.fee)}'),
+                if (l.refunded > 0) _row('Sudah dikembalikan', 'Rp${rupiah(l.refunded)}'),
+                const Divider(height: 14),
+                _row('Masuk saldo', 'Rp${rupiah(l.net)}', strong: true),
+                if (l.availableAt != null) _row('Bisa dicairkan', _fmt(l.availableAt)),
+                if (l.reference.isNotEmpty) _row('Referensi', l.reference),
+              ]),
+            ),
+            if (l.refundable > 0) ...[
+              const SizedBox(height: BK.s3),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.undo_rounded, size: 18),
+                label: const Text('Catat refund'),
+              ),
+              const SizedBox(height: 4),
+              Text('Untuk mencatat uang yang kamu kembalikan sendiri ke pelanggan.',
+                  textAlign: TextAlign.center, style: BKText.hintN),
+            ],
+          ]),
+        ),
+      ),
+    );
+    if (refund == true && mounted) await _openRefund(l);
+  }
 
   Future<void> _openRefund(BPayLedgerItem l) async {
     final done = await showModalBottomSheet<bool>(

@@ -343,6 +343,7 @@ function Home({
   const [tab, setTab] = useState<"tx" | "payout">("tx");
   const [detail, setDetail] = useState<BPayWithdrawal | null>(null);
   const [refundOf, setRefundOf] = useState<BPayLedgerItem | null>(null);
+  const [detailOf, setDetailOf] = useState<BPayLedgerItem | null>(null);
   const credits = ledger.filter((l) => l.direction === "credit" && l.source_type !== "bpay_refund");
   const shown = payouts.filter((p) => p.status === "paid" || p.status === "requested" || p.status === "approved");
 
@@ -439,7 +440,7 @@ function Home({
           credits.length ? (
             <ul className="divide-y dark:divide-white/10">
               {credits.map((l) => (
-                <TxRow key={l.id} l={l} onRefund={() => setRefundOf(l)} />
+                <TxRow key={l.id} l={l} onOpen={() => setDetailOf(l)} />
               ))}
             </ul>
           ) : (
@@ -475,16 +476,23 @@ function Home({
       </p>
 
       <PayoutDetail w={detail} onClose={() => setDetail(null)} />
+      <TxDetailDialog
+        l={detailOf}
+        onClose={() => setDetailOf(null)}
+        onRefund={(l) => {
+          setDetailOf(null);
+          setRefundOf(l);
+        }}
+      />
       <RefundDialog l={refundOf} onClose={() => setRefundOf(null)} onDone={onReload} />
     </div>
   );
 }
 
-function TxRow({ l, onRefund }: { l: BPayLedgerItem; onRefund?: () => void }) {
+function TxRow({ l, onOpen }: { l: BPayLedgerItem; onOpen?: () => void }) {
   const fee = l.mdr + l.fee;
-  const canRefund = onRefund && l.gross - l.refunded > 0;
-  return (
-    <li className="flex items-center gap-3 px-4 py-3">
+  const body = (
+    <>
       <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-500/10">
         <QrCode className="h-4 w-4" />
       </span>
@@ -500,19 +508,54 @@ function TxRow({ l, onRefund }: { l: BPayLedgerItem; onRefund?: () => void }) {
           ) : null}
         </span>
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <span className="text-right text-sm font-bold tabular-nums">{formatIDR(l.net)}</span>
-        {canRefund ? (
-          <button
-            type="button"
-            onClick={onRefund}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <RotateCcw className="h-3 w-3" /> Refund
-          </button>
-        ) : null}
-      </span>
+      <span className="shrink-0 text-right text-sm font-bold tabular-nums">{formatIDR(l.net)}</span>
+    </>
+  );
+  return (
+    <li>
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
+          {body}
+        </button>
+      ) : (
+        <div className="flex items-center gap-3 px-4 py-3">{body}</div>
+      )}
     </li>
+  );
+}
+
+// Rincian satu transaksi; "Catat refund" hanya di sini (jarang dipakai).
+function TxDetailDialog({ l, onClose, onRefund }: { l: BPayLedgerItem | null; onClose: () => void; onRefund: (l: BPayLedgerItem) => void }) {
+  const refundable = l ? l.gross - l.refunded : 0;
+  return (
+    <Dialog open={!!l} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        {l ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{l.label || "Pembayaran QRIS"}</DialogTitle>
+              <DialogDescription>{fmtDate(l.created_at)}</DialogDescription>
+            </DialogHeader>
+            <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/5">
+              <Row k="Dibayar pelanggan" v={formatIDR(l.gross)} />
+              <Row k="Biaya" v={`− ${formatIDR(l.mdr + l.fee)}`} />
+              {l.refunded > 0 ? <Row k="Sudah dikembalikan" v={formatIDR(l.refunded)} /> : null}
+              <Row k="Masuk saldo" v={formatIDR(l.net)} strong />
+              {l.available_at ? <Row k="Bisa dicairkan" v={fmtDate(l.available_at)} /> : null}
+              {l.reference ? <Row k="Referensi" v={l.reference} /> : null}
+            </div>
+            {refundable > 0 ? (
+              <div className="space-y-1">
+                <Button variant="outline" className="w-full" onClick={() => onRefund(l)}>
+                  <RotateCcw className="mr-1.5 h-4 w-4" /> Catat refund
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">Untuk mencatat uang yang kamu kembalikan sendiri ke pelanggan.</p>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
