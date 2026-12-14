@@ -12,6 +12,7 @@ import { getCentralCustomerAuthUrl, getRootPortalUrl, getTenantSlugFromBrowser }
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { PaymentPanel, type PaymentMethod } from "@/components/customer/customer-payment-panel";
 import { cartKey, describeChoices, sellableVariants } from "@/lib/menu-options";
 
 // Konfigurasi order web (Fase 2). enabled hanya di landing publik nyata (bukan
@@ -31,6 +32,8 @@ type MenuCart = {
   qtyOf: (id: string) => number;
   inc: (item: BuilderMenuItem) => void;
   dec: (id: string) => void;
+  /** Buka detail menu (foto besar, deskripsi, opsi, jumlah). */
+  openDetail: (item: BuilderMenuItem) => void;
   primaryColor: string;
 };
 
@@ -140,6 +143,15 @@ export function MenuOrderProvider({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Bayar di depan: setelah pesanan dibuat, pembayaran langsung di sheet yang
+  // sama (tanpa pindah halaman dulu). url = halaman status pesanan.
+  const [paying, setPaying] = useState<{
+    url: string;
+    endpoint: string;
+    amount: number;
+    methods: PaymentMethod[];
+    tenantId: string;
+  } | null>(null);
   // Identitas tamu (tanpa login/OTP): scan QR → pesan → bayar di kasir.
   const [loggedIn, setLoggedIn] = useState(false);
   const [guestName, setGuestName] = useState("");
@@ -212,6 +224,20 @@ export function MenuOrderProvider({
         setLines((cur) => {
           const prev = cur[item.id]?.qty ?? 0;
           return { ...cur, [item.id]: { item, qty: prev + 1 } };
+        });
+      },
+      openDetail: (item) => {
+        const variants = sellableVariants(item.variants);
+        setOptionTarget({
+          id: item.id,
+          name: item.name,
+          price: Number(item.price || 0),
+          groups: item.option_groups || [],
+          variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+          imageUrl: item.image_url,
+          description: item.description,
+          soldOut: !item.is_available,
+          item,
         });
       },
       dec: (id) =>
@@ -304,6 +330,8 @@ export function MenuOrderProvider({
   const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
   const effectiveTotal = hasRuleEffect ? pricePreview!.grand_total : total;
 
+  const payFirst = config.paymentTiming !== "pay_later";
+
   const currentPath = () =>
     typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
 
@@ -359,21 +387,56 @@ export function MenuOrderProvider({
         orderId = orderRes.data?.order?.id;
         guestOrderToken = String(orderRes.data?.guest_order_token || "").trim();
       }
-      toast.success("Pesanan terkirim ke kasir");
       setLines({});
       setNotes("");
-      setSheetOpen(false);
       // Detail order ada di portal customer (apex). Dari subdomain tenant,
       // proxy me-redirect /user/* ke apex - jadi WAJIB hard-nav (seperti
       // goLogin): soft router.push memicu RSC fetch lintas-origin yg bisa
       // gagal (CORS) & user nyangkut di landing walau order sukses.
+      let orderUrl = "";
+      let endpoint = "";
       if (orderId && guestOrderToken) {
         const destination = new URL(getRootPortalUrl(guestOrderPath(orderId)), window.location.origin);
         destination.hash = new URLSearchParams({ access: guestOrderToken }).toString();
-        window.location.assign(destination);
+        orderUrl = destination.toString();
+        endpoint = `/public/guest-orders/${orderId}`;
+        // Token tamu juga dipakai di halaman ini (interceptor api membaca
+        // sessionStorage per-order) agar bisa bayar langsung di sheet.
+        try {
+          window.sessionStorage.setItem(`bookinaja:guest-order:${orderId}`, guestOrderToken);
+        } catch {
+          /* sessionStorage diblok → jatuh ke halaman pesanan */
+          endpoint = "";
+        }
       } else if (orderId && token) {
-        window.location.assign(`/user/me/orders/${orderId}`);
+        orderUrl = `/user/me/orders/${orderId}`;
+        endpoint = `/user/me/orders/${orderId}`;
       }
+      if (payFirst && endpoint) {
+        try {
+          const detail = (await api.get(endpoint)).data as {
+            balance_due?: number;
+            payment_methods?: PaymentMethod[];
+            tenant_id?: string;
+          };
+          const amount = Number(detail?.balance_due || 0);
+          if (amount > 0 && (detail.payment_methods || []).length) {
+            setPaying({
+              url: orderUrl,
+              endpoint,
+              amount,
+              methods: detail.payment_methods || [],
+              tenantId: String(detail.tenant_id || config.tenantId),
+            });
+            return;
+          }
+        } catch {
+          /* gagal memuat metode → lanjut ke halaman pesanan */
+        }
+      }
+      toast.success("Pesanan terkirim ke kasir");
+      setSheetOpen(false);
+      if (orderUrl) window.location.assign(orderUrl);
     } catch (err) {
       const message =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
@@ -398,7 +461,7 @@ export function MenuOrderProvider({
   // dituju agar customer yakin pesanannya diantar ke meja yang benar.
   const dineIn = Boolean(config.tableToken);
   const tableName = config.tableLabel?.trim() || (dineIn ? "meja kamu" : "");
-  const paymentHint = config.paymentTiming === "pay_later"
+  const paymentHint = !payFirst
     ? "Bayar di kasir atau online."
     : "Bayar dulu agar pesanan diproses.";
 
@@ -457,9 +520,40 @@ export function MenuOrderProvider({
         <div className="fixed inset-0 z-[140] flex items-end justify-center sm:items-center">
           <div
             className="absolute inset-0 bg-black/50"
-            onClick={() => (!submitting ? setSheetOpen(false) : null)}
+            onClick={() => (paying ? window.location.assign(paying.url) : !submitting ? setSheetOpen(false) : null)}
           />
-          <div className="relative z-10 w-full max-w-[440px] rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+          <div className="relative z-10 max-h-[92dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+            {paying ? (
+              <div>
+                <div className="mb-1 flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white">Bayar pesanan</h3>
+                  <a
+                    href={paying.url}
+                    className="shrink-0 text-sm font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    Nanti
+                  </a>
+                </div>
+                <p className="mb-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  Pesanan sudah tercatat{dineIn ? ` untuk ${tableName}` : ""}. Selesaikan pembayaran agar segera
+                  disiapkan.
+                </p>
+                <PaymentPanel
+                  amount={paying.amount}
+                  methods={paying.methods}
+                  tenantId={paying.tenantId}
+                  accent={primaryColor}
+                  endpoints={{
+                    uploadProof: `${paying.endpoint}/upload-proof`,
+                    manualPay: `${paying.endpoint}/manual-payment`,
+                    checkout: `${paying.endpoint}/payment-checkout`,
+                    detail: paying.endpoint,
+                  }}
+                  onPaid={() => window.location.assign(paying.url)}
+                />
+              </div>
+            ) : (
+            <>
             <div className="mb-3 flex items-start justify-between">
               <div className="min-w-0">
                 <h3 className="text-lg font-black text-slate-900 dark:text-white">Konfirmasi pesanan</h3>
@@ -638,7 +732,7 @@ export function MenuOrderProvider({
               {submitting ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
-                `Kirim pesanan • Rp${effectiveTotal.toLocaleString("id-ID")}`
+                `${payFirst ? "Pesan & bayar" : "Kirim pesanan"} • Rp${effectiveTotal.toLocaleString("id-ID")}`
               )}
             </Button>
             {!loggedIn ? (
@@ -651,6 +745,8 @@ export function MenuOrderProvider({
                 Sudah punya akun? Masuk
               </button>
             ) : null}
+            </>
+            )}
           </div>
         </div>
       ) : null}

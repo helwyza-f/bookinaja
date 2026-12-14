@@ -3,7 +3,8 @@
 // Pemilih opsi menu di kasir (Wadah, gula, extra…) - PARITAS _OptionPickerSheet
 // mobile (kasir.dart). Default grup wajib sudah terpilih; harga ikut terhitung.
 import { useState } from "react";
-import { Check, Minus, Plus } from "lucide-react";
+import Image from "next/image";
+import { Check, Minus, Plus, X, ZoomIn } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,13 @@ export type OptionPickerTarget = {
   variants?: PickerVariant[];
   /** Ubah baris keranjang yg ada (tombol jadi "Simpan"). */
   edit?: { key: string; choiceIds: string[]; qty: number; variantId?: string };
+  /** Detail menu (katalog publik): foto besar + deskripsi lengkap. */
+  imageUrl?: string;
+  description?: string;
+  /** Item habis → tak bisa ditambah. */
+  soldOut?: boolean;
+  /** Hanya lihat detail (katalog tanpa order online): tanpa tombol tambah. */
+  readOnly?: boolean;
 };
 
 export function OptionPickerDialog({
@@ -48,7 +56,7 @@ export function OptionPickerDialog({
 }) {
   return (
     <Dialog open={target != null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-sm overflow-hidden p-0">
+      <DialogContent className={cn("w-[calc(100vw-2rem)] overflow-hidden p-0", target?.imageUrl ? "max-w-md" : "max-w-sm")}>
         {target ? <PickerBody key={target.edit?.key ?? target.id} target={target} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
@@ -116,6 +124,7 @@ function PickerBody({
   const [picked, setPicked] = useState<string[]>(() => target.edit?.choiceIds ?? defaultChoiceIds(target.groups));
   const [qty, setQty] = useState(target.edit?.qty ?? 1);
   const [tried, setTried] = useState(false);
+  const [zoom, setZoom] = useState(false);
   const deltaOf = (c: MenuOptionChoice) => variant?.optionOverrides?.[c.id] ?? c.price_delta;
   const lines = target.groups.flatMap((g) => g.choices.filter((c) => picked.includes(c.id)).map((c) => ({ name: c.name, delta: deltaOf(c) })));
   const delta = lines.reduce((a, l) => a + l.delta, 0);
@@ -152,7 +161,44 @@ function PickerBody({
   );
 
   return (
-    <div className="flex max-h-[80vh] flex-col">
+    <div className="flex max-h-[85vh] flex-col">
+      {target.imageUrl ? (
+        <button
+          type="button"
+          onClick={() => setZoom(true)}
+          aria-label="Perbesar foto"
+          className="group relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-slate-100 dark:bg-white/5"
+        >
+          <Image
+            src={target.imageUrl}
+            alt={target.name}
+            fill
+            sizes="(min-width: 640px) 448px, 100vw"
+            className={cn("object-cover", target.soldOut && "grayscale")}
+          />
+          <span className="absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white">
+            <ZoomIn className="h-4 w-4" />
+          </span>
+        </button>
+      ) : null}
+      {zoom && target.imageUrl ? (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4"
+          onClick={() => setZoom(false)}
+        >
+          <button
+            type="button"
+            aria-label="Tutup foto"
+            onClick={() => setZoom(false)}
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div className="relative h-full w-full">
+            <Image src={target.imageUrl} alt={target.name} fill sizes="100vw" className="object-contain" />
+          </div>
+        </div>
+      ) : null}
       <div className="px-5 pb-2 pt-5">
         <DialogTitle className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
           {target.name}
@@ -161,6 +207,11 @@ function PickerBody({
           {rp(basePrice + delta)}
           {variant ? ` · ${variant.name}` : ""}
         </p>
+        {target.description ? (
+          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-300">
+            {target.description}
+          </p>
+        ) : null}
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-3">
         {variants.length ? (
@@ -254,6 +305,11 @@ function PickerBody({
           );
         })}
       </div>
+      {target.readOnly ? null : target.soldOut ? (
+        <div className="border-t border-slate-100 px-5 py-4 text-center text-sm font-bold text-red-500 dark:border-white/10">
+          Menu ini sedang habis
+        </div>
+      ) : (
       <div className="border-t border-slate-100 px-5 py-4 dark:border-white/10">
         {paid.length ? (
           <p className="mb-2 text-xs tabular-nums text-slate-400">
@@ -299,6 +355,7 @@ function PickerBody({
           </Button>
         </div>
       </div>
+      )}
     </div>
   );
 }
