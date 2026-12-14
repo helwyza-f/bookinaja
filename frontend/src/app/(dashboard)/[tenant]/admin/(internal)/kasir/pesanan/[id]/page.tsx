@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { formatTableLabel } from "@/lib/table-label";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+import { useRealtime } from "@/lib/realtime/use-realtime";
+import { tenantOrdersChannel } from "@/lib/realtime/channels";
 import { PromoPicker } from "@/components/pos/promo-picker";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
@@ -437,6 +439,25 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
 
   // Nota untuk cetak/kirim (mirror snapshot kasir). Bon = item kasir → orders.
   const { user: sessionUser } = useAdminSession();
+  // Pembayaran QRIS (webhook) / aksi dari perangkat lain → muat ulang otomatis
+  // tanpa skeleton (data lama tetap tampil sampai yang baru datang).
+  const refreshSilently = async () => {
+    try {
+      const res = await api.get(`/sales-orders/${id}`);
+      if (res.data) setOrder(res.data);
+    } catch {
+      /* biarkan data lama */
+    }
+  };
+  const realtimeTenantId = sessionUser?.tenant_id || "";
+  useRealtime({
+    enabled: Boolean(realtimeTenantId),
+    channels: realtimeTenantId ? [tenantOrdersChannel(realtimeTenantId)] : [],
+    onEvent: (event) => {
+      if (String(event.refs?.order_id || "") === id) void refreshSilently();
+    },
+    onReconnect: () => void refreshSilently(),
+  });
   const receiptBooking = useMemo<ReceiptBooking | null>(() => {
     if (!order) return null;
     const discount = Number(order.discount_amount || 0);

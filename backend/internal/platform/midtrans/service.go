@@ -700,10 +700,7 @@ func (s *Service) emitBookingPaymentRealtime(eventType string, info BookingNotif
 }
 
 func (s *Service) emitSalesOrderRealtime(eventType string, info SalesOrderRealtimeContext) {
-	if info.CustomerID == nil {
-		return
-	}
-	if s.customerCache != nil {
+	if info.CustomerID != nil && s.customerCache != nil {
 		s.customerCache.InvalidatePortalCache(context.Background(), *info.CustomerID)
 	}
 	if s.realtime == nil {
@@ -723,13 +720,26 @@ func (s *Service) emitSalesOrderRealtime(eventType string, info SalesOrderRealti
 		event.Summary["balance_due"] = 0
 	}
 	event.Refs = map[string]any{
-		"order_id":    info.OrderID.String(),
-		"customer_id": info.CustomerID.String(),
+		"order_id": info.OrderID.String(),
 	}
 
-	customerID := info.CustomerID.String()
-	_ = s.realtime.Publish(platformrealtime.CustomerOrdersChannel(customerID), event)
-	_ = s.realtime.Publish(platformrealtime.CustomerOrderChannel(customerID, info.OrderID.String()), event)
+	// Staf (kasir web/mobile, dashboard) ikut ter-update saat pembayaran
+	// gateway masuk - sebelumnya hanya channel customer.
+	tenantID := info.TenantID.String()
+	_ = s.realtime.Publish(platformrealtime.TenantOrdersChannel(tenantID), event)
+	_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID), event)
+
+	if info.CustomerID != nil {
+		customerID := info.CustomerID.String()
+		event.Refs["customer_id"] = customerID
+		_ = s.realtime.Publish(platformrealtime.CustomerOrdersChannel(customerID), event)
+		_ = s.realtime.Publish(platformrealtime.CustomerOrderChannel(customerID, info.OrderID.String()), event)
+	}
+
+	if info.PaidInFull && s.notifier != nil {
+		data := map[string]string{"type": eventType, "order_id": info.OrderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), tenantID, "", "Pembayaran diterima", "Pembayaran QRIS pesanan sudah lunas.", data)
+	}
 }
 
 func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNotificationContext, mode string) error {
