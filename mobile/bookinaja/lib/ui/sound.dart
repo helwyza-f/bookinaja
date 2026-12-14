@@ -21,6 +21,8 @@ enum BkSoundEvent {
 
   /// Ding-dong sederhana: pesanan kasir dibuka / pesanan selesai.
   orderChime('order_chime.mp3'),
+  /// Success screen (pop + ding) - ikut setelan pesanan (default ON), jalur chime.
+  successScreen('success.mp3'),
 
   /// Pesanan dibatalkan (mis. oleh pelanggan) - nada turun yg jelas.
   orderCancelled('error.mp3'),
@@ -114,7 +116,9 @@ class BkSound {
     if (event.alert) return alert(event);
     // Ding-dong pesanan ikut setelan "Bunyi pesanan masuk" (default ON);
     // SFX lain ikut "Suara efek".
-    final order = event == BkSoundEvent.orderChime || event == BkSoundEvent.orderCancelled;
+    final order = event == BkSoundEvent.orderChime ||
+        event == BkSoundEvent.orderCancelled ||
+        event == BkSoundEvent.successScreen;
     final on = order
         ? BkFeedbackSettings.instance.alerts.value
         : BkFeedbackSettings.instance.sound.value;
@@ -124,7 +128,7 @@ class BkSound {
         // Satu transaksi bisa memicu kring dari beberapa sumber (success
         // screen + realtime order.menu.created/completed) → bunyi sekali.
         final now = DateTime.now();
-        if (!force && now.difference(_lastChimeAt) < const Duration(seconds: 3)) return;
+        if (!force && event != BkSoundEvent.successScreen && now.difference(_lastChimeAt) < const Duration(seconds: 3)) return;
         _lastChimeAt = now;
         if (!_chimeReady) {
           await _chime.setAudioContext(_chimeContext);

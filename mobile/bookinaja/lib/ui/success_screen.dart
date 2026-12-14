@@ -117,7 +117,7 @@ class _SuccessScreenState<T> extends State<_SuccessScreen<T>>
     Future.delayed(_checkDrawStart, () {
       if (!mounted) return;
       BkHaptic.success();
-      BkSound.play(BkSoundEvent.success);
+      BkSound.play(BkSoundEvent.successScreen);
     });
     _in.forward();
     if (widget.celebrate) _confetti.forward();
