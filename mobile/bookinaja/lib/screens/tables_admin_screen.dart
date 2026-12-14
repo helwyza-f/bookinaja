@@ -38,6 +38,107 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   List<TenantTable> _tables = const [];
   bool _fnbPublished = false;
 
+  // Mode pilih banyak (bulk): tahan lama kartu / tombol "Pilih".
+  bool _selectMode = false;
+  final Set<String> _selected = {};
+  bool _bulkBusy = false;
+
+  void _enterSelect([String? id]) => setState(() {
+        _selectMode = true;
+        if (id != null) _selected.add(id);
+      });
+
+  void _exitSelect() => setState(() {
+        _selectMode = false;
+        _selected.clear();
+      });
+
+  void _toggleSelect(String id) => setState(() {
+        if (!_selected.remove(id)) _selected.add(id);
+      });
+
+  List<TenantTable> get _selectedTables => [for (final t in _tables) if (_selected.contains(t.id)) t];
+
+  /// Jalankan aksi untuk tiap meja terpilih (berurutan), lalu muat ulang.
+  Future<void> _bulk(String verb, Future<void> Function(TenantTable t) run) async {
+    final items = _selectedTables;
+    if (items.isEmpty) return;
+    setState(() => _bulkBusy = true);
+    var fail = 0;
+    for (final t in items) {
+      try {
+        await run(t);
+      } catch (_) {
+        fail++;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    _exitSelect();
+    await _load();
+    if (!mounted) return;
+    final ok = items.length - fail;
+    if (fail == 0) {
+      BkToast.success(context, '$ok $_spot $verb');
+    } else {
+      BkToast.error(context, '$ok berhasil, $fail gagal $verb');
+    }
+  }
+
+  Future<void> _bulkSetActive(bool active) =>
+      _bulk(active ? 'diaktifkan' : 'dinonaktifkan', (t) async {
+        if (t.isActive == active) return;
+        await _repo.update(t.id, label: t.label, isActive: active);
+      });
+
+  Future<void> _bulkRotate() async {
+    final n = _selected.length;
+    final ok = await _confirm(
+      'Putar QR $n $_spot?',
+      'QR lama berhenti bekerja. Cetak & tempel QR baru di tiap $_spot.',
+    );
+    if (ok) await _bulk('dapat QR baru', (t) => _repo.rotateToken(t.id));
+  }
+
+  Future<void> _bulkDelete() async {
+    final n = _selected.length;
+    final ok = await _confirm('Hapus $n $_spot?', 'Tindakan ini tidak bisa dibatalkan.');
+    if (ok) await _bulk('dihapus', (t) => _repo.delete(t.id));
+  }
+
+  Widget _bulkBar() {
+    final n = _selected.length;
+    Widget action(IconData icon, String label, VoidCallback onTap, {bool danger = false}) => Expanded(
+          child: TextButton(
+            onPressed: n == 0 || _bulkBusy ? null : onTap,
+            style: TextButton.styleFrom(foregroundColor: danger ? BK.crit : BK.ink),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 22),
+              const SizedBox(height: 2),
+              Text(label, style: BKText.small.copyWith(fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        );
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: BK.s2, vertical: BK.s2),
+        decoration: const BoxDecoration(
+          color: BK.card,
+          border: Border(top: BorderSide(color: BK.line)),
+        ),
+        child: _bulkBusy
+            ? const SizedBox(height: 48, child: Center(child: CircularProgressIndicator()))
+            : Row(children: [
+                action(Icons.toggle_on_outlined, 'Aktifkan', () => _bulkSetActive(true)),
+                action(Icons.toggle_off_outlined, 'Nonaktifkan', () => _bulkSetActive(false)),
+                action(Icons.qr_code_2_rounded, 'Putar QR', _bulkRotate),
+                action(Icons.delete_outline_rounded, 'Hapus', _bulkDelete, danger: true),
+              ]),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -384,15 +485,50 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      // Back saat mode pilih → keluar mode pilih dulu.
+      canPop: !_selectMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_bulkBusy) _exitSelect();
+      },
+      child: Scaffold(
       backgroundColor: BK.bg,
-      appBar: AppBar(
-        backgroundColor: BK.bg,
-        foregroundColor: BK.ink,
-        elevation: 0,
-        title: Text('$_spotCap & QR', style: BKText.title),
-      ),
-      floatingActionButton: _tables.isEmpty || _loading
+      appBar: _selectMode
+          ? AppBar(
+              backgroundColor: BK.bg,
+              foregroundColor: BK.ink,
+              elevation: 0,
+              leading: IconButton(icon: const Icon(Icons.close), onPressed: _bulkBusy ? null : _exitSelect),
+              title: Text('${_selected.length} dipilih', style: BKText.title),
+              actions: [
+                TextButton(
+                  onPressed: _bulkBusy
+                      ? null
+                      : () => setState(() {
+                            if (_selected.length == _tables.length) {
+                              _selected.clear();
+                            } else {
+                              _selected
+                                ..clear()
+                                ..addAll(_tables.map((t) => t.id));
+                            }
+                          }),
+                  child: Text(_selected.length == _tables.length ? 'Batal semua' : 'Pilih semua'),
+                ),
+              ],
+            )
+          : AppBar(
+              backgroundColor: BK.bg,
+              foregroundColor: BK.ink,
+              elevation: 0,
+              title: Text('$_spotCap & QR', style: BKText.title),
+              actions: [
+                if (_tables.isNotEmpty && !_loading)
+                  TextButton(onPressed: () => _enterSelect(), child: const Text('Pilih')),
+              ],
+            ),
+      bottomNavigationBar: _selectMode ? _bulkBar() : null,
+      floatingActionButton: _selectMode || _tables.isEmpty || _loading
           ? null
           : FloatingActionButton.extended(
               onPressed: _addDialog,
@@ -402,6 +538,7 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
               label: Text('Tambah $_spot'),
             ),
       body: _buildBody(),
+    ),
     );
   }
 
@@ -707,12 +844,17 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
       borderRadius: BorderRadius.circular(BK.r16),
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.r16),
-        onTap: () => _showQr(t),
+        onTap: () => _selectMode ? _toggleSelect(t.id) : _showQr(t),
+        onLongPress: _selectMode ? null : () => _enterSelect(t.id),
         child: Container(
           padding: const EdgeInsets.fromLTRB(BK.s3, BK.s3, BK.s1, BK.s3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(BK.r16),
-            border: Border.all(color: BK.line),
+            color: _selected.contains(t.id) ? BK.accent.withValues(alpha: 0.06) : null,
+            border: Border.all(
+              color: _selected.contains(t.id) ? BK.accent : BK.line,
+              width: _selected.contains(t.id) ? 2 : 1,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -750,6 +892,16 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
                       ],
                     ),
                   ),
+                  if (_selectMode)
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Icon(
+                        _selected.contains(t.id) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                        size: 22,
+                        color: _selected.contains(t.id) ? BK.accent : BK.ink3,
+                      ),
+                    )
+                  else
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, size: 20, color: BK.ink3),
                     onSelected: (v) {
