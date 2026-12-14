@@ -60,18 +60,12 @@ class PosActionItem {
   bool get isSelfOrder => isDineIn || isTakeaway;
 
   /// Badge penyiapan self-order untuk kartu lane - kosong bila bukan self-order
-  /// yang masih berjalan. Label singkat: Diterima / Disiapkan / Siap.
+  /// yang masih berjalan. Hanya "Menunggu bayar" (bayar di depan).
   String get fulfillmentBadge {
     if (!isSelfOrder || !isOpenSalesOrder) return '';
     switch (fulfillmentStatus) {
       case 'awaiting_payment':
         return 'Menunggu bayar';
-      case 'preparing':
-        return 'Disiapkan';
-      case 'ready':
-        return 'Siap';
-      case 'placed':
-        return 'Diterima';
       default:
         return '';
     }

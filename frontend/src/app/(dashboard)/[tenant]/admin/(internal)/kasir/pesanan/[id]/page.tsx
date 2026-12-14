@@ -113,6 +113,7 @@ const EVENT_LABEL: Record<string, string> = {
   payment: "Pembayaran",
   payment_submitted: "Bukti bayar diunggah",
   payment_rejected: "Pembayaran ditolak",
+  fulfillment: "Penyiapan",
   closed: "Ditutup",
   cancelled: "Dibatalkan",
 };
@@ -891,3 +892,4 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     </div>
   );
 }
+

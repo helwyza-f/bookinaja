@@ -422,6 +422,19 @@ func (r *Repository) MarkSalesOrderPaymentAttemptStatus(ctx context.Context, exe
 	return err
 }
 
+// RecordSalesOrderGatewayPaid menambah entri timeline "Pembayaran QRIS lunas"
+// (sekali per order+metode; webhook bisa datang berulang).
+func (r *Repository) RecordSalesOrderGatewayPaid(ctx context.Context, exec sqlx.ExtContext, salesOrderID, tenantID uuid.UUID, amount int64, methodCode string) error {
+	_, err := exec.ExecContext(ctx, `
+		INSERT INTO sales_order_events
+			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, actor_type, actor_name, created_at)
+		SELECT $1, $2, $3, 'payment', 'Pembayaran QRIS lunas', $4, $5, 'system', 'Sistem', NOW()
+		WHERE NOT EXISTS (SELECT 1 FROM sales_order_events
+			WHERE sales_order_id = $2 AND event_type = 'payment' AND method_code = $5)`,
+		uuid.New(), salesOrderID, tenantID, amount, methodCode)
+	return err
+}
+
 func (r *Repository) MarkBookingPaymentAttemptStatus(ctx context.Context, exec sqlx.ExtContext, attemptID uuid.UUID, status string, transactionID, adminNote *string) error {
 	_, err := exec.ExecContext(ctx, `
 		UPDATE booking_payment_attempts

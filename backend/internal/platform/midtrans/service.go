@@ -558,6 +558,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, "paid", txIDPtr); err != nil {
 					return err
 				}
+				if err := s.repo.RecordSalesOrderGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID, attempt.Amount, attempt.MethodCode); err != nil {
+					return err
+				}
 			}
 			logCommon.ProcessingStatus = "processed"
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {

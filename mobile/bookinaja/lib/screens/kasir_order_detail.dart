@@ -21,7 +21,6 @@ import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
-import '../widgets/fulfillment_stepper.dart';
 import '../widgets/pos_promo_picker.dart';
 import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
@@ -1356,139 +1355,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ]),
         ),
       ],
-      // Kontrol penyiapan (dapur/kasir) - hanya self-order yang masih berjalan.
-      if (order.isSelfOrder && order.status != 'completed' && order.status != 'cancelled') ...[
-        const SizedBox(height: 10),
-        _fulfillmentControl(order),
-      ],
       const SizedBox(height: 14),
     ];
-  }
-
-  static const _fulfillSteps = [
-    ('placed', 'Diterima'),
-    ('preparing', 'Disiapkan'),
-    ('ready', 'Siap'),
-  ];
-
-  Widget _fulfillmentControl(PosOrder order) {
-    final current = order.fulfillmentStatus;
-    // "Bayar di depan" belum lunas: dapur ditahan (proyeksi backend
-    // 'awaiting_payment'). Tampilkan terkunci - guard final tetap di server.
-    if (current == 'awaiting_payment') {
-      // Customer sudah mengirim pembayaran (menunggu verifikasi)? Ubah pesan agar
-      // kasir tahu bola ada di dia (tinjau bukti di atas), bukan menunggu customer.
-      final hasPendingProof = order.attempts.any((a) => a.isPending);
-      final (IconData icon, Color tone, String title, String body) = hasPendingProof
-          ? (
-              Icons.fact_check_outlined,
-              BK.pend,
-              'Menunggu verifikasi',
-              'Customer sudah mengirim pembayaran. Tinjau bukti di atas lalu verifikasi sebelum pesanan disiapkan.',
-            )
-          : (
-              Icons.lock_clock_rounded,
-              BK.crit,
-              'Menunggu pembayaran',
-              'Kebijakan bayar di depan, selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
-            );
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: BK.line),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 18, color: tone),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text(body, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
-            ]),
-          ),
-        ]),
-      );
-    }
-    final idx = _fulfillSteps.indexWhere((s) => s.$1 == current).clamp(0, 2);
-    final next = idx < 2 ? _fulfillSteps[idx + 1] : null;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: BK.line),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Penyiapan pesanan',
-            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
-        const SizedBox(height: 10),
-        FulfillmentStepperRow(status: current, accent: BK.accent),
-        const SizedBox(height: 12),
-        if (next != null)
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
-              onPressed: _acting ? null : () => _advanceFulfillment(order, next.$1),
-              child: Text(
-                // "Tandai siap" tetap mengirim notif "pesanan siap" ke customer
-                // (push + inbox) di backend - tak perlu diembel-embelkan di label.
-                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          )
-        else
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.check_circle_rounded, size: 18, color: BK.live),
-              const SizedBox(width: 8),
-              Text('Siap diambil/diantar', style: BKText.bodyMd.copyWith(color: BK.live)),
-            ]),
-            const SizedBox(height: 6),
-            Text(
-              order.balanceDue <= 0
-                  ? (order.tableLabel.trim().isNotEmpty
-                      ? 'Antar pesanan ke meja, lalu tandai telah diantar.'
-                      : 'Serahkan pesanan, lalu tandai telah diambil.')
-                  : 'Terima pembayaran di kasir, lalu tutup bon lewat tombol di bawah.',
-              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
-            ),
-            // Sudah lunas → aksi eksplisit menyelesaikan pesanan (tutup bon). Bila
-            // belum lunas, penyelesaian lewat "Bayar & tutup" di bawah (bayar dulu).
-            if (order.balanceDue <= 0) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: BK.live, padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: _acting ? null : () => _closeBon(order),
-                  icon: const Icon(Icons.done_all_rounded, size: 18),
-                  label: Text(
-                    order.tableLabel.trim().isNotEmpty ? 'Tandai telah diantar' : 'Tandai telah diambil',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-            ],
-          ]),
-      ]),
-    );
-  }
-
-  Future<void> _advanceFulfillment(PosOrder order, String status) async {
-    setState(() => _acting = true);
-    try {
-      final updated = await context.read<PosController>().setFulfillment(order.id, status);
-      if (mounted) setState(() => _order = updated);
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal memperbarui', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
   }
 
   Widget _timelineCount(PosOrder order) => DetailCountBadge(_buildTimeline(order).length);

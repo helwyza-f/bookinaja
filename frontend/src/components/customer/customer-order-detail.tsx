@@ -35,7 +35,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { FulfillmentStepper, fulfillmentIndex } from "@/components/customer/fulfillment-stepper";
+import { fulfillmentIndex } from "@/components/customer/fulfillment-stepper";
 
 const REALTIME_REFRESH_THROTTLE_MS = 1200;
 
@@ -259,10 +259,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
               {meta.fulfillHeadline}
             </div>
           </div>
-          <div className="mt-3">
-            <FulfillmentStepper status={o.fulfillment_status} accent="#F5730A" />
-          </div>
-          <p className={`mt-2.5 text-[12px] ${ink3}`}>{meta.fulfillSub}</p>
+          <p className={`mt-1.5 text-[12px] ${ink3}`}>{meta.fulfillSub}</p>
           {meta.readyUnsettled ? (
             <div className="mt-3 rounded-[0.9rem] bg-[#0D1526] px-4 py-3 text-center text-white">
               <div className="text-[11px] uppercase tracking-[0.16em] text-white/60">Tunjukkan ke kasir</div>
@@ -454,7 +451,10 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
 
 function AttemptPill({ status }: { status?: string }) {
   const s = String(status || "").toLowerCase();
+  if (s === "paid" || s === "settlement") return <StatusPill label="Lunas" tone="live" />;
   if (s === "verified" || s === "approved" || s === "settled") return <StatusPill label="Terverifikasi" tone="live" />;
+  if (s === "expired" || s === "expire") return <StatusPill label="Kedaluwarsa" tone="crit" />;
+  if (s === "cancelled" || s === "cancel" || s === "withdrawn") return <StatusPill label="Dibatalkan" tone="crit" />;
   if (s === "rejected" || s === "denied") return <StatusPill label="Ditolak" tone="crit" />;
   return <StatusPill label="Menunggu" tone="pend" />;
 }
@@ -484,7 +484,9 @@ function deriveMeta(o: CustomerOrderDetail | null) {
       : `Bayar di kasir, atau bayar online sekarang (${rupiah(balance)}).`;
   const fIdx = fulfillmentIndex(o?.fulfillment_status);
   const showFulfillment = isSelfOrder && !isCancelled && !isCompleted;
-  const readyUnsettled = fIdx === 2 && !isSettled;
+  // Tanpa langkah penyiapan: belum lunas & boleh bayar belakangan → tunjukkan
+  // nomor pesanan ke kasir.
+  const readyUnsettled = !isSettled && !payFirst && !hasPending;
   const canCancel = isSelfOrder && fIdx === 0 && !isCancelled && !isSettled;
 
   const kindLabel = isDineIn ? "Pesan di Meja" : o?.resource_name || "Order";
@@ -504,10 +506,15 @@ function deriveMeta(o: CustomerOrderDetail | null) {
         ? { label: "Lunas", tone: "live" }
         : { label: "Berjalan", tone: "pend" };
 
-  const fulfillHeadline =
-    fIdx === 0 ? "Pesanan diterima" : fIdx === 1 ? "Sedang disiapkan" : isDineIn ? "Siap diantar ke meja" : "Siap diambil";
-  const fulfillSub =
-    fIdx === 2 ? "Tunjukkan pesanan ini di kasir untuk pembayaran." : "Pantau progres pesananmu di sini.";
+  const waitingPay = !isSettled && payFirst;
+  const fulfillHeadline = waitingPay ? "Menunggu pembayaran" : "Pesanan diterima";
+  const fulfillSub = waitingPay
+    ? "Pesanan disiapkan setelah pembayaran diterima."
+    : !isSettled
+      ? "Pesanan sedang disiapkan. Bayar di kasir dengan menunjukkan nomor pesanan ini."
+      : isDineIn
+        ? "Pesanan sedang disiapkan dan akan diantar ke mejamu."
+        : "Pesanan sedang disiapkan. Ambil di kasir saat dipanggil.";
 
   const paymentLabel = isCancelled ? "Dibatalkan" : payment === "unpaid" || !payment ? "Belum dibayar" : payment;
 
