@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
+import '../utils/table_qr_poster.dart';
 import '../theme.dart';
 import '../utils/cdn_image.dart';
 import '../utils/catalog_labels.dart';
@@ -2005,8 +2006,7 @@ class _TableRowState extends State<_TableRow> {
     final ctrl = context.watch<PosController>();
     final has = ctrl.hasTable;
     final label = has
-        ? 'Meja ${ctrl.tableLabel?.isNotEmpty == true ? ctrl.tableLabel! : ''}'
-              .trim()
+        ? (ctrl.tableLabel?.isNotEmpty == true ? formatTableLabel(ctrl.tableLabel!) : 'Meja')
         : 'Tambah meja (opsional)';
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2191,7 +2191,7 @@ class _PosTableSheet extends StatelessWidget {
                     final t = tables[i];
                     final selected = ctrl.tableId == t.id;
                     return _TableChipTile(
-                      label: t.label.isEmpty ? '-' : t.label,
+                      label: t.label.isEmpty ? '-' : formatTableLabel(t.label),
                       selected: selected,
                       onTap: () {
                         ctrl.setTable(id: t.id, label: t.label);
