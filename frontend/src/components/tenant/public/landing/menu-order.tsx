@@ -498,7 +498,7 @@ export function MenuOrderProvider({
       {children}
 
       {count > 0 ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[130] flex justify-center px-4 pb-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[110] flex justify-center px-4 pb-4">
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
