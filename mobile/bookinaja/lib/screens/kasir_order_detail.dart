@@ -563,7 +563,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       final ev = <_TlEvent>[];
       for (final e in o.events) {
         if (e.createdAt == null) continue;
-        ev.add(_eventToTl(e));
+        ev.add(_eventToTl(e, o));
       }
       ev.sort((a, b) => a.time.compareTo(b.time));
       return ev;
@@ -572,13 +572,24 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Event + pelaku ("oleh nama staf/customer") di subjudul.
-  _TlEvent _eventToTl(PosOrderEvent e) {
+  _TlEvent _eventToTl(PosOrderEvent e, PosOrder o) {
     final base = _eventToTlBase(e);
-    final who = e.actorName.trim().isNotEmpty
+    var who = e.actorName.trim().isNotEmpty
         ? e.actorName.trim()
         : e.actorType == 'customer'
-            ? 'Customer'
+            ? (o.customerName.trim().isNotEmpty ? o.customerName.trim() : 'Customer')
             : '';
+    // Event "dibuat" sering tanpa pelaku (pesan sendiri / data lama) →
+    // turunkan dari pesanan: staf pembuat (kasir) atau nama pemesan.
+    if (who.isEmpty && e.type == 'created') {
+      if (o.channel == 'kasir' && o.createdByName.trim().isNotEmpty) {
+        who = o.createdByName.trim();
+      } else if (o.customerName.trim().isNotEmpty) {
+        who = o.customerName.trim();
+      } else if (o.channel != 'kasir') {
+        who = 'Customer';
+      }
+    }
     if (who.isEmpty) return base;
     final sub = [base.subtitle, 'oleh $who'].where((x) => x != null && x.isNotEmpty).join(' · ');
     return _TlEvent(base.time, base.icon, base.color, base.title, sub);
