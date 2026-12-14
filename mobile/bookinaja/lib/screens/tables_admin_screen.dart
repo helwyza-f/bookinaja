@@ -176,10 +176,13 @@ class _TablesAdminScreenState extends State<TablesAdminScreen> {
   /// Rapikan input label: buang spasi & prefix "Meja " di depan. UI (poster,
   /// kasir, customer) sudah menambahkan "Meja " otomatis, jadi label cukup
   /// nomor/kode - mencegah tampil ganda "Meja Meja 1".
-  String _normalizeTableLabel(String raw) => raw
-      .trim()
-      .replaceFirst(RegExp(r'^meja\s+', caseSensitive: false), '')
-      .trim();
+  /// "Meja 5" (awalan bawaan + angka) disimpan sebagai "5" (format lama);
+  /// awalan lain ("VIP 1", "Teras 3") disimpan utuh.
+  String _normalizeTableLabel(String raw) {
+    final name = raw.trim();
+    final m = RegExp('^${RegExp.escape(_spotCap)}\\s+(\\d+)\$', caseSensitive: false).firstMatch(name);
+    return m != null ? m.group(1)! : name;
+  }
 
   Future<void> _addDialog() async {
     // HP → sheet bawah; tablet → dialog tengah (tak tertutup keyboard).
@@ -967,25 +970,41 @@ class _TableFormSheet extends StatefulWidget {
 class _TableFormSheetState extends State<_TableFormSheet> {
   bool _bulk = true;
   final _single = TextEditingController();
+  late final _prefix = TextEditingController(text: widget.spotCap);
   final _from = TextEditingController(text: '1');
   final _to = TextEditingController(text: '10');
 
   @override
   void initState() {
     super.initState();
-    // Lanjutkan dari nomor terbesar yang sudah ada.
-    final nums = widget.existing.map(int.tryParse).whereType<int>();
-    if (nums.isNotEmpty) {
-      final max = nums.reduce((a, b) => a > b ? a : b);
-      _from.text = '${max + 1}';
-      _to.text = '${max + 10}';
-    }
+    _resetRange();
     _bulk = widget.existing.isEmpty;
+  }
+
+  String get _prefixText => _prefix.text.trim().isEmpty ? widget.spotCap : _prefix.text.trim();
+
+  /// Label yang sudah ada, dalam bentuk tampil ("Meja 5", "VIP 1"), huruf kecil.
+  Set<String> get _taken => {
+        for (final l in widget.existing) formatTableLabel(l, defaultPrefix: widget.spotCap).toLowerCase(),
+      };
+
+  /// Lanjutkan dari nomor terbesar dgn awalan yg sama.
+  void _resetRange() {
+    final start = '${_prefixText.toLowerCase()} ';
+    var max = 0;
+    for (final l in _taken) {
+      if (!l.startsWith(start)) continue;
+      final n = int.tryParse(l.substring(start.length));
+      if (n != null && n > max) max = n;
+    }
+    _from.text = '${max + 1}';
+    _to.text = '${max + 10}';
   }
 
   @override
   void dispose() {
     _single.dispose();
+    _prefix.dispose();
     _from.dispose();
     _to.dispose();
     super.dispose();
@@ -995,9 +1014,10 @@ class _TableFormSheetState extends State<_TableFormSheet> {
     final a = int.tryParse(_from.text.trim());
     final b = int.tryParse(_to.text.trim());
     if (a == null || b == null || a < 1 || b < a || b - a >= 100) return const [];
+    final taken = _taken;
     return [
       for (int i = a; i <= b; i++)
-        if (!widget.existing.contains('$i')) '$i',
+        if (!taken.contains('${_prefixText.toLowerCase()} $i')) '$_prefixText $i',
     ];
   }
 
@@ -1107,6 +1127,16 @@ class _TableFormSheetState extends State<_TableFormSheet> {
                   ),
                   const SizedBox(height: BK.s4),
                   if (_bulk) ...[
+                    Text('AWALAN NAMA', style: BKText.label),
+                    const SizedBox(height: BK.s2),
+                    TextField(
+                      controller: _prefix,
+                      maxLength: 40,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: _dec(widget.spotCap).copyWith(counterText: ''),
+                      onChanged: (_) => setState(_resetRange),
+                    ),
+                    const SizedBox(height: BK.s3),
                     Text(
                       'NOMOR ${widget.spot.toUpperCase()}',
                       style: BKText.label,
@@ -1147,7 +1177,7 @@ class _TableFormSheetState extends State<_TableFormSheet> {
                     Text(
                       bulkCount == 0
                           ? 'Isi rentang yang valid (maks. 100 ${widget.spot} sekali tambah).'
-                          : 'Akan dibuat $bulkCount ${widget.spot} + QR masing-masing. Nomor yang sudah ada dilewati.',
+                          : 'Akan dibuat $bulkCount ${widget.spot}: ${_bulkLabels.first}${bulkCount > 1 ? ' – ${_bulkLabels.last}' : ''}. Yang sudah ada dilewati.',
                       style: BKText.hintN,
                     ),
                   ] else ...[
