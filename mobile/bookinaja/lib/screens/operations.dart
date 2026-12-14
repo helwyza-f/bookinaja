@@ -12,7 +12,6 @@ import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
 import 'kasir_history.dart';
-import 'kasir_scan_screen.dart';
 import '../ui/mascot.dart';
 
 /// POS "action desk" - daftar **transaksi** (booking + sales-order) yang perlu
@@ -123,10 +122,6 @@ class _OperationsScreenState extends State<OperationsScreen> {
                                   size: 48,
                                   onTap: () => _openFilter(lanes),
                                 ),
-                                if (_posOnly || auth.hasPosActivity) ...[
-                                  const SizedBox(width: 10),
-                                  _scanButton(context),
-                                ],
                               ],
                             ),
                             const SizedBox(height: 12),
@@ -240,27 +235,6 @@ class _OperationsScreenState extends State<OperationsScreen> {
             ],
           );
         },
-      ),
-    );
-  }
-
-  // Tombol scan pesanan - disamakan tinggi & gaya dengan search bar agar rapi
-  // dalam satu row di paling atas.
-  Widget _scanButton(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.r16),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const KasirScanScreen()),
-      ),
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.r16),
-          border: Border.all(color: BK.line),
-        ),
-        child: const Icon(Icons.qr_code_scanner_rounded, color: BK.ink, size: 22),
       ),
     );
   }
