@@ -1,7 +1,7 @@
 "use client";
 
-// QRIS dinamis "Bookinaja Pay" (Midtrans Core API, akun platform): QR nominal
-// pas, lunas OTOMATIS via webhook - tanpa unggah bukti. Komponen ini cukup
+// QRIS dinamis "Bookinaja Pay" (akun platform, QiosPay): QR nominal pas +
+// kode unik verifikasi, lunas OTOMATIS via webhook - tanpa unggah bukti. Komponen ini cukup
 // polling detail order/booking sampai pembayaran tercatat, lalu onPaid().
 
 import { useEffect, useRef, useState } from "react";
@@ -17,6 +17,9 @@ export type DynamicQris = {
   qr_url?: string;
   expiry_time?: string;
   order_id?: string;
+  /** Nominal yang dibayar pelanggan (tagihan + kode verifikasi). */
+  pay_amount?: number;
+  unique_code?: number;
 };
 
 type DetailLike = { balance_due?: number; payment_status?: string; paid_amount?: number };
@@ -130,6 +133,11 @@ export function DynamicQrisView({
     }
   };
 
+  // Nominal di QR = tagihan + kode verifikasi (QiosPay). Tagihan tetap tercatat
+  // sesuai pesanan; kode kecil ini hanya untuk mencocokkan pembayaran.
+  const payAmount = qris.pay_amount && qris.pay_amount > 0 ? qris.pay_amount : amount;
+  const code = qris.unique_code && qris.unique_code > 0 ? qris.unique_code : 0;
+
   const mm = remaining != null ? Math.floor(remaining / 60000) : 0;
   const ss = remaining != null ? Math.floor((remaining % 60000) / 1000) : 0;
 
@@ -138,7 +146,7 @@ export function DynamicQrisView({
       <div className="flex flex-col items-center gap-2 py-8 text-center">
         <CheckCircle2 className="h-12 w-12 text-emerald-500" />
         <div className="text-[16px] font-extrabold text-[#0D1526] dark:text-white">Pembayaran diterima</div>
-        <div className="text-[13px] text-[#8A93A8]">{rupiah(amount)} · tercatat otomatis</div>
+        <div className="text-[13px] text-[#8A93A8]">{rupiah(payAmount)} · tercatat otomatis</div>
       </div>
     );
   }
@@ -150,7 +158,10 @@ export function DynamicQrisView({
           <span className="rounded-md bg-white px-2 py-1">
             <Image src="/payment/qris_standard_logo.webp" alt="QRIS" width={64} height={24} className="h-4 w-auto" />
           </span>
-          <span className={kasirMode ? "text-[22px] font-black" : "text-[12px] font-bold"}>{rupiah(amount)}</span>
+          <span className="text-right leading-tight">
+            <span className={kasirMode ? "block text-[22px] font-black" : "block text-[14px] font-extrabold"}>{rupiah(payAmount)}</span>
+            {code > 0 ? <span className="block text-[10.5px] font-semibold text-white/80">termasuk kode verifikasi {rupiah(code)}</span> : null}
+          </span>
         </div>
         <div className="relative flex justify-center bg-white p-4" ref={canvasWrap}>
           <QRCodeCanvas value={qris.qr_string} size={kasirMode ? 280 : 232} level="M" includeMargin />
@@ -195,7 +206,7 @@ export function DynamicQrisView({
       <>
       <ol className="space-y-1.5 text-[12px] leading-snug text-[#475069] dark:text-slate-300">
         <li>1. Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.</li>
-        <li>2. Scan QR di atas, nominal sudah terisi otomatis.</li>
+        <li>2. Scan QR di atas, nominal sudah terisi otomatis.{code > 0 ? " Bayar persis sesuai nominal agar langsung terverifikasi." : ""}</li>
         <li>3. Selesaikan pembayaran. Status di halaman ini berubah lunas sendiri.</li>
       </ol>
 

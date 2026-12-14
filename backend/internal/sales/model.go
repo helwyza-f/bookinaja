@@ -302,6 +302,8 @@ type PaymentCheckoutRes struct {
 	QRString   string `json:"qr_string,omitempty"`
 	QRURL      string `json:"qr_url,omitempty"`
 	ExpiryTime string `json:"expiry_time,omitempty"`
+	PayAmount  int64  `json:"pay_amount,omitempty"` // QRIS: tagihan + kode unik
+	UniqueCode int64  `json:"unique_code,omitempty"`
 }
 
 type POSActionFeedItem struct {

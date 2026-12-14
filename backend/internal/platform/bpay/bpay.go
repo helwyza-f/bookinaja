@@ -1,14 +1,17 @@
 package bpay
 
-// Paket netral "Bookinaja Pay" (QRIS dinamis Midtrans akun platform, skema
-// Aggregator) - dipakai billing, sales, & webhook midtrans tanpa siklus import.
+// Paket netral "Bookinaja Pay" (QRIS dinamis akun platform) - dipakai billing,
+// sales, & webhook tanpa siklus import. Provider default QiosPay (mode My PG:
+// dana masuk QRIS platform, tenant dicairkan manual H+1); "midtrans" = jalur
+// lama (Aggregator, ditolak 2026-11) yang tetap dipertahankan.
 //
 // Diatur dari platform_feature_settings key 'bookinaja_pay':
 //
 //	{"enabled": true, "all_tenants": false, "tenant_ids": ["<uuid>"],
-//	 "mdr_bps": 70, "fee_bps": 30, "settle_days": 1, "min_withdraw": 50000}
+//	 "provider": "qiospay", "fee_bps": 70, "settle_days": 1}
 //
 // Default (baris belum ada) = MATI untuk semua tenant. fee_bps -1 = gratis.
+// QiosPay: tanpa MDR ke tenant (biaya QiosPay ditanggung platform).
 
 import (
 	"context"
@@ -35,20 +38,38 @@ const (
 
 type Config struct {
 	Enabled     bool     `json:"enabled"`
+	Provider    string   `json:"provider"` // qiospay (default) | midtrans
 	AllTenants  bool     `json:"all_tenants"`
 	TenantIDs   []string `json:"tenant_ids"`
-	MDRBps      int64    `json:"mdr_bps"`      // potongan QRIS (MDR BI), default 70 = 0,7%
-	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja, default 30 = 0,3%
+	MDRBps      int64    `json:"mdr_bps"`      // midtrans saja: potongan MDR, default 70 = 0,7%
+	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja; default qiospay 70, midtrans 30
 	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N, default 1
 	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik, default 50.000
 }
 
+// Provider QRIS Bookinaja Pay.
+const (
+	ProviderQiosPay  = "qiospay"
+	ProviderMidtrans = "midtrans"
+)
+
 func (c Config) withDefaults() Config {
+	c.Provider = strings.ToLower(strings.TrimSpace(c.Provider))
+	if c.Provider != ProviderMidtrans {
+		c.Provider = ProviderQiosPay
+	}
 	if c.MDRBps <= 0 {
 		c.MDRBps = 70
 	}
+	if c.Provider == ProviderQiosPay {
+		c.MDRBps = 0 // biaya QiosPay ditanggung platform, bukan tenant
+	}
 	if c.FeeBps == 0 {
-		c.FeeBps = 30 // belum diatur → 0,3%; -1 = gratis (tetap -1, dihitung 0)
+		// belum diatur; -1 = gratis (tetap -1, dihitung 0)
+		c.FeeBps = 30
+		if c.Provider == ProviderQiosPay {
+			c.FeeBps = 70
+		}
 	}
 	if c.SettleDays <= 0 {
 		c.SettleDays = 1
@@ -58,6 +79,21 @@ func (c Config) withDefaults() Config {
 	}
 	return c
 }
+
+// wib = zona jadwal pencairan.
+var wib = time.FixedZone("WIB", 7*3600)
+
+// SettleCutoff = batas dana "siap cair": transaksi SEBELUM jam 00.00 WIB hari
+// ini (settle_days=1 → transaksi s.d. kemarin 23.59 cair hari ini ≤ 12.00).
+func (c Config) SettleCutoff(now time.Time) time.Time {
+	c = c.withDefaults()
+	n := now.In(wib)
+	start := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, wib)
+	return start.AddDate(0, 0, -(c.SettleDays - 1))
+}
+
+// Normalized = config dgn default terisi (utk ditampilkan/disimpan).
+func (c Config) Normalized() Config { return c.withDefaults() }
 
 // EnabledFor: fitur nyala global DAN (semua tenant ATAU tenant ada di allowlist).
 func (c Config) EnabledFor(tenantID uuid.UUID) bool {
@@ -83,7 +119,9 @@ func (c Config) Fees(gross int64) (mdr, fee, net int64) {
 	if gross <= 0 {
 		return 0, 0, 0
 	}
-	mdr = int64(math.Ceil(float64(gross) * float64(c.MDRBps) / 10000))
+	if c.MDRBps > 0 {
+		mdr = int64(math.Ceil(float64(gross) * float64(c.MDRBps) / 10000))
+	}
 	if c.FeeBps > 0 {
 		fee = int64(math.Ceil(float64(gross) * float64(c.FeeBps) / 10000))
 	}

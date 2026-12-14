@@ -118,6 +118,8 @@ export default function PaymentMethodsSettingsPage() {
   const [gatewayReady, setGatewayReady] = useState(false);
   // QRIS otomatis Bookinaja Pay aktif (terverifikasi & masuk program).
   const [bpayActive, setBpayActive] = useState(false);
+  // Program Bookinaja Pay dibuka utk tenant ini (pilot) → tampilkan pintu masuk.
+  const [bpayOpen, setBpayOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -139,7 +141,10 @@ export default function PaymentMethodsSettingsPage() {
         const [mRes, gRes] = await Promise.allSettled([api.get("/admin/payment-methods"), api.get("/admin/payment-gateway")]);
         api
           .get("/admin/bookinaja-pay")
-          .then((r) => setBpayActive(Boolean(r.data?.active)))
+          .then((r) => {
+            setBpayActive(Boolean(r.data?.active));
+            setBpayOpen(Boolean(r.data?.program_enabled || r.data?.active));
+          })
           .catch(() => setBpayActive(false));
         const g = gRes.status === "fulfilled" ? gRes.value.data?.data ?? gRes.value.data : null;
         const ready = Boolean(g?.provider && g?.server_key_set && String(g?.status || "").toLowerCase() !== "disabled");
@@ -295,8 +300,8 @@ export default function PaymentMethodsSettingsPage() {
             </div>
           </div>
 
-          {/* Bookinaja Pay ditunda (2026-11): kartu hanya utk tenant yg sudah aktif. */}
-          {bpayActive ? (
+          {/* Bookinaja Pay (QiosPay): tampil utk tenant yg dibuka programnya (pilot). */}
+          {bpayOpen ? (
           <div className="space-y-2">
             <Section label="QRIS otomatis" sub="Lunas otomatis tanpa cek bukti" />
             <Link

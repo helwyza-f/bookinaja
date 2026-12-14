@@ -29,11 +29,17 @@ class PaymentMethodsController extends ChangeNotifier {
   /// QRIS otomatis Bookinaja Pay aktif (terverifikasi & masuk program).
   bool bpayActive = false;
 
+  /// Program dibuka utk tenant ini (pilot) → tampilkan pintu masuk.
+  bool bpayOpen = false;
+
   Future<void> _loadBpay() async {
     try {
-      bpayActive = (await _repo.bpayOverview()).active;
+      final ov = await _repo.bpayOverview();
+      bpayActive = ov.active;
+      bpayOpen = ov.programEnabled || ov.active;
     } catch (_) {
       bpayActive = false;
+      bpayOpen = false;
     }
   }
 

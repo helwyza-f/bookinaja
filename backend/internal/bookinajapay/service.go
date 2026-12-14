@@ -3,13 +3,13 @@ package bookinajapay
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/helwiza/backend/internal/paymentgateway"
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/jmoiron/sqlx"
 )
@@ -18,6 +18,7 @@ type Service struct {
 	db     *sqlx.DB
 	repo   *Repository
 	notify NotificationHandler
+	staff  StaffNotifier
 }
 
 func NewService(db *sqlx.DB) *Service { return &Service{db: db, repo: NewRepository(db)} }
@@ -37,19 +38,15 @@ func invalid(msg string) error { return validationError{msg} }
 
 func toView(row *accountRow) AccountView {
 	if row == nil {
-		return AccountView{Status: StatusNone}
+		return AccountView{Status: StatusNone, PayoutType: PayoutBank}
 	}
-	return AccountView{
+	v := AccountView{
 		Status:            row.Status,
-		OwnerName:         row.OwnerName,
-		OwnerNIKLast4:     row.OwnerNIKLast4,
-		OwnerPhone:        row.OwnerPhone,
-		BusinessName:      row.BusinessName,
-		BusinessNIB:       row.BusinessNIB,
-		BusinessAddress:   row.BusinessAddress,
 		BankName:          row.BankName,
 		BankAccountNumber: row.BankAccountNumber,
 		BankAccountName:   row.BankAccountName,
+		PayoutType:        payoutTypeOr(row.PayoutType),
+		MaskedName:        MaskName(row.BankAccountName),
 		TermsVersion:      row.TermsVersion,
 		TermsAcceptedAt:   row.TermsAcceptedAt,
 		TermsCurrent:      row.TermsVersion == TermsVersion && row.TermsAcceptedAt != nil,
@@ -57,6 +54,34 @@ func toView(row *accountRow) AccountView {
 		VerifiedAt:        row.VerifiedAt,
 		RejectionReason:   row.RejectionReason,
 	}
+	if row.PendingNumber != "" {
+		v.PendingChange = &PendingChange{PayoutType: payoutTypeOr(row.PendingType), BankName: row.PendingBank,
+			AccountNumber: row.PendingNumber, SubmittedAt: row.PendingAt}
+	}
+	return v
+}
+
+// Tipe tujuan cair.
+const (
+	PayoutBank    = "bank"
+	PayoutEwallet = "ewallet"
+)
+
+func payoutTypeOr(t string) string {
+	if t == PayoutEwallet {
+		return PayoutEwallet
+	}
+	return PayoutBank
+}
+
+// MaskName menyamarkan nama penerima: "Budi Wicaksono" → "B*** W***".
+func MaskName(name string) string {
+	parts := strings.Fields(name)
+	for i, p := range parts {
+		r := []rune(p)
+		parts[i] = string(r[0]) + "***"
+	}
+	return strings.Join(parts, " ")
 }
 
 // Overview = status program, akun, & saldo tenant.
@@ -66,7 +91,7 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 	if err != nil {
 		return Overview{}, err
 	}
-	bal, err := s.repo.balance(ctx, tenantID, cfg.SettleDays)
+	bal, err := s.repo.balance(ctx, tenantID, cfg)
 	if err != nil {
 		return Overview{}, err
 	}
@@ -111,103 +136,71 @@ func max64(a, b int64) int64 {
 	return b
 }
 
-// bankChanged: perubahan data penting setelah terverifikasi → wajib verifikasi ulang.
-func bankChanged(old *accountRow, n accountRow) bool {
-	if old == nil {
-		return true
-	}
-	return old.BankName != n.BankName || old.BankAccountNumber != n.BankAccountNumber ||
-		old.BankAccountName != n.BankAccountName || old.OwnerName != n.OwnerName ||
-		old.OwnerNIKLast4 != n.OwnerNIKLast4
-}
-
-// SaveAccount menyimpan draft atau mengajukan verifikasi.
+// SaveAccount menyimpan tujuan cair & mengajukan verifikasi. Belum
+// terverifikasi → langsung diajukan. Sudah terverifikasi & nomor berubah →
+// disimpan sbg pending (QRIS tetap aktif, pencairan ditahan sampai dicek).
 func (s *Service) SaveAccount(ctx context.Context, tenantID uuid.UUID, actor *uuid.UUID, actorLabel string, req SaveAccountReq) (AccountView, error) {
 	old, err := s.repo.getAccount(ctx, tenantID)
 	if err != nil {
 		return AccountView{}, err
 	}
 	if old != nil && old.Status == StatusSuspended {
-		return AccountView{}, invalid("Akun Bookinaja Pay sedang ditangguhkan. Hubungi tim Bookinaja.")
+		return AccountView{}, invalid("Bookinaja Pay sedang ditangguhkan. Hubungi tim Bookinaja.")
 	}
-
-	row := accountRow{
-		OwnerName:         strings.TrimSpace(req.OwnerName),
-		OwnerPhone:        strings.TrimSpace(req.OwnerPhone),
-		BusinessName:      strings.TrimSpace(req.BusinessName),
-		BusinessNIB:       nonDigit.ReplaceAllString(req.BusinessNIB, ""),
-		BusinessAddress:   strings.TrimSpace(req.BusinessAddress),
-		BankName:          strings.TrimSpace(req.BankName),
-		BankAccountNumber: nonDigit.ReplaceAllString(req.BankAccountNumber, ""),
-		BankAccountName:   strings.TrimSpace(req.BankAccountName),
+	ptype := payoutTypeOr(strings.ToLower(strings.TrimSpace(req.PayoutType)))
+	bank := strings.TrimSpace(req.BankName)
+	number := nonDigit.ReplaceAllString(req.BankAccountNumber, "")
+	switch {
+	case bank == "":
+		return AccountView{}, invalid("Pilih bank atau e-wallet tujuan")
+	case ptype == PayoutBank && (len(number) < 6 || len(number) > 20):
+		return AccountView{}, invalid("Nomor rekening tidak valid")
+	case ptype == PayoutEwallet && (len(number) < 10 || len(number) > 15):
+		return AccountView{}, invalid("Nomor e-wallet tidak valid")
 	}
-	// NIK: kosong = pertahankan yang tersimpan.
-	if nik := nonDigit.ReplaceAllString(req.OwnerNIK, ""); nik != "" {
-		if len(nik) != 16 {
-			return AccountView{}, invalid("NIK harus 16 digit")
-		}
-		enc, err := paymentgateway.EncryptSecret(nik)
-		if err != nil {
-			return AccountView{}, err
-		}
-		row.OwnerNIKEnc, row.OwnerNIKLast4 = enc, nik[12:]
-	} else if old != nil {
-		row.OwnerNIKEnc, row.OwnerNIKLast4 = old.OwnerNIKEnc, old.OwnerNIKLast4
-	}
-	// S&K
-	if req.AcceptTerms {
-		now := time.Now().UTC()
-		row.TermsVersion, row.TermsAcceptedAt = TermsVersion, &now
-	} else if old != nil {
-		row.TermsVersion, row.TermsAcceptedAt = old.TermsVersion, old.TermsAcceptedAt
-	}
-
-	row.Status = StatusDraft
-	if old != nil {
-		row.Status = old.Status
-		row.SubmittedAt = old.SubmittedAt
-		row.RejectionReason = old.RejectionReason
-	}
-
-	if req.Submit {
-		switch {
-		case row.OwnerName == "":
-			return AccountView{}, invalid("Nama pemilik wajib diisi")
-		case row.OwnerNIKLast4 == "":
-			return AccountView{}, invalid("NIK pemilik wajib diisi")
-		case len(nonDigit.ReplaceAllString(row.OwnerPhone, "")) < 9:
-			return AccountView{}, invalid("No. HP pemilik wajib diisi")
-		case row.BusinessName == "":
-			return AccountView{}, invalid("Nama usaha wajib diisi")
-		case row.BankName == "" || len(row.BankAccountNumber) < 6 || row.BankAccountName == "":
-			return AccountView{}, invalid("Data rekening pencairan wajib lengkap")
-		case row.TermsVersion != TermsVersion || row.TermsAcceptedAt == nil:
-			return AccountView{}, invalid("Setujui syarat & ketentuan Bookinaja Pay dulu")
-		}
-		if row.Status != StatusVerified || bankChanged(old, row) {
-			now := time.Now().UTC()
-			row.Status, row.SubmittedAt, row.RejectionReason = StatusSubmitted, &now, ""
-		}
-	} else if old != nil && old.Status == StatusVerified && bankChanged(old, row) {
-		// Simpan draft yang mengubah data penting akun terverifikasi → kembali draft
-		// (QRIS nonaktif sampai diajukan & diverifikasi ulang).
-		row.Status = StatusDraft
-	}
-
-	if err := s.repo.upsertAccount(ctx, tenantID, row, actor); err != nil {
-		return AccountView{}, err
+	termsOK := req.AcceptTerms || (old != nil && old.TermsVersion == TermsVersion && old.TermsAcceptedAt != nil)
+	if !termsOK {
+		return AccountView{}, invalid("Setujui syarat Bookinaja Pay dulu")
 	}
 	if actorLabel == "" && actor != nil {
 		actorLabel = "user:" + actor.String()
 	}
-	action := "account.saved"
-	if req.Submit {
-		action = "account.submitted"
+	now := time.Now().UTC()
+	tenantName, _, _ := s.repo.tenantMeta(ctx, tenantID)
+
+	if old != nil && old.Status == StatusVerified {
+		same := old.PayoutType == ptype && old.BankName == bank && old.BankAccountNumber == number
+		if same {
+			// Batal ganti nomor (kembali ke nomor terverifikasi).
+			_, err = s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET pending_payout_type = '', pending_bank_name = '',
+				pending_account_number = '', pending_submitted_at = NULL, updated_at = NOW() WHERE tenant_id = $1`, tenantID)
+		} else {
+			_, err = s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET pending_payout_type = $2, pending_bank_name = $3,
+				pending_account_number = $4, pending_submitted_at = NOW(), updated_at = NOW() WHERE tenant_id = $1`,
+				tenantID, ptype, bank, number)
+			if err == nil {
+				_ = audit(ctx, s.db, tenantID, actorLabel, "account.change_requested", map[string]any{"bank": bank, "account_last4": last4(number)})
+				notifyOps(fmt.Sprintf("🔁 *Ganti tujuan cair Bookinaja Pay*\n%s minta ganti ke %s %s.\nPencairan ditahan sampai dicek.\n%s",
+					tenantName, bank, number, adminLink(tenantID)))
+			}
+		}
+		if err != nil {
+			return AccountView{}, err
+		}
+	} else {
+		row := accountRow{Status: StatusSubmitted, BankName: bank, BankAccountNumber: number, PayoutType: ptype, SubmittedAt: &now}
+		if req.AcceptTerms {
+			row.TermsVersion, row.TermsAcceptedAt = TermsVersion, &now
+		} else {
+			row.TermsVersion, row.TermsAcceptedAt = old.TermsVersion, old.TermsAcceptedAt
+		}
+		if err := s.repo.upsertAccount(ctx, tenantID, row, actor); err != nil {
+			return AccountView{}, err
+		}
+		_ = audit(ctx, s.db, tenantID, actorLabel, "account.submitted", map[string]any{"bank": bank, "account_last4": last4(number), "terms_version": row.TermsVersion})
+		notifyOps(fmt.Sprintf("🔔 *Tujuan cair Bookinaja Pay perlu diverifikasi*\n%s · %s %s\nCek nama penerima di m-banking, lalu setujui.\n%s",
+			tenantName, bank, number, adminLink(tenantID)))
 	}
-	_ = audit(ctx, s.db, tenantID, actorLabel, action, map[string]any{
-		"status": row.Status, "bank": row.BankName, "account_last4": last4(row.BankAccountNumber),
-		"terms_version": row.TermsVersion,
-	})
 	saved, err := s.repo.getAccount(ctx, tenantID)
 	if err != nil {
 		return AccountView{}, err
@@ -235,20 +228,15 @@ func (s *Service) Ledger(ctx context.Context, tenantID uuid.UUID, limit, offset 
 
 // ---- Admin platform ----
 
-func (s *Service) adminView(ctx context.Context, r adminListRow, withNIK bool) AdminAccount {
+func (s *Service) adminView(ctx context.Context, r adminListRow) AdminAccount {
 	a := AdminAccount{
 		TenantID:   r.accountRow.TenantID,
 		TenantName: r.TenantName,
 		TenantSlug: r.TenantSlug,
 		Account:    toView(&r.accountRow),
 	}
-	if withNIK && len(r.OwnerNIKEnc) > 0 {
-		if nik, err := paymentgateway.DecryptSecret(r.OwnerNIKEnc); err == nil {
-			a.OwnerNIK = nik
-		}
-	}
 	if id, err := uuid.Parse(a.TenantID); err == nil {
-		a.Balance, _ = s.repo.balance(ctx, id, bpay.Load(ctx, s.db).SettleDays)
+		a.Balance, _ = s.repo.balance(ctx, id, bpay.Load(ctx, s.db))
 	}
 	return a
 }
@@ -260,7 +248,7 @@ func (s *Service) AdminList(ctx context.Context, status string) ([]AdminAccount,
 	}
 	out := make([]AdminAccount, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, s.adminView(ctx, r, false))
+		out = append(out, s.adminView(ctx, r))
 	}
 	return out, nil
 }
@@ -271,12 +259,12 @@ func (s *Service) AdminGet(ctx context.Context, tenantID uuid.UUID) (*AdminAccou
 		return nil, err
 	}
 	name, slug, _ := s.repo.tenantMeta(ctx, tenantID)
-	v := s.adminView(ctx, adminListRow{TenantName: name, TenantSlug: slug, accountRow: *row}, true)
+	v := s.adminView(ctx, adminListRow{TenantName: name, TenantSlug: slug, accountRow: *row})
 	return &v, nil
 }
 
 // AdminSetStatus: verify | reject | suspend | reopen (→ submitted).
-func (s *Service) AdminSetStatus(ctx context.Context, tenantID uuid.UUID, action, by, reason string) error {
+func (s *Service) AdminSetStatus(ctx context.Context, tenantID uuid.UUID, action, by, reason, accountName string) error {
 	row, err := s.repo.getAccount(ctx, tenantID)
 	if err != nil {
 		return err
@@ -284,9 +272,41 @@ func (s *Service) AdminSetStatus(ctx context.Context, tenantID uuid.UUID, action
 	if row == nil {
 		return invalid("tenant belum mendaftar Bookinaja Pay")
 	}
+	accountName = strings.Join(strings.Fields(accountName), " ")
+	// Ganti nomor pada akun terverifikasi: setujui = tukar ke nomor baru.
+	if row.Status == StatusVerified && row.PendingNumber != "" && (action == "verify" || action == "reject") {
+		if action == "verify" {
+			if accountName == "" {
+				return invalid("isi nama penerima dari m-banking")
+			}
+			if _, err := s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET payout_type = pending_payout_type,
+				bank_name = pending_bank_name, bank_account_number = pending_account_number, bank_account_name = $2,
+				pending_payout_type = '', pending_bank_name = '', pending_account_number = '', pending_submitted_at = NULL,
+				verified_at = NOW(), verified_by = $3, updated_at = NOW() WHERE tenant_id = $1`, tenantID, accountName, by); err != nil {
+				return err
+			}
+			_ = audit(ctx, s.db, tenantID, by, "account.change_verified", map[string]any{"account_last4": last4(row.PendingNumber)})
+			s.notifyTenant(ctx, tenantID, "Tujuan cair diperbarui",
+				fmt.Sprintf("Pencairan berikutnya dikirim ke %s •••%s a.n. %s.", row.PendingBank, last4(row.PendingNumber), MaskName(accountName)))
+			return nil
+		}
+		if strings.TrimSpace(reason) == "" {
+			return invalid("alasan penolakan wajib diisi")
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET pending_payout_type = '', pending_bank_name = '',
+			pending_account_number = '', pending_submitted_at = NULL, updated_at = NOW() WHERE tenant_id = $1`, tenantID); err != nil {
+			return err
+		}
+		_ = audit(ctx, s.db, tenantID, by, "account.change_rejected", map[string]any{"reason": reason})
+		s.notifyTenant(ctx, tenantID, "Ganti tujuan cair ditolak", strings.TrimSpace(reason)+" Pencairan tetap ke tujuan sebelumnya.")
+		return nil
+	}
 	var status string
 	switch action {
 	case "verify":
+		if accountName == "" && row.BankAccountName == "" {
+			return invalid("isi nama penerima dari m-banking")
+		}
 		if row.Status != StatusSubmitted && row.Status != StatusSuspended {
 			return invalid("hanya pengajuan berstatus submitted/suspended yang bisa diverifikasi")
 		}
@@ -303,6 +323,20 @@ func (s *Service) AdminSetStatus(ctx context.Context, tenantID uuid.UUID, action
 	}
 	if _, err = s.repo.setStatus(ctx, tenantID, status, by, strings.TrimSpace(reason)); err != nil {
 		return err
+	}
+	if status == StatusVerified && accountName != "" {
+		if _, err := s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET bank_account_name = $2 WHERE tenant_id = $1`, tenantID, accountName); err != nil {
+			return err
+		}
+		row.BankAccountName = accountName
+	}
+	switch status {
+	case StatusVerified:
+		s.notifyTenant(ctx, tenantID, "Bookinaja Pay aktif",
+			fmt.Sprintf("Pelanggan sudah bisa bayar lewat QRIS. Uang dicairkan ke %s •••%s a.n. %s setiap hari sebelum 12.00.",
+				row.BankName, last4(row.BankAccountNumber), MaskName(row.BankAccountName)))
+	case StatusRejected:
+		s.notifyTenant(ctx, tenantID, "Tujuan cair belum bisa disetujui", strings.TrimSpace(reason))
 	}
 	_ = audit(ctx, s.db, tenantID, by, "account."+action, map[string]any{"reason": strings.TrimSpace(reason)})
 	// Verifikasi = siap jalan: masukkan ke allowlist program agar QRIS langsung

@@ -744,6 +744,12 @@ class SettingsRepository {
     return items.whereType<Map>().map((e) => BPayLedgerItem.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
+  Future<List<BPayLedgerItem>> bpayPayoutTransactions(String id) async {
+    final res = await _api.get('/admin/bookinaja-pay/payouts/$id/transactions');
+    final items = res is Map && res['items'] is List ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) => BPayLedgerItem.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   Future<List<BPayWithdrawal>> bpayWithdrawals() async {
     final res = await _api.get('/admin/bookinaja-pay/withdrawals');
     final items = res is Map && res['items'] is List ? res['items'] as List : const [];

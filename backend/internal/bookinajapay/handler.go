@@ -175,11 +175,12 @@ func (h *Handler) AdminAction(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Reason string `json:"reason"`
+		Reason      string `json:"reason"`
+		AccountName string `json:"account_name"` // nama penerima dari m-banking (verify)
 	}
 	_ = c.ShouldBindJSON(&req)
 	by, _ := h.actorOf(c)
-	if err := h.svc.AdminSetStatus(c.Request.Context(), id, c.Param("action"), by, req.Reason); err != nil {
+	if err := h.svc.AdminSetStatus(c.Request.Context(), id, c.Param("action"), by, req.Reason, req.AccountName); err != nil {
 		fail(c, err, "gagal memperbarui status")
 		return
 	}
@@ -377,4 +378,99 @@ func (h *Handler) Refund(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// ---- Pencairan (QiosPay, manual H+1) ----
+
+// PayoutTransactions GET /admin/bookinaja-pay/payouts/:id/transactions
+func (h *Handler) PayoutTransactions(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	items, err := h.svc.PayoutTransactions(c.Request.Context(), &tenantID, c.Param("id"))
+	if err != nil {
+		fail(c, err, "gagal memuat transaksi")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// AdminPayoutTransactions GET /platform/bookinaja-pay/payouts/:id/transactions
+func (h *Handler) AdminPayoutTransactions(c *gin.Context) {
+	items, err := h.svc.PayoutTransactions(c.Request.Context(), nil, c.Param("id"))
+	if err != nil {
+		fail(c, err, "gagal memuat transaksi")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// AdminPosition GET /platform/bookinaja-pay/position
+func (h *Handler) AdminPosition(c *gin.Context) {
+	p, err := h.svc.MoneyPosition(c.Request.Context())
+	if err != nil {
+		fail(c, err, "gagal memuat ringkasan")
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+// AdminPayoutsDue GET /platform/bookinaja-pay/payouts/due
+func (h *Handler) AdminPayoutsDue(c *gin.Context) {
+	items, err := h.svc.PayoutsDue(c.Request.Context())
+	if err != nil {
+		fail(c, err, "gagal memuat antrean pencairan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+// AdminMarkPayout POST /platform/bookinaja-pay/payouts/:tenant_id/paid
+func (h *Handler) AdminMarkPayout(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("tenant_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
+		return
+	}
+	var req MarkPayoutReq
+	_ = c.ShouldBindJSON(&req)
+	by, _ := h.actorOf(c)
+	w, err := h.svc.MarkPayoutPaid(c.Request.Context(), id, by, req)
+	if err != nil {
+		fail(c, err, "gagal mencatat pencairan")
+		return
+	}
+	c.JSON(http.StatusOK, w)
+}
+
+// AdminUndoPayout POST /platform/bookinaja-pay/payouts/:tenant_id/undo/:id
+func (h *Handler) AdminUndoPayout(c *gin.Context) {
+	by, _ := h.actorOf(c)
+	if err := h.svc.UndoPayout(c.Request.Context(), c.Param("id"), by); err != nil {
+		fail(c, err, "gagal membatalkan pencairan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// AdminCashbook GET /platform/bookinaja-pay/cashbook?month=YYYY-MM[&format=csv]
+func (h *Handler) AdminCashbook(c *gin.Context) {
+	days, err := h.svc.Cashbook(c.Request.Context(), c.Query("month"))
+	if err != nil {
+		fail(c, err, "gagal memuat buku kas")
+		return
+	}
+	if c.Query("format") != "csv" {
+		c.JSON(http.StatusOK, gin.H{"items": days})
+		return
+	}
+	var b strings.Builder
+	b.WriteString("tanggal,masuk_qris,jumlah_transaksi,cair_ke_tenant,pendapatan,biaya_qiospay,pendapatan_bersih\n")
+	for _, d := range days {
+		fmt.Fprintf(&b, "%s,%d,%d,%d,%d,%d,%d\n", d.Date, d.QRISIn, d.TxCount, d.PaidOut, d.Revenue, d.QiosFee, d.NetRevenue)
+	}
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="buku-kas-bookinaja-pay-%s.csv"`, strings.TrimSpace(c.Query("month"))))
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", []byte(b.String()))
 }

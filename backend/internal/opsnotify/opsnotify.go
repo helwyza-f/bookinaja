@@ -26,11 +26,12 @@ const settingKey = "ops_group_notify"
 
 // Jenis event.
 const (
-	EventRegister    = "register"     // akun owner baru daftar
-	EventTenant      = "tenant"       // tenant/workspace baru dibuat
-	EventWABAInbound = "waba_inbound" // chat masuk ke WABA platform
-	EventServer      = "server_alert" // ambang pemantauan VPS terlewati (servermon)
-	EventReferral    = "referral"     // referral berhasil (yang diajak bayar langganan pertama)
+	EventRegister     = "register"      // akun owner baru daftar
+	EventTenant       = "tenant"        // tenant/workspace baru dibuat
+	EventWABAInbound  = "waba_inbound"  // chat masuk ke WABA platform
+	EventServer       = "server_alert"  // ambang pemantauan VPS terlewati (servermon)
+	EventReferral     = "referral"      // referral berhasil (yang diajak bayar langganan pertama)
+	EventBookinajaPay = "bookinaja_pay" // verifikasi tujuan cair & pengingat pencairan harian
 )
 
 // Settings - disimpan sebagai JSON.
@@ -44,7 +45,7 @@ type Settings struct {
 
 func defaults() Settings {
 	return Settings{
-		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true, EventReferral: true},
+		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true, EventReferral: true, EventBookinajaPay: true},
 		WABACooldownMinutes: 30,
 	}
 }

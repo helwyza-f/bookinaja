@@ -75,7 +75,7 @@ func (s *Service) Refund(ctx context.Context, tenantID uuid.UUID, actor string, 
 	if req.Amount > src.Gross-refunded {
 		return nil, invalid(fmt.Sprintf("Maksimal refund Rp%s", rupiah(src.Gross-refunded)))
 	}
-	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleDays)
+	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleCutoff(time.Now()))
 	if err != nil {
 		return nil, err
 	}

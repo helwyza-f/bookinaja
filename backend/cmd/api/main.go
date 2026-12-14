@@ -294,6 +294,8 @@ func main() {
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 	bookinajaPaySvc := bookinajapay.NewService(db)
 	bookinajaPaySvc.SetNotificationHandler(midtransSvc.HandleNotification)
+	bookinajaPaySvc.SetStaffNotifier(notificationSvc)
+	bookinajaPaySvc.StartPayoutReminder()
 	bookinajaPayHdl := bookinajapay.NewHandler(bookinajaPaySvc)
 
 	// WhatsApp CRM + Leads: engine multi-tenant (Fase 1 Model A). Webhook inbound

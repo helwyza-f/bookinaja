@@ -133,7 +133,7 @@ class _View extends StatelessWidget {
               _summary(c, active),
               const SizedBox(height: 18),
               // Bookinaja Pay ditunda (2026-11) - kartu hanya utk tenant yg sudah aktif.
-              if (c.bpayActive) ...[
+              if (c.bpayOpen) ...[
                 _section('QRIS otomatis', 'Lunas otomatis tanpa cek bukti'),
                 _bpayCard(context, c),
                 const SizedBox(height: 18),

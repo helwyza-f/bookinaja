@@ -937,12 +937,16 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 			QRString    string `json:"qr_string"`
 			QRURL       string `json:"qr_url"`
 			ExpiryTime  string `json:"expiry_time"`
+			PayAmount   int64  `json:"pay_amount"`
+			UniqueCode  int64  `json:"unique_code"`
 		}
 		if len(reuse.Metadata) > 0 {
 			_ = json.Unmarshal(reuse.Metadata, &meta)
 		}
 		if meta.SnapToken != "" || meta.RedirectURL != "" || meta.QRString != "" {
 			return PaymentCheckoutRes{
+				PayAmount:    meta.PayAmount,
+				UniqueCode:   meta.UniqueCode,
 				OrderID:      reuse.GatewayOrderID,
 				SnapToken:    meta.SnapToken,
 				RedirectURL:  meta.RedirectURL,
@@ -971,6 +975,7 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 			return PaymentCheckoutRes{}, err
 		}
 		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qr.QRString, qr.QRURL, qr.ExpiryTime
+		rawInit["pay_amount"], rawInit["unique_code"] = qr.PayAmount, qr.UniqueCode
 		rawInit["bookinaja_pay"] = true
 	} else {
 		var err error
@@ -1022,6 +1027,8 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		QRString:     qr.QRString,
 		QRURL:        qr.QRURL,
 		ExpiryTime:   qr.ExpiryTime,
+		PayAmount:    qr.PayAmount,
+		UniqueCode:   qr.UniqueCode,
 		Amount:       float64(payAmount),
 		Currency:     "IDR",
 		SalesOrderID: orderID.String(),

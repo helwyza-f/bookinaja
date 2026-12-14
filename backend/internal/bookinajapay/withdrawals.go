@@ -41,6 +41,9 @@ type Withdrawal struct {
 	TransferRef       string     `db:"transfer_ref" json:"transfer_ref,omitempty"`
 	ProofURL          string     `db:"proof_url" json:"proof_url,omitempty"`
 	Reason            string     `db:"reason" json:"reason,omitempty"`
+	Kind              string     `db:"kind" json:"kind"` // scheduled | manual | request
+	PayoutType        string     `db:"payout_type" json:"payout_type"`
+	PeriodEnd         *time.Time `db:"period_end" json:"period_end,omitempty"`
 }
 
 type AuditEvent struct {
@@ -53,7 +56,7 @@ type AuditEvent struct {
 
 const withdrawalCols = `w.id::text AS id, w.tenant_id::text AS tenant_id, t.name AS tenant_name, t.slug AS tenant_slug,
 	w.amount, w.status, w.bank_name, w.bank_account_number, w.bank_account_name, w.requested_at,
-	w.processed_by, w.processed_at, w.transfer_ref, w.proof_url, w.reason`
+	w.processed_by, w.processed_at, w.transfer_ref, w.proof_url, w.reason, w.kind, w.payout_type, w.period_end`
 
 // audit menulis jejak (best-effort: kegagalan audit tak membatalkan aksi utama
 // kecuali dipanggil di dalam tx, di mana error ikut dikembalikan).
@@ -93,7 +96,7 @@ func (s *Service) RequestWithdrawal(ctx context.Context, tenantID uuid.UUID, act
 	if amount < cfg.MinWithdraw {
 		return nil, invalid(fmt.Sprintf("Minimal penarikan Rp%s", rupiah(cfg.MinWithdraw)))
 	}
-	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleDays)
+	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleCutoff(time.Now()))
 	if err != nil {
 		return nil, err
 	}

@@ -851,7 +851,7 @@ export default function KasirPage() {
         setAutoQris({
           orderId,
           amount: Number(d.amount) || effectiveTotal,
-          qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id },
+          qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id, pay_amount: d.pay_amount, unique_code: d.unique_code },
         });
         return;
       }
@@ -1371,7 +1371,7 @@ export default function KasirPage() {
                 const res = await api.post(`/sales-orders/${autoQris.orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
                 const d = res.data || {};
                 setAutoQris((cur) =>
-                  cur ? { ...cur, qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id } } : cur,
+                  cur ? { ...cur, qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id, pay_amount: d.pay_amount, unique_code: d.unique_code } } : cur,
                 );
               }}
               onCancel={() => {

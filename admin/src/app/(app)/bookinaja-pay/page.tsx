@@ -41,6 +41,13 @@ import {
   saveBPayConfig,
   type BPayConfig,
   type BPayWithdrawal,
+  downloadCashbookCSV,
+  getCashbook,
+  getMoneyPosition,
+  listPayoutsDue,
+  markPayoutPaid,
+  undoPayout,
+  type PayoutDue,
 } from "@/lib/bookinaja-pay";
 
 type ApiErr = { response?: { data?: { error?: string } } };
@@ -54,55 +61,69 @@ function tone(status: string): "default" | "secondary" | "destructive" | "outlin
 }
 
 export default function BookinajaPayAdminPage() {
-  const { data: sum, isLoading, mutate: refreshSum } = useSWR("bpay-summary", getBPaySummary);
+  const { data: pos, isLoading, mutate: refreshPos } = useSWR("bpay-position", getMoneyPosition);
+  const refresh = () => void refreshPos();
+  const low = pos?.qios_days_left != null && pos.qios_days_left < 3;
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Utang ke tenant"
-          value={formatIDR(sum?.owed_to_tenants)}
-          hint="Total net tenant − sudah ditransfer"
+          title="Uang di rekening (Livin)"
+          value={formatIDR(pos?.in_account)}
+          hint="Total masuk QRIS − sudah dicairkan"
           icon={Landmark}
           loading={isLoading}
         />
         <StatCard
-          title="Antrean penarikan"
-          value={formatIDR(sum?.pending_withdrawal)}
-          hint={`${sum?.pending_count ?? 0} permintaan`}
+          title="Milik tenant (belum cair)"
+          value={formatIDR(pos?.owed_to_tenants)}
+          hint={`Hari ini cair ${formatIDR(pos?.due_today)} · ${pos?.due_tenants ?? 0} tenant`}
           icon={Clock}
           loading={isLoading}
         />
         <StatCard
-          title="Fee Bookinaja"
-          value={formatIDR(sum?.total_fee)}
-          hint={`Dari ${formatIDR(sum?.total_gross)} transaksi`}
+          title="Milikmu (fee + kode unik)"
+          value={formatIDR(pos?.platform_revenue)}
+          hint={`Bersih ±${formatIDR((pos?.platform_revenue ?? 0) - (pos?.qios_fee_total ?? 0))} setelah biaya QiosPay`}
           icon={Wallet}
           loading={isLoading}
         />
         <StatCard
-          title="Menunggu verifikasi"
-          value={sum?.accounts_to_verify ?? 0}
-          hint={`MDR QRIS: ${formatIDR(sum?.total_mdr)}`}
+          title="Saldo Aktif QiosPay"
+          value={pos?.qios_balance != null ? formatIDR(pos.qios_balance) : "-"}
+          hint={
+            pos?.qios_balance == null
+              ? "Tak terbaca - cek dashboard QiosPay"
+              : pos.qios_days_left != null
+                ? `${low ? "⚠️ " : ""}Cukup ±${pos.qios_days_left} hari`
+                : "Belum ada pemakaian"
+          }
           icon={ShieldAlert}
           loading={isLoading}
         />
       </div>
 
-      <Tabs defaultValue="withdrawals">
+      <Tabs defaultValue="today">
         <TabsList>
-          <TabsTrigger value="withdrawals">Penarikan</TabsTrigger>
-          <TabsTrigger value="accounts">Verifikasi tenant</TabsTrigger>
-          <TabsTrigger value="reconcile">Rekonsiliasi</TabsTrigger>
+          <TabsTrigger value="today">Pencairan hari ini</TabsTrigger>
+          <TabsTrigger value="accounts">
+            Verifikasi{pos?.accounts_pending ? ` (${pos.accounts_pending})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="cashbook">Buku kas</TabsTrigger>
+          <TabsTrigger value="withdrawals">Riwayat cair</TabsTrigger>
           <TabsTrigger value="settings">Setelan</TabsTrigger>
         </TabsList>
-        <TabsContent value="withdrawals">
-          <WithdrawalsTab onChange={() => void refreshSum()} />
+        <TabsContent value="today">
+          <PayoutsTodayTab onChange={refresh} />
         </TabsContent>
         <TabsContent value="accounts">
-          <AccountsTab onChange={() => void refreshSum()} />
+          <AccountsTab onChange={refresh} />
         </TabsContent>
-        <TabsContent value="reconcile">
-          <ReconcileTab onChange={() => void refreshSum()} />
+        <TabsContent value="cashbook">
+          <CashbookTab />
+        </TabsContent>
+        <TabsContent value="withdrawals">
+          <WithdrawalsTab onChange={refresh} />
         </TabsContent>
         <TabsContent value="settings">
           <SettingsTab />
@@ -112,10 +133,265 @@ export default function BookinajaPayAdminPage() {
   );
 }
 
+// ---------------- Pencairan hari ini ----------------
+
+function copy(text: string, label: string) {
+  void navigator.clipboard?.writeText(text);
+  toast.success(`${label} disalin`);
+}
+
+function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
+  const { data, isLoading, mutate } = useSWR("bpay-due", listPayoutsDue);
+  const [dialog, setDialog] = useState<{ d: PayoutDue; kind: "scheduled" | "manual" } | null>(null);
+  const rows = data ?? [];
+  const dueRows = rows.filter((r) => r.due > 0);
+  const total = dueRows.reduce((s, r) => s + r.due, 0);
+  return (
+    <Card className="mt-3">
+      <CardContent className="space-y-3 pt-6">
+        <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+          <b>Rutinitas:</b> transfer dari Livin ke tiap tenant di bawah (transaksi s.d. kemarin 23.59) sebelum <b>12.00 WIB</b>,
+          pastikan nama penerima di m-banking sama, lalu klik <b>Tandai terkirim</b>. Tenant dapat notifikasi otomatis.
+          {dueRows.length ? (
+            <div className="mt-1 font-semibold">
+              Total hari ini: {formatIDR(total)} · {dueRows.length} tenant
+            </div>
+          ) : null}
+        </div>
+        {isLoading ? <Skeleton className="h-24 w-full" /> : null}
+        {!isLoading && rows.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Belum ada saldo tenant yang perlu dicairkan. 🎉</p>
+        ) : null}
+        <div className="space-y-2">
+          {rows.map((d) => (
+            <div key={d.tenant_id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+              <div className="min-w-[180px] flex-1">
+                <div className="font-semibold">{d.tenant_name}</div>
+                <div className="text-sm">
+                  {d.bank_name} {d.account_number}
+                  <span className="text-muted-foreground"> a.n. {d.account_name || "-"}</span>
+                </div>
+                {d.hold ? <div className="text-xs font-medium text-destructive">⚠️ {d.hold_reason} - jangan transfer dulu</div> : null}
+              </div>
+              <div className="text-right">
+                <div className="text-lg font-bold tabular-nums">{formatIDR(d.due)}</div>
+                <div className="text-xs text-muted-foreground">
+                  {d.due_tx_count} transaksi{d.processing > 0 ? ` · +${formatIDR(d.processing)} hari ini (cair besok)` : ""}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant="outline" onClick={() => copy(d.account_number, "Nomor")}>
+                  Salin nomor
+                </Button>
+                <Button size="sm" variant="outline" disabled={d.due <= 0} onClick={() => copy(String(d.due), "Nominal")}>
+                  Salin nominal
+                </Button>
+                <Button size="sm" disabled={d.hold || d.due <= 0} onClick={() => setDialog({ d, kind: "scheduled" })}>
+                  Tandai terkirim
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={d.hold || d.due + d.processing <= 0}
+                  onClick={() => setDialog({ d, kind: "manual" })}
+                  title="Cairkan semua saldo termasuk transaksi hari ini"
+                >
+                  Cairkan sekarang
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+      {dialog ? (
+        <MarkPaidDialog
+          d={dialog.d}
+          kind={dialog.kind}
+          onClose={() => setDialog(null)}
+          onDone={async () => {
+            setDialog(null);
+            await mutate();
+            onChange();
+          }}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+function MarkPaidDialog({
+  d,
+  kind,
+  onClose,
+  onDone,
+}: {
+  d: PayoutDue;
+  kind: "scheduled" | "manual";
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const [ref, setRef] = useState("");
+  const [proof, setProof] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const amount = kind === "manual" ? d.due + d.processing : d.due;
+  async function submit() {
+    setBusy(true);
+    try {
+      const w = await markPayoutPaid(d.tenant_id, { kind, transfer_ref: ref, proof_url: proof });
+      toast.success(`${formatIDR(w.amount)} tercatat terkirim ke ${d.tenant_name}`, {
+        action: { label: "Batalkan", onClick: () => void undoPayout(d.tenant_id, w.id).then(() => onDone()) },
+      });
+      await onDone();
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal mencatat"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{kind === "manual" ? "Cairkan di luar jadwal" : "Tandai sudah ditransfer"}</DialogTitle>
+          <DialogDescription>
+            {d.tenant_name} · <b>{formatIDR(amount)}</b> ke {d.bank_name} {d.account_number} a.n. {d.account_name || "-"}
+            {kind === "manual" ? " (semua saldo termasuk transaksi hari ini)" : ""}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">Transfer dulu dari Livin dengan nominal persis di atas, baru simpan.</p>
+          <div className="space-y-1.5">
+            <Label>No. referensi (opsional)</Label>
+            <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="mis. nomor referensi Livin" />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Bukti transfer (disarankan)</Label>
+            <Input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                setUploading(true);
+                try {
+                  setProof(await uploadPlatformImage(f));
+                } catch {
+                  toast.error("Gagal mengunggah bukti");
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+            {uploading ? <p className="text-xs text-muted-foreground">Mengunggah…</p> : null}
+            {proof ? <p className="text-xs text-emerald-600">Bukti terunggah ✓</p> : null}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={() => void submit()} disabled={busy || uploading}>
+            {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Banknote className="mr-1.5 h-4 w-4" />}
+            Sudah ditransfer
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------- Buku kas ----------------
+
+function CashbookTab() {
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const { data, isLoading } = useSWR(["bpay-cashbook", month], () => getCashbook(month));
+  const rows = data ?? [];
+  const t = rows.reduce(
+    (s, r) => ({
+      qris_in: s.qris_in + r.qris_in,
+      tx_count: s.tx_count + r.tx_count,
+      paid_out: s.paid_out + r.paid_out,
+      revenue: s.revenue + r.revenue,
+      qios_fee: s.qios_fee + r.qios_fee,
+      net_revenue: s.net_revenue + r.net_revenue,
+    }),
+    { qris_in: 0, tx_count: 0, paid_out: 0, revenue: 0, qios_fee: 0, net_revenue: 0 },
+  );
+  return (
+    <Card className="mt-3">
+      <CardContent className="space-y-3 pt-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />
+          <Button variant="outline" size="sm" onClick={() => void downloadCashbookCSV(month)}>
+            Unduh CSV
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            Cek harian: total &quot;Masuk QRIS&quot; harus sama dengan mutasi Livin hari itu. Biaya QiosPay = perkiraan 0,3%.
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tanggal</TableHead>
+                <TableHead className="text-right">Masuk QRIS</TableHead>
+                <TableHead className="text-right">Transaksi</TableHead>
+                <TableHead className="text-right">Cair ke tenant</TableHead>
+                <TableHead className="text-right">Pendapatan</TableHead>
+                <TableHead className="text-right">Biaya QiosPay</TableHead>
+                <TableHead className="text-right">Bersih</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={7}>
+                    <Skeleton className="h-6 w-full" />
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {!isLoading && rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                    Belum ada transaksi bulan ini.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {rows.map((r) => (
+                <TableRow key={r.date}>
+                  <TableCell>{r.date}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(r.qris_in)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.tx_count}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(r.paid_out)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(r.revenue)}</TableCell>
+                  <TableCell className="text-right tabular-nums text-muted-foreground">−{formatIDR(r.qios_fee)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{formatIDR(r.net_revenue)}</TableCell>
+                </TableRow>
+              ))}
+              {rows.length ? (
+                <TableRow className="font-bold">
+                  <TableCell>Total</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(t.qris_in)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{t.tx_count}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(t.paid_out)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(t.revenue)}</TableCell>
+                  <TableCell className="text-right tabular-nums">−{formatIDR(t.qios_fee)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatIDR(t.net_revenue)}</TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ---------------- Penarikan ----------------
 
 function WithdrawalsTab({ onChange }: { onChange: () => void }) {
-  const [status, setStatus] = useState("requested");
+  const [status, setStatus] = useState("paid");
   const { data, isLoading, mutate } = useSWR(["bpay-wd", status], () =>
     listBPayWithdrawals(status === "all" ? "" : status),
   );
@@ -333,19 +609,21 @@ function ProcessDialog({
 // ---------------- Verifikasi tenant ----------------
 
 function AccountsTab({ onChange }: { onChange: () => void }) {
-  const [status, setStatus] = useState("submitted");
-  const { data, isLoading, mutate } = useSWR(["bpay-acc", status], () =>
-    listBPayAccounts(status === "all" ? "" : status),
-  );
+  const [status, setStatus] = useState("todo");
+  const { data, isLoading, mutate } = useSWR(["bpay-acc", status], async () => {
+    if (status !== "todo") return listBPayAccounts(status === "all" ? "" : status);
+    const all = await listBPayAccounts("");
+    return all.filter((r) => r.account.status === "submitted" || !!r.account.pending_change);
+  });
   const [openId, setOpenId] = useState<string | null>(null);
   const rows = data ?? [];
   return (
     <Card className="mt-3">
       <CardContent className="space-y-3 pt-6">
         <div className="flex flex-wrap gap-1.5">
-          {["submitted", "verified", "rejected", "suspended", "draft", "all"].map((s) => (
+          {["todo", "verified", "rejected", "suspended", "all"].map((s) => (
             <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)}>
-              {s === "all" ? "Semua" : ACCOUNT_STATUS_LABEL[s]}
+              {s === "all" ? "Semua" : s === "todo" ? "Perlu dicek" : ACCOUNT_STATUS_LABEL[s]}
             </Button>
           ))}
         </div>
@@ -353,8 +631,7 @@ function AccountsTab({ onChange }: { onChange: () => void }) {
           <TableHeader>
             <TableRow>
               <TableHead>Tenant</TableHead>
-              <TableHead>Pemilik</TableHead>
-              <TableHead>Rekening</TableHead>
+              <TableHead>Tujuan cair</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Saldo</TableHead>
               <TableHead />
@@ -382,12 +659,13 @@ function AccountsTab({ onChange }: { onChange: () => void }) {
                   <div className="text-xs text-muted-foreground">{r.tenant_slug}</div>
                 </TableCell>
                 <TableCell className="text-sm">
-                  {r.account.owner_name}
-                  <div className="text-xs text-muted-foreground">NIK ••••{r.account.owner_nik_last4}</div>
-                </TableCell>
-                <TableCell className="text-sm">
                   {r.account.bank_name} {r.account.bank_account_number}
-                  <div className="text-xs text-muted-foreground">a.n. {r.account.bank_account_name}</div>
+                  <div className="text-xs text-muted-foreground">a.n. {r.account.bank_account_name || "- (belum dicek)"}</div>
+                  {r.account.pending_change ? (
+                    <div className="text-xs font-medium text-amber-600">
+                      Minta ganti → {r.account.pending_change.bank_name} {r.account.pending_change.account_number}
+                    </div>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <Badge variant={tone(r.account.status)}>
@@ -432,16 +710,21 @@ function AccountDialog({
   const { data: acc } = useSWR(["bpay-acc-detail", tenantId], () => getBPayAccount(tenantId));
   const { data: audit } = useSWR(["bpay-audit", tenantId], () => getBPayAudit(tenantId));
   const [reason, setReason] = useState("");
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
   async function act(action: "verify" | "reject" | "suspend") {
+    if (action === "verify" && !name.trim() && (pending || !acc?.account.bank_account_name)) {
+      toast.error("Isi nama penerima dari m-banking dulu");
+      return;
+    }
     if ((action === "reject" || action === "suspend") && !reason.trim()) {
       toast.error("Isi alasan dulu");
       return;
     }
     setBusy(action);
     try {
-      await bpayAccountAction(tenantId, action, reason);
+      await bpayAccountAction(tenantId, action, reason, name);
       toast.success(action === "verify" ? "Tenant terverifikasi" : action === "reject" ? "Pengajuan ditolak" : "Akun ditangguhkan");
       await onDone();
     } catch (e) {
@@ -452,14 +735,13 @@ function AccountDialog({
   }
 
   const a = acc?.account;
+  const pending = a?.pending_change;
+  const checkNumber = pending ? `${pending.bank_name} ${pending.account_number}` : a ? `${a.bank_name} ${a.bank_account_number}` : "";
   const rows: [string, string][] = a
     ? [
-        ["Pemilik", a.owner_name],
-        ["NIK", acc?.owner_nik || `••••${a.owner_nik_last4}`],
-        ["No. HP", a.owner_phone],
-        ["Usaha", [a.business_name, a.business_nib ? `NIB ${a.business_nib}` : ""].filter(Boolean).join(" · ")],
-        ["Alamat", a.business_address],
-        ["Rekening", `${a.bank_name} ${a.bank_account_number} a.n. ${a.bank_account_name}`],
+        ["Tujuan cair", `${a.payout_type === "ewallet" ? "E-wallet" : "Bank"} · ${a.bank_name} ${a.bank_account_number}`],
+        ["Nama penerima", a.bank_account_name || "- (belum dicek)"],
+        ...(pending ? ([["Minta ganti ke", `${pending.bank_name} ${pending.account_number}`]] as [string, string][]) : []),
         ["S&K", `${a.terms_version} · ${formatDateTime(a.terms_accepted_at)}`],
         ["Diajukan", formatDateTime(a.submitted_at)],
         ["Saldo", `tersedia ${formatIDR(acc?.balance.available)} · tertahan ${formatIDR(acc?.balance.pending)}`],
@@ -488,6 +770,20 @@ function AccountDialog({
                 </div>
               ))}
             </dl>
+            {a && (a.status === "submitted" || a.status === "suspended" || pending) ? (
+              <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3">
+                <Label>Nama penerima di m-banking</Label>
+                <p className="text-xs text-muted-foreground">
+                  Buka transfer di Livin ke <b>{checkNumber}</b>, berhenti di layar konfirmasi, ketik nama yang muncul.
+                </p>
+                <div className="flex gap-2">
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. BUDI WICAKSONO" />
+                  <Button variant="outline" onClick={() => void navigator.clipboard?.writeText(checkNumber.split(" ").pop() || "")}>
+                    Salin nomor
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label>Alasan (untuk tolak / tangguhkan)</Label>
               <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. nama rekening tidak sesuai KTP" />
@@ -510,18 +806,18 @@ function AccountDialog({
           </div>
         )}
         <DialogFooter className="gap-2">
-          {a && (a.status === "submitted" || a.status === "suspended") ? (
+          {a && (a.status === "submitted" || a.status === "suspended" || pending) ? (
             <Button onClick={() => void act("verify")} disabled={busy != null}>
               {busy === "verify" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <BadgeCheck className="mr-1.5 h-4 w-4" />}
-              Verifikasi
+              {pending ? "Setujui nomor baru" : "Setujui"}
             </Button>
           ) : null}
-          {a && a.status === "submitted" ? (
+          {a && (a.status === "submitted" || pending) ? (
             <Button variant="outline" onClick={() => void act("reject")} disabled={busy != null}>
               Tolak
             </Button>
           ) : null}
-          {a && a.status === "verified" ? (
+          {a && a.status === "verified" && !pending ? (
             <Button variant="destructive" onClick={() => void act("suspend")} disabled={busy != null}>
               Tangguhkan
             </Button>
@@ -588,7 +884,7 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
         ) : null}
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="space-y-1.5">
-            <Label>MDR (bps)</Label>
+            <Label>MDR (bps, QiosPay = 0)</Label>
             <Input type="number" value={cfg.mdr_bps} onChange={num("mdr_bps")} />
           </div>
           <div className="space-y-1.5">
@@ -600,7 +896,7 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
             <Input type="number" value={cfg.settle_days} onChange={num("settle_days")} />
           </div>
           <div className="space-y-1.5">
-            <Label>Min. tarik (Rp)</Label>
+            <Label>Min. tarik (Rp, tak dipakai)</Label>
             <Input type="number" value={cfg.min_withdraw} onChange={num("min_withdraw")} />
           </div>
         </div>
