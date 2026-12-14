@@ -135,20 +135,13 @@ class PosFeedController extends ChangeNotifier {
     _muteNotifyUntil = DateTime.now().add(window);
   }
 
-  /// Event yang berarti "transaksi/booking BARU masuk" → layak bunyi notify.
-  bool _isIncomingNew(String type) =>
-      type.endsWith('.created') ||
-      type == 'payment.received' ||
-      type == 'payment.succeeded';
-
   void _onRealtimeEvent(RealtimeEvent event) {
     final type = event.type.toLowerCase();
     if (type.isEmpty) return;
     if (!_isRelevantEvent(type, event)) return;
     debugPrint('[realtime.posfeed] react $type → reload');
-    if (_isIncomingNew(type) && DateTime.now().isAfter(_muteNotifyUntil)) {
-      BkSound.play(BkSoundEvent.notify);
-    }
+    final alert = alertSoundForType(type);
+    if (alert != null && DateTime.now().isAfter(_muteNotifyUntil)) BkSound.play(alert);
     _scheduleReload();
   }
 

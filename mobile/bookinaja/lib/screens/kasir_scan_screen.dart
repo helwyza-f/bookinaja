@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
+import '../ui/sound.dart';
 import '../app_policy.dart';
 import '../repositories/loyalty_repository.dart';
 import '../theme.dart';
@@ -46,12 +47,14 @@ class _KasirScanScreenState extends State<KasirScanScreen> {
       // Kartu loyalti: token berawalan `lc_`.
       if (raw.startsWith('lc_')) {
         _handled = true;
+        BkSound.play(BkSoundEvent.scan);
         _openLoyalty(raw);
         return;
       }
       final orderId = _orderIdFrom(raw);
       if (orderId != null) {
         _handled = true;
+        BkSound.play(BkSoundEvent.scan);
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => KasirOrderDetailScreen(orderId: orderId),

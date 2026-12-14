@@ -167,6 +167,7 @@ flutter:
     - assets/branding/google-icon-logo-svgrepo-com.svg
     - assets/mascot/
     - assets/sound/
+    - assets/sound/ios/
     - assets/data/
     - assets/payment/
 

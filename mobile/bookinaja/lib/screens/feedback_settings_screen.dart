@@ -41,11 +41,25 @@ class FeedbackSettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ValueListenableBuilder<bool>(
+            valueListenable: fx.alerts,
+            builder: (_, on, _) => _switchTile(
+              icon: Icons.notifications_active_rounded,
+              title: 'Bunyi pesanan masuk',
+              subtitle: 'Bunyi keras & berulang saat pesanan/pembayaran masuk. Musik di HP dijeda sebentar.',
+              value: on,
+              onChanged: (v) {
+                fx.setAlerts(v);
+                if (v) BkSound.alert(BkSoundEvent.paymentReceived);
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<bool>(
             valueListenable: fx.sound,
             builder: (_, on, _) => _switchTile(
               icon: Icons.volume_up_rounded,
               title: 'Suara efek',
-              subtitle: 'Bunyi pendek saat sukses, gagal, atau pesanan masuk.',
+              subtitle: 'Bunyi pendek saat transaksi sukses, gagal, atau scan.',
               value: on,
               onChanged: (v) {
                 fx.setSound(v);

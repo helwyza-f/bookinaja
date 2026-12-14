@@ -11,6 +11,7 @@ import 'data/feedback_settings.dart';
 import 'data/app_runtime_config.dart';
 import 'ui/deep_link_service.dart';
 import 'ui/analytics.dart';
+import 'ui/sound.dart';
 import 'ui/app_update_service.dart';
 import 'ui/app_version_info.dart';
 import 'repositories/auth_repository.dart';
@@ -146,6 +147,7 @@ void main() async {
   final introSeen =
       (await SharedPreferences.getInstance()).getBool('intro_seen') ?? false;
   await PushService.instance.init(askPermission: introSeen);
+  unawaited(BkSound.installNotificationSounds());
 
   // Analytics (best-effort, setelah Firebase.initializeApp di PushService).
   AnalyticsService.instance.init();
@@ -358,7 +360,13 @@ class BookinajaAdmin extends StatelessWidget {
         theme: BK.theme(),
         // Tutup keyboard saat tap di area kosong (penting di iOS yang tak
         // menyediakan tombol "done" bawaan pada keyboard).
-        builder: (context, child) => GestureDetector(
+        builder: (context, child) => Listener(
+          // Sentuhan apa pun menghentikan dering pesanan masuk (musik lanjut).
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) {
+            if (BkSound.isAlerting) BkSound.stopAlert();
+          },
+          child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           // Inset bawah global: edge-to-edge (Android 15) menaruh konten di
@@ -376,6 +384,7 @@ class BookinajaAdmin extends StatelessWidget {
               child: child ?? const SizedBox.shrink(),
             ),
           ),
+        ),
         ),
         home: const _AuthGate(),
       ),

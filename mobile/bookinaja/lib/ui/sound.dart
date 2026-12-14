@@ -1,31 +1,167 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
 import '../data/feedback_settings.dart';
 
-/// Event SFX - nama = file di `assets/sound/<event>.mp3`.
+/// Event SFX → file di `assets/sound/`.
 enum BkSoundEvent {
-  success('success'),
-  error('error'),
-  notify('notify');
+  /// Pesanan/booking baru masuk - KERAS, berulang, menghentikan musik.
+  orderIncoming('order_incoming.wav', alert: true),
 
-  const BkSoundEvent(this.file);
+  /// Pembayaran (QRIS/online) diterima - menghentikan musik sebentar.
+  paymentReceived('payment_received.mp3', alert: true),
+
+  /// Bukti transfer perlu dicek - menghentikan musik sebentar.
+  paymentReview('payment_review.mp3', alert: true),
+
+  success('success.mp3'),
+  error('error.mp3'),
+  orderDone('order_done.mp3'),
+  scan('scan.mp3');
+
+  const BkSoundEvent(this.file, {this.alert = false});
   final String file;
+
+  /// Alert = selalu bunyi (tak tergantung tombol "Suara efek") dan merebut
+  /// audio focus (musik lain berhenti, lanjut sendiri setelah selesai).
+  final bool alert;
 }
 
-/// Pemutar SFX pendek terpusat. Gated oleh [BkFeedbackSettings.sound] (default
-/// OFF) dan best-effort: bila file belum ada / gagal, diam saja (tak error).
+/// Pemutar suara terpusat.
+///
+/// - SFX biasa: pendek, bercampur dgn musik, ikut [BkFeedbackSettings.sound].
+/// - Alert: player terpisah dgn audio focus eksklusif. Android: musik (Spotify,
+///   YouTube, dll) dijeda lalu lanjut sendiri; iOS: sesi audio lain diinterupsi.
+/// - Pesanan masuk berulang sampai [stopAlert] dipanggil (kasir menyentuh layar
+///   / membuka pesanan) atau batas waktu habis.
 class BkSound {
   BkSound._();
 
-  static final AudioPlayer _player = AudioPlayer(playerId: 'bk-sfx')
+  static final AudioPlayer _sfx = AudioPlayer(playerId: 'bk-sfx')
     ..setReleaseMode(ReleaseMode.stop);
 
+  static final AudioPlayer _alert = AudioPlayer(playerId: 'bk-alert');
+  static bool _alertReady = false;
+  static Timer? _alertTimeout;
+  static BkSoundEvent? _lastAlert;
+  static DateTime _lastAlertAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Lama maksimum pesanan masuk berdering bila tak disentuh.
+  static const alertMaxDuration = Duration(seconds: 30);
+
+  static final AudioContext _alertContext = AudioContext(
+    android: const AudioContextAndroid(
+      isSpeakerphoneOn: false,
+      stayAwake: true,
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.alarm,
+      // Rebut focus sementara: app musik menjeda, lalu lanjut setelah dilepas.
+      audioFocus: AndroidAudioFocus.gainTransient,
+    ),
+    iOS: AudioContextIOS(
+      // playback tanpa mixWithOthers = musik app lain berhenti; tetap bunyi
+      // walau sakelar senyap aktif.
+      category: AVAudioSessionCategory.playback,
+      options: const {},
+    ),
+  );
+
+  static Future<void> _ensureAlert() async {
+    if (_alertReady) return;
+    await _alert.setAudioContext(_alertContext);
+    _alertReady = true;
+  }
+
+  static bool get isAlerting => _alert.state == PlayerState.playing;
+
   static Future<void> play(BkSoundEvent event) async {
+    if (event.alert) return alert(event);
     if (!BkFeedbackSettings.instance.sound.value) return;
     try {
-      await _player.stop();
-      await _player.play(AssetSource('sound/${event.file}.mp3'), volume: 0.6);
+      await _sfx.stop();
+      await _sfx.play(AssetSource('sound/${event.file}'), volume: 0.7);
     } catch (_) {
-      // File belum ada / platform tak dukung → diam.
+      // File tak ada / platform tak dukung → diam.
     }
   }
+
+  /// Putar alert. [repeat] default true untuk pesanan masuk.
+  static Future<void> alert(BkSoundEvent event, {bool? repeat}) async {
+    if (!BkFeedbackSettings.instance.alerts.value) return;
+    final loop = repeat ?? event == BkSoundEvent.orderIncoming;
+    // Realtime & push bisa datang bersamaan untuk event yg sama → sekali saja.
+    final now = DateTime.now();
+    if (_lastAlert == event &&
+        now.difference(_lastAlertAt) < const Duration(seconds: 4))
+      return;
+    // Jangan timpa dering pesanan masuk dgn suara yg lebih lemah.
+    if (isAlerting &&
+        _lastAlert == BkSoundEvent.orderIncoming &&
+        event != BkSoundEvent.orderIncoming)
+      return;
+    _lastAlert = event;
+    _lastAlertAt = now;
+    try {
+      await _ensureAlert();
+      _alertTimeout?.cancel();
+      await _alert.stop();
+      await _alert.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
+      await _alert.play(AssetSource('sound/${event.file}'), volume: 1.0);
+      if (loop) _alertTimeout = Timer(alertMaxDuration, stopAlert);
+    } catch (e) {
+      debugPrint('BkSound.alert gagal: $e');
+    }
+  }
+
+  /// Hentikan alert berulang → audio focus dilepas, musik lanjut.
+  static Future<void> stopAlert() async {
+    _alertTimeout?.cancel();
+    _alertTimeout = null;
+    try {
+      if (_alert.state == PlayerState.playing) await _alert.stop();
+    } catch (_) {}
+  }
+
+  /// iOS: suara notifikasi push khusus harus ada di Library/Sounds. Salin dari
+  /// aset sekali saat start (server mengirim `sound: <name>.caf`).
+  static Future<void> installNotificationSounds() async {
+    if (!Platform.isIOS) return;
+    try {
+      final lib = await getLibraryDirectory();
+      final dir = Directory('${lib.path}/Sounds');
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      for (final n in const [
+        'order_incoming',
+        'payment_received',
+        'payment_review',
+      ]) {
+        final f = File('${dir.path}/$n.caf');
+        final data = await rootBundle.load('assets/sound/ios/$n.caf');
+        if (f.existsSync() && f.lengthSync() == data.lengthInBytes) continue;
+        await f.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      }
+    } catch (e) {
+      debugPrint('BkSound: pasang suara notifikasi gagal: $e');
+    }
+  }
+}
+
+/// Tipe event (realtime/push) → suara alert; null = tak perlu bunyi keras.
+BkSoundEvent? alertSoundForType(String? type) {
+  final t = (type ?? '').toLowerCase().trim();
+  if (t.isEmpty) return null;
+  if (t.endsWith('.created')) return BkSoundEvent.orderIncoming;
+  if (t.contains('awaiting_verification')) return BkSoundEvent.paymentReview;
+  if (t.contains('.paid') ||
+      t.contains('settlement') ||
+      t.endsWith('.received') ||
+      t.endsWith('.succeeded')) {
+    return BkSoundEvent.paymentReceived;
+  }
+  return null;
 }

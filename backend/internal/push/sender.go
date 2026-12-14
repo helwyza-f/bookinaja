@@ -84,6 +84,7 @@ func (s *Sender) Send(ctx context.Context, tokens []string, title, body string, 
 		return nil
 	}
 	url := fmt.Sprintf("https://fcm.googleapis.com/v1/projects/%s/messages:send", s.projectID)
+	alert := alertSoundFor(data["type"])
 	var invalid []string
 	for _, t := range tokens {
 		payload := map[string]any{
@@ -91,10 +92,8 @@ func (s *Sender) Send(ctx context.Context, tokens []string, title, body string, 
 				"token":        t,
 				"notification": map[string]any{"title": title, "body": body},
 				"data":         data,
-				"android":      map[string]any{"priority": "high", "notification": map[string]any{"sound": "default"}},
-				"apns": map[string]any{
-					"payload": map[string]any{"aps": map[string]any{"sound": "default"}},
-				},
+				"android":      androidConfig(alert),
+				"apns":         apnsConfig(alert),
 				// Token web (dashboard browser): ikon + urgensi tinggi. Klik
 				// ditangani service worker frontend dari field data.
 				"webpush": map[string]any{
@@ -129,4 +128,54 @@ func (s *Sender) Send(ctx context.Context, tokens []string, title, body string, 
 		}
 	}
 	return invalid
+}
+
+// alertSound = suara khas notifikasi staf (file ada di app mobile:
+// android res/raw/<name>, iOS Library/Sounds/<name>.caf). Kosong = bawaan HP.
+type alertSound struct {
+	name      string // nama file tanpa ekstensi
+	channelID string // channel Android (suara channel tetap sejak dibuat)
+}
+
+var (
+	soundOrderIncoming = alertSound{"order_incoming", "bk_alert_order_v1"}
+	soundPaymentIn     = alertSound{"payment_received", "bk_alert_payment_v1"}
+	soundPaymentReview = alertSound{"payment_review", "bk_alert_review_v1"}
+)
+
+// alertSoundFor memetakan tipe event push → suara. Pesanan/booking baru paling
+// keras; pembayaran masuk & bukti transfer punya suara sendiri.
+func alertSoundFor(typ string) *alertSound {
+	t := strings.ToLower(strings.TrimSpace(typ))
+	switch {
+	case t == "":
+		return nil
+	case strings.HasSuffix(t, ".created"):
+		return &soundOrderIncoming
+	case strings.Contains(t, "awaiting_verification"):
+		return &soundPaymentReview
+	case strings.Contains(t, ".paid") || strings.Contains(t, "settlement") ||
+		strings.HasSuffix(t, ".received") || strings.HasSuffix(t, ".succeeded"):
+		return &soundPaymentIn
+	}
+	return nil
+}
+
+func androidConfig(a *alertSound) map[string]any {
+	n := map[string]any{"sound": "default"}
+	if a != nil {
+		n = map[string]any{"sound": a.name, "channel_id": a.channelID, "notification_priority": "PRIORITY_MAX"}
+	}
+	return map[string]any{"priority": "high", "notification": n}
+}
+
+func apnsConfig(a *alertSound) map[string]any {
+	aps := map[string]any{"sound": "default"}
+	if a != nil {
+		aps = map[string]any{"sound": a.name + ".caf"}
+	}
+	return map[string]any{
+		"headers": map[string]any{"apns-priority": "10"},
+		"payload": map[string]any{"aps": aps},
+	}
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../ui/sound.dart';
 import '../models/customer_payment.dart';
 import '../models/menu_item.dart';
 import '../models/pos_order.dart';
@@ -1310,6 +1311,7 @@ class PosController extends ChangeNotifier {
   /// Tutup pesanan terbuka yang tagihannya sudah lunas (mis. prabayar).
   Future<void> closeOpenOrder(String orderId) async {
     await _repo.closeOrder(orderId);
+    BkSound.play(BkSoundEvent.orderDone);
     PosFeedController.muteIncomingSound();
     RealtimeBus.instance.publish(
       RealtimeEvent(

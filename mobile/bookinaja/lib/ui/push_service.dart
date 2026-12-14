@@ -9,6 +9,7 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import 'deep_link_service.dart';
 import 'nav_key.dart';
+import 'sound.dart';
 
 /// Push notification (FCM). Best-effort: bila Firebase belum terkonfigurasi di
 /// platform (mis. plist iOS belum di target, atau APNs belum siap), init gagal
@@ -30,6 +31,30 @@ class PushService {
     description: 'Notifikasi pesanan/booking masuk',
     importance: Importance.high,
   );
+
+  // Channel bersuara khas (suara channel Android tetap sejak dibuat → ganti
+  // suara = id baru). Id & nama file harus sama dgn backend push/sender.go.
+  static const _alertChannels = [
+    AndroidNotificationChannel(
+      'bk_alert_order_v1', 'Pesanan masuk',
+      description: 'Bunyi keras saat pesanan/booking baru masuk',
+      importance: Importance.max,
+      sound: RawResourceAndroidNotificationSound('order_incoming'),
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+    ),
+    AndroidNotificationChannel(
+      'bk_alert_payment_v1', 'Pembayaran diterima',
+      description: 'Bunyi saat pembayaran pelanggan masuk',
+      importance: Importance.max,
+      sound: RawResourceAndroidNotificationSound('payment_received'),
+    ),
+    AndroidNotificationChannel(
+      'bk_alert_review_v1', 'Bukti bayar perlu dicek',
+      description: 'Bunyi saat bukti transfer menunggu verifikasi',
+      importance: Importance.max,
+      sound: RawResourceAndroidNotificationSound('payment_review'),
+    ),
+  ];
 
   void bindApi(ApiClient api) => _api = api;
 
@@ -63,9 +88,12 @@ class PushService {
         settings: const InitializationSettings(android: androidInit, iOS: iosInit),
         onDidReceiveNotificationResponse: (resp) => _handlePayload(resp.payload),
       );
-      await _local
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(_channel);
+      final android =
+          _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await android?.createNotificationChannel(_channel);
+      for (final c in _alertChannels) {
+        await android?.createNotificationChannel(c);
+      }
 
       if (askPermission) await FirebaseMessaging.instance.requestPermission();
       // iOS: tampilkan notifikasi walau foreground.
@@ -140,6 +168,10 @@ class PushService {
     _bridgeToRealtime(m.data); // push → RealtimeBus agar layar detail ikut refresh
     final n = m.notification;
     if (n == null) return;
+    // App terbuka: suara keras diputar di dalam app (merebut audio focus →
+    // musik berhenti); notifikasi lokalnya dibuat senyap agar tak dobel.
+    final alert = alertSoundForType('${m.data['type'] ?? ''}');
+    if (alert != null) BkSound.play(alert);
     _local.show(
       id: n.hashCode,
       title: n.title,
@@ -147,8 +179,9 @@ class PushService {
       payload: m.data.isEmpty ? null : jsonEncode(m.data),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(_channel.id, _channel.name,
-            channelDescription: _channel.description, importance: Importance.high, priority: Priority.high),
-        iOS: const DarwinNotificationDetails(),
+            channelDescription: _channel.description, importance: Importance.high, priority: Priority.high,
+            playSound: alert == null),
+        iOS: DarwinNotificationDetails(presentSound: alert == null),
       ),
     );
   }
