@@ -3,6 +3,7 @@ package bookinajapay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
+	"github.com/helwiza/backend/internal/platform/qiospay"
 )
 
 // Rekonsiliasi: cocokkan transaksi QRIS Bookinaja Pay kita dgn status di
@@ -25,6 +27,12 @@ import (
 type NotificationHandler func(ctx context.Context, payload map[string]any) error
 
 func (s *Service) SetNotificationHandler(fn NotificationHandler) { s.notify = fn }
+
+// QiosPayHandler = midtrans.Service.HandleQiosPayNotification (cek ulang status
+// ke API QiosPay lalu settle lewat pipeline yg sama, idempoten).
+type QiosPayHandler func(ctx context.Context, event string, payload map[string]any) error
+
+func (s *Service) SetQiosPayHandler(fn QiosPayHandler) { s.notifyQios = fn }
 
 type ReconcileItem struct {
 	OrderID        string `json:"order_id"`
@@ -90,8 +98,23 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 	creds := platformmidtrans.AllCreds(ctx, s.db)
 	for _, r := range rows {
 		item := ReconcileItem{OrderID: r.OrderID, Kind: r.Kind, OurStatus: r.Status, Amount: r.Amount, TenantName: r.TenantName}
-		status, payload, err := fetchStatus(ctx, creds, r.OrderID)
 		rep.Checked++
+		// QiosPay dulu (provider default); tak dikenal di sana → coba Midtrans
+		// (transaksi lama / provider midtrans).
+		if qiospay.Configured() {
+			inv, qerr := qiospay.GetInvoice(ctx, nil, r.OrderID)
+			if qerr == nil {
+				s.reconcileQiosPay(ctx, &rep, item, inv)
+				continue
+			}
+			if !errors.Is(qerr, qiospay.ErrNotFound) {
+				item.Result, item.Note = "error", qerr.Error()
+				rep.Errors++
+				rep.Items = append(rep.Items, item)
+				continue
+			}
+		}
+		status, payload, err := fetchStatus(ctx, creds, r.OrderID)
 		if err != nil {
 			item.Result, item.Note = "error", err.Error()
 			rep.Errors++
@@ -142,6 +165,50 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 	lastReport = &rep
 	lastReportMu.Unlock()
 	return rep, nil
+}
+
+func (s *Service) ledgerGross(ctx context.Context, orderID string) int64 {
+	var v int64
+	_ = s.db.GetContext(ctx, &v, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
+		WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, orderID)
+	return v
+}
+
+// reconcileQiosPay: ledger mencatat nominal tagihan (inv.Amount, tanpa kode
+// unik) → dibandingkan dgn Amount, bukan TotalAmount.
+func (s *Service) reconcileQiosPay(ctx context.Context, rep *ReconcileReport, item ReconcileItem, inv qiospay.Invoice) {
+	item.MidtransStatus = "qiospay:" + strings.ToLower(inv.Status)
+	item.MidtransAmount = inv.Amount
+	item.LedgerGross = s.ledgerGross(ctx, item.OrderID)
+	switch {
+	case !strings.EqualFold(inv.Status, "paid"):
+		return // unpaid: tak dilaporkan
+	case item.LedgerGross == 0:
+		payload := map[string]any{"event": "invoice.paid", "data": map[string]any{
+			"id": inv.ID, "ref_id": item.OrderID, "status": inv.Status, "amount": inv.Amount,
+			"unique_code": inv.UniqueCode, "total_amount": inv.TotalAmount, "paid_at": inv.PaidAt,
+			"source": "reconcile",
+		}}
+		if s.notifyQios == nil {
+			item.Result, item.Note = "error", "handler QiosPay belum terpasang"
+			rep.Errors++
+		} else if err := s.notifyQios(ctx, "invoice.paid", payload); err != nil {
+			item.Result, item.Note = "error", "gagal memproses ulang: "+err.Error()
+			rep.Errors++
+		} else {
+			item.Result = "recovered"
+			rep.Recovered++
+			item.LedgerGross = s.ledgerGross(ctx, item.OrderID)
+		}
+	case item.LedgerGross != inv.Amount:
+		item.Result = "mismatch"
+		item.Note = fmt.Sprintf("ledger %d vs QiosPay %d", item.LedgerGross, inv.Amount)
+		rep.Mismatch++
+	default:
+		item.Result = "ok"
+		rep.OK++
+	}
+	rep.Items = append(rep.Items, item)
 }
 
 // fetchStatus mencoba tiap akun platform (sandbox/production) sampai order

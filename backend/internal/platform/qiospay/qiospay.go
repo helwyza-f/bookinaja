@@ -35,6 +35,9 @@ const ExpiryMinutes = 30
 
 var ErrNotConfigured = errors.New("QRIS otomatis belum dikonfigurasi")
 
+// ErrNotFound = tagihan tidak dikenal QiosPay (HTTP 404).
+var ErrNotFound = errors.New("tagihan qiospay tidak ditemukan")
+
 func apiKey() string     { return strings.TrimSpace(os.Getenv("QIOSPAY_API_KEY")) }
 func privateKey() string { return strings.TrimSpace(os.Getenv("QIOSPAY_PRIVATE_KEY")) }
 
@@ -110,6 +113,9 @@ func do(ctx context.Context, client *http.Client, method, path string, body any,
 	}
 	defer res.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if res.StatusCode == http.StatusNotFound {
+		return ErrNotFound
+	}
 	if res.StatusCode >= 300 {
 		var e struct {
 			Error struct {

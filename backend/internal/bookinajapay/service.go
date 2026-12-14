@@ -15,10 +15,11 @@ import (
 )
 
 type Service struct {
-	db     *sqlx.DB
-	repo   *Repository
-	notify NotificationHandler
-	staff  StaffNotifier
+	db         *sqlx.DB
+	repo       *Repository
+	notify     NotificationHandler
+	notifyQios QiosPayHandler
+	staff      StaffNotifier
 }
 
 func NewService(db *sqlx.DB) *Service { return &Service{db: db, repo: NewRepository(db)} }

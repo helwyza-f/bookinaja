@@ -294,6 +294,7 @@ func main() {
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 	bookinajaPaySvc := bookinajapay.NewService(db)
 	bookinajaPaySvc.SetNotificationHandler(midtransSvc.HandleNotification)
+	bookinajaPaySvc.SetQiosPayHandler(midtransSvc.HandleQiosPayNotification)
 	bookinajaPaySvc.SetStaffNotifier(notificationSvc)
 	bookinajaPaySvc.StartPayoutReminder()
 	bookinajaPayHdl := bookinajapay.NewHandler(bookinajaPaySvc)

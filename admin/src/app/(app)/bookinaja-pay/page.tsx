@@ -1021,7 +1021,7 @@ function ReconcileTab({ onChange }: { onChange: () => void }) {
             Jalankan rekonsiliasi
           </Button>
           <p className="text-xs text-muted-foreground">
-            Mencocokkan transaksi QRIS dengan status di Midtrans. Otomatis tiap 30 menit (2 hari terakhir).
+            Mencocokkan transaksi QRIS dengan status di QiosPay (atau Midtrans untuk transaksi lama). Otomatis tiap 30 menit (2 hari terakhir).
             Pembayaran lunas yang terlewat webhook-nya akan dicatat ulang.
           </p>
         </div>
@@ -1051,7 +1051,7 @@ function ReconcileTab({ onChange }: { onChange: () => void }) {
                 <TableRow>
                   <TableHead>Order</TableHead>
                   <TableHead>Tenant</TableHead>
-                  <TableHead>Midtrans</TableHead>
+                  <TableHead>Status gateway</TableHead>
                   <TableHead className="text-right">Nominal</TableHead>
                   <TableHead className="text-right">Tercatat</TableHead>
                   <TableHead>Hasil</TableHead>
