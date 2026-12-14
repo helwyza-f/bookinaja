@@ -72,6 +72,21 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
     final ov = _ov;
     if (ov == null) return const SizedBox.shrink();
     final b = ov.balance;
+    final st = ov.account.status;
+    final waiting = st == 'submitted';
+    final off = !waiting && !ov.onlineEnabled && !ov.kasirEnabled;
+    // Belum terverifikasi: belum ada saldo → tampilkan status, bukan Rp0.
+    final title = waiting ? 'QRIS otomatis' : 'Saldo QRIS otomatis';
+    final value = waiting ? 'Menunggu verifikasi' : 'Rp${rupiah(b.available)}';
+    final sub = waiting
+        ? 'Tim Bookinaja sedang mengecek tujuan pencairanmu. QRIS aktif setelah terverifikasi.'
+        : [
+            if (off) 'Nonaktif',
+            _todayCount > 0
+                ? 'Hari ini +Rp${rupiah(_todayNet)} · $_todayCount transaksi'
+                : 'Belum ada transaksi hari ini',
+            if (b.pending > 0) 'Tertahan Rp${rupiah(b.pending)}',
+          ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
@@ -96,20 +111,17 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Saldo QRIS otomatis', style: BKText.hintN),
+                  Text(title, style: BKText.hintN),
                   const SizedBox(height: 2),
-                  Text('Rp${rupiah(b.available)}', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                  Text(value,
+                      style: BKText.title.copyWith(
+                          fontWeight: FontWeight.w900, color: waiting ? BK.pend : null)),
                   const SizedBox(height: 2),
                   Text(
-                    [
-                      _todayCount > 0
-                          ? 'Hari ini +Rp${rupiah(_todayNet)} · $_todayCount transaksi'
-                          : 'Belum ada transaksi hari ini',
-                      if (b.pending > 0) 'Tertahan Rp${rupiah(b.pending)}',
-                    ].join(' · '),
-                    maxLines: 1,
+                    sub,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: BKText.smallN,
+                    style: BKText.smallN.copyWith(color: off ? BK.crit : null),
                   ),
                 ]),
               ),
