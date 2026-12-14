@@ -58,6 +58,7 @@ class BkSound {
   static final AudioPlayer _chime = AudioPlayer(playerId: 'bk-chime')
     ..setReleaseMode(ReleaseMode.stop);
   static bool _chimeReady = false;
+  static DateTime _lastChimeAt = DateTime.fromMillisecondsSinceEpoch(0);
   static final AudioContext _chimeContext = AudioContext(
     android: const AudioContextAndroid(
       isSpeakerphoneOn: false,
@@ -118,6 +119,11 @@ class BkSound {
     if (!on) return;
     try {
       if (order) {
+        // Satu transaksi bisa memicu kring dari beberapa sumber (success
+        // screen + realtime order.menu.created/completed) → bunyi sekali.
+        final now = DateTime.now();
+        if (now.difference(_lastChimeAt) < const Duration(seconds: 3)) return;
+        _lastChimeAt = now;
         if (!_chimeReady) {
           await _chime.setAudioContext(_chimeContext);
           _chimeReady = true;
