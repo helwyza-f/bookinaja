@@ -661,6 +661,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
+				salesOrders.POST("/:id/refund", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderRefund, nil), cfg.SalesHandler.Refund)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.CancelNeedsManagerPin), cfg.SalesHandler.Cancel)
 				// Hapus (soft-delete) order dari laporan/daftar - owner-only default.
 				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.SalesHandler.SoftDelete)

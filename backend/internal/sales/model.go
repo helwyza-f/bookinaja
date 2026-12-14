@@ -63,9 +63,11 @@ type Order struct {
 	PricingRuleConfigSnapshot pricing.JSONB `db:"pricing_rule_config_snapshot" json:"-"`
 	PricingRuleTimezone       *string       `db:"pricing_rule_timezone" json:"-"`
 	PaidAmount                float64       `db:"paid_amount" json:"paid_amount"`
-	BalanceDue                float64       `db:"balance_due" json:"balance_due"`
-	PaymentStatus             string        `db:"payment_status" json:"payment_status"`
-	PaymentMethod             string        `db:"payment_method" json:"payment_method"`
+	// Total dikembalikan ke pelanggan (migrasi 000201; wajib dipetakan krn SELECT so.*).
+	RefundedAmount float64 `db:"refunded_amount" json:"refunded_amount"`
+	BalanceDue     float64 `db:"balance_due" json:"balance_due"`
+	PaymentStatus  string  `db:"payment_status" json:"payment_status"`
+	PaymentMethod  string  `db:"payment_method" json:"payment_method"`
 	// Nama tampil metode bayar (display_name tenant), diisi query detail via
 	// LEFT JOIN tenant_payment_methods - agar klien tak menampilkan kode mentah
 	// mis. "custom_xxxx". Fallback ke kode bila metode sudah dihapus.

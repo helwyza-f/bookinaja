@@ -1917,3 +1917,107 @@ func (r *Repository) actorName(ctx context.Context, tenantID uuid.UUID, userID, 
 	}
 	return name
 }
+
+// RefundInput = refund pesanan oleh tenant (tunai/transfer manual).
+type RefundInput struct {
+	Amount float64
+	Method string // cash | transfer
+	Reason string
+	Cancel bool
+}
+
+// Refund mengurangi paid_amount (pendapatan bersih) & menambah refunded_amount,
+// opsional membatalkan pesanan. Bila pesanan dibayar QRIS otomatis (Bookinaja
+// Pay), refund ikut DICATAT di ledger (net 0: uang dikembalikan tenant sendiri,
+// saldo tak berubah) agar halaman saldo QRIS konsisten.
+func (r *Repository) Refund(ctx context.Context, tenantID, orderID uuid.UUID, in RefundInput) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var o struct {
+		Status string  `db:"status"`
+		Paid   float64 `db:"paid_amount"`
+		Total  float64 `db:"grand_total"`
+	}
+	if err := tx.GetContext(ctx, &o, `SELECT status, COALESCE(paid_amount,0) AS paid_amount, COALESCE(grand_total,0) AS grand_total
+		FROM sales_orders WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE`, orderID, tenantID); err != nil {
+		return errors.New("pesanan tidak ditemukan")
+	}
+	if o.Status == "cancelled" {
+		return errors.New("pesanan sudah dibatalkan")
+	}
+	if in.Amount <= 0 || in.Amount > o.Paid+0.5 {
+		return fmt.Errorf("nominal refund maksimal Rp%s", formatThousands(o.Paid))
+	}
+	if in.Cancel && in.Amount < o.Paid-0.5 {
+		return errors.New("batalkan pesanan wajib mengembalikan seluruh pembayaran")
+	}
+	newPaid := o.Paid - in.Amount
+	if newPaid < 0 {
+		newPaid = 0
+	}
+	if in.Cancel {
+		_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET
+			paid_amount = 0, refunded_amount = COALESCE(refunded_amount,0) + $3,
+			status = 'cancelled', payment_status = 'refunded', balance_due = 0, updated_at = NOW()
+			WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, in.Amount)
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `DELETE FROM tenant_promo_redemptions WHERE sales_order_id = $1`, orderID)
+		}
+	} else {
+		_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET
+			paid_amount = $3, refunded_amount = COALESCE(refunded_amount,0) + $4,
+			balance_due = GREATEST(COALESCE(grand_total,0) - $3, 0),
+			payment_status = CASE
+				WHEN $3 >= COALESCE(grand_total,0) AND COALESCE(grand_total,0) > 0 THEN payment_status
+				WHEN $3 > 0 THEN 'partial_paid'
+				ELSE 'unpaid' END,
+			updated_at = NOW()
+			WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, newPaid, in.Amount)
+	}
+	if err != nil {
+		return err
+	}
+	// Catat di ledger Bookinaja Pay (alokasi ke pembayaran QRIS yg masih bisa di-refund).
+	var credits []struct {
+		Ref   string  `db:"source_ref"`
+		Gross float64 `db:"gross_amount"`
+	}
+	if err := tx.SelectContext(ctx, &credits, `SELECT source_ref, gross_amount FROM tenant_ledger_entries
+		WHERE tenant_id = $1 AND source_id = $2 AND source_type = 'bpay_order' AND direction = 'credit'
+		ORDER BY created_at`, tenantID, orderID); err != nil {
+		return err
+	}
+	left := in.Amount
+	for _, c := range credits {
+		if left <= 0 {
+			break
+		}
+		var done float64
+		if err := tx.GetContext(ctx, &done, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
+			WHERE tenant_id = $1 AND source_type = 'bpay_refund' AND source_ref = $2`, tenantID, c.Ref); err != nil {
+			return err
+		}
+		room := c.Gross - done
+		if room <= 0 {
+			continue
+		}
+		amt := left
+		if amt > room {
+			amt = room
+		}
+		key := "so-refund:" + uuid.NewString()
+		payload := fmt.Sprintf(`{"mode":"tenant_paid","method":%q,"reason":%q,"sales_order_id":%q}`, in.Method, in.Reason, orderID.String())
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_id, source_ref, midtrans_order_id, direction,
+				gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
+			VALUES ($1, 'bpay_refund', $2, $3, $3, 'debit', $4, 0, 0, 0, 0, 'settled', $5, $6::jsonb)
+			ON CONFLICT (dedupe_key) DO NOTHING`, tenantID, orderID, c.Ref, amt, key, payload); err != nil {
+			return err
+		}
+		left -= amt
+	}
+	return tx.Commit()
+}

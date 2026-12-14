@@ -731,6 +731,38 @@ func (h *Handler) Cancel(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "sales order cancelled"})
 }
 
+// POST /sales-orders/:id/refund - catat uang dikembalikan ke pelanggan
+// (tunai/transfer manual), opsional sekaligus batalkan pesanan.
+func (h *Handler) Refund(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	var req struct {
+		Amount float64 `json:"amount"`
+		Method string  `json:"method"`
+		Reason string  `json:"reason"`
+		Cancel bool    `json:"cancel"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if err := h.service.Refund(reqCtx(c), tenantID, orderID, RefundInput{
+		Amount: req.Amount, Method: req.Method, Reason: req.Reason, Cancel: req.Cancel,
+	}); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "refund dicatat"})
+}
+
 // POST /sales-orders/:id/apply-promo - terapkan kode promo pada order kasir.
 func (h *Handler) ApplyPromo(c *gin.Context) {
 	tenantID, ok := tenantIDFromContext(c)

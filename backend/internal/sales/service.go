@@ -1462,6 +1462,11 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	if order.Status != "open" && order.Status != "pending_payment" {
 		return errors.New("hanya order yang belum terbayar bisa dibatalkan")
 	}
+	// Sudah ada pembayaran (mis. bayar di muka, bon tetap terbuka) → wajib lewat
+	// "Batalkan & refund" agar uang yg dikembalikan tercatat.
+	if order.PaidAmount > 0.5 {
+		return errors.New("pesanan sudah dibayar Rp" + formatThousands(order.PaidAmount) + ", gunakan Batalkan & refund")
+	}
 	if err := s.repo.Cancel(ctx, tenantID, orderID); err != nil {
 		return err
 	}
@@ -1469,6 +1474,33 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	s.notifyOrderChange(ctx, tenantID, orderID, "order.cancelled", map[string]any{
 		"flow": "direct_sale",
 	})
+	return nil
+}
+
+// Refund mencatat uang yg dikembalikan tenant ke pelanggan (tunai/transfer
+// manual - QiosPay tak punya API refund). Cancel=true → sekaligus batalkan
+// pesanan (wajib refund penuh). Berlaku juga utk pesanan lunas (paid/completed).
+func (s *Service) Refund(ctx context.Context, tenantID, orderID uuid.UUID, in RefundInput) error {
+	in.Method = strings.TrimSpace(strings.ToLower(in.Method))
+	if in.Method != "cash" && in.Method != "transfer" {
+		return errors.New("cara pengembalian tidak valid (tunai/transfer)")
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if in.Reason == "" {
+		return errors.New("alasan refund wajib diisi")
+	}
+	if err := s.repo.Refund(ctx, tenantID, orderID, in); err != nil {
+		return err
+	}
+	how := map[string]string{"cash": "tunai", "transfer": "transfer"}[in.Method]
+	desc := fmt.Sprintf("Refund Rp%s (%s) · %s", formatThousands(in.Amount), how, in.Reason)
+	s.recordEvent(ctx, tenantID, orderID, "refunded", desc, int64(in.Amount), in.Method)
+	if in.Cancel {
+		s.recordEvent(ctx, tenantID, orderID, "cancelled", "Pesanan dibatalkan", 0, "")
+		s.notifyOrderChange(ctx, tenantID, orderID, "order.cancelled", map[string]any{"flow": "direct_sale"})
+	} else {
+		s.notifyOrderChange(ctx, tenantID, orderID, "order.updated", map[string]any{"flow": "direct_sale"})
+	}
 	return nil
 }
 
