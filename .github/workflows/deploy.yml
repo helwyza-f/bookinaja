@@ -26,6 +26,12 @@ jobs:
             sed -i '/^FCM_SERVICE_ACCOUNT_B64=/d' backend/.env
             printf 'FCM_SERVICE_ACCOUNT_B64=%s\n' "${{ secrets.FCM_SERVICE_ACCOUNT_B64 }}" >> backend/.env
           fi
+          # QiosPay (Bookinaja Pay) - secret terpisah, tak perlu menyunting BE_ENV.
+          for k in QIOSPAY_API_KEY QIOSPAY_PRIVATE_KEY; do sed -i "/^${k}=/d" backend/.env; done
+          if [ -n "${{ secrets.QIOSPAY_API_KEY }}" ]; then
+            printf 'QIOSPAY_API_KEY=%s\n' "${{ secrets.QIOSPAY_API_KEY }}" >> backend/.env
+            printf 'QIOSPAY_PRIVATE_KEY=%s\n' "${{ secrets.QIOSPAY_PRIVATE_KEY }}" >> backend/.env
+          fi
           # Firebase Web (notifikasi browser dashboard) - nilai publik, dari repo variables.
           for k in API_KEY PROJECT_ID SENDER_ID APP_ID VAPID_KEY; do sed -i "/^FIREBASE_WEB_${k}=/d" backend/.env; done
           {
