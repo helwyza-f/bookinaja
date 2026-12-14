@@ -56,7 +56,7 @@ export function OptionPickerDialog({
 }) {
   return (
     <Dialog open={target != null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={cn("w-[calc(100vw-2rem)] overflow-hidden p-0", target?.imageUrl ? "max-w-md" : "max-w-sm")}>
+      <DialogContent className={cn("w-[calc(100vw-2rem)] overflow-hidden p-0", target?.imageUrl ? "max-w-md sm:max-w-md" : "max-w-sm")}>
         {target ? <PickerBody key={target.edit?.key ?? target.id} target={target} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
@@ -181,23 +181,29 @@ function PickerBody({
           </span>
         </button>
       ) : null}
-      {zoom && target.imageUrl ? (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4"
-          onClick={() => setZoom(false)}
-        >
-          <button
-            type="button"
-            aria-label="Tutup foto"
+      {target.imageUrl ? (
+        // Dialog bertingkat (portal sendiri) - overlay fixed di dalam konten
+        // dialog terkurung transform, jadi zoom wajib dialog terpisah.
+        <Dialog open={zoom} onOpenChange={setZoom}>
+          <DialogContent
+            showCloseButton={false}
+            className="h-dvh w-screen max-w-none rounded-none border-0 bg-black/95 p-0 sm:max-w-none"
             onClick={() => setZoom(false)}
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white"
           >
-            <X className="h-5 w-5" />
-          </button>
-          <div className="relative h-full w-full">
-            <Image src={target.imageUrl} alt={target.name} fill sizes="100vw" className="object-contain" />
-          </div>
-        </div>
+            <DialogTitle className="sr-only">{target.name}</DialogTitle>
+            <button
+              type="button"
+              aria-label="Tutup foto"
+              onClick={() => setZoom(false)}
+              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <div className="relative h-full w-full">
+              <Image src={target.imageUrl} alt={target.name} fill sizes="100vw" className="object-contain" />
+            </div>
+          </DialogContent>
+        </Dialog>
       ) : null}
       <div className="px-5 pb-2 pt-5">
         <DialogTitle className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
