@@ -27,8 +27,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { QtyInputDialog } from "@/components/pos/qty-input-dialog";
+import { CatalogCard, catalogGridClass, rawStock } from "@/components/pos/catalog-card";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
 import { cartKey, describeChoices, sellableVariants, type MenuOptionGroup, type MenuVariant } from "@/lib/menu-options";
@@ -272,74 +272,29 @@ export function FnBCatalogDialog({
               <div className="rounded-[1.25rem] border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900 md:hidden">
                 Pilih menu lalu review keranjang. Pesanan akan langsung masuk ke tagihan booking aktif.
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {filtered.map((item) => (
-                <div
-                  key={item.id}
-                  className={cn(
-                    "group relative flex flex-col rounded-xl border p-3.5 text-left transition-all md:rounded-2xl md:p-5",
-                    cartQty(item.id) > 0
-                      ? "border-blue-600 bg-blue-50 shadow-sm md:bg-white md:shadow-xl md:scale-[1.02] md:dark:border-blue-500 md:dark:bg-slate-800"
-                      : "border-slate-200 bg-white shadow-sm md:border-transparent md:hover:border-slate-200 md:dark:border-white/5 md:dark:bg-slate-800/40 md:dark:hover:border-white/10",
-                  )}
-                >
-                  <div className="mb-2 flex items-start justify-between">
-                    <span className="text-[8px] font-black uppercase tracking-[0.18em] text-slate-400 md:dark:text-white/60">
-                      {item.category}
-                    </span>
-                    {cartQty(item.id) > 0 && (
-                      <Badge className="h-5 min-w-5 rounded-full border-none bg-blue-600 px-1.5 text-white animate-in zoom-in">
-                        {cartQty(item.id)}
-                      </Badge>
-                    )}
-                  </div>
-                  <span className="pr-1 text-[12px] font-black italic uppercase leading-tight line-clamp-2 text-slate-950 md:mb-3 md:text-[11px] md:dark:text-white">
-                    {item.name}
-                  </span>
-                  <span className="mt-2 text-sm font-black tracking-tight text-blue-600 md:mt-auto md:text-xs md:tracking-tighter md:dark:text-blue-400">
-                    Rp{formatIDR(item.price)}
-                  </span>
-                  <div className="mt-3 flex items-center justify-between md:hidden">
-                    <Badge className="rounded-full border-none bg-blue-50 text-blue-700">
-                      {cartQty(item.id)} dipilih
-                    </Badge>
-                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-1 py-1">
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(item.id)}
-                        disabled={!cart[item.id]}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 disabled:opacity-30"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => !hasOpts(item) && cart[item.id] && setQtyEdit({ key: item.id, name: item.name })}
-                        aria-label="Atur jumlah"
-                        className="min-w-[20px] rounded px-1 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        {cartQty(item.id)}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => addToCart(item)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addToCart(item)}
-                    className="absolute inset-0 hidden rounded-[2rem] md:block"
-                    aria-label={`Tambah ${item.name}`}
+              <div className={catalogGridClass}>
+              {filtered.map((item) => {
+                // Data /fnb mentah membawa image_url & stok walau tak ada di tipe.
+                const raw = item as unknown as Record<string, unknown>;
+                const st = rawStock(raw);
+                const qty = cartQty(item.id);
+                return (
+                  <CatalogCard
+                    key={item.id}
+                    name={item.name}
+                    priceLabel={`Rp${formatIDR(item.price)}`}
+                    imageUrl={raw.image_url ? String(raw.image_url) : undefined}
+                    stock={st.status}
+                    stockLabel={st.label}
+                    disabled={st.status === "out" && qty === 0}
+                    qty={qty}
+                    hasOptions={hasOpts(item)}
+                    onAdd={() => addToCart(item)}
+                    onDec={() => removeFromCart(item.id)}
+                    onEditQty={() => cart[item.id] && setQtyEdit({ key: item.id, name: item.name })}
                   />
-                  <div className="pointer-events-none absolute inset-0 hidden items-center justify-center rounded-[2rem] bg-blue-600/0 transition-colors group-hover:bg-blue-600/5 md:flex">
-                    <Plus className="h-8 w-8 text-blue-600 opacity-0 transition-opacity group-hover:opacity-20" />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               </div>
 
             </div>

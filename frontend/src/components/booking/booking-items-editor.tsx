@@ -6,6 +6,7 @@
 // - ReduceItemButton: kurangi 1 unit / hapus baris (PIN manajer bila aktif,
 //   ditangani interceptor api). Server menolak bila total < yang sudah dibayar.
 
+import { CatalogCard, catalogGridClass, rawStock } from "@/components/pos/catalog-card";
 import { useState } from "react";
 import { Clock3, Loader2, Minus, PenLine, PlusCircle, Repeat, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +32,8 @@ type Pick = {
   price: number;
   /** Alasan paket tak bisa dipilih (aturan jam/hari); kosong = boleh. */
   disabledReason?: string;
+  /** Data /fnb mentah (gambar & stok) utk kartu katalog menu. */
+  raw?: Record<string, unknown>;
 };
 
 /** Aturan paket (dari resource_extend_options). */
@@ -113,21 +116,43 @@ export function BookingItemAdder({
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
+  // Menu (fnb): multi-pilih dgn qty spt katalog kasir.
+  const [fnbQty, setFnbQty] = useState<Record<string, number>>({});
+  const fnbCount = Object.values(fnbQty).reduce((a, n) => a + n, 0);
+  const bumpFnb = (id: string, d: number) =>
+    setFnbQty((cur) => {
+      const n = Math.max(0, (cur[id] || 0) + d);
+      const next = { ...cur };
+      if (n === 0) delete next[id];
+      else next[id] = n;
+      return next;
+    });
 
   const open = (k: Kind) => {
     setKind(k);
+    setFnbQty({});
     setPicked("");
     setLabel("");
     setAmount("");
   };
   const list = kind === "package" ? packages : kind === "addon" ? addons : kind === "fnb" ? menu : [];
   const amountNum = Number(amount.replace(/\D/g, "")) || 0;
-  const valid = kind === "custom" ? label.trim() !== "" && amountNum > 0 : picked !== "";
+  const valid =
+    kind === "custom" ? label.trim() !== "" && amountNum > 0 : kind === "fnb" ? fnbCount > 0 : picked !== "";
 
   const submit = async () => {
     if (!kind || !valid) return;
     setSaving(true);
     try {
+      if (kind === "fnb") {
+        for (const [id, qty] of Object.entries(fnbQty)) {
+          await api.post(`/bookings/${bookingId}/items`, { kind, item_id: id, qty });
+        }
+        toast.success("Ditambahkan ke tagihan");
+        setKind(null);
+        await onChanged();
+        return;
+      }
       await api.post(`/bookings/${bookingId}/items`, {
         kind,
         ...(kind === "custom" ? { label: label.trim(), amount: amountNum } : { item_id: picked, qty: 1 }),
@@ -168,7 +193,7 @@ export function BookingItemAdder({
       </div>
 
       <Dialog open={kind !== null} onOpenChange={(v) => !v && setKind(null)}>
-        <DialogContent className="rounded-2xl sm:max-w-md">
+        <DialogContent className={cn("rounded-2xl", kind === "fnb" ? "sm:max-w-3xl" : "sm:max-w-md")}>
           <DialogHeader>
             <DialogTitle>
               {kind === "package"
@@ -204,6 +229,27 @@ export function BookingItemAdder({
                 />
               </div>
             </div>
+          ) : kind === "fnb" ? (
+            <div className={cn(catalogGridClass, "max-h-[60vh] overflow-y-auto p-0.5")}>
+              {list.map((p) => {
+                const st = p.raw ? rawStock(p.raw) : { status: "untracked" as const, label: "" };
+                const qty = fnbQty[p.id] || 0;
+                return (
+                  <CatalogCard
+                    key={p.id}
+                    name={p.name}
+                    priceLabel={`Rp${idr(p.price)}`}
+                    imageUrl={p.raw?.image_url ? String(p.raw.image_url) : undefined}
+                    stock={st.status}
+                    stockLabel={st.label}
+                    disabled={st.status === "out" && qty === 0}
+                    qty={qty}
+                    onAdd={() => bumpFnb(p.id, 1)}
+                    onDec={() => bumpFnb(p.id, -1)}
+                  />
+                );
+              })}
+            </div>
           ) : (
             <div className="max-h-72 space-y-2 overflow-y-auto">
               {list.map((p) => (
@@ -233,7 +279,7 @@ export function BookingItemAdder({
 
           <Button className="w-full" disabled={!valid || saving} onClick={submit}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Tambahkan ke tagihan
+            {kind === "fnb" && fnbCount > 0 ? `Tambahkan ${fnbCount} item ke tagihan` : "Tambahkan ke tagihan"}
           </Button>
         </DialogContent>
       </Dialog>

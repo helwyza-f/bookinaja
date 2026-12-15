@@ -3,7 +3,6 @@
 import { DynamicQrisView, type DynamicQris } from "@/components/customer/dynamic-qris-view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   ShoppingBag,
   Plus,
@@ -56,6 +55,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { uploadImage } from "@/lib/upload";
 import { getKasirMethodLabel } from "@/components/pos/pos-format";
+import { CatalogCard, catalogGridClass } from "@/components/pos/catalog-card";
 
 const formatIDR = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -1121,99 +1121,25 @@ export default function KasirPage() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            <div className={catalogGridClass}>
               {filtered.map((m) => {
                 const qty = qtyOfCard(m.id);
                 const hasOptions = Boolean(m.optionGroups?.length || sellableVariants(m.variants).length);
+                const st = stockStatus(m);
                 return (
-                  <button
+                  <CatalogCard
                     key={m.id}
-                    type="button"
-                    onClick={() => add(m.id)}
-                    className={cn(
-                      "flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition active:scale-[0.98] dark:bg-white/[0.03]",
-                      qty > 0
-                        ? "border-blue-500 ring-1 ring-blue-500/30"
-                        : "border-slate-200 dark:border-white/10",
-                    )}
-                  >
-                    {/* Foto - placeholder gradient + inisial saat tak ada gambar, mirror mobile. */}
-                    <div className="relative aspect-square w-full bg-slate-100 dark:bg-white/5">
-                      {m.imageUrl ? (
-                        <Image src={m.imageUrl} alt={m.name} fill sizes="200px" className="object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-50 to-blue-200/60 text-lg font-black tracking-wide text-blue-600">
-                          {initialsOf(m.name)}
-                        </div>
-                      )}
-                      {/* Badge stok (item dilacak / ber-resep): sisa / menipis / habis - paritas _stockBadge mobile. */}
-                      {stockStatus(m) !== "untracked" ? (
-                        <span
-                          className={cn(
-                            "absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white",
-                            stockStatus(m) === "out" ? "bg-rose-500" : stockStatus(m) === "low" ? "bg-amber-500" : "bg-emerald-500",
-                          )}
-                        >
-                          {stockStatus(m) === "out" ? "Habis" : `Sisa ${qtyLabel(m)}`}
-                        </span>
-                      ) : null}
-                      {/* Kontrol qty mengambang di sudut gambar - "+" bulat saat 0, stepper saat dipilih. */}
-                      <div className="absolute bottom-1.5 right-1.5" onClick={(e) => e.stopPropagation()}>
-                        {qty === 0 ? (
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500 text-white shadow-md">
-                            <Plus className="h-5 w-5" />
-                          </span>
-                        ) : hasOptions ? (
-                          // Menu ber-opsi: tiap kombinasi = baris sendiri di keranjang;
-                          // di sini cukup jumlah total + tambah (buka pemilih).
-                          <button
-                            type="button"
-                            onClick={() => add(m.id)}
-                            className="flex h-9 items-center gap-1.5 rounded-xl bg-blue-500 pl-3 pr-2 text-sm font-bold tabular-nums text-white shadow-md"
-                            aria-label="Tambah dengan opsi"
-                          >
-                            {qty}
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        ) : (
-                          <div className="flex h-9 items-center gap-0.5 rounded-xl bg-white px-0.5 shadow-md">
-                            <button
-                              type="button"
-                              onClick={() => decKey(m.id)}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white"
-                              aria-label="Kurangi"
-                            >
-                              {qty > 1 ? <Minus className="h-4 w-4" /> : <Trash2 className="h-3.5 w-3.5" />}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setQtyEdit({ id: m.id, name: m.name, qty })}
-                              aria-label="Atur jumlah"
-                              className="h-8 min-w-6 rounded-lg px-1 text-center text-sm font-bold tabular-nums hover:bg-slate-100"
-                            >
-                              {qty}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => addKey(m.id)}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white"
-                              aria-label="Tambah"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-0.5 p-2.5">
-                      <span className="line-clamp-1 text-[13px] font-semibold text-slate-900 dark:text-white">
-                        {m.name}
-                      </span>
-                      <span className="text-[13px] font-bold tabular-nums text-blue-600 dark:text-blue-300">
-                        {m.variants?.length ? priceRangeLabel(m.price, m.variants) : formatIDR(m.price)}
-                      </span>
-                    </div>
-                  </button>
+                    name={m.name}
+                    priceLabel={m.variants?.length ? priceRangeLabel(m.price, m.variants) : formatIDR(m.price)}
+                    imageUrl={m.imageUrl}
+                    stock={st}
+                    stockLabel={st === "untracked" ? "" : qtyLabel(m)}
+                    qty={qty}
+                    hasOptions={hasOptions}
+                    onAdd={() => add(m.id)}
+                    onDec={() => decKey(m.id)}
+                    onEditQty={() => setQtyEdit({ id: m.id, name: m.name, qty })}
+                  />
                 );
               })}
             </div>

@@ -25,14 +25,26 @@ Future<bool> showOrderRefundSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: BK.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
-    builder: (_) => _OrderRefundSheet(order: order, cancel: cancel, amount: amount, reason: reason),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
+    ),
+    builder: (_) => _OrderRefundSheet(
+      order: order,
+      cancel: cancel,
+      amount: amount,
+      reason: reason,
+    ),
   );
   return ok == true;
 }
 
 class _OrderRefundSheet extends StatefulWidget {
-  const _OrderRefundSheet({required this.order, required this.cancel, this.amount, this.reason});
+  const _OrderRefundSheet({
+    required this.order,
+    required this.cancel,
+    this.amount,
+    this.reason,
+  });
   final PosOrder order;
   final bool cancel;
   final int? amount;
@@ -54,9 +66,15 @@ class _OrderRefundSheetState extends State<_OrderRefundSheet> {
   void initState() {
     super.initState();
     final o = widget.order;
-    final initial = widget.cancel ? _max : (widget.amount ?? (o.overpaid > 0 ? o.overpaid : _max));
+    final initial = widget.cancel
+        ? _max
+        : (widget.amount ?? (o.overpaid > 0 ? o.overpaid : _max));
     _amount = TextEditingController(text: '${initial.clamp(0, _max)}');
-    _reason = TextEditingController(text: widget.reason ?? (o.overpaid > 0 && !widget.cancel ? 'Kelebihan bayar' : ''));
+    _reason = TextEditingController(
+      text:
+          widget.reason ??
+          (o.overpaid > 0 && !widget.cancel ? 'Kelebihan bayar' : ''),
+    );
   }
 
   @override
@@ -73,13 +91,28 @@ class _OrderRefundSheetState extends State<_OrderRefundSheet> {
     if (!_valid || _busy) return;
     setState(() => _busy = true);
     try {
-      await context.read<PosController>().refundOrder(widget.order.id,
-          amount: _n, method: _method, reason: _reason.text.trim(), cancel: widget.cancel);
+      await context.read<PosController>().refundOrder(
+        widget.order.id,
+        amount: _n,
+        method: _method,
+        reason: _reason.text.trim(),
+        cancel: widget.cancel,
+      );
       if (!mounted) return;
-      BkToast.success(context, widget.cancel ? 'Pesanan dibatalkan & refund dicatat' : 'Refund Rp${rupiah(_n)} dicatat');
+      BkToast.success(
+        context,
+        widget.cancel
+            ? 'Pesanan dibatalkan & refund dicatat'
+            : 'Refund Rp${rupiah(_n)} dicatat',
+      );
       Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal mencatat refund', subtitle: friendlyError(e));
+      if (mounted)
+        BkToast.error(
+          context,
+          'Gagal mencatat refund',
+          subtitle: friendlyError(e),
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -98,11 +131,13 @@ class _OrderRefundSheetState extends State<_OrderRefundSheet> {
             borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: on ? BK.accent : BK.line),
           ),
-          child: Row(children: [
-            Icon(icon, size: 18, color: on ? BK.accent : BK.ink3),
-            const SizedBox(width: 8),
-            Flexible(child: Text(label, style: BKText.bodyMd)),
-          ]),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: on ? BK.accent : BK.ink3),
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, style: BKText.bodyMd)),
+            ],
+          ),
         ),
       ),
     );
@@ -112,74 +147,116 @@ class _OrderRefundSheetState extends State<_OrderRefundSheet> {
   Widget build(BuildContext context) {
     final o = widget.order;
     return Padding(
-      padding: EdgeInsets.fromLTRB(BK.s4, BK.s4, BK.s4, BK.s4 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        BK.s4,
+        BK.s4,
+        BK.s4,
+        BK.s4 + MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(widget.cancel ? 'Batalkan & refund' : 'Refund', style: BKText.title),
-            const SizedBox(height: 2),
-            Text('${o.orderNumber} · dibayar Rp${rupiah(o.paidAmount)}', style: BKText.hintN),
-            const SizedBox(height: BK.s3),
-            Container(
-              padding: const EdgeInsets.all(BK.s3),
-              decoration: BoxDecoration(color: BK.pendSoft, borderRadius: BorderRadius.circular(BK.r14)),
-              child: Text(
-                widget.cancel
-                    ? 'Kembalikan seluruh pembayaran ke pelanggan, lalu pesanan dibatalkan. '
-                        'Uang dikembalikan langsung dari kasir - sistem hanya mencatat.'
-                    : 'Kembalikan uangnya langsung dari kasir (tunai atau transfer). Sistem hanya mencatat; '
-                        'pembayaran pesanan berkurang sebesar nominal ini.',
-                style: BKText.bodySm,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.cancel ? 'Batalkan & refund' : 'Refund',
+                style: BKText.title,
               ),
-            ),
-            const SizedBox(height: BK.s3),
-            bkFieldLabel('Dikembalikan lewat', required: true),
-            Row(children: [
-              _methodChip('cash', 'Tunai', Icons.payments_outlined),
-              const SizedBox(width: BK.s2),
-              _methodChip('transfer', 'Transfer', Icons.account_balance_outlined),
-            ]),
-            const SizedBox(height: 4),
-            Text(
+              const SizedBox(height: 2),
+              Text(
+                '${o.orderNumber} · dibayar Rp${rupiah(o.paidAmount)}',
+                style: BKText.hintN,
+              ),
+              const SizedBox(height: BK.s3),
+              Container(
+                padding: const EdgeInsets.all(BK.s3),
+                decoration: BoxDecoration(
+                  color: BK.pendSoft,
+                  borderRadius: BorderRadius.circular(BK.r14),
+                ),
+                child: Text(
+                  widget.cancel
+                      ? 'Kembalikan seluruh pembayaran ke pelanggan, lalu pesanan dibatalkan. '
+                            'Uang dikembalikan langsung dari kasir - sistem hanya mencatat.'
+                      : 'Kembalikan uangnya langsung dari kasir (tunai atau transfer). Sistem hanya mencatat; '
+                            'pembayaran pesanan berkurang sebesar nominal ini.',
+                  style: BKText.bodySm,
+                ),
+              ),
+              const SizedBox(height: BK.s3),
+              bkFieldLabel('Dikembalikan lewat', required: true),
+              Row(
+                children: [
+                  _methodChip('cash', 'Tunai', Icons.payments_outlined),
+                  const SizedBox(width: BK.s2),
+                  _methodChip(
+                    'transfer',
+                    'Transfer',
+                    Icons.account_balance_outlined,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
                 _method == 'cash'
                     ? 'Uang diambil dari laci - tercatat sebagai refund tunai di shift yang sedang buka.'
                     : 'Ditransfer dari rekening usaha - laci & shift tidak terpengaruh.',
-                style: BKText.hintN),
-            if (o.paymentMethod == 'bookinaja_qris') ...[
-              const SizedBox(height: 2),
-              Text('Dana QRIS otomatis tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
+                style: BKText.hintN,
+              ),
+              if (o.paymentMethod == 'bookinaja_qris') ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Dana QRIS otomatis tetap masuk saldo & ikut dicairkan.',
+                  style: BKText.hintN,
+                ),
+              ],
+              const SizedBox(height: BK.s3),
+              bkFieldLabel('Nominal', required: true),
+              TextField(
+                controller: _amount,
+                enabled: !widget.cancel,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: bkInputDecoration('0', prefix: 'Rp '),
+                onChanged: (_) => setState(() {}),
+              ),
+              if (!widget.cancel) ...[
+                const SizedBox(height: 4),
+                Text('Maksimal Rp${rupiah(_max)}', style: BKText.hintN),
+              ],
+              const SizedBox(height: BK.s3),
+              bkFieldLabel('Alasan', required: true),
+              TextField(
+                controller: _reason,
+                decoration: bkInputDecoration(
+                  widget.cancel
+                      ? 'Mis. menu habis, pelanggan batal'
+                      : 'Mis. bayar dobel, item habis',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: BK.s4),
+              FilledButton(
+                style: widget.cancel
+                    ? FilledButton.styleFrom(backgroundColor: BK.crit)
+                    : null,
+                onPressed: _valid && !_busy ? _submit : null,
+                child: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        widget.cancel
+                            ? 'Batalkan & catat refund Rp${rupiah(_n)}'
+                            : 'Catat refund Rp${rupiah(_n)}',
+                      ),
+              ),
             ],
-            const SizedBox(height: BK.s3),
-            bkFieldLabel('Nominal', required: true),
-            TextField(
-              controller: _amount,
-              enabled: !widget.cancel,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: bkInputDecoration('0', prefix: 'Rp '),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (!widget.cancel) ...[
-              const SizedBox(height: 4),
-              Text('Maksimal Rp${rupiah(_max)}', style: BKText.hintN),
-            ],
-            const SizedBox(height: BK.s3),
-            bkFieldLabel('Alasan', required: true),
-            TextField(
-              controller: _reason,
-              decoration: bkInputDecoration(widget.cancel ? 'Mis. menu habis, pelanggan batal' : 'Mis. bayar dobel, item habis'),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: BK.s4),
-            FilledButton(
-              style: widget.cancel ? FilledButton.styleFrom(backgroundColor: BK.crit) : null,
-              onPressed: _valid && !_busy ? _submit : null,
-              child: _busy
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(widget.cancel ? 'Batalkan & catat refund Rp${rupiah(_n)}' : 'Catat refund Rp${rupiah(_n)}'),
-            ),
-          ]),
+          ),
         ),
       ),
     );

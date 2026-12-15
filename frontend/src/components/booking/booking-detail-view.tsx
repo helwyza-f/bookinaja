@@ -2080,7 +2080,7 @@ export function BookingDetailView({
                   disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
                 }))}
                 addons={enableAddons ? controllerAddonItems : []}
-                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
+                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0), raw: m as unknown as Record<string, unknown> })) : []}
                 onChanged={() => fetchDetail("background")}
               />
         ) : null}

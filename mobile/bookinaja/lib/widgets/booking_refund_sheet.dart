@@ -13,12 +13,17 @@ class BookingRefundChoice {
 /// Sheet "Tandai sudah direfund" booking: dana dikembalikan penuh oleh tenant.
 /// Bawaan Transfer (pelanggan booking biasanya tak di tempat); Tunai = uang
 /// keluar dari laci shift yg sedang buka. Null bila dibatalkan.
-Future<BookingRefundChoice?> showBookingRefundSheet(BuildContext context, int paidAmount) {
+Future<BookingRefundChoice?> showBookingRefundSheet(
+  BuildContext context,
+  int paidAmount,
+) {
   return showModalBottomSheet<BookingRefundChoice>(
     context: context,
     isScrollControlled: true,
     backgroundColor: BK.card,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg)),
+    ),
     builder: (_) => _BookingRefundSheet(paidAmount: paidAmount),
   );
 }
@@ -54,11 +59,13 @@ class _BookingRefundSheetState extends State<_BookingRefundSheet> {
             borderRadius: BorderRadius.circular(BK.rSm),
             border: Border.all(color: on ? BK.accent : BK.line),
           ),
-          child: Row(children: [
-            Icon(icon, size: 18, color: on ? BK.accent : BK.ink3),
-            const SizedBox(width: 8),
-            Flexible(child: Text(label, style: BKText.bodyMd)),
-          ]),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: on ? BK.accent : BK.ink3),
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, style: BKText.bodyMd)),
+            ],
+          ),
         ),
       ),
     );
@@ -67,38 +74,68 @@ class _BookingRefundSheetState extends State<_BookingRefundSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(BK.s4, BK.s4, BK.s4, BK.s4 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        BK.s4,
+        BK.s4,
+        BK.s4,
+        BK.s4 + MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Tandai sudah direfund', style: BKText.title),
-            const SizedBox(height: 2),
-            Text('Dana dikembalikan penuh · Rp${rupiah(widget.paidAmount)}', style: BKText.hintN),
-            const SizedBox(height: BK.s3),
-            bkFieldLabel('Dikembalikan lewat', required: true),
-            Row(children: [
-              _methodChip('transfer', 'Transfer', Icons.account_balance_outlined),
-              const SizedBox(width: BK.s2),
-              _methodChip('cash', 'Tunai', Icons.payments_outlined),
-            ]),
-            const SizedBox(height: 4),
-            Text(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Tandai sudah direfund', style: BKText.title),
+              const SizedBox(height: 2),
+              Text(
+                'Dana dikembalikan penuh · Rp${rupiah(widget.paidAmount)}',
+                style: BKText.hintN,
+              ),
+              const SizedBox(height: BK.s3),
+              bkFieldLabel('Dikembalikan lewat', required: true),
+              Row(
+                children: [
+                  _methodChip(
+                    'transfer',
+                    'Transfer',
+                    Icons.account_balance_outlined,
+                  ),
+                  const SizedBox(width: BK.s2),
+                  _methodChip('cash', 'Tunai', Icons.payments_outlined),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
                 _method == 'cash'
                     ? 'Uang diambil dari laci - tercatat sebagai refund tunai di shift yang sedang buka.'
                     : 'Ditransfer dari rekening usaha - laci & shift tidak terpengaruh.',
-                style: BKText.hintN),
-            const SizedBox(height: 2),
-            Text('Bila dibayar QRIS otomatis, dananya tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
-            const SizedBox(height: BK.s3),
-            bkFieldLabel('Catatan'),
-            TextField(controller: _note, decoration: bkInputDecoration('Mis. transfer ke BCA a.n. pelanggan')),
-            const SizedBox(height: BK.s4),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, BookingRefundChoice(_method, _note.text.trim())),
-              child: Text('Tandai refund Rp${rupiah(widget.paidAmount)}'),
-            ),
-          ]),
+                style: BKText.hintN,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Bila dibayar QRIS otomatis, dananya tetap masuk saldo & ikut dicairkan.',
+                style: BKText.hintN,
+              ),
+              const SizedBox(height: BK.s3),
+              bkFieldLabel('Catatan'),
+              TextField(
+                controller: _note,
+                decoration: bkInputDecoration(
+                  'Mis. transfer ke BCA a.n. pelanggan',
+                ),
+              ),
+              const SizedBox(height: BK.s4),
+              FilledButton(
+                onPressed: () => Navigator.pop(
+                  context,
+                  BookingRefundChoice(_method, _note.text.trim()),
+                ),
+                child: Text('Tandai refund Rp${rupiah(widget.paidAmount)}'),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1130,16 +1130,6 @@ class PosController extends ChangeNotifier {
     if (id != null) _repo.cancelOrder(id, background: true).catchError((_) {});
   }
 
-  /// Rollback order pending yg BARU dibuat dalam percobaan apply promo/reward yg
-  /// gagal - agar tak meninggalkan transaksi hantu (notif "Pesanan baru") saat
-  /// kasir baru "mengecek". TIDAK menyentuh state promo/reward/error agar pesan
-  /// gagal tetap bisa ditampilkan pemanggil. Hanya dipanggil bila order memang
-  /// dibuat oleh percobaan ini (createdHere).
-  void _rollbackFreshOrder() {
-    final id = _pendingOrderId;
-    _pendingOrderId = null;
-    if (id != null) _repo.cancelOrder(id, background: true).catchError((_) {});
-  }
 
   /// [silent] = refresh di latar tanpa mengosongkan menu (hindari kedip saat
   /// kasir dibuka ulang). Dipakai agar item F&B baru langsung muncul tanpa

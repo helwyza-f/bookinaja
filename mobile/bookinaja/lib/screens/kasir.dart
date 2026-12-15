@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 import '../utils/table_qr_poster.dart';
 import '../theme.dart';
-import '../utils/cdn_image.dart';
 import '../utils/catalog_labels.dart';
 import '../ui/toast.dart';
 import '../ui/adaptive_sheet.dart';
@@ -33,6 +31,7 @@ import 'pos_payment_sheet.dart';
 import 'cash_session_sheet.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/pos_promo_picker.dart';
+import '../widgets/catalog_tile.dart';
 
 /// Padding atas grid = tinggi header mengambang (search + chip) + sedikit buffer
 /// supaya border & shadow kartu baris pertama tak ke-clip di balik header.
@@ -244,33 +243,36 @@ class _KasirScreenState extends State<KasirScreen> {
                   onNotification: _onUserScroll,
                   child: ctrl.visibleMenu.isEmpty
                       ? Padding(
-                        // Jangan tertimpa header mengambang di HP pendek.
-                        padding: EdgeInsets.only(top: _headerH ?? _kGridTop(context)),
-                        child: StateView(
-                          icon: Icons.restaurant_menu_rounded,
-                          mascot: ctrl.query.isEmpty
-                              ? MascotPose.working
-                              : MascotPose.noResult,
-                          color: BK.ink3,
-                          title: ctrl.query.isEmpty
-                              ? labels.emptyTitle
-                              : '${labels.nounCap} tidak ditemukan',
-                          hint: ctrl.query.isEmpty
-                              ? (canAddMenu
-                                  ? 'Tambahkan item ${labels.noun} pertama langsung dari sini.'
-                                  : 'Minta admin menambahkan item ${labels.noun} dulu.')
-                              : 'Coba kata kunci lain.',
-                          action: (ctrl.query.isEmpty && canAddMenu)
-                              ? FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                      backgroundColor: BK.accent),
-                                  onPressed: () => _addMenu(context),
-                                  icon: const Icon(Icons.add),
-                                  label: Text('Tambah ${labels.noun}'),
-                                )
-                              : null,
-                        ),
-                      )
+                          // Jangan tertimpa header mengambang di HP pendek.
+                          padding: EdgeInsets.only(
+                            top: _headerH ?? _kGridTop(context),
+                          ),
+                          child: StateView(
+                            icon: Icons.restaurant_menu_rounded,
+                            mascot: ctrl.query.isEmpty
+                                ? MascotPose.working
+                                : MascotPose.noResult,
+                            color: BK.ink3,
+                            title: ctrl.query.isEmpty
+                                ? labels.emptyTitle
+                                : '${labels.nounCap} tidak ditemukan',
+                            hint: ctrl.query.isEmpty
+                                ? (canAddMenu
+                                      ? 'Tambahkan item ${labels.noun} pertama langsung dari sini.'
+                                      : 'Minta admin menambahkan item ${labels.noun} dulu.')
+                                : 'Coba kata kunci lain.',
+                            action: (ctrl.query.isEmpty && canAddMenu)
+                                ? FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: BK.accent,
+                                    ),
+                                    onPressed: () => _addMenu(context),
+                                    icon: const Icon(Icons.add),
+                                    label: Text('Tambah ${labels.noun}'),
+                                  )
+                                : null,
+                          ),
+                        )
                       : GridView.builder(
                           padding: EdgeInsets.fromLTRB(
                             16,
@@ -302,7 +304,8 @@ class _KasirScreenState extends State<KasirScreen> {
                           // Kartu "Tambah menu" (outline putus-putus) sbg item
                           // TERAKHIR katalog - hanya saat berizin & tidak sedang
                           // mencari, agar bisa tambah item langsung dari kasir.
-                          itemCount: ctrl.visibleMenu.length +
+                          itemCount:
+                              ctrl.visibleMenu.length +
                               ((canAddMenu && ctrl.query.isEmpty) ? 1 : 0),
                           itemBuilder: (_, i) => i >= ctrl.visibleMenu.length
                               ? _AddMenuCard(onTap: () => _addMenu(context))
@@ -417,7 +420,8 @@ class _KasirScreenState extends State<KasirScreen> {
         child: Row(
           children: [
             SizedBox(
-              width: 264, // +10% agar hint "Cari menu…" tak terpotong & lebih mudah diketuk
+              width:
+                  264, // +10% agar hint "Cari menu…" tak terpotong & lebih mudah diketuk
               child: _SearchBar(
                 value: ctrl.query,
                 onChanged: ctrl.setQuery,
@@ -443,41 +447,43 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   // Chip disembunyikan bila kategori cuma satu (paritas web) - "Semua" sendirian tak berguna.
-  Widget _chips(PosController ctrl) => ctrl.categories.length <= 2 ? const SizedBox.shrink() : SizedBox(
-    height: 38,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      itemCount: ctrl.categories.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 8),
-      itemBuilder: (_, i) {
-        final cat = ctrl.categories[i];
-        final on = ctrl.category == cat;
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => ctrl.setCategory(cat),
-            borderRadius: BorderRadius.circular(BK.rPill),
-            child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: on ? BK.accent : BK.card,
-                borderRadius: BorderRadius.circular(BK.rPill),
-                border: Border.all(color: on ? BK.accent : BK.line),
-              ),
-              child: Text(
-                cat,
-                style: BKText.bodySm.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: on ? Colors.white : BK.ink2,
+  Widget _chips(PosController ctrl) => ctrl.categories.length <= 2
+      ? const SizedBox.shrink()
+      : SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: ctrl.categories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final cat = ctrl.categories[i];
+              final on = ctrl.category == cat;
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => ctrl.setCategory(cat),
+                  borderRadius: BorderRadius.circular(BK.rPill),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: on ? BK.accent : BK.card,
+                      borderRadius: BorderRadius.circular(BK.rPill),
+                      border: Border.all(color: on ? BK.accent : BK.line),
+                    ),
+                    child: Text(
+                      cat,
+                      style: BKText.bodySm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: on ? Colors.white : BK.ink2,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         );
-      },
-    ),
-  );
 
   /// Katalog di HP; di tablet katalog + panel cart menetap di kanan (bukan
   /// bottom sheet) - layout POS tablet yang lebih efisien.
@@ -531,9 +537,16 @@ class _KasirScreenState extends State<KasirScreen> {
     // paritas jalur bayar. Senyap & non-blok.
     final openedId = ctrl.lastOpenedOrderId;
     if (ok && openedId != null) {
-      ctrl.fetchOrder(openedId).then((o) {
-        if (context.mounted) autoPrintReceipt(context, PosResult.fromOrder(o, paymentMethod: ''));
-      }).catchError((_) {});
+      ctrl
+          .fetchOrder(openedId)
+          .then((o) {
+            if (context.mounted)
+              autoPrintReceipt(
+                context,
+                PosResult.fromOrder(o, paymentMethod: ''),
+              );
+          })
+          .catchError((_) {});
     }
     if (!ok) {
       BkToast.error(context, ctrl.checkoutError ?? 'Gagal membuka pesanan');
@@ -543,7 +556,8 @@ class _KasirScreenState extends State<KasirScreen> {
     BkSuccess.show<void>(
       context,
       title: 'Pesanan dibuka',
-      message: 'Tersimpan di Pesanan terbuka. Bayar nanti saat pelanggan selesai.',
+      message:
+          'Tersimpan di Pesanan terbuka. Bayar nanti saat pelanggan selesai.',
       actions: [
         if (openedId != null)
           BkSuccessAction(
@@ -551,9 +565,9 @@ class _KasirScreenState extends State<KasirScreen> {
             icon: Icons.receipt_long_rounded,
             onTap: () {
               if (!context.mounted) return;
-              Navigator.of(context).push(
-                adaptiveRoute(KasirOrderDetailScreen(orderId: openedId)),
-              );
+              Navigator.of(
+                context,
+              ).push(adaptiveRoute(KasirOrderDetailScreen(orderId: openedId)));
             },
           ),
         const BkSuccessAction('Pesanan baru', filled: false),
@@ -567,9 +581,9 @@ class _KasirScreenState extends State<KasirScreen> {
     // adaptif ke pos_only. Pakai adaptiveRoute (di-cap kContentMaxWidth &
     // ditengahkan) agar lebarnya PERSIS sama dengan saat dibuka dari nav bawah
     // (shell juga meng-cap konten ke kContentMaxWidth), bukan full-width.
-    await Navigator.of(context).push(
-      adaptiveRoute(const OperationsScreen(showBackButton: true)),
-    );
+    await Navigator.of(
+      context,
+    ).push(adaptiveRoute(const OperationsScreen(showBackButton: true)));
   }
 
   /// Tambah item menu baru langsung dari kasir (tanpa keluar layar). Dipakai saat
@@ -603,7 +617,9 @@ class _SearchBar extends StatefulWidget {
 }
 
 class _SearchBarState extends State<_SearchBar> {
-  late final TextEditingController _c = TextEditingController(text: widget.value);
+  late final TextEditingController _c = TextEditingController(
+    text: widget.value,
+  );
 
   @override
   void didUpdateWidget(covariant _SearchBar old) {
@@ -635,7 +651,9 @@ class _SearchBarState extends State<_SearchBar> {
         style: BKText.bodyLgN.copyWith(color: BK.ink),
         decoration: InputDecoration(
           isDense: true,
-          hintText: catalogLabels(context.read<AuthController>().businessCategory).searchHint,
+          hintText: catalogLabels(
+            context.read<AuthController>().businessCategory,
+          ).searchHint,
           hintStyle: BKText.bodyLgN.copyWith(color: BK.ink3),
           prefixIcon: const Icon(
             Icons.search_rounded,
@@ -648,7 +666,11 @@ class _SearchBarState extends State<_SearchBar> {
                 ? const SizedBox.shrink()
                 : IconButton(
                     tooltip: 'Bersihkan',
-                    icon: const Icon(Icons.close_rounded, color: BK.ink3, size: 18),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: BK.ink3,
+                      size: 18,
+                    ),
                     onPressed: () {
                       _c.clear();
                       widget.onChanged('');
@@ -808,7 +830,11 @@ class _AddMenuCard extends StatelessWidget {
                   color: BK.accentSoft,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.add_rounded, color: BK.accent, size: 24),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: BK.accent,
+                  size: 24,
+                ),
               ),
               const SizedBox(height: 10),
               Text(
@@ -869,7 +895,11 @@ class _DashedBorderPainter extends CustomPainter {
 
 /// Tambah 1 ke keranjang; tolak + toast bila melebihi stok (paritas web).
 /// Menu ber-opsi (Wadah: Gelas/Cup …) → buka pemilih dulu.
-Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async {
+Future<void> _tryAdd(
+  BuildContext context,
+  PosController ctrl,
+  MenuItem m,
+) async {
   if (m.hasOptions || m.hasVariants) {
     if (!m.hasVariants) {
       final stockErr = PosController.stockError(m, ctrl.qtyOf(m.id) + 1);
@@ -881,7 +911,11 @@ Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async
     final pick = await showOptionPicker(context, m);
     if (pick == null || !context.mounted) return;
     // Varian terpilih = item sendiri (harga & stok varian, opsi ikut induk).
-    final err = ctrl.addWithOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty);
+    final err = ctrl.addWithOptions(
+      m.asVariant(pick.variantId ?? m.id),
+      pick.choiceIds,
+      pick.qty,
+    );
     if (err != null) BkToast.error(context, err);
     return;
   }
@@ -890,9 +924,15 @@ Future<void> _tryAdd(BuildContext context, PosController ctrl, MenuItem m) async
 }
 
 /// Ubah varian/opsi satu baris keranjang (ketuk nama baris).
-Future<void> _editLineOptions(BuildContext context, PosController ctrl, CartLine l) async {
+Future<void> _editLineOptions(
+  BuildContext context,
+  PosController ctrl,
+  CartLine l,
+) async {
   final parentId = l.item.parentId ?? l.item.id;
-  final m = (ctrl.menu.data ?? const <MenuItem>[]).where((x) => x.id == parentId).firstOrNull;
+  final m = (ctrl.menu.data ?? const <MenuItem>[])
+      .where((x) => x.id == parentId)
+      .firstOrNull;
   if (m == null || (!m.hasOptions && !m.hasVariants)) return;
   final pick = await showOptionPicker(
     context,
@@ -902,12 +942,23 @@ Future<void> _editLineOptions(BuildContext context, PosController ctrl, CartLine
     initialVariantId: l.item.id,
   );
   if (pick == null || !context.mounted) return;
-  final err = ctrl.replaceLine(l.key, CartLine.withOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty));
+  final err = ctrl.replaceLine(
+    l.key,
+    CartLine.withOptions(
+      m.asVariant(pick.variantId ?? m.id),
+      pick.choiceIds,
+      pick.qty,
+    ),
+  );
   if (err != null) BkToast.error(context, err);
 }
 
 /// Atur qty satu baris keranjang (menu + kombinasi opsi).
-Future<void> _editLineQty(BuildContext context, PosController ctrl, CartLine l) async {
+Future<void> _editLineQty(
+  BuildContext context,
+  PosController ctrl,
+  CartLine l,
+) async {
   final qty = await showQtyInput(context, name: l.item.name, current: l.qty);
   if (qty == null || !context.mounted) return;
   final err = ctrl.setLineQty(l.key, qty);
@@ -926,285 +977,15 @@ class _MenuCard extends StatelessWidget {
       selector: (_, c) => c.qtyOfCard(m.id),
       builder: (context, qty, _) {
         final ctrl = context.read<PosController>();
-        // Seluruh kartu adalah tombol tambah - ketuk di mana pun menambah 1.
-        // Kontrol qty ringkas mengambang di sudut gambar (bukan CTA "Tambah"
-        // besar yang membuat katalog ramai & tinggi kartu tak seragam).
-        return InkWell(
-          onTap: () => _tryAdd(context, ctrl, m),
-          borderRadius: BorderRadius.circular(BK.radius),
-          child: BKCard(
-            padding: EdgeInsets.zero,
-            border: qty > 0 ? BK.accent : BK.line,
-            // Gambar FLEKSIBEL (Expanded) mengisi sisa tinggi sel, teks tinggi
-            // natural di bawah → kartu boleh dipendekkan tanpa overflow: gambar
-            // yang menyusut, bukan teks yang ke-clip.
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(BK.radius),
-                        ),
-                        child: m.hasImage
-                            ? CachedNetworkImage(
-                                // cache disk → tak re-download tiap scroll/rebuild.
-                                imageUrl: cdnImage(m.imageUrl, width: 320),
-                                fit: BoxFit.cover,
-                                fadeInDuration: const Duration(
-                                  milliseconds: 150,
-                                ),
-                                placeholder: (ctx, _) => _MenuThumbPlaceholder(
-                                  loading: true,
-                                  label: m.name,
-                                ),
-                                errorWidget: (ctx, _, _) =>
-                                    _MenuThumbPlaceholder(label: m.name),
-                              )
-                            : _MenuThumbPlaceholder(label: m.name),
-                      ),
-                      // Kontrol qty di sudut kanan-bawah gambar (di luar ClipRRect
-                      // → shadow tak ke-clip): "+" bulat saat 0, stepper pil saat dipilih.
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: qty == 0
-                            ? _addFab(() => _tryAdd(context, ctrl, m))
-                            : (m.hasOptions || m.hasVariants)
-                            // Ber-opsi: tiap kombinasi = baris sendiri di keranjang;
-                            // di kartu cukup jumlah total + tambah (buka pemilih).
-                            ? _optionCountPill(qty, () => _tryAdd(context, ctrl, m))
-                            : _qtyPill(
-                                qty,
-                                () => ctrl.remove(m),
-                                () => _tryAdd(context, ctrl, m),
-                                () => _editCartQty(context, ctrl, m, qty),
-                              ),
-                      ),
-                      // Badge stok (item dilacak atau ber-resep): sisa/menipis/habis.
-                      if (m.trackStock || m.hasRecipe)
-                        Positioned(left: 8, top: 8, child: _stockBadge(m)),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 8, 11, 9),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        m.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: BKText.bodyMd.copyWith(
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        priceRangeLabel(m.price, m.variants, rupiah),
-                        style: BKText.bodySm.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: BK.accent,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+        return CatalogTile(
+          m: m,
+          qty: qty,
+          onAdd: () => _tryAdd(context, ctrl, m),
+          onRemove: () => ctrl.remove(m),
+          onEditQty: () => _editCartQty(context, ctrl, m, qty),
         );
       },
     );
-  }
-
-  /// Badge stok kecil di kartu katalog untuk item yang dilacak.
-  Widget _stockBadge(MenuItem m) {
-    final (Color color, String label) = switch (m.stockStatus) {
-      'out' => (BK.crit, 'Habis'),
-      'low' => (BK.pend, 'Sisa ${m.qtyLabel}'),
-      _ => (BK.live, 'Sisa ${m.qtyLabel}'),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(BK.r20),
-      ),
-      child: Text(
-        label,
-        style: BKText.micro.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-
-  /// "+" bulat mengambang - penanda kartu bisa diketuk untuk menambah.
-  Widget _optionCountPill(int qty, VoidCallback onAdd) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onAdd,
-    child: Container(
-      height: 44,
-      padding: const EdgeInsets.only(left: 14, right: 10),
-      decoration: BoxDecoration(
-        color: BK.accent,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        boxShadow: const [BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3))],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('$qty', style: BKText.bodyStrong.copyWith(color: Colors.white)),
-          const SizedBox(width: 4),
-          const Icon(Icons.add_rounded, color: Colors.white, size: 22),
-        ],
-      ),
-    ),
-  );
-
-  Widget _addFab(VoidCallback onTap) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: BK.accent,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        boxShadow: const [
-          BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3)),
-        ],
-      ),
-      child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
-    ),
-  );
-
-  /// Stepper pil [− n +] mengambang saat item sudah di keranjang. Dibungkus
-  /// GestureDetector opaque agar ketukan di sela tombol TIDAK tembus ke tap
-  /// "tambah" kartu di belakangnya (dulu bikin pencet kurang malah nambah).
-  Widget _qtyPill(
-    int qty,
-    VoidCallback onRemove,
-    VoidCallback onAdd,
-    VoidCallback onEditQty,
-  ) =>
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {},
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(BK.rSm),
-            boxShadow: const [
-              BoxShadow(color: BK.scrim, blurRadius: 8, offset: Offset(0, 3)),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _stepBtn(
-                qty > 1 ? Icons.remove : Icons.delete_outline_rounded,
-                onRemove,
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onEditQty,
-                child: Container(
-                  height: 40,
-                  constraints: const BoxConstraints(minWidth: 34),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '$qty',
-                    style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ),
-              _stepBtn(Icons.add, onAdd),
-            ],
-          ),
-        ),
-      );
-
-  Widget _stepBtn(IconData i, VoidCallback onTap) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: BK.accent,
-        borderRadius: BorderRadius.circular(BK.r10),
-      ),
-      child: Icon(i, color: Colors.white, size: 20),
-    ),
-  );
-}
-
-class _MenuThumbPlaceholder extends StatelessWidget {
-  final bool loading;
-  final String label;
-  const _MenuThumbPlaceholder({this.loading = false, this.label = ''});
-
-  @override
-  Widget build(BuildContext context) {
-    // Saat memuat gambar → shimmer (bukan spinner) - lebih halus & konsisten.
-    if (loading) {
-      return const BKSkeleton(
-        width: double.infinity,
-        height: double.infinity,
-        radius: 0,
-      );
-    }
-    final initials = _placeholderInitials(label);
-    return Container(
-      // Placeholder biru-muda brand (bukan biru pekat) agar tombol + & harga
-      // tetap menonjol - tenang, on-brand, sementara sampai ada foto asli.
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [BK.accentSoft, BK.accent.withValues(alpha: 0.22)],
-        ),
-      ),
-      child: Center(
-        child: Text(
-          initials,
-          style: BKText.h1.copyWith(
-            fontWeight: FontWeight.w900,
-            color: BK.accent,
-            letterSpacing: 1,
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _placeholderInitials(String name) {
-    final words = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
-    if (words.isEmpty) return 'M';
-    if (words.length == 1) {
-      final word = words.first;
-      if (word.length <= 2) return word.toUpperCase();
-      return word.substring(0, 2).toUpperCase();
-    }
-    final first = words.first[0];
-    final second = words[1][0];
-    return (first + second).toUpperCase();
   }
 }
 
@@ -1294,24 +1075,46 @@ class _CartBody extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Text(l.item.name, style: BKText.bodyStrong)),
+                        Expanded(
+                          child: Text(l.item.name, style: BKText.bodyStrong),
+                        ),
                         const SizedBox(width: 8),
-                        Text('Rp${rupiah(l.subtotal)}', style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+                        Text(
+                          'Rp${rupiah(l.subtotal)}',
+                          style: BKText.bodyMd.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ],
                     ),
                     // Tingkat 2: pilihan gratis (abu) & berbayar (+nominal).
                     if (sp.free.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(sp.free.join(' · '), style: BKText.captionN),
+                        child: Text(
+                          sp.free.join(' · '),
+                          style: BKText.captionN,
+                        ),
                       ),
                     for (final p in sp.paid)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Row(children: [
-                          Expanded(child: Text('+ ${p.name}', style: BKText.captionN.copyWith(color: BK.ink2))),
-                          Text(formatDelta(p.delta * l.qty).replaceFirst('Rp', ''), style: BKText.captionN.copyWith(color: BK.ink2)),
-                        ]),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '+ ${p.name}',
+                                style: BKText.captionN.copyWith(color: BK.ink2),
+                              ),
+                            ),
+                            Text(
+                              formatDelta(
+                                p.delta * l.qty,
+                              ).replaceFirst('Rp', ''),
+                              style: BKText.captionN.copyWith(color: BK.ink2),
+                            ),
+                          ],
+                        ),
                       ),
                     const SizedBox(height: 6),
                     // Tingkat 3: Ubah (kiri) + stepper (kanan).
@@ -1322,12 +1125,28 @@ class _CartBody extends StatelessWidget {
                             onTap: () => _editLineOptions(context, ctrl, l),
                             borderRadius: BorderRadius.circular(BK.rSm),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                const Icon(Icons.edit_outlined, size: 14, color: BK.accent),
-                                const SizedBox(width: 4),
-                                Text('Ubah', style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
-                              ]),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.edit_outlined,
+                                    size: 14,
+                                    color: BK.accent,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Ubah',
+                                    style: BKText.captionN.copyWith(
+                                      color: BK.accent,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         const Spacer(),
@@ -1342,7 +1161,10 @@ class _CartBody extends StatelessWidget {
                               child: Text(
                                 '${l.qty}',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: BK.ink),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: BK.ink,
+                                ),
                               ),
                             ),
                           ),
@@ -1404,10 +1226,14 @@ class _CartBody extends StatelessWidget {
           // Redemption loyalti di kasir = program unified tenant. "Reward member"
           // legacy (pra-unified) sudah dicabut. Tukar poin gate pada ketersediaan
           // poin (backend PointsBalance: program poin aktif + saldo cukup).
-          if (!empty && ctrl.hasCustomer && (ctrl.pointsAvailable || ctrl.hasPoints))
+          if (!empty &&
+              ctrl.hasCustomer &&
+              (ctrl.pointsAvailable || ctrl.hasPoints))
             _PointsRow(ctrl: ctrl),
           // Tebus hadiah stempel (program stempel, kartu penuh) → diskon in-order.
-          if (!empty && ctrl.hasCustomer && (ctrl.rewardAvailable || ctrl.hasReward))
+          if (!empty &&
+              ctrl.hasCustomer &&
+              (ctrl.rewardAvailable || ctrl.hasReward))
             _RewardRow(ctrl: ctrl),
           // Preview harga fleksibel berjalan diam-diam (tanpa flicker "Memeriksa…"
           // tiap tambah menu). Hanya beri tahu bila preview benar-benar gagal -
@@ -1455,7 +1281,10 @@ class _CartBody extends StatelessWidget {
               children: [
                 const Text('Total', style: BKText.bodyMdN),
                 const Spacer(),
-                if (ctrl.hasRuleEffect || ctrl.hasPromo || ctrl.hasReward || ctrl.hasPoints) ...[
+                if (ctrl.hasRuleEffect ||
+                    ctrl.hasPromo ||
+                    ctrl.hasReward ||
+                    ctrl.hasPoints) ...[
                   Text(
                     'Rp${rupiah(ctrl.cartTotal)}',
                     style: BKText.bodyMdN.copyWith(
@@ -1644,9 +1473,7 @@ class _PromoRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    has
-                        ? ctrl.promoLabel
-                        : 'Pakai promo',
+                    has ? ctrl.promoLabel : 'Pakai promo',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: BKText.bodyStrong.copyWith(
@@ -1654,8 +1481,10 @@ class _PromoRow extends StatelessWidget {
                     ),
                   ),
                   if (has && ctrl.promoDiscount > 0)
-                    Text('− Rp${rupiah(ctrl.promoDiscount)}',
-                        style: BKText.hintN.copyWith(color: BK.live)),
+                    Text(
+                      '− Rp${rupiah(ctrl.promoDiscount)}',
+                      style: BKText.hintN.copyWith(color: BK.live),
+                    ),
                 ],
               ),
             ),
@@ -1672,8 +1501,11 @@ class _PromoRow extends StatelessWidget {
                   : IconButton(
                       tooltip: 'Lepas promo',
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close_rounded,
-                          size: 18, color: BK.ink3),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: BK.ink3,
+                      ),
                       onPressed: () => ctrl.clearCartPromo(),
                     )
             else
@@ -1706,12 +1538,13 @@ class _PosPromoSheet extends StatelessWidget {
     final blocked = ctrl.hasReward
         ? 'Reward membership sedang dipakai, lepas reward dulu untuk memakai promo.'
         : ctrl.hasPoints
-            ? 'Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo.'
-            : null;
+        ? 'Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo.'
+        : null;
     return PosPromoPicker(
       dialog: dialog,
       blockedReason: blocked,
-      load: () => ctrl.availablePromos(ctrl.cartTotal, customerId: ctrl.customerId),
+      load: () =>
+          ctrl.availablePromos(ctrl.cartTotal, customerId: ctrl.customerId),
       onApply: (code) async {
         final ok = await ctrl.applyCartPromo(code);
         return ok ? null : (ctrl.promoError ?? 'Kode promo tidak valid');
@@ -1764,11 +1597,15 @@ class _PointsRow extends StatelessWidget {
                     ),
                   ),
                   if (has && ctrl.pointsDiscount > 0)
-                    Text('− Rp${rupiah(ctrl.pointsDiscount)}',
-                        style: BKText.hintN.copyWith(color: BK.live))
+                    Text(
+                      '− Rp${rupiah(ctrl.pointsDiscount)}',
+                      style: BKText.hintN.copyWith(color: BK.live),
+                    )
                   else if (!has && ctrl.pointsBalance > 0)
-                    Text('Saldo ${ctrl.pointsBalance} poin',
-                        style: BKText.hintN.copyWith(color: BK.ink3)),
+                    Text(
+                      'Saldo ${ctrl.pointsBalance} poin',
+                      style: BKText.hintN.copyWith(color: BK.ink3),
+                    ),
                 ],
               ),
             ),
@@ -1821,8 +1658,11 @@ class _RewardRow extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Row(
           children: [
-            Icon(has ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined,
-                size: 18, color: has ? BK.gold : BK.ink3),
+            Icon(
+              has ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined,
+              size: 18,
+              color: has ? BK.gold : BK.ink3,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -1831,24 +1671,36 @@ class _RewardRow extends StatelessWidget {
                   Text(
                     has
                         ? 'Hadiah dipakai'
-                        : (ctrl.rewardLabel.isNotEmpty ? 'Tebus: ${ctrl.rewardLabel}' : 'Tebus hadiah'),
+                        : (ctrl.rewardLabel.isNotEmpty
+                              ? 'Tebus: ${ctrl.rewardLabel}'
+                              : 'Tebus hadiah'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: BKText.bodyStrong.copyWith(color: has ? BK.ink : BK.ink2),
+                    style: BKText.bodyStrong.copyWith(
+                      color: has ? BK.ink : BK.ink2,
+                    ),
                   ),
                   if (has && ctrl.rewardDiscount > 0)
-                    Text('− Rp${rupiah(ctrl.rewardDiscount)}',
-                        style: BKText.hintN.copyWith(color: BK.live))
+                    Text(
+                      '− Rp${rupiah(ctrl.rewardDiscount)}',
+                      style: BKText.hintN.copyWith(color: BK.live),
+                    )
                   else if (!has && ctrl.rewardValue > 0)
-                    Text('Kartu penuh · ≈ Rp${rupiah(ctrl.rewardValue)}',
-                        style: BKText.hintN.copyWith(color: BK.gold)),
+                    Text(
+                      'Kartu penuh · ≈ Rp${rupiah(ctrl.rewardValue)}',
+                      style: BKText.hintN.copyWith(color: BK.gold),
+                    ),
                 ],
               ),
             ),
             if (ctrl.rewardBusy)
               const Padding(
                 padding: EdgeInsets.all(12),
-                child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               )
             else if (has)
               IconButton(
@@ -1954,10 +1806,15 @@ class _PosPointsSheetState extends State<_PosPointsSheet> {
               isDense: true,
               filled: true,
               fillColor: BK.card2,
-              prefixIcon:
-                  const Icon(Icons.stars_outlined, size: 18, color: BK.ink3),
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+              prefixIcon: const Icon(
+                Icons.stars_outlined,
+                size: 18,
+                color: BK.ink3,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 13,
+                horizontal: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(BK.rSm),
                 borderSide: BorderSide.none,
@@ -1977,8 +1834,13 @@ class _PosPointsSheetState extends State<_PosPointsSheet> {
             Text(_error!, style: BKText.captionN.copyWith(color: BK.crit)),
           ],
           const SizedBox(height: 14),
-          BKButton.primary('Tukar poin',
-              expand: true, size: BKSize.lg, loading: _busy, onPressed: _apply),
+          BKButton.primary(
+            'Tukar poin',
+            expand: true,
+            size: BKSize.lg,
+            loading: _busy,
+            onPressed: _apply,
+          ),
         ],
       ),
     );
@@ -2025,7 +1887,9 @@ class _TableRowState extends State<_TableRow> {
     final ctrl = context.watch<PosController>();
     final has = ctrl.hasTable;
     final label = has
-        ? (ctrl.tableLabel?.isNotEmpty == true ? formatTableLabel(ctrl.tableLabel!) : 'Meja')
+        ? (ctrl.tableLabel?.isNotEmpty == true
+              ? formatTableLabel(ctrl.tableLabel!)
+              : 'Meja')
         : 'Tambah meja (opsional)';
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2373,7 +2237,11 @@ class _PosCustomerSheetState extends State<_PosCustomerSheet> {
   Future<void> _fetch() async {
     final q = _q;
     try {
-      final list = (await widget.repo.page(q: q.trim(), sort: 'frequent', limit: 30)).items;
+      final list = (await widget.repo.page(
+        q: q.trim(),
+        sort: 'frequent',
+        limit: 30,
+      )).items;
       if (q != _q) return;
       if (mounted) setState(() => _all = list);
     } catch (e) {

@@ -40,17 +40,22 @@ class FloatingNavController extends ChangeNotifier {
 
   /// Reserve bawah efektif: penuh hanya saat pill mengembang di bawah; selain
   /// itu (sisi / collapse) cukup jarak aman kecil.
-  double get bottomReserve => (dock == NavDock.bottom && !collapsed) ? kFloatingNavReserve : 24;
+  double get bottomReserve =>
+      (dock == NavDock.bottom && !collapsed) ? kFloatingNavReserve : 24;
 }
 
 /// Scope agar layar membaca reserve bawah dinamis. Fallback ke reserve penuh
 /// bila tak ada host (mis. layar dipakai di luar shell).
 class FloatingNavScope extends InheritedNotifier<FloatingNavController> {
-  const FloatingNavScope({super.key, required FloatingNavController controller, required super.child})
-      : super(notifier: controller);
+  const FloatingNavScope({
+    super.key,
+    required FloatingNavController controller,
+    required super.child,
+  }) : super(notifier: controller);
 
   static double reserveOf(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<FloatingNavScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<FloatingNavScope>();
     return scope?.notifier?.bottomReserve ?? kFloatingNavReserve;
   }
 }
@@ -101,7 +106,8 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
   NavDock _dock = NavDock.bottom;
   bool _collapsed = false;
   bool _dragging = false;
-  bool _restored = false; // posisi tersimpan sudah dimuat? (hindari flash bawah)
+  bool _restored =
+      false; // posisi tersimpan sudah dimuat? (hindari flash bawah)
   double _along = 0.5; // posisi sepanjang tepi kiri/kanan (fraksi tinggi)
   Offset? _dragLocal;
 
@@ -120,7 +126,11 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       final p = await SharedPreferences.getInstance();
       if (!mounted) return;
       setState(() {
-        _dock = NavDock.values[(p.getInt(_kDock) ?? 0).clamp(0, NavDock.values.length - 1)];
+        _dock =
+            NavDock.values[(p.getInt(_kDock) ?? 0).clamp(
+              0,
+              NavDock.values.length - 1,
+            )];
         _along = p.getDouble(_kAlong) ?? _along;
         _collapsed = p.getBool(_kCollapsed) ?? false;
         _restored = true;
@@ -147,7 +157,9 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       await p.setInt(_kDock, _dock.index);
       await p.setDouble(_kAlong, _along);
       await p.setBool(_kCollapsed, _collapsed);
-    } catch (_) {/* best-effort */}
+    } catch (_) {
+      /* best-effort */
+    }
   }
 
   Offset _toLocal(Offset global) {
@@ -194,7 +206,8 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
       // Gate: dock sisi hanya di KELAS device tablet (sisi terpendek layar >=
       // 600), orientation-independent - tablet boleh rail di portrait & landscape.
       // HP (shortestSide < 600) selalu snap ke bawah.
-      final sideAllowed = MediaQuery.sizeOf(context).shortestSide >= kSideDockMinShortestSide;
+      final sideAllowed =
+          MediaQuery.sizeOf(context).shortestSide >= kSideDockMinShortestSide;
       if (!sideAllowed || (dBottom <= dLeft && dBottom <= dRight)) {
         dock = NavDock.bottom;
       } else {
@@ -225,13 +238,25 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         // LAYAR (bukan kotak lokal) supaya tablet landscape tetap boleh rail
         // sisi. State asli tetap tersimpan; hanya rendering yg diselaraskan.
         final deviceShortest = MediaQuery.sizeOf(context).shortestSide;
-        final effDock = (_dock != NavDock.bottom && deviceShortest < kSideDockMinShortestSide) ? NavDock.bottom : _dock;
-        if (widget.controller.dock != effDock || widget.controller.collapsed != _collapsed) {
+        final effDock =
+            (_dock != NavDock.bottom &&
+                deviceShortest < kSideDockMinShortestSide)
+            ? NavDock.bottom
+            : _dock;
+        if (widget.controller.dock != effDock ||
+            widget.controller.collapsed != _collapsed) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) widget.controller.set(dock: effDock, along: _along, collapsed: _collapsed);
+            if (mounted)
+              widget.controller.set(
+                dock: effDock,
+                along: _along,
+                collapsed: _collapsed,
+              );
           });
         }
-        final axis = effDock == NavDock.bottom ? Axis.horizontal : Axis.vertical;
+        final axis = effDock == NavDock.bottom
+            ? Axis.horizontal
+            : Axis.vertical;
         final pill = widget.pillBuilder(context, axis: axis);
 
         // === PILL (mengembang) ===
@@ -239,19 +264,19 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         // collapse→bulatan = cross-fade + skala nyaris tak terlihat (tanpa pop).
         final pillVisible = _restored && !_collapsed && !widget.keyboardOpen;
         Widget pillMorph(Widget child) => IgnorePointer(
-              ignoring: !pillVisible,
-              child: AnimatedScale(
-                duration: const Duration(milliseconds: 90),
-                curve: Curves.easeOut,
-                scale: pillVisible ? 1.0 : 0.98,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 90),
-                  curve: Curves.easeOut,
-                  opacity: pillVisible ? 1 : 0,
-                  child: child,
-                ),
-              ),
-            );
+          ignoring: !pillVisible,
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOut,
+            scale: pillVisible ? 1.0 : 0.98,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 90),
+              curve: Curves.easeOut,
+              opacity: pillVisible ? 1 : 0,
+              child: child,
+            ),
+          ),
+        );
         // Geometri untuk menyelaraskan PUSAT bulatan ↔ pusat pill (collapse tak
         // "meloncat"). Pill bawah: safeBottom + gap 14 + tebal 64/2. Rail sisi:
         // safeEdge + margin 12 + tebal 64/2.
@@ -275,7 +300,9 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                 child: AnimatedSlide(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
-                  offset: widget.keyboardOpen ? const Offset(0, 2) : Offset.zero,
+                  offset: widget.keyboardOpen
+                      ? const Offset(0, 2)
+                      : Offset.zero,
                   child: pillMorph(_dragWrap(pill)),
                 ),
               )
@@ -283,7 +310,10 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                 // Pakai effAlong (bukan _along mentah) & pad safe-area horizontal
                 // → sejajar bulatan + tak kena notch samping di landscape. Tanpa
                 // SafeArea vertikal (effAlong sudah menjaga batas atas/bawah).
-                alignment: Alignment(effDock == NavDock.left ? -1 : 1, effAlong * 2 - 1),
+                alignment: Alignment(
+                  effDock == NavDock.left ? -1 : 1,
+                  effAlong * 2 - 1,
+                ),
                 child: Padding(
                   padding: effDock == NavDock.left
                       ? EdgeInsets.only(left: vp.left + _margin)
@@ -296,15 +326,25 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
         // Satu widget ber-AnimatedPositioned: saat drag ikut jari (tanpa jeda),
         // saat lepas MELUNCUR halus ke tepi (easeOut, tanpa overshoot).
         final restCenter = switch (effDock) {
-          NavDock.bottom => Offset(size.width / 2, size.height - vp.bottom - pillBottomGap - pillThick / 2),
+          NavDock.bottom => Offset(
+            size.width / 2,
+            size.height - vp.bottom - pillBottomGap - pillThick / 2,
+          ),
           NavDock.left => Offset(vp.left + _margin + pillThick / 2, alongY),
-          NavDock.right => Offset(size.width - vp.right - _margin - pillThick / 2, alongY),
+          NavDock.right => Offset(
+            size.width - vp.right - _margin - pillThick / 2,
+            alongY,
+          ),
         };
-        final center = (_dragging && _dragLocal != null) ? _dragLocal! : restCenter;
+        final center = (_dragging && _dragLocal != null)
+            ? _dragLocal!
+            : restCenter;
         final bubbleVisible = _restored && _collapsed;
 
         final bubbleLayer = AnimatedPositioned(
-          duration: _dragging ? Duration.zero : const Duration(milliseconds: 180),
+          duration: _dragging
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           left: center.dx - _bubble / 2,
           top: center.dy - _bubble / 2,
@@ -325,17 +365,17 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
                   onPanUpdate: (d) => _moveDrag(d.globalPosition),
                   onPanEnd: (_) => _onDragEnd(size),
                   onPanCancel: () => _onDragEnd(size),
-                  child: _NavBubble(icon: widget.collapsedIcon, dragging: _dragging),
+                  child: _NavBubble(
+                    icon: widget.collapsedIcon,
+                    dragging: _dragging,
+                  ),
                 ),
               ),
             ),
           ),
         );
 
-        return Stack(
-          key: _stackKey,
-          children: [expandedLayer, bubbleLayer],
-        );
+        return Stack(key: _stackKey, children: [expandedLayer, bubbleLayer]);
       },
     );
   }
@@ -343,10 +383,8 @@ class _FloatingNavHostState extends State<FloatingNavHost> {
   // Pill: long-press → collapse jadi bulatan (tap item tetap navigasi; tak ada
   // delay karena long-press ≠ tap). Pindah posisi dilakukan dengan menyeret
   // bulatan setelah collapse.
-  Widget _dragWrap(Widget child) => GestureDetector(
-        onLongPress: _collapse,
-        child: child,
-      );
+  Widget _dragWrap(Widget child) =>
+      GestureDetector(onLongPress: _collapse, child: child);
 }
 
 class _NavBubble extends StatelessWidget {
@@ -363,7 +401,10 @@ class _NavBubble extends StatelessWidget {
         color: BK.accent,
         shape: BoxShape.circle,
         boxShadow: dragging ? BK.elev3 : BK.elev2,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 2),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.7),
+          width: 2,
+        ),
       ),
       child: Icon(icon, color: Colors.white, size: 24),
     );

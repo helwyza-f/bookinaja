@@ -8,18 +8,31 @@ class IntervalToggle extends StatelessWidget {
   final BillingInterval value;
   final ValueChanged<BillingInterval> onChanged;
   final List<PlanDef>? plans;
-  const IntervalToggle({super.key, required this.value, required this.onChanged, this.plans});
+  const IntervalToggle({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.plans,
+  });
 
   @override
   Widget build(BuildContext context) {
     final saving = annualSavingsPercent(plans ?? kSellablePlans);
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r10)),
-      child: Row(children: [
-        _seg('Bulanan', BillingInterval.monthly),
-        _seg(saving > 0 ? 'Tahunan · hemat $saving%' : 'Tahunan', BillingInterval.annual),
-      ]),
+      decoration: BoxDecoration(
+        color: BK.line,
+        borderRadius: BorderRadius.circular(BK.r10),
+      ),
+      child: Row(
+        children: [
+          _seg('Bulanan', BillingInterval.monthly),
+          _seg(
+            saving > 0 ? 'Tahunan · hemat $saving%' : 'Tahunan',
+            BillingInterval.annual,
+          ),
+        ],
+      ),
     );
   }
 
@@ -90,7 +103,9 @@ class PlanCards extends StatelessWidget {
     final rec = p.recommended;
     final busy = busyPlan == p.key;
     final locked = proActive && p.key == 'starter';
-    final cta = proActive && p.key == 'pro' ? 'Perpanjang Pro' : '$selectCtaPrefix ${p.name}';
+    final cta = proActive && p.key == 'pro'
+        ? 'Perpanjang Pro'
+        : '$selectCtaPrefix ${p.name}';
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -100,9 +115,18 @@ class PlanCards extends StatelessWidget {
           decoration: BoxDecoration(
             color: BK.card,
             borderRadius: BorderRadius.circular(BK.r16),
-            border: Border.all(color: rec ? BK.accent : BK.line, width: rec ? 1.6 : 1),
+            border: Border.all(
+              color: rec ? BK.accent : BK.line,
+              width: rec ? 1.6 : 1,
+            ),
             boxShadow: rec
-                ? const [BoxShadow(color: BK.shadowAccent, blurRadius: 22, offset: Offset(0, 10))]
+                ? const [
+                    BoxShadow(
+                      color: BK.shadowAccent,
+                      blurRadius: 22,
+                      offset: Offset(0, 10),
+                    ),
+                  ]
                 : BK.elev1,
           ),
           child: Column(
@@ -116,16 +140,25 @@ class PlanCards extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.name,
-                            style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800)),
+                        Text(
+                          p.name,
+                          style: BKText.titleSm.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         if (p.tagline.isNotEmpty) ...[
                           const SizedBox(height: 2),
-                          Text(p.tagline, style: BKText.hintN.copyWith(color: BK.ink2)),
+                          Text(
+                            p.tagline,
+                            style: BKText.hintN.copyWith(color: BK.ink2),
+                          ),
                         ],
                         if (interval.isAnnual) ...[
                           const SizedBox(height: 2),
-                          Text('Ditagih Rp${rupiah(p.annual)}/tahun',
-                              style: BKText.hintN.copyWith(color: BK.ink3)),
+                          Text(
+                            'Ditagih Rp${rupiah(p.annual)}/tahun',
+                            style: BKText.hintN.copyWith(color: BK.ink3),
+                          ),
                         ],
                       ],
                     ),
@@ -135,12 +168,18 @@ class PlanCards extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Text('Rp${rupiah(p.monthlyDisplay(interval))}',
-                          style: BKText.t20.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: rec ? BK.accent : BK.ink)),
+                      Text(
+                        'Rp${rupiah(p.monthlyDisplay(interval))}',
+                        style: BKText.t20.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: rec ? BK.accent : BK.ink,
+                        ),
+                      ),
                       const SizedBox(width: 2),
-                      Text('/bln', style: BKText.smallN.copyWith(color: BK.ink3)),
+                      Text(
+                        '/bln',
+                        style: BKText.smallN.copyWith(color: BK.ink3),
+                      ),
                     ],
                   ),
                 ],
@@ -150,22 +189,35 @@ class PlanCards extends StatelessWidget {
               const SizedBox(height: 12),
               // Fitur: satu baris per item, check dalam lingkaran lembut.
               for (final h in p.highlights) ...[
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(
-                        color: BK.liveSoft, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.check_rounded, size: 12, color: BK.live),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(h,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: const BoxDecoration(
+                        color: BK.liveSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.check_rounded,
+                        size: 12,
+                        color: BK.live,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        h,
                         style: BKText.bodySm.copyWith(
-                            color: BK.ink2, fontWeight: FontWeight.w500)),
-                  ),
-                ]),
+                          color: BK.ink2,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
               ],
               const SizedBox(height: 4),
@@ -178,11 +230,15 @@ class PlanCards extends StatelessWidget {
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(46),
                               side: const BorderSide(color: BK.line),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(BK.rSm),
+                              ),
                             ),
                             onPressed: null,
-                            child: Text('Pro masih aktif',
-                                style: BKText.bodyStrong.copyWith(color: BK.ink3)),
+                            child: Text(
+                              'Pro masih aktif',
+                              style: BKText.bodyStrong.copyWith(color: BK.ink3),
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -199,13 +255,19 @@ class PlanCards extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           backgroundColor: BK.accent,
                           padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BK.rSm),
+                          ),
                         ),
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
                             ? const _BtnSpinner(color: Colors.white)
-                            : Text(cta,
-                                style: const TextStyle(fontWeight: FontWeight.w800)),
+                            : Text(
+                                cta,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                       )
                     : OutlinedButton(
                         style: OutlinedButton.styleFrom(
@@ -213,13 +275,19 @@ class PlanCards extends StatelessWidget {
                           backgroundColor: BK.card2,
                           side: const BorderSide(color: BK.line),
                           padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BK.rSm),
+                          ),
                         ),
                         onPressed: busy ? null : () => onSelect(p.key),
                         child: busy
                             ? const _BtnSpinner(color: BK.ink)
-                            : Text(cta,
-                                style: const TextStyle(fontWeight: FontWeight.w800)),
+                            : Text(
+                                cta,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                       ),
               ),
             ],
@@ -234,14 +302,30 @@ class PlanCards extends StatelessWidget {
               decoration: BoxDecoration(
                 color: BK.accent,
                 borderRadius: BorderRadius.circular(BK.r16),
-                boxShadow: const [BoxShadow(color: BK.shadowAccent, blurRadius: 10, offset: Offset(0, 3))],
+                boxShadow: const [
+                  BoxShadow(
+                    color: BK.shadowAccent,
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
               ),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.star_rounded, size: 12, color: Colors.white),
-                SizedBox(width: 4),
-                Text('Rekomendasi',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.2)),
-              ]),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.star_rounded, size: 12, color: Colors.white),
+                  SizedBox(width: 4),
+                  Text(
+                    'Rekomendasi',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
@@ -259,17 +343,31 @@ class LifetimeConsultRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(BK.r14),
       onTap: onTap,
       child: BKCard(
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Lifetime Deal', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800)),
-              Text('Semua fitur Pro, sekali bayar', style: BKText.smallN),
-            ]),
-          ),
-          Text('Konsultasi', style: BKText.caption.copyWith(fontWeight: FontWeight.w700, color: BK.accent)),
-          const SizedBox(width: 4),
-          const Icon(Icons.open_in_new, size: 15, color: BK.accent),
-        ]),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Lifetime Deal',
+                    style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  Text('Semua fitur Pro, sekali bayar', style: BKText.smallN),
+                ],
+              ),
+            ),
+            Text(
+              'Konsultasi',
+              style: BKText.caption.copyWith(
+                fontWeight: FontWeight.w700,
+                color: BK.accent,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.open_in_new, size: 15, color: BK.accent),
+          ],
+        ),
       ),
     );
   }
@@ -280,8 +378,11 @@ class _BtnSpinner extends StatelessWidget {
   const _BtnSpinner({required this.color});
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 18,
-        width: 18,
-        child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(color)),
-      );
+    height: 18,
+    width: 18,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      valueColor: AlwaysStoppedAnimation(color),
+    ),
+  );
 }
