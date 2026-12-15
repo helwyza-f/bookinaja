@@ -254,7 +254,7 @@ export type QrisClaim = {
   pay_amount: number;
   proof_url: string;
   note: string;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approving" | "approved" | "rejected";
   created_by_name: string;
   reviewed_by: string;
   reviewed_at?: string | null;

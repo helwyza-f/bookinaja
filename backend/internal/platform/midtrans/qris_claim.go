@@ -183,15 +183,31 @@ func (s *Service) getClaim(ctx context.Context, id string) (*QrisClaim, error) {
 
 // ListQrisClaims utk panel platform. status kosong = semua.
 func (s *Service) ListQrisClaims(ctx context.Context, status string) ([]QrisClaim, error) {
+	s.releaseStaleApprovingClaims(ctx)
 	out := []QrisClaim{}
 	q := claimSelect
 	args := []any{}
-	if status != "" {
+	if status == "pending" {
+		// Tab "Perlu dicek" ikut menampilkan klaim yg sedang disetujui.
+		q += ` WHERE c.status IN ('pending', 'approving')`
+	} else if status != "" {
 		q += ` WHERE c.status = $1`
 		args = append(args, status)
 	}
-	q += ` ORDER BY (c.status = 'pending') DESC, c.created_at DESC LIMIT 200`
+	q += ` ORDER BY (c.status IN ('pending', 'approving')) DESC, c.created_at DESC LIMIT 200`
 	return out, s.db.SelectContext(ctx, &out, q, args...)
+}
+
+// staleApprovingAfter: klaim 'approving' lebih lama dari ini dianggap
+// tertinggal (proses mati di tengah setujui, mis. saat deploy) → kembali
+// ke pending agar bisa disetujui/ditolak lagi. Settlement idempoten
+// (key "claim-<id>"), jadi setujui ulang aman.
+const staleApprovingAfter = 5 * time.Minute
+
+func (s *Service) releaseStaleApprovingClaims(ctx context.Context) {
+	_, _ = s.db.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'pending', reviewed_at = NULL
+		WHERE status = 'approving' AND (reviewed_at IS NULL OR reviewed_at < NOW() - $1::interval)`,
+		fmt.Sprintf("%d seconds", int(staleApprovingAfter.Seconds())))
 }
 
 // ApproveQrisClaim: dana sudah dicocokkan di mutasi → kredit saldo tenant
@@ -199,6 +215,7 @@ func (s *Service) ListQrisClaims(ctx context.Context, status string) ([]QrisClai
 func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisClaim, error) {
 	// Kunci klaim agar setujui & tolak bersamaan tak saling timpa: klaim
 	// ditandai 'approving' dulu, tolak hanya memproses 'pending'.
+	s.releaseStaleApprovingClaims(ctx)
 	var c *QrisClaim
 	if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		var st string
@@ -211,7 +228,7 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 		if st != "pending" {
 			return claimInvalid("klaim sudah diproses")
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approving', reviewed_by = $2 WHERE id = $1`, id, by)
+		_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approving', reviewed_by = $2, reviewed_at = NOW() WHERE id = $1`, id, by)
 		return err
 	}); err != nil {
 		return nil, err
@@ -225,7 +242,7 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 	approved := false
 	defer func() {
 		if !approved {
-			_, _ = s.db.ExecContext(context.WithoutCancel(ctx), `UPDATE bpay_qris_claims SET status = 'pending' WHERE id = $1 AND status = 'approving'`, id)
+			_, _ = s.db.ExecContext(context.WithoutCancel(ctx), `UPDATE bpay_qris_claims SET status = 'pending', reviewed_at = NULL WHERE id = $1 AND status = 'approving'`, id)
 		}
 	}()
 	if c.Kind == "booking" {
@@ -257,7 +274,7 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 	}
 	approved = true
 	_, _ = s.db.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_by = $2,
-		reviewed_at = COALESCE(reviewed_at, NOW()) WHERE id = $1 AND status IN ('approving', 'approved')`, c.ID, by)
+		reviewed_at = NOW() WHERE id = $1 AND status IN ('approving', 'approved')`, c.ID, by)
 	s.notifyClaim(ctx, c, "QRIS manual dikonfirmasi",
 		fmt.Sprintf("Pembayaran QRIS Rp%s (%s) sudah dicocokkan & masuk saldo Bookinaja Pay.", formatRupiahPlain(c.Amount), c.OrderNumber))
 	return s.getClaim(ctx, c.ID)
@@ -270,6 +287,7 @@ func (s *Service) RejectQrisClaim(ctx context.Context, id, by, reason string) (*
 	if reason == "" {
 		return nil, claimInvalid("alasan penolakan wajib diisi")
 	}
+	s.releaseStaleApprovingClaims(ctx)
 	var c QrisClaim
 	err := s.withTx(ctx, func(tx *sqlx.Tx) error {
 		if err := tx.GetContext(ctx, &c, claimSelect+` WHERE c.id = $1 FOR UPDATE OF c`, id); err != nil {

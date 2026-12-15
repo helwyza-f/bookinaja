@@ -1097,6 +1097,7 @@ function ReconcileTab({ onChange }: { onChange: () => void }) {
 
 const CLAIM_STATUS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
   pending: { label: "Perlu dicek", variant: "default" },
+  approving: { label: "Sedang disetujui", variant: "outline" },
   approved: { label: "Disetujui", variant: "secondary" },
   rejected: { label: "Ditolak", variant: "destructive" },
 };
@@ -1180,7 +1181,12 @@ function QrisClaimsTab() {
                 </div>
                 {c.note ? <div className="mt-0.5">“{c.note}”</div> : null}
                 <div className="font-mono text-xs text-muted-foreground">{c.gateway_order_id}</div>
-                {c.status !== "pending" ? (
+                {c.status === "approving" ? (
+                  <div className="text-xs text-muted-foreground">
+                    Sedang diproses {c.reviewed_by} — bila tertahan &gt;5 menit, klaim kembali ke &quot;Perlu dicek&quot;.
+                  </div>
+                ) : null}
+                {c.status !== "pending" && c.status !== "approving" ? (
                   <div className="text-xs text-muted-foreground">
                     {c.status === "rejected" ? `Alasan: ${c.reject_reason} · ` : ""}
                     {c.reviewed_by} {c.reviewed_at ? `· ${formatDateTime(c.reviewed_at)}` : ""}
