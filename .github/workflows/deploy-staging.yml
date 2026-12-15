@@ -137,6 +137,8 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          # VPS 2GB dipakai bareng prod → build bisa lambat; default 10m bikin putus.
+          command_timeout: 25m
           script: |
             cd ~/bookinaja-staging
             sed -i 's/\r$//' docker-compose.staging.yml || true
@@ -144,6 +146,12 @@ jobs:
             export COMPOSE_DOCKER_CLI_BUILD=1
             # up -d --build: merakit image dari binary/standalone yang sudah jadi.
             # Migrasi backend jalan saat api_staging boot (DB staging terpisah).
-            docker compose -f docker-compose.staging.yml up -d --build
+            # Rakit image satu per satu (paralel → berebut RAM dgn prod & swap).
+            for svc in api_staging fe_staging admin_staging; do
+              docker compose -f docker-compose.staging.yml build "$svc"
+            done
+            docker compose -f docker-compose.staging.yml up -d
+            # Buang build cache >3 hari agar tak menumpuk (sempat 16GB).
+            docker builder prune -f --filter until=72h >/dev/null 2>&1 || true
             echo "== status staging =="
             docker compose -f docker-compose.staging.yml ps
