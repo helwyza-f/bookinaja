@@ -568,10 +568,17 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 							Number: res.Number, Amount: attempt.Amount, Kind: res.Kind, Balance: res.Balance}
 					}
 				}
-			} else if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
-				logCommon.ProcessingStatus = "failed"
-				logCommon.ErrorMessage = err.Error()
-				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+			} else if isFinalStatus {
+				// Tanpa attempt (data lama): lunasi penuh seperti dulu.
+				if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
+					return err
+				}
+			} else if attempt != nil && attempt.Status != "paid" && (newStatus == "expired" || newStatus == "cancelled" || newStatus == "denied") {
+				// QR kedaluwarsa/batal: cukup tandai attempt. Pesanan TIDAK
+				// disentuh - masih bisa dibayar QR baru / metode lain.
+				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, newStatus, txIDPtr); err != nil {
+					return err
+				}
 			}
 			if isFinalStatus {
 				accrualOrderID = salesOrderID // lunas → picu accrual loyalti post-commit
