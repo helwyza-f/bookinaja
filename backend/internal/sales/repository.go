@@ -530,7 +530,7 @@ func (r *Repository) ListHistory(ctx context.Context, tenantID uuid.UUID, kinds 
 		N   int     `db:"n"`
 		Amt float64 `db:"amt"`
 	}
-	if err := r.db.GetContext(ctx, &sum, `SELECT COUNT(*) AS n, COALESCE(SUM(so.grand_total), 0)::float8 AS amt`+where, args...); err != nil {
+	if err := r.db.GetContext(ctx, &sum, `SELECT COUNT(*) AS n, COALESCE(SUM(so.grand_total) FILTER (WHERE so.status <> 'cancelled'), 0)::float8 AS amt`+where, args...); err != nil {
 		return page, err
 	}
 	page.Total, page.TotalAmount = sum.N, sum.Amt

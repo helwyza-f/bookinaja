@@ -876,7 +876,7 @@ export default function POSPage() {
           pill: paid ? "Lunas" : cancelled ? "Dibatalkan" : badge.label === "Belum bayar" || badge.label === r.payment_status ? "Belum bayar" : badge.label,
           title: r.order_number,
           sub: [channel, r.customer_name?.trim()].filter(Boolean).join(" · "),
-          amount: Number(r.grand_total || 0),
+          amount: cancelled ? 0 : Number(r.grand_total || 0), // batal tak ikut total riwayat
           amountLabel: !paid && !cancelled && due > 0 ? `sisa Rp${idrFmt(due)}` : `Rp${idrFmt(Number(r.grand_total || 0))}`,
           amountCls: paid || cancelled ? undefined : "text-amber-600",
           paid,

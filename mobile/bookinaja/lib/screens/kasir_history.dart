@@ -261,7 +261,13 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                 children: [
                   (_kind == 'all' && _pay == 'all')
                       ? _summary(c.historyTotal + bks.length, c.historyAmount + bkAmount)
-                      : _summary(rows.length, rows.fold<int>(0, (a, r) => a + (r.$2 is PosOrder ? (r.$2 as PosOrder).grandTotal : (r.$2 as Booking).total))),
+                      // Pesanan/booking batal tetap dihitung jumlahnya, tapi tak ikut total nominal.
+                      : _summary(rows.length, rows.fold<int>(0, (a, r) {
+                          final x = r.$2;
+                          if (x is PosOrder) return x.status.toLowerCase() == 'cancelled' ? a : a + x.grandTotal;
+                          final b = x as Booking;
+                          return (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) ? a : a + b.total;
+                        })),
                 ],
               ),
             ),
