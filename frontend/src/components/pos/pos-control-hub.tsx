@@ -2503,7 +2503,10 @@ function DirectSaleControlHub({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
-              <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
+              {/* Status order "paid" berlabel sama dgn status bayar → jangan tampil dobel. */}
+              {paymentStatusLabel !== orderStatusLabel ? (
+                <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
+              ) : null}
               <DetailChip label={methodLabel} icon={Wallet} />
               {order.channel === "dinein" ? (
                 <DetailChip label={order.table_label?.trim() ? formatTableLabel(order.table_label.trim()) : "Pesan di Meja"} />

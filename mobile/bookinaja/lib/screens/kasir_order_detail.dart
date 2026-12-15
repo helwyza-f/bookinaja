@@ -324,7 +324,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             DetailHeroChip(_statusLabel(order.status), dot: _statusColor(order.status)),
             // Pesanan batal tak punya tagihan → chip bayar & metode disembunyikan.
             if (order.status.toLowerCase() != 'cancelled') ...[
-            DetailHeroChip(_payLabel(order.paymentStatus), dot: _paymentColor(order.paymentStatus)),
+            // Status order "paid" berlabel sama dgn status bayar → jangan tampil dobel.
+            if (_payLabel(order.paymentStatus) != _statusLabel(order.status))
+              DetailHeroChip(_payLabel(order.paymentStatus), dot: _paymentColor(order.paymentStatus)),
             DetailHeroChip(_methodLabel(order.paymentMethod, order.paymentMethodLabel), icon: Icons.payments_rounded),
             ],
           ],
