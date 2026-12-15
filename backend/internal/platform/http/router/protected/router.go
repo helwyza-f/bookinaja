@@ -78,6 +78,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.POST("/bookinaja-pay/payouts/:tenant_id/undo/:id", h.AdminUndoPayout)
 				platformProtected.GET("/bookinaja-pay/payout-items/:id", h.AdminPayoutTransactions)
 				platformProtected.GET("/bookinaja-pay/cashbook", h.AdminCashbook)
+				if mh := cfg.MidtransHandler; mh != nil {
+					platformProtected.GET("/bookinaja-pay/qris-claims", mh.AdminListQrisClaims)
+					platformProtected.POST("/bookinaja-pay/qris-claims/:id/:action", mh.AdminReviewQrisClaim)
+				}
 			}
 			platformProtected.GET("/payment-gateway/midtrans", cfg.PlatformHandler.GetPlatformMidtrans)
 			platformProtected.PUT("/payment-gateway/midtrans", cfg.PlatformHandler.UpdatePlatformMidtrans)
@@ -646,6 +650,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Checkout)
 				salesOrders.POST("/:id/payment-checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.CheckoutPayment)
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
+				if mh := cfg.MidtransHandler; mh != nil {
+					salesOrders.POST("/:id/qris-claim", middleware.RequirePermission(tenant.PermissionPosCheckout), mh.ClaimQris)
+				}
 				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionPayVerify, nil), cfg.SalesHandler.VerifyManualPayment)
 				salesOrders.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.RejectManualPayment)
 				// Apply promo di kasir = paritas dgn promo Create (butuh langganan aktif).

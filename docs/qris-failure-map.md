@@ -64,3 +64,10 @@ Legenda: ✅ sudah aman · ⚠️ sebagian · ❌ belum ditangani
 4. ~~**A5**~~ selesai - bon kasir ditutup server saat QR lunas.
 5. ~~**E2**~~ selesai - tombol "Cek pembayaran".
 6. ~~Web: polling QR pesanan menganggap bayar sebagian sbg lunas~~ selesai - pesanan pakai `fullPayment` (DP booking tetap longgar).
+
+## F. HP server QiosPay offline (dana masuk, tak terdeteksi)
+
+- **F1 · Klaim QRIS manual** ✅ - kasir (web + mobile) tombol "Pelanggan sudah bayar, tapi belum terdeteksi?" di layar QR → foto bukti → pesanan dianggap terbayar (event "Pembayaran QRIS (manual) · menunggu konfirmasi"), attempt `claimed`, saldo tenant BELUM dikredit. Tabel `bpay_qris_claims` (migr 203).
+- **F2 · Antrean admin** ✅ - panel admin Bookinaja Pay tab "QRIS manual" + notif grup ops. Setujui = kredit ledger via pipeline settlement; Tolak = paid_amount dikurangi, bon dibuka lagi, event payment klaim dihapus, tenant dapat notif aplikasi.
+- **F3 · Webhook/rekonsiliasi menyusul** ✅ - attempt `claimed` yg lunas di QiosPay → klaim otomatis approved, ledger dikredit sekali (guard kredit dobel per source_ref).
+- **F4 · Alert HP offline** ⏳ - tunggu jawaban QiosPay (ada webhook status HP?).

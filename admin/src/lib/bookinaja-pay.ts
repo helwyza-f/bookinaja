@@ -236,3 +236,28 @@ export async function downloadCashbookCSV(month: string) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// Klaim QRIS manual (QRIS dibayar tapi tak terdeteksi QiosPay) - dicocokkan
+// admin dgn mutasi Livin lalu disetujui/ditolak.
+export type QrisClaim = {
+  id: string;
+  tenant_id: string;
+  tenant_name: string;
+  sales_order_id: string;
+  order_number: string;
+  gateway_order_id: string;
+  amount: number;
+  pay_amount: number;
+  proof_url: string;
+  note: string;
+  status: "pending" | "approved" | "rejected";
+  created_by_name: string;
+  reviewed_by: string;
+  reviewed_at?: string | null;
+  reject_reason: string;
+  created_at: string;
+};
+export const listQrisClaims = async (status = "") =>
+  ((await api.get("/platform/bookinaja-pay/qris-claims", { params: { status } })).data?.items ?? []) as QrisClaim[];
+export const reviewQrisClaim = async (id: string, action: "approve" | "reject", reason = "") =>
+  (await api.post(`/platform/bookinaja-pay/qris-claims/${id}/${action}`, { reason })).data as QrisClaim;

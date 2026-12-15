@@ -551,8 +551,15 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			// ApplySalesOrderGatewayPayment). Retry webhook (attempt sudah
 			// paid) tak menambah lagi.
 			paidInFull := isFinalStatus
+			// Klaim QRIS manual: nominal sudah ditambahkan saat kasir klaim →
+			// settlement (webhook menyusul / approve admin) cukup kredit ledger.
+			claimed := attempt != nil && attempt.Status == attemptStatusClaimed
 			if attempt != nil && isFinalStatus {
-				if attempt.Status != "paid" {
+				if claimed {
+					if err := markClaimApprovedTx(ctx, tx, attempt.ID); err != nil {
+						return err
+					}
+				} else if attempt.Status != "paid" {
 					res, err := s.repo.ApplySalesOrderGatewayPayment(ctx, tx, salesOrderID, attempt.Amount, salesMethodPtr)
 					if err != nil {
 						return err
@@ -573,7 +580,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
 					return err
 				}
-			} else if attempt != nil && attempt.Status != "paid" && (newStatus == "expired" || newStatus == "cancelled" || newStatus == "denied") {
+			} else if attempt != nil && attempt.Status != "paid" && !claimed && (newStatus == "expired" || newStatus == "cancelled" || newStatus == "denied") {
 				// QR kedaluwarsa/batal: cukup tandai attempt. Pesanan TIDAK
 				// disentuh - masih bisa dibayar QR baru / metode lain.
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, newStatus, txIDPtr); err != nil {
@@ -587,7 +594,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, "paid", txIDPtr); err != nil {
 					return err
 				}
-				if attempt.Status != "paid" { // retry webhook → event sudah ada
+				if attempt.Status != "paid" && !claimed { // retry webhook / klaim → event sudah ada
 					if err := s.repo.RecordSalesOrderGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID, attempt.Amount, attempt.MethodCode, orderID); err != nil {
 						return err
 					}
@@ -597,7 +604,16 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {
 				return err
 			}
+			// Sudah ada kredit utk QR ini (mis. klaim disetujui lalu webhook
+			// asli menyusul dgn transaction id lain) → jangan kredit dobel.
+			var credited bool
 			if attempt != nil && isFinalStatus {
+				if err := tx.GetContext(ctx, &credited, `SELECT EXISTS (SELECT 1 FROM tenant_ledger_entries
+					WHERE source_ref = $1 AND direction = 'credit' AND source_type LIKE 'bpay_%')`, orderID); err != nil {
+					return err
+				}
+			}
+			if attempt != nil && isFinalStatus && !credited {
 				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), attempt.Amount)
 				split := s.ledgerSplit(ctx, salesMethod, "sales_order_payment", netAmount)

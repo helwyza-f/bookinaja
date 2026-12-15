@@ -11,6 +11,7 @@ import { CheckCircle2, Clock, Download, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { rupiah } from "./customer-kit";
+import { QrisClaimPanel } from "@/components/pos/qris-claim-panel";
 
 export type DynamicQris = {
   qr_string: string;
@@ -57,7 +58,10 @@ export function DynamicQrisView({
   onCancel,
   kasirMode = false,
   fullPayment = false,
+  claimOrderId,
 }: {
+  /** Kasir: tampilkan "sudah bayar tapi belum terdeteksi" utk pesanan ini. */
+  claimOrderId?: string;
   qris: DynamicQris;
   amount: number;
   /** Pesanan (bukan DP booking): lunas hanya bila sisa tagihan 0. */
@@ -74,6 +78,7 @@ export function DynamicQrisView({
   const canvasWrap = useRef<HTMLDivElement>(null);
   const baseline = useRef<DetailLike | null>(null);
   const doneRef = useRef(false);
+  const [claiming, setClaiming] = useState(false);
   const checkNowRef = useRef<(() => Promise<void>) | null>(null);
   const [checking, setChecking] = useState(false);
   const onPaidRef = useRef(onPaid);
@@ -164,6 +169,20 @@ export function DynamicQrisView({
     );
   }
 
+  if (claiming && claimOrderId) {
+    return (
+      <QrisClaimPanel
+        orderId={claimOrderId}
+        payAmount={payAmount}
+        onClose={() => setClaiming(false)}
+        onClaimed={() => {
+          doneRef.current = true;
+          onPaidRef.current();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-[1rem] border border-[#E2E6EE] dark:border-white/10">
@@ -222,6 +241,16 @@ export function DynamicQrisView({
         >
           {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           Cek pembayaran
+        </button>
+      ) : null}
+
+      {kasirMode && claimOrderId ? (
+        <button
+          type="button"
+          onClick={() => setClaiming(true)}
+          className="mx-auto block text-[12px] text-[#8A93A8] underline"
+        >
+          Pelanggan sudah bayar, tapi belum terdeteksi?
         </button>
       ) : null}
 

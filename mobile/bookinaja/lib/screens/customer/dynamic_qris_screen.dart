@@ -26,7 +26,12 @@ class DynamicQrisScreen extends StatefulWidget {
     required this.statusProbe,
     required this.regenerate,
     this.kasirMode = false,
+    this.onClaim,
   });
+
+  /// Kasir: "Sudah bayar, belum terdeteksi" (HP server QRIS offline dll).
+  /// true = klaim tercatat → layar ditutup sbg lunas.
+  final Future<bool> Function(BuildContext context, int payAmount)? onClaim;
 
   /// Mode kasir: tampil sebagai dialog/sheet di atas kasir (tanpa Scaffold),
   /// QR & nominal lebih besar, tanpa Simpan QR/Salin URL/langkah pelanggan,
@@ -334,6 +339,15 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
           ),
         ],
         if (widget.kasirMode) ...[
+          if (widget.onClaim != null)
+            TextButton(
+              onPressed: () async {
+                final ok = await widget.onClaim!(context, _payAmount);
+                if (ok && mounted) Navigator.of(context).pop(true);
+              },
+              child: Text('Pelanggan sudah bayar, tapi belum terdeteksi?',
+                  style: BKText.captionN.copyWith(color: BK.ink3, decoration: TextDecoration.underline)),
+            ),
           const SizedBox(height: BK.s4),
           SizedBox(
             width: double.infinity,

@@ -13,6 +13,7 @@ import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/image_source_sheet.dart';
 import '../utils/money_input.dart';
+import '../widgets/qris_claim_sheet.dart';
 
 /// Hasil dari [PosPaymentSheet] saat pembayaran berhasil.
 class PosPaymentOutcome {
@@ -197,6 +198,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       statusProbe: () => ctrl.autoQrisProbe(id),
       regenerate: () async => (await ctrl.startAutoQris(orderId: id, closeOnPaid: !_keepOpen)).$2,
       kasirMode: true,
+      onClaim: (ctx, pay) => showQrisClaimSheet(ctx,
+          payAmount: pay, submit: (path, note) => ctrl.claimQris(id, path, note)),
     );
     final paid = isTabletDevice(context)
         ? await showDialog<bool>(

@@ -8,6 +8,7 @@ import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { listQrisClaims, reviewQrisClaim, type QrisClaim } from "@/lib/bookinaja-pay";
 import {
   Dialog,
   DialogContent,
@@ -61,6 +62,7 @@ function tone(status: string): "default" | "secondary" | "destructive" | "outlin
 }
 
 export default function BookinajaPayAdminPage() {
+  const { data: claimsPending } = useSWR("bpay-claims-pending", () => listQrisClaims("pending"), { refreshInterval: 60_000 });
   const { data: pos, isLoading, mutate: refreshPos } = useSWR("bpay-position", getMoneyPosition);
   const refresh = () => void refreshPos();
   const low = pos?.qios_days_left != null && pos.qios_days_left < 3;
@@ -109,6 +111,9 @@ export default function BookinajaPayAdminPage() {
           <TabsTrigger value="accounts">
             Verifikasi{pos?.accounts_pending ? ` (${pos.accounts_pending})` : ""}
           </TabsTrigger>
+          <TabsTrigger value="claims">
+            QRIS manual{claimsPending?.length ? ` (${claimsPending.length})` : ""}
+          </TabsTrigger>
           <TabsTrigger value="cashbook">Buku kas</TabsTrigger>
           <TabsTrigger value="withdrawals">Riwayat cair</TabsTrigger>
           <TabsTrigger value="settings">Setelan</TabsTrigger>
@@ -118,6 +123,9 @@ export default function BookinajaPayAdminPage() {
         </TabsContent>
         <TabsContent value="accounts">
           <AccountsTab onChange={refresh} />
+        </TabsContent>
+        <TabsContent value="claims">
+          <QrisClaimsTab />
         </TabsContent>
         <TabsContent value="cashbook">
           <CashbookTab />
@@ -1083,6 +1091,142 @@ function ReconcileTab({ onChange }: { onChange: () => void }) {
           </>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+const CLAIM_STATUS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+  pending: { label: "Perlu dicek", variant: "default" },
+  approved: { label: "Disetujui", variant: "secondary" },
+  rejected: { label: "Ditolak", variant: "destructive" },
+};
+
+function QrisClaimsTab() {
+  const [status, setStatus] = useState("pending");
+  const { data, isLoading, mutate } = useSWR(["bpay-claims", status], () => listQrisClaims(status));
+  const [rejecting, setRejecting] = useState<QrisClaim | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState("");
+  const rows = data ?? [];
+
+  const approve = async (c: QrisClaim) => {
+    if (!confirm(`Setujui ${formatIDR(c.pay_amount)} dari ${c.tenant_name}? Pastikan dana SUDAH ada di mutasi Livin.`)) return;
+    setBusy(c.id);
+    try {
+      await reviewQrisClaim(c.id, "approve");
+      toast.success("Disetujui - saldo tenant bertambah");
+      await mutate();
+    } catch (e: unknown) {
+      toast.error((e as { response?: { data?: { error?: string } } })?.response?.data?.error || "Gagal menyetujui");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const reject = async () => {
+    if (!rejecting) return;
+    setBusy(rejecting.id);
+    try {
+      await reviewQrisClaim(rejecting.id, "reject", reason);
+      toast.success("Ditolak - pesanan kembali belum lunas");
+      setRejecting(null);
+      setReason("");
+      await mutate();
+    } catch (e: unknown) {
+      toast.error((e as { response?: { data?: { error?: string } } })?.response?.data?.error || "Gagal menolak");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <Card className="mt-3">
+      <CardContent className="space-y-3 pt-6">
+        <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+          Kasir mencatat <b>pelanggan sudah bayar QRIS tapi tidak terdeteksi</b> (mis. HP server QiosPay offline). Cari nominal
+          <b> persis</b> (sudah termasuk kode unik) di mutasi Livin sekitar jam klaim. Ada → <b>Setujui</b> (saldo tenant bertambah).
+          Tidak ada → <b>Tolak</b> (pesanan kembali belum lunas, tenant dapat notifikasi). Bila webhook QiosPay menyusul, klaim
+          disetujui otomatis.
+        </div>
+        <div className="flex gap-1.5">
+          {["pending", "approved", "rejected", ""].map((s) => (
+            <Button key={s || "all"} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)}>
+              {s ? CLAIM_STATUS[s].label : "Semua"}
+            </Button>
+          ))}
+        </div>
+        {isLoading ? <Skeleton className="h-24 w-full" /> : null}
+        {!isLoading && rows.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Tidak ada klaim.</p>
+        ) : null}
+        <div className="space-y-2">
+          {rows.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-start gap-3 rounded-lg border p-3">
+              {c.proof_url ? (
+                <a href={c.proof_url} target="_blank" rel="noreferrer" className="shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={c.proof_url} alt="Bukti" className="h-20 w-16 rounded object-cover" />
+                </a>
+              ) : null}
+              <div className="min-w-[200px] flex-1 text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold">{c.tenant_name}</span>
+                  <Badge variant={CLAIM_STATUS[c.status]?.variant ?? "outline"}>{CLAIM_STATUS[c.status]?.label ?? c.status}</Badge>
+                </div>
+                <div className="text-muted-foreground">
+                  {c.order_number || "-"} · {formatDateTime(c.created_at)} · oleh {c.created_by_name || "kasir"}
+                </div>
+                {c.note ? <div className="mt-0.5">“{c.note}”</div> : null}
+                <div className="font-mono text-xs text-muted-foreground">{c.gateway_order_id}</div>
+                {c.status !== "pending" ? (
+                  <div className="text-xs text-muted-foreground">
+                    {c.status === "rejected" ? `Alasan: ${c.reject_reason} · ` : ""}
+                    {c.reviewed_by} {c.reviewed_at ? `· ${formatDateTime(c.reviewed_at)}` : ""}
+                  </div>
+                ) : null}
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-muted-foreground">Cari di mutasi</div>
+                <div className="text-lg font-bold tabular-nums">{formatIDR(c.pay_amount)}</div>
+                <div className="text-xs text-muted-foreground">tagihan {formatIDR(c.amount)}</div>
+              </div>
+              {c.status === "pending" ? (
+                <div className="flex gap-1.5">
+                  <Button size="sm" disabled={busy === c.id} onClick={() => void approve(c)}>
+                    {busy === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    Setujui
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={busy === c.id} onClick={() => setRejecting(c)}>
+                    Tolak
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+      <Dialog open={!!rejecting} onOpenChange={(o) => !o && setRejecting(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Tolak klaim QRIS</DialogTitle>
+            <DialogDescription>
+              Pesanan {rejecting?.order_number} kembali belum lunas ({formatIDR(rejecting?.amount ?? 0)}) dan tenant diminta menagih ulang.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label>Alasan</Label>
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Mis. tidak ada dana Rp50.294 di mutasi 14.00-15.00" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejecting(null)}>
+              Batal
+            </Button>
+            <Button variant="destructive" disabled={!reason.trim() || !!busy} onClick={() => void reject()}>
+              Tolak klaim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -1018,6 +1018,12 @@ class PosController extends ChangeNotifier {
     return (id, await _repo.autoQrisCheckout(id, closeOnPaid: closeOnPaid));
   }
 
+  /// Klaim QRIS (bukti foto) → pesanan dianggap terbayar, saldo menunggu cek.
+  Future<void> claimQris(String orderId, String proofPath, String note) async {
+    final url = await _repo.uploadProof(proofPath);
+    await _repo.claimQris(orderId, proofUrl: url, note: note);
+  }
+
   /// Sidik status utk polling layar QR (berubah = lunas).
   /// 'paid' hanya bila benar-benar lunas (QR lama yg dibayar sebagian tak
   /// boleh dianggap lunas).

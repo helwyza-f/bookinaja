@@ -327,6 +327,15 @@ class PosRepository {
     await _api.post('/sales-orders/$orderId/cancel', skipManagerPin: background);
   }
 
+  /// Klaim QRIS Bookinaja Pay yg sudah dibayar tapi belum terdeteksi.
+  Future<void> claimQris(String orderId, {required String proofUrl, String? note}) async {
+    BkSoundGate.markLocal(orderId);
+    await _api.post('/sales-orders/$orderId/qris-claim', body: {
+      'proof_url': proofUrl,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+  }
+
   /// Kirim pembayaran manual (transfer/QRIS) → menunggu verifikasi.
   /// [proofUrl] & [note] opsional.
   Future<void> submitManual(String orderId, {required String method, String? proofUrl, String? note, bool keepOpen = false}) async {

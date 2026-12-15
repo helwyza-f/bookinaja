@@ -1371,6 +1371,7 @@ export default function KasirPage() {
               amount={autoQris.amount}
               detailEndpoint={`/sales-orders/${autoQris.orderId}`}
               fullPayment
+              claimOrderId={autoQris.orderId}
               onPaid={() => void onAutoQrisPaid()}
               onRegenerate={async () => {
                 const res = await api.post(`/sales-orders/${autoQris.orderId}/payment-checkout`, {
