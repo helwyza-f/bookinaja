@@ -866,17 +866,19 @@ export default function POSPage() {
         const badge = historyPayBadge(r);
         const due = Math.round(Number(r.balance_due || 0));
         const paid = badge.label === "Lunas" && due <= 0;
+        // Pesanan batal tak punya tagihan: tampil "Dibatalkan" tanpa "sisa" (paritas booking).
+        const cancelled = !paid && String(r.status || "").toLowerCase() === "cancelled";
         const channel = salesChannelLabel(r.channel, r.table_label);
         out.push({
           key: `s:${r.id}`,
           at: r.created_at || "",
-          tone: paid ? "lunas" : String(r.status || "").toLowerCase() === "cancelled" ? "batal" : "datang",
-          pill: paid ? "Lunas" : badge.label === "Belum bayar" || badge.label === r.payment_status ? "Belum bayar" : badge.label,
+          tone: paid ? "lunas" : cancelled ? "batal" : "datang",
+          pill: paid ? "Lunas" : cancelled ? "Dibatalkan" : badge.label === "Belum bayar" || badge.label === r.payment_status ? "Belum bayar" : badge.label,
           title: r.order_number,
           sub: [channel, r.customer_name?.trim()].filter(Boolean).join(" · "),
           amount: Number(r.grand_total || 0),
-          amountLabel: !paid && due > 0 ? `sisa Rp${idrFmt(due)}` : `Rp${idrFmt(Number(r.grand_total || 0))}`,
-          amountCls: paid ? undefined : "text-amber-600",
+          amountLabel: !paid && !cancelled && due > 0 ? `sisa Rp${idrFmt(due)}` : `Rp${idrFmt(Number(r.grand_total || 0))}`,
+          amountCls: paid || cancelled ? undefined : "text-amber-600",
           paid,
           kind: "sales",
           open: () => void openActionDetail({ kind: "sales_order", id: r.id } as POSFeedItem),
