@@ -129,7 +129,7 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 		item.MidtransStatus = status
 		item.MidtransAmount = parseAmount(payload["gross_amount"])
 		_ = s.db.GetContext(ctx, &item.LedgerGross, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
-			WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, r.OrderID)
+			WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit' AND status = 'settled'`, r.OrderID)
 
 		paidAtMidtrans := status == "settlement" || status == "capture"
 		switch {
@@ -147,7 +147,7 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 				item.Result = "recovered"
 				rep.Recovered++
 				_ = s.db.GetContext(ctx, &item.LedgerGross, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
-					WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, r.OrderID)
+					WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit' AND status = 'settled'`, r.OrderID)
 			}
 		case item.LedgerGross != item.MidtransAmount:
 			item.Result = "mismatch"
@@ -170,7 +170,7 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 func (s *Service) ledgerGross(ctx context.Context, orderID string) int64 {
 	var v int64
 	_ = s.db.GetContext(ctx, &v, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
-		WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, orderID)
+		WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit' AND status = 'settled'`, orderID)
 	return v
 }
 

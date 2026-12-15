@@ -48,6 +48,8 @@ export type PaymentPanelEndpoints = {
   checkout: string;
   /** Path detail untuk redirect balik setelah sukses. */
   detail: string;
+  /** POST { proof_url, note } - klaim QRIS otomatis yg tak terdeteksi (opsional). */
+  qrisClaim?: string;
 };
 
 export function PaymentPanel({
@@ -235,6 +237,11 @@ export function PaymentPanel({
           amount={amount}
           detailEndpoint={endpoints.detail}
           fullPayment={fullPayment}
+          claim={
+            endpoints.qrisClaim
+              ? { endpoint: endpoints.qrisClaim, uploadEndpoint: endpoints.uploadProof, customer: true }
+              : undefined
+          }
           onPaid={onPaid}
           onRegenerate={async () => {
             try {

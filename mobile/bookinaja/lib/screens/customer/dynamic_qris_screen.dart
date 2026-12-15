@@ -362,6 +362,15 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
             ),
           ),
         ] else ...[
+        if (widget.onClaim != null)
+          TextButton(
+            onPressed: () async {
+              final ok = await widget.onClaim!(context, _payAmount);
+              if (ok && mounted) Navigator.of(context).pop(true);
+            },
+            child: Text('Sudah bayar, tapi status belum berubah?',
+                style: BKText.captionN.copyWith(color: BK.ink3, decoration: TextDecoration.underline)),
+          ),
         const SizedBox(height: BK.s4),
         _steps(),
         const SizedBox(height: BK.s4),

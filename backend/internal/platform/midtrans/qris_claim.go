@@ -36,6 +36,10 @@ func claimInvalid(msg string) error { return claimErr{msg} }
 
 type QrisClaim struct {
 	ID             string     `db:"id" json:"id"`
+	Kind           string     `db:"kind" json:"kind"` // order | booking
+	BookingID      string     `db:"booking_id" json:"booking_id"`
+	PaymentScope   string     `db:"payment_scope" json:"payment_scope"`
+	ByCustomer     bool       `db:"created_by_customer" json:"created_by_customer"`
 	TenantID       string     `db:"tenant_id" json:"tenant_id"`
 	TenantName     string     `db:"tenant_name" json:"tenant_name"`
 	SalesOrderID   string     `db:"sales_order_id" json:"sales_order_id"`
@@ -154,13 +158,20 @@ func (s *Service) ClaimQris(ctx context.Context, tenantID, salesOrderID uuid.UUI
 }
 
 const claimSelect = `
-	SELECT c.id::text AS id, c.tenant_id::text AS tenant_id, t.name AS tenant_name,
-		c.sales_order_id::text AS sales_order_id, COALESCE(so.order_number, '') AS order_number,
+	SELECT c.id::text AS id, c.kind, COALESCE(c.booking_id::text, '') AS booking_id, c.payment_scope,
+		c.created_by_customer, c.tenant_id::text AS tenant_id, t.name AS tenant_name,
+		COALESCE(c.sales_order_id::text, '') AS sales_order_id,
+		COALESCE(so.order_number, CASE WHEN c.kind = 'booking' THEN
+			'Booking ' || CASE WHEN c.payment_scope = 'deposit' THEN 'DP' ELSE 'pelunasan' END ||
+			COALESCE(' · ' || NULLIF(cu.name, ''), '') || COALESCE(' · ' || NULLIF(r.name, ''), '') END, '') AS order_number,
 		c.gateway_order_id, c.amount, c.pay_amount, c.proof_url, c.note, c.status, c.created_by_name,
 		c.reviewed_by, c.reviewed_at, c.reject_reason, c.created_at
 	FROM bpay_qris_claims c
 	JOIN tenants t ON t.id = c.tenant_id
-	LEFT JOIN sales_orders so ON so.id = c.sales_order_id`
+	LEFT JOIN sales_orders so ON so.id = c.sales_order_id
+	LEFT JOIN bookings b ON b.id = c.booking_id
+	LEFT JOIN customers cu ON cu.id = b.customer_id
+	LEFT JOIN resources r ON r.id = b.resource_id`
 
 func (s *Service) getClaim(ctx context.Context, id string) (*QrisClaim, error) {
 	var c QrisClaim
@@ -196,6 +207,27 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 	if c.Status != "pending" {
 		return nil, claimInvalid("klaim sudah diproses")
 	}
+	if c.Kind == "booking" {
+		// Booking sudah terkonfirmasi saat klaim; cukup lepas kredit yg ditahan.
+		if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
+			if _, err := tx.ExecContext(ctx, `UPDATE tenant_ledger_entries SET status = 'settled', updated_at = NOW()
+				WHERE source_ref = $1 AND status = 'held'`, c.GatewayOrderID); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE booking_payment_attempts SET status = 'paid',
+				verified_at = COALESCE(verified_at, NOW()), updated_at = NOW() WHERE gateway_order_id = $1`, c.GatewayOrderID); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_by = $2, reviewed_at = NOW()
+				WHERE id = $1 AND status = 'pending'`, c.ID, by)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		s.notifyClaim(ctx, c, "QRIS manual dikonfirmasi",
+			fmt.Sprintf("Pembayaran QRIS Rp%s (%s) sudah dicocokkan & masuk saldo Bookinaja Pay.", formatRupiahPlain(c.Amount), c.OrderNumber))
+		return s.getClaim(ctx, c.ID)
+	}
 	payload := map[string]any{"source": "qris_claim", "claim_id": c.ID, "approved_by": by}
 	if err := s.processNotification(ctx, c.GatewayOrderID, "settlement", "accept", "qris",
 		"claim-"+c.ID, fmt.Sprintf("%d", c.Amount), payload); err != nil {
@@ -224,6 +256,9 @@ func (s *Service) RejectQrisClaim(ctx context.Context, id, by, reason string) (*
 		}
 		if c.Status != "pending" {
 			return claimInvalid("klaim sudah diproses")
+		}
+		if c.Kind == "booking" {
+			return rejectBookingClaimTx(ctx, tx, &c, by, reason)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE sales_orders SET
@@ -270,6 +305,9 @@ func (s *Service) notifyClaim(ctx context.Context, c *QrisClaim, title, body str
 		return
 	}
 	data := map[string]string{"type": "qris_claim", "order_id": c.SalesOrderID}
+	if c.Kind == "booking" {
+		data = map[string]string{"type": "qris_claim", "booking_id": c.BookingID}
+	}
 	go s.notifier.NotifyTenantStaff(context.Background(), c.TenantID, "", title, body, data)
 }
 
@@ -357,6 +395,232 @@ func (h *Handler) AdminReviewQrisClaim(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "aksi tidak dikenal"})
 		return
 	}
+	if err != nil {
+		claimFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// ---- Booking (DP & pelunasan) ----
+
+type holdLedgerKey struct{}
+
+// ledgerStatus: kredit dari klaim manual ditahan ('held') sampai disetujui -
+// saldo/pencairan hanya menghitung 'settled'.
+func ledgerStatus(ctx context.Context) string {
+	if v, _ := ctx.Value(holdLedgerKey{}).(bool); v {
+		return "held"
+	}
+	return "settled"
+}
+
+// settleHeldCredit: webhook asli menyusul utk QR yg sudah diklaim → kredit
+// 'held' dilepas jadi 'settled' + klaim disetujui otomatis. done=true bila
+// kredit utk QR ini sudah ada (jangan kredit dobel).
+func settleHeldCredit(ctx context.Context, tx *sqlx.Tx, orderID string) (bool, error) {
+	if ledgerStatus(ctx) == "held" {
+		return false, nil
+	}
+	var st []string
+	if err := tx.SelectContext(ctx, &st, `SELECT status FROM tenant_ledger_entries
+		WHERE source_ref = $1 AND direction = 'credit' AND source_type LIKE 'bpay_%'`, orderID); err != nil {
+		return false, err
+	}
+	if len(st) == 0 {
+		return false, nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE tenant_ledger_entries SET status = 'settled', updated_at = NOW()
+		WHERE source_ref = $1 AND status = 'held'`, orderID); err != nil {
+		return true, err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_at = NOW(),
+		reviewed_by = CASE WHEN reviewed_by = '' THEN 'otomatis (QiosPay)' ELSE reviewed_by END
+		WHERE gateway_order_id = $1 AND status = 'pending'`, orderID)
+	return true, err
+}
+
+// ClaimBookingQris: DP/pelunasan booking dibayar QRIS tapi tak terdeteksi.
+// Booking langsung diproses spt lunas (pipeline yg sama), kredit ledger ditahan.
+// customerID != nil = diklaim pelanggan sendiri (wajib pemilik booking).
+func (s *Service) ClaimBookingQris(ctx context.Context, tenantID, bookingID uuid.UUID, customerID, actor *uuid.UUID, in ClaimQrisInput) (*QrisClaim, error) {
+	in.ProofURL, in.Note = strings.TrimSpace(in.ProofURL), strings.TrimSpace(in.Note)
+	if in.ProofURL == "" {
+		return nil, claimInvalid("foto bukti bayar wajib dilampirkan")
+	}
+	if customerID != nil {
+		var owner uuid.UUID
+		if err := s.db.GetContext(ctx, &owner, `SELECT customer_id FROM bookings WHERE id = $1 AND tenant_id = $2`, bookingID, tenantID); err != nil || owner != *customerID {
+			return nil, claimInvalid("booking tidak ditemukan")
+		}
+	}
+	var att struct {
+		ID             uuid.UUID `db:"id"`
+		GatewayOrderID string    `db:"gateway_order_id"`
+		Scope          string    `db:"payment_scope"`
+		Amount         int64     `db:"amount"`
+		PayAmount      int64     `db:"pay_amount"`
+		Status         string    `db:"status"`
+	}
+	err := s.db.GetContext(ctx, &att, `
+		SELECT id, gateway_order_id, payment_scope, amount, COALESCE(status, '') AS status,
+			COALESCE(NULLIF(metadata->>'pay_amount', '')::bigint, amount) AS pay_amount
+		FROM booking_payment_attempts
+		WHERE booking_id = $1 AND tenant_id = $2 AND method_code = $3 AND gateway_order_id <> ''
+		  AND created_at > NOW() - INTERVAL '24 hours'
+		ORDER BY created_at DESC LIMIT 1`, bookingID, tenantID, bpay.Method)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, claimInvalid("belum ada QR Bookinaja Pay untuk booking ini dalam 24 jam terakhir")
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch att.Status {
+	case "paid":
+		return nil, claimInvalid("QR ini sudah terdeteksi lunas - tidak perlu klaim")
+	case attemptStatusClaimed:
+		return nil, claimInvalid("QR ini sudah diklaim dan menunggu konfirmasi")
+	}
+	var name string
+	if actor != nil {
+		_ = s.db.GetContext(ctx, &name, `SELECT COALESCE(name, '') FROM users WHERE id = $1`, *actor)
+	} else if customerID != nil {
+		_ = s.db.GetContext(ctx, &name, `SELECT COALESCE(name, '') || ' (pelanggan)' FROM customers WHERE id = $1`, *customerID)
+	}
+	// Snapshot booking utk dipulihkan bila klaim ditolak.
+	var prev string
+	if err := s.db.GetContext(ctx, &prev, `SELECT json_build_object('status', status, 'payment_status', payment_status,
+		'paid_amount', paid_amount, 'balance_due', balance_due, 'settled_at', settled_at, 'completed_at', completed_at,
+		'payment_method', payment_method)::text FROM bookings WHERE id = $1`, bookingID); err != nil {
+		return nil, err
+	}
+	var claimID string
+	if err := s.db.GetContext(ctx, &claimID, `
+		INSERT INTO bpay_qris_claims (kind, tenant_id, booking_id, attempt_id, gateway_order_id, payment_scope, amount,
+			pay_amount, proof_url, note, created_by, created_by_name, created_by_customer, prev_state)
+		VALUES ('booking',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
+		ON CONFLICT (attempt_id) DO NOTHING RETURNING id::text`,
+		tenantID, bookingID, att.ID, att.GatewayOrderID, att.Scope, att.Amount, att.PayAmount,
+		in.ProofURL, in.Note, actor, name, customerID != nil, prev); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, claimInvalid("QR ini sudah diklaim dan menunggu konfirmasi")
+		}
+		return nil, err
+	}
+	holdCtx := context.WithValue(ctx, holdLedgerKey{}, true)
+	payload := map[string]any{"source": "qris_claim", "claim_id": claimID}
+	if err := s.processNotification(holdCtx, att.GatewayOrderID, "settlement", "accept", "qris",
+		"claim-"+claimID, fmt.Sprintf("%d", att.Amount), payload); err != nil {
+		_, _ = s.db.ExecContext(ctx, `DELETE FROM bpay_qris_claims WHERE id = $1`, claimID)
+		return nil, err
+	}
+	_, _ = s.db.ExecContext(ctx, `UPDATE booking_payment_attempts SET status = $2, proof_url = $3, payer_note = $4,
+		submitted_at = NOW(), updated_at = NOW() WHERE id = $1`, att.ID, attemptStatusClaimed, in.ProofURL, in.Note)
+	if info, err := s.repo.GetBookingNotificationContext(ctx, s.db, bookingID); err == nil {
+		_ = s.repo.CreateBookingEvent(ctx, s.db, info, "payment", "payment.qris_claim", "QRIS manual · menunggu konfirmasi",
+			fmt.Sprintf("Pembayaran QRIS Rp%s dicatat manual oleh %s (belum terdeteksi otomatis). Saldo menunggu dicocokkan tim Bookinaja.",
+				formatRupiahPlain(att.Amount), firstNonEmpty(name, "staf")), map[string]any{"claim_id": claimID, "proof_url": in.ProofURL})
+	}
+	c, err := s.getClaim(ctx, claimID)
+	if err != nil {
+		return nil, err
+	}
+	opsnotify.Notify(opsnotify.EventBookinajaPay, fmt.Sprintf(
+		"🧾 *QRIS manual perlu dicek*\n%s · %s\nTagihan Rp%s · dicari di mutasi: *Rp%s*\nRef %s\nCocokkan dgn mutasi Livin lalu setujui/tolak:\nhttps://admin.%s/bookinaja-pay",
+		c.TenantName, c.OrderNumber, formatRupiahPlain(att.Amount), formatRupiahPlain(att.PayAmount), att.GatewayOrderID, env.AppDomain()))
+	if customerID != nil {
+		s.notifyClaim(ctx, c, "Pelanggan klaim sudah bayar QRIS",
+			fmt.Sprintf("%s: pembayaran Rp%s belum terdeteksi otomatis - sedang dicocokkan tim Bookinaja.", c.OrderNumber, formatRupiahPlain(att.Amount)))
+	}
+	return c, nil
+}
+
+func firstNonEmpty(v ...string) string {
+	for _, x := range v {
+		if strings.TrimSpace(x) != "" {
+			return x
+		}
+	}
+	return ""
+}
+
+// rejectBookingClaimTx: hapus kredit yg ditahan & pulihkan booking ke kondisi
+// sebelum klaim (status, status bayar, nominal).
+func rejectBookingClaimTx(ctx context.Context, tx *sqlx.Tx, c *QrisClaim, by, reason string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_ledger_entries WHERE source_ref = $1 AND status = 'held'`, c.GatewayOrderID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE bookings b SET
+			status = COALESCE(p.prev->>'status', b.status),
+			payment_status = COALESCE(p.prev->>'payment_status', b.payment_status),
+			paid_amount = COALESCE((p.prev->>'paid_amount')::numeric, b.paid_amount),
+			balance_due = COALESCE((p.prev->>'balance_due')::numeric, b.balance_due),
+			settled_at = (p.prev->>'settled_at')::timestamptz,
+			completed_at = (p.prev->>'completed_at')::timestamptz,
+			payment_method = p.prev->>'payment_method',
+			last_status_changed_at = NOW()
+		FROM (SELECT prev_state AS prev FROM bpay_qris_claims WHERE id = $2) p
+		WHERE b.id = $1`, c.BookingID, c.ID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE booking_payment_attempts SET status = 'rejected', rejected_at = NOW(),
+		admin_note = $2, updated_at = NOW() WHERE gateway_order_id = $1`, c.GatewayOrderID, reason); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'rejected', reviewed_by = $2,
+		reviewed_at = NOW(), reject_reason = $3 WHERE id = $1`, c.ID, by, reason)
+	return err
+}
+
+// ClaimBookingQris POST /admin/bookings/:id/qris-claim (staf tenant).
+func (h *Handler) ClaimBookingQris(c *gin.Context) {
+	bookingID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id booking tidak valid"})
+		return
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(c.GetString("tenantID")))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "tenant tidak dikenali"})
+		return
+	}
+	var actor *uuid.UUID
+	if u, err := uuid.Parse(strings.TrimSpace(c.GetString("userID"))); err == nil {
+		actor = &u
+	}
+	var in ClaimQrisInput
+	_ = c.ShouldBindJSON(&in)
+	out, err := h.svc.ClaimBookingQris(c.Request.Context(), tenantID, bookingID, nil, actor, in)
+	if err != nil {
+		claimFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// CustomerClaimBookingQris POST /customer|/user/me/bookings/:id/qris-claim
+// (pelanggan pemilik booking; wajib token customer).
+func (h *Handler) CustomerClaimBookingQris(c *gin.Context) {
+	bookingID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id booking tidak valid"})
+		return
+	}
+	raw, _ := c.Get("customerID")
+	cu, err := uuid.Parse(strings.TrimSpace(fmt.Sprint(raw)))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "masuk sebagai pelanggan dulu"})
+		return
+	}
+	var tenantID uuid.UUID
+	if err := h.svc.db.GetContext(c.Request.Context(), &tenantID, `SELECT tenant_id FROM bookings WHERE id = $1 AND customer_id = $2`, bookingID, cu); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "booking tidak ditemukan"})
+		return
+	}
+	var in ClaimQrisInput
+	_ = c.ShouldBindJSON(&in)
+	out, err := h.svc.ClaimBookingQris(c.Request.Context(), tenantID, bookingID, &cu, nil, in)
 	if err != nil {
 		claimFail(c, err)
 		return

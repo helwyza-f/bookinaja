@@ -59,7 +59,10 @@ export function DynamicQrisView({
   kasirMode = false,
   fullPayment = false,
   claimOrderId,
+  claim,
 }: {
+  /** Klaim di luar kasir (booking / pelanggan). */
+  claim?: { endpoint: string; uploadEndpoint?: string; customer?: boolean };
   /** Kasir: tampilkan "sudah bayar tapi belum terdeteksi" utk pesanan ini. */
   claimOrderId?: string;
   qris: DynamicQris;
@@ -169,10 +172,13 @@ export function DynamicQrisView({
     );
   }
 
-  if (claiming && claimOrderId) {
+  if (claiming && (claimOrderId || claim)) {
     return (
       <QrisClaimPanel
         orderId={claimOrderId}
+        claimEndpoint={claim?.endpoint}
+        uploadEndpoint={claim?.uploadEndpoint}
+        customer={claim?.customer}
         payAmount={payAmount}
         onClose={() => setClaiming(false)}
         onClaimed={() => {
@@ -264,6 +270,15 @@ export function DynamicQrisView({
         </button>
       ) : (
       <>
+      {claim ? (
+        <button
+          type="button"
+          onClick={() => setClaiming(true)}
+          className="mx-auto block text-[12px] text-[#8A93A8] underline"
+        >
+          Sudah bayar, tapi status belum berubah?
+        </button>
+      ) : null}
       <ol className="space-y-1.5 text-[12px] leading-snug text-[#475069] dark:text-slate-300">
         <li>1. Buka aplikasi e-wallet atau m-banking yang mendukung QRIS.</li>
         <li>2. Scan QR di atas, nominal sudah terisi otomatis.{code > 0 ? " Bayar persis sesuai nominal agar langsung terverifikasi." : ""}</li>

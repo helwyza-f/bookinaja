@@ -22,6 +22,7 @@ type Repository struct {
 type BookingPaymentAttempt struct {
 	ID         uuid.UUID `db:"id"`
 	MethodCode string    `db:"method_code"`
+	Status     string    `db:"status"`
 }
 
 type SalesOrderPaymentAttempt struct {
@@ -347,7 +348,7 @@ func (r *Repository) CreateMidtransNotificationLogDirect(ctx context.Context, lo
 func (r *Repository) GetBookingPaymentAttemptByGatewayOrderID(ctx context.Context, exec sqlx.ExtContext, orderID string) (*BookingPaymentAttempt, error) {
 	var item BookingPaymentAttempt
 	err := sqlx.GetContext(ctx, exec, &item, `
-		SELECT id, method_code
+		SELECT id, method_code, COALESCE(status, '') AS status
 		FROM booking_payment_attempts
 		WHERE gateway_order_id = $1
 		ORDER BY created_at DESC

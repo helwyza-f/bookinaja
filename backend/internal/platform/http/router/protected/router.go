@@ -233,6 +233,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
 			user.POST("/me/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)
+			if mh := cfg.MidtransHandler; mh != nil {
+				user.POST("/me/bookings/:id/qris-claim", mh.CustomerClaimBookingQris)
+			}
 			user.POST("/me/orders/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
@@ -307,6 +310,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
 			customerArea.POST("/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)
+			if mh := cfg.MidtransHandler; mh != nil {
+				customerArea.POST("/bookings/:id/qris-claim", mh.CustomerClaimBookingQris)
+			}
 			customerArea.POST("/orders/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
@@ -891,6 +897,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.SettleCash)
 				bookings.POST("/:id/refunded", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.MarkRefunded)
 				bookings.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.BillingHandler.SubmitManualBookingPayment)
+				if mh := cfg.MidtransHandler; mh != nil {
+					bookings.POST("/:id/qris-claim", middleware.RequirePermission(tenant.PermissionPosCashSettle), mh.ClaimBookingQris)
+				}
 				bookings.POST("/:id/upload-proof", middleware.RequirePermission(tenant.PermissionPosCashSettle), func(c *gin.Context) {
 					upload.HandleSingleUpload(c, "payments/proofs")
 				})

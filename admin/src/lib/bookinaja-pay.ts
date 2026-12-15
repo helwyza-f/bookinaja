@@ -241,6 +241,10 @@ export async function downloadCashbookCSV(month: string) {
 // admin dgn mutasi Livin lalu disetujui/ditolak.
 export type QrisClaim = {
   id: string;
+  kind: "order" | "booking";
+  booking_id: string;
+  payment_scope: string;
+  created_by_customer: boolean;
   tenant_id: string;
   tenant_name: string;
   sales_order_id: string;

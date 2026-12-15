@@ -1143,9 +1143,10 @@ function QrisClaimsTab() {
     <Card className="mt-3">
       <CardContent className="space-y-3 pt-6">
         <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-          Kasir mencatat <b>pelanggan sudah bayar QRIS tapi tidak terdeteksi</b> (mis. HP server QiosPay offline). Cari nominal
+          Kasir/pelanggan mencatat <b>sudah bayar QRIS tapi tidak terdeteksi</b> (mis. HP server QiosPay offline) - untuk
+          pesanan kasir, DP, maupun pelunasan booking. Cari nominal
           <b> persis</b> (sudah termasuk kode unik) di mutasi Livin sekitar jam klaim. Ada → <b>Setujui</b> (saldo tenant bertambah).
-          Tidak ada → <b>Tolak</b> (pesanan kembali belum lunas, tenant dapat notifikasi). Bila webhook QiosPay menyusul, klaim
+          Tidak ada → <b>Tolak</b> (pesanan/booking kembali ke status sebelum klaim, tenant dapat notifikasi). Bila webhook QiosPay menyusul, klaim
           disetujui otomatis.
         </div>
         <div className="flex gap-1.5">
@@ -1171,6 +1172,7 @@ function QrisClaimsTab() {
               <div className="min-w-[200px] flex-1 text-sm">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold">{c.tenant_name}</span>
+                  <Badge variant="outline">{c.kind === "booking" ? "Booking" : "Pesanan"}</Badge>
                   <Badge variant={CLAIM_STATUS[c.status]?.variant ?? "outline"}>{CLAIM_STATUS[c.status]?.label ?? c.status}</Badge>
                 </div>
                 <div className="text-muted-foreground">

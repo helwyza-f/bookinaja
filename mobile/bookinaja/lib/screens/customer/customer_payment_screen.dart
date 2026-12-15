@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../widgets/qris_claim_sheet.dart';
 import '../../theme.dart';
 import 'dynamic_qris_screen.dart';
 import '../../ui/skeletons.dart';
@@ -186,6 +187,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
                   scope: info.scope,
                   method: m.code,
                 ),
+                onClaim: (ctx, pay) => showQrisClaimSheet(ctx, payAmount: pay, customer: true,
+                    submit: (path, note) async {
+                  final url = await repo.uploadProof(widget.bookingId, path);
+                  await repo.claimQris(widget.bookingId, proofUrl: url, note: note);
+                }),
               ),
             ),
           );

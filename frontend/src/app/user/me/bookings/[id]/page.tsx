@@ -1120,6 +1120,7 @@ export default function CustomerBookingDetail() {
                     manualPay: `/user/me/bookings/${params.id}/manual-payment`,
                     checkout: "",
                     detail: `/user/me/bookings/${params.id}`,
+                    qrisClaim: `/user/me/bookings/${params.id}/qris-claim`,
                   }}
                   onPaid={() => {
                     setShowPay(false);

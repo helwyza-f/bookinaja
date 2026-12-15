@@ -29,6 +29,15 @@ class CustomerPaymentRepository {
     throw ApiException(0, 'Bukti gagal diunggah. Coba lagi.');
   }
 
+  /// Klaim QRIS Bookinaja Pay yg sudah dibayar tapi belum terdeteksi.
+  /// POST /user/me/bookings/:id/qris-claim.
+  Future<void> claimQris(String bookingId, {required String proofUrl, String note = ''}) async {
+    await _api.post('/user/me/bookings/$bookingId/qris-claim', body: {
+      'proof_url': proofUrl,
+      if (note.trim().isNotEmpty) 'note': note.trim(),
+    });
+  }
+
   /// Kirim pembayaran manual untuk verifikasi admin.
   /// POST /user/me/bookings/:id/manual-payment.
   Future<String> submitManual(

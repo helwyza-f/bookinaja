@@ -13,11 +13,19 @@ import { rupiah } from "@/components/customer/customer-kit";
 
 export function QrisClaimPanel({
   orderId,
+  claimEndpoint,
+  uploadEndpoint = "/admin/upload",
+  customer = false,
   payAmount,
   onClaimed,
   onClose,
 }: {
-  orderId: string;
+  orderId?: string;
+  /** Override endpoint klaim (booking / pelanggan). Default pesanan kasir. */
+  claimEndpoint?: string;
+  uploadEndpoint?: string;
+  /** Teks utk pelanggan (bukan kasir). */
+  customer?: boolean;
   payAmount: number;
   onClaimed: () => void;
   onClose: () => void;
@@ -36,7 +44,7 @@ export function QrisClaimPanel({
     fd.append("image", file);
     setUploading(true);
     try {
-      const res = await api.post("/admin/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      const res = await api.post(uploadEndpoint, fd, { headers: { "Content-Type": "multipart/form-data" } });
       setProofUrl(res.data?.url || "");
     } catch {
       toast.error("Gagal mengunggah bukti");
@@ -49,8 +57,10 @@ export function QrisClaimPanel({
     if (!proofUrl) return;
     setBusy(true);
     try {
-      await api.post(`/sales-orders/${orderId}/qris-claim`, { proof_url: proofUrl, note: note.trim() });
-      toast.success("Tercatat sudah dibayar", { description: "Saldo menyusul setelah dicocokkan tim Bookinaja." });
+      await api.post(claimEndpoint || `/sales-orders/${orderId}/qris-claim`, { proof_url: proofUrl, note: note.trim() });
+      toast.success("Tercatat sudah dibayar", {
+        description: customer ? "Pembayaranmu sedang dicocokkan." : "Saldo menyusul setelah dicocokkan tim Bookinaja.",
+      });
       onClaimed();
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -64,7 +74,9 @@ export function QrisClaimPanel({
       <div>
         <div className="text-[15px] font-bold text-slate-900 dark:text-white">Sudah bayar, belum terdeteksi</div>
         <div className="text-[12px] text-[#8A93A8]">
-          Pastikan di HP pelanggan transaksi {rupiah(payAmount)} BERHASIL.
+          {customer
+            ? `Lampirkan bukti transaksi ${rupiah(payAmount)} yang BERHASIL dari aplikasi pembayaranmu.`
+            : `Pastikan di HP pelanggan transaksi ${rupiah(payAmount)} BERHASIL.`}
         </div>
       </div>
       <label className="flex h-40 cursor-pointer items-center justify-center overflow-hidden rounded-[0.9rem] border border-dashed border-[#E2E6EE] bg-[#F7F8FB] text-[12px] text-[#8A93A8] dark:border-white/10 dark:bg-white/5">
@@ -76,7 +88,7 @@ export function QrisClaimPanel({
         ) : (
           <span className="flex flex-col items-center gap-1">
             <Camera className="h-5 w-5" />
-            Foto layar sukses di HP pelanggan
+            {customer ? "Screenshot bukti pembayaran" : "Foto layar sukses di HP pelanggan"}
           </span>
         )}
         <input
@@ -96,8 +108,9 @@ export function QrisClaimPanel({
         className="h-10 w-full rounded-[0.8rem] border border-[#E2E6EE] bg-white px-3 text-[13px] outline-none focus:border-[#2F6BFF] dark:border-white/10 dark:bg-transparent"
       />
       <p className="rounded-[0.8rem] bg-[#F7F8FB] p-3 text-[11.5px] leading-snug text-[#475069] dark:bg-white/5 dark:text-slate-300">
-        Pesanan langsung dianggap lunas. Saldo Bookinaja Pay bertambah setelah tim Bookinaja mencocokkan dana masuk.
-        Bila dana tidak ditemukan, pesanan kembali belum lunas dan kamu dapat notifikasi.
+        {customer
+          ? "Pembayaranmu langsung kami catat dan dicocokkan dengan dana masuk. Bila dana tidak ditemukan, status kembali belum dibayar."
+          : "Pesanan langsung dianggap lunas. Saldo Bookinaja Pay bertambah setelah tim Bookinaja mencocokkan dana masuk. Bila dana tidak ditemukan, pesanan kembali belum lunas dan kamu dapat notifikasi."}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button

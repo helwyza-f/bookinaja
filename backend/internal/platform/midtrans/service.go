@@ -367,6 +367,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				bookingMethodPtr = &bookingMethod
 			}
 			isSettlement := paymentKind == "due"
+			// QR sudah lunas/diklaim lalu QiosPay kirim expired/cancel → abaikan
+			// (jangan timpa status bayar booking).
+			if !isFinalStatus && attempt != nil && (attempt.Status == "paid" || attempt.Status == attemptStatusClaimed) {
+				logCommon.BookingID = &bookingID
+				logCommon.ProcessingStatus = "ignored"
+				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+			}
 			bookingInfo, err := s.repo.GetBookingNotificationContext(ctx, tx, bookingID)
 			if err != nil {
 				logCommon.ProcessingStatus = "failed"
@@ -414,6 +421,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if !isFinalStatus {
 					return nil
 				}
+				if done, err := settleHeldCredit(ctx, tx, orderID); err != nil || done {
+					return err
+				}
 				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.GrandTotal))
 				split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
@@ -433,7 +443,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					PlatformFee:           split.Fee,
 					ProviderFee:           split.MDR,
 					BalanceAfter:          nextBalance,
-					Status:                "settled",
+					Status:                ledgerStatus(ctx),
 					DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 					RawPayload:            mustJSON(payload),
 					CreatedAt:             receivedAt,
@@ -486,6 +496,9 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if !isFinalStatus {
 				return nil
 			}
+			if done, err := settleHeldCredit(ctx, tx, orderID); err != nil || done {
+				return err
+			}
 			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 			netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.DepositAmount))
 			split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
@@ -505,7 +518,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				PlatformFee:           split.Fee,
 				ProviderFee:           split.MDR,
 				BalanceAfter:          nextBalance,
-				Status:                "settled",
+				Status:                ledgerStatus(ctx),
 				DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 				RawPayload:            mustJSON(payload),
 				CreatedAt:             receivedAt,

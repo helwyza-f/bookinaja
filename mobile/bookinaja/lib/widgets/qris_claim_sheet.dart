@@ -16,20 +16,22 @@ Future<bool> showQrisClaimSheet(
   BuildContext context, {
   required int payAmount,
   required Future<void> Function(String proofPath, String note) submit,
+  bool customer = false,
 }) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: BK.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
-    builder: (_) => _QrisClaimSheet(payAmount: payAmount, submit: submit),
+    builder: (_) => _QrisClaimSheet(payAmount: payAmount, submit: submit, customer: customer),
   );
   return ok == true;
 }
 
 class _QrisClaimSheet extends StatefulWidget {
-  const _QrisClaimSheet({required this.payAmount, required this.submit});
+  const _QrisClaimSheet({required this.payAmount, required this.submit, this.customer = false});
   final int payAmount;
+  final bool customer;
   final Future<void> Function(String proofPath, String note) submit;
 
   @override
@@ -79,7 +81,11 @@ class _QrisClaimSheetState extends State<_QrisClaimSheet> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Sudah bayar, belum terdeteksi', style: BKText.title),
             const SizedBox(height: 2),
-            Text('Pastikan di HP pelanggan transaksi Rp${rupiah(widget.payAmount)} BERHASIL.', style: BKText.hintN),
+            Text(
+                widget.customer
+                    ? 'Lampirkan bukti transaksi Rp${rupiah(widget.payAmount)} yang BERHASIL dari aplikasi pembayaranmu.'
+                    : 'Pastikan di HP pelanggan transaksi Rp${rupiah(widget.payAmount)} BERHASIL.',
+                style: BKText.hintN),
             const SizedBox(height: BK.s3),
             bkFieldLabel('Foto bukti bayar', required: true),
             InkWell(
@@ -97,7 +103,8 @@ class _QrisClaimSheetState extends State<_QrisClaimSheet> {
                     ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         const Icon(Icons.photo_camera_outlined, color: BK.ink3),
                         const SizedBox(height: 4),
-                        Text('Foto layar sukses di HP pelanggan', style: BKText.hintN),
+                        Text(widget.customer ? 'Screenshot bukti pembayaran' : 'Foto layar sukses di HP pelanggan',
+                            style: BKText.hintN),
                       ])
                     : Image.file(File(_proof!), fit: BoxFit.cover, width: double.infinity),
               ),
@@ -110,8 +117,11 @@ class _QrisClaimSheetState extends State<_QrisClaimSheet> {
               padding: const EdgeInsets.all(BK.s3),
               decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14)),
               child: Text(
-                  'Pesanan langsung dianggap lunas. Saldo Bookinaja Pay bertambah setelah tim Bookinaja mencocokkan '
-                  'dana masuk. Bila dana tidak ditemukan, pesanan kembali belum lunas dan kamu dapat notifikasi.',
+                  widget.customer
+                      ? 'Pembayaranmu langsung kami catat dan dicocokkan dengan dana masuk. Bila dana tidak ditemukan, '
+                          'status kembali belum dibayar.'
+                      : 'Pesanan langsung dianggap lunas. Saldo Bookinaja Pay bertambah setelah tim Bookinaja mencocokkan '
+                          'dana masuk. Bila dana tidak ditemukan, pesanan kembali belum lunas dan kamu dapat notifikasi.',
                   style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
             ),
             const SizedBox(height: BK.s4),
