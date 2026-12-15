@@ -149,7 +149,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (v) {
                 if (v == 'delete') _confirmDeleteOrder(order);
-                if (v == 'refund') _refund(order);
+                if (v == 'refund') {
+                  _refund(order, amount: order.cancelledWithFunds ? order.paidAmount : null,
+                      reason: order.cancelledWithFunds ? 'Dibayar setelah pesanan dibatalkan' : null);
+                }
                 if (v == 'refund_cancel') _refund(order, cancel: true);
               },
               itemBuilder: (_) => [
@@ -160,9 +163,14 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                     child: Row(children: [
                       const Icon(Icons.undo_rounded, size: 18, color: BK.ink2),
                       const SizedBox(width: 10),
-                      Text(order.overpaid > 0 ? 'Kembalikan kelebihan bayar' : 'Refund sebagian'),
+                      Text(order.cancelledWithFunds
+                          ? 'Kembalikan dana'
+                          : order.overpaid > 0
+                              ? 'Kembalikan kelebihan bayar'
+                              : 'Refund sebagian'),
                     ]),
                   ),
+                  if (!order.cancelledWithFunds)
                   PopupMenuItem(
                     value: 'refund_cancel',
                     enabled: !_acting,
@@ -741,7 +749,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // karena balance sudah 0.
     final prepaid = order.isPrepaidSettled;
     // Sudah ada pembayaran → batal wajib lewat refund (uang dikembalikan tercatat).
-    final paidCancel = !order.canCancel && _canRefund(order);
+    final paidCancel = !order.canCancel && _canRefund(order) && !order.cancelledWithFunds;
     final canCancel = order.canCancel || paidCancel;
     return StickyActionBar(
       children: [

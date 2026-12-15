@@ -1948,8 +1948,14 @@ func (r *Repository) Refund(ctx context.Context, tenantID, orderID uuid.UUID, in
 		FROM sales_orders WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE`, orderID, tenantID); err != nil {
 		return errors.New("pesanan tidak ditemukan")
 	}
-	if o.Status == "cancelled" {
-		return errors.New("pesanan sudah dibatalkan")
+	// Pesanan batal yg masih menyimpan dana (mis. QRIS lama tetap dibayar
+	// setelah batal) → refund wajib penuh; status tetap batal.
+	wasCancelled := o.Status == "cancelled"
+	if wasCancelled {
+		if o.Paid <= 0.5 {
+			return errors.New("pesanan sudah dibatalkan")
+		}
+		in.Cancel = true
 	}
 	if in.Amount <= 0 || in.Amount > o.Paid+0.5 {
 		return fmt.Errorf("nominal refund maksimal Rp%s", formatThousands(o.Paid))

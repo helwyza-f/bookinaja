@@ -219,7 +219,9 @@ class PosOrder {
   /// Order masih aman untuk dibatalkan secara operasional.
   /// Ini sengaja ketat: hanya bon yang belum punya pembayaran final.
   /// Ada uang masuk yg bisa dikembalikan (refund) & pesanan belum batal.
-  bool get canRefund => paidAmount > 0 && status.toLowerCase() != 'cancelled';
+  bool get canRefund => paidAmount > 0;
+  /// Pesanan batal tapi masih menyimpan dana (mis. QRIS lama dibayar setelah batal).
+  bool get cancelledWithFunds => paidAmount > 0 && status.toLowerCase() == 'cancelled';
 
   /// Kelebihan bayar (mis. bayar dobel) - disarankan dikembalikan.
   int get overpaid => paidAmount > grandTotal ? paidAmount - grandTotal : 0;

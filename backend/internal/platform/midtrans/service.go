@@ -260,7 +260,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var notify *BookingNotificationContext
 	var notifyMode string
 	var salesOrderNotify *SalesOrderRealtimeContext
-	var duplicateNotify *duplicatePaymentNotice
+	var gatewayNotice *gatewayPayNotice
 	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
@@ -547,25 +547,26 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if salesMethod != "" {
 				salesMethodPtr = &salesMethod
 			}
-			// Pembayaran ganda: attempt ini baru lunas tapi pesanan sudah lunas
-			// lewat metode lain → catat sbg kelebihan bayar (bukan ditimpa).
-			duplicate := false
-			if attempt != nil && isFinalStatus && attempt.Status != "paid" {
-				dup, number, err := s.repo.DuplicateSalesOrderPayment(ctx, tx, salesOrderID, attempt.Amount)
-				if err != nil {
-					return err
+			// QRIS lunas → TAMBAHKAN nominal QR yg dibayar (lihat
+			// ApplySalesOrderGatewayPayment). Retry webhook (attempt sudah
+			// paid) tak menambah lagi.
+			paidInFull := isFinalStatus
+			if attempt != nil && isFinalStatus {
+				if attempt.Status != "paid" {
+					res, err := s.repo.ApplySalesOrderGatewayPayment(ctx, tx, salesOrderID, attempt.Amount, salesMethodPtr)
+					if err != nil {
+						return err
+					}
+					paidInFull = res.Kind == midtransGatewayPaid || res.Kind == midtransGatewayDuplicate
+					if res.Kind != midtransGatewayPaid {
+						gatewayNotice = &gatewayPayNotice{TenantID: attempt.TenantID, OrderID: salesOrderID,
+							Number: res.Number, Amount: attempt.Amount, Kind: res.Kind, Balance: res.Balance}
+					}
 				}
-				if dup {
-					duplicate = true
-					duplicateNotify = &duplicatePaymentNotice{TenantID: attempt.TenantID, OrderID: salesOrderID, Number: number, Amount: attempt.Amount}
-				}
-			}
-			if !duplicate {
-				if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
-					logCommon.ProcessingStatus = "failed"
-					logCommon.ErrorMessage = err.Error()
-					return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
-				}
+			} else if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
+				logCommon.ProcessingStatus = "failed"
+				logCommon.ErrorMessage = err.Error()
+				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
 			}
 			if isFinalStatus {
 				accrualOrderID = salesOrderID // lunas → picu accrual loyalti post-commit
@@ -574,8 +575,10 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, "paid", txIDPtr); err != nil {
 					return err
 				}
-				if err := s.repo.RecordSalesOrderGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID, attempt.Amount, attempt.MethodCode); err != nil {
-					return err
+				if attempt.Status != "paid" { // retry webhook → event sudah ada
+					if err := s.repo.RecordSalesOrderGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID, attempt.Amount, attempt.MethodCode, orderID); err != nil {
+						return err
+					}
 				}
 			}
 			logCommon.ProcessingStatus = "processed"
@@ -617,7 +620,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					TenantID:      attempt.TenantID,
 					CustomerID:    attempt.CustomerID,
 					PaymentStatus: newStatus,
-					PaidInFull:    isFinalStatus,
+					PaidInFull:    paidInFull,
 					PaymentMethod: salesMethod,
 				}
 			}
@@ -658,22 +661,41 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		}
 		s.emitSalesOrderRealtime(eventType, *salesOrderNotify)
 	}
-	if duplicateNotify != nil && s.notifier != nil {
-		d := *duplicateNotify
-		data := map[string]string{"type": "payment.duplicate", "order_id": d.OrderID.String()}
-		go s.notifier.NotifyTenantStaff(context.Background(), d.TenantID.String(), "", "Pembayaran ganda terdeteksi",
-			fmt.Sprintf("Pesanan %s sudah lunas, tapi QRIS Rp%s ikut dibayar. Kembalikan kelebihan bayar ke pelanggan dari detail pesanan.",
-				d.Number, formatRupiahPlain(d.Amount)), data)
+	if gatewayNotice != nil && s.notifier != nil {
+		d := *gatewayNotice
+		title, body := "", ""
+		switch d.Kind {
+		case midtransGatewayDuplicate:
+			title = "Pembayaran ganda terdeteksi"
+			body = fmt.Sprintf("Pesanan %s sudah lunas, tapi QRIS Rp%s ikut dibayar. Kembalikan kelebihan bayar dari detail pesanan.", d.Number, formatRupiahPlain(d.Amount))
+		case midtransGatewayCancelled:
+			title = "QRIS masuk di pesanan batal"
+			body = fmt.Sprintf("Pesanan %s sudah dibatalkan, tapi QRIS Rp%s dibayar. Kembalikan dana ke pelanggan dari detail pesanan.", d.Number, formatRupiahPlain(d.Amount))
+		case midtransGatewayPartial:
+			title = "Pembayaran QRIS belum penuh"
+			body = fmt.Sprintf("Pesanan %s dibayar Rp%s lewat QR lama, masih kurang Rp%s. Tagih sisanya.", d.Number, formatRupiahPlain(d.Amount), formatRupiahPlain(d.Balance))
+		}
+		data := map[string]string{"type": "payment.gateway." + d.Kind, "order_id": d.OrderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), d.TenantID.String(), "", title, body, data)
 	}
 	return nil
 }
 
-// duplicatePaymentNotice = QRIS lunas di pesanan yg sudah dibayar metode lain.
-type duplicatePaymentNotice struct {
+const (
+	midtransGatewayPaid      = GatewayPayPaid
+	midtransGatewayPartial   = GatewayPayPartial
+	midtransGatewayDuplicate = GatewayPayDuplicate
+	midtransGatewayCancelled = GatewayPayCancelled
+)
+
+// gatewayPayNotice = QRIS lunas yg perlu perhatian staf (dobel / batal / kurang).
+type gatewayPayNotice struct {
 	TenantID uuid.UUID
 	OrderID  uuid.UUID
 	Number   string
 	Amount   int64
+	Kind     string
+	Balance  int64
 }
 
 func formatRupiahPlain(v int64) string {

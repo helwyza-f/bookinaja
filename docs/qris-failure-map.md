@@ -1,0 +1,65 @@
+# Peta kegagalan QRIS otomatis (QiosPay) - pesanan kasir & pelanggan
+
+Status per 2026-12-15 (develop `d236c6da`). Fakta teknis yang membentuk semua skenario:
+
+- **QR tidak bisa dibatalkan.** QiosPay tak punya API cancel; tiap QR hidup 30 menit sejak dibuat.
+- **Tiap "Tampilkan QR" dengan nominal sama memakai ulang QR yang sama** (attempt segar < 30 mnt).
+  Nominal berubah (tambah/kurang item, promo) → **QR baru dibuat, QR lama tetap hidup**.
+- **Satu pesanan bisa punya beberapa QR hidup sekaligus**, semua bisa dibayar.
+- Webhook lunas **menambah** nominal QR yang dibayar ke `paid_amount` (sejak fix B1; dulu set = grand_total).
+- Lunas diketahui lewat webhook + polling layar QR (`statusProbe`) + realtime/push.
+
+Legenda: ✅ sudah aman · ⚠️ sebagian · ❌ belum ditangani
+
+## A. Kasir membatalkan / mengganti metode
+
+| # | Skenario lapangan | Yang terjadi sekarang | Status | Antisipasi |
+|---|---|---|---|---|
+| A1 | QR tampil, pelanggan sudah bayar, kasir terlanjur tekan **Batal** | Saat Batal & sebelum bayar ulang, status dicek → ditutup sbg lunas QRIS | ✅ (d236c6da) | - |
+| A2 | QR tampil → pelanggan pilih **tunai**, kasir batal QR & terima tunai, **QR tak di-scan** | Lunas tunai. QR lama kedaluwarsa sendiri 30 mnt | ✅ | Info "QR lama masih bisa dibayar hingga HH:MM" sudah tampil |
+| A3 | Sama dgn A2 tapi pelanggan **tetap scan QR lama** | Tercatat **kelebihan bayar** + notifikasi staf "Pembayaran ganda" | ✅ (d236c6da) | Kasir refund kelebihan dari detail pesanan |
+| A4 | Kasir batal QR → pilih **QRIS EDC / transfer manual** | Sama seperti A2/A3 | ✅ | - |
+| A5 | Kasir tutup aplikasi / HP mati saat QR tampil, pelanggan bayar | Webhook melunasi pesanan; bon **tidak ditutup** (close dilakukan klien) | ⚠️ | Pesanan muncul di Aktif sbg "Lunas · belum ditutup" (sudah ada). Pertimbangkan auto-close di server utk pesanan kasir tanpa meja |
+
+## B. Pesanan berubah setelah QR dibuat
+
+| # | Skenario | Yang terjadi | Status | Antisipasi |
+|---|---|---|---|---|
+| B1 | QR Rp5.000 tampil → kasir **tambah item** (jadi Rp8.000) → QR baru Rp8.000 | 2 QR hidup. QR lama Rp5.000 dibayar → dibayar Rp5.000, **sisa Rp3.000** tetap tagihan + notifikasi staf "Pembayaran QRIS belum penuh" | ✅ (fix B1) | Kasir tampilkan QR baru utk sisa |
+| B2 | Sama dgn B1, **kedua QR dibayar** | Dibayar 13.000, kelebihan bayar 5.000 + notifikasi pembayaran ganda | ✅ | Refund kelebihan |
+| B3 | QR tampil → kasir **kurangi item** / pasang promo (jadi Rp4.000), pelanggan bayar QR lama Rp5.000 | Dibayar 5.000 > total 4.000 → tampil kelebihan bayar Rp1.000 | ✅ (fix B1) | Refund kelebihan |
+| B4 | Promo/poin diterapkan setelah QR dibuat | Server menolak promo bila sudah lunas; bila belum → sama dgn B3 | ✅ (fix B1) | - |
+
+## C. Pembatalan pesanan
+
+| # | Skenario | Yang terjadi | Status | Antisipasi |
+|---|---|---|---|---|
+| C1 | QR tampil → pesanan **dibatalkan** (belum dibayar) → pelanggan tetap scan | Pesanan tetap batal, dana tercatat → "Dibatalkan · perlu refund" + notifikasi staf; menu "Kembalikan dana" di detail (mobile) | ✅ (fix C1) | Web belum punya UI refund pesanan |
+| C2 | Pesanan lunas QRIS lalu **Batalkan & refund** | Refund dicatat, saldo QRIS tetap milik tenant | ✅ | - |
+
+## D. Sistem / jaringan
+
+| # | Skenario | Yang terjadi | Status | Antisipasi |
+|---|---|---|---|---|
+| D1 | Webhook QiosPay telat/hilang | Polling layar QR + rekonsiliasi (`bookinajapay/reconcile.go`) | ⚠️ | Pastikan reconcile berkala jalan utk attempt pending < 30 mnt |
+| D2 | Webhook dikirim ulang (retry) | Attempt sudah `paid` → tak dihitung ganda | ✅ | - |
+| D3 | Pelanggan bayar **nominal salah** (ketik manual / app bank membulatkan) | QiosPay tak akan "paid" → pending sampai kedaluwarsa | ⚠️ | Tak bisa dicocokkan otomatis; kasir verifikasi manual dari mutasi |
+| D4 | Pelanggan bayar setelah QR **kedaluwarsa** | Umumnya ditolak e-wallet; bila lolos → dana di QiosPay tanpa pesanan | ⚠️ | Laporan platform: dana masuk tanpa attempt (buku kas) |
+| D5 | Kasir buka dua HP / web+HP, QR dibuat di keduanya (nominal sama) | Dipakai ulang QR yg sama | ✅ | - |
+| D6 | Pelanggan scan QR di **layar pelanggan** (self-order) & kasir sekaligus | Nominal sama → QR sama; beda nominal → sama dgn B1 | ✅ | - |
+
+## E. Pengalaman pelanggan
+
+| # | Skenario | Status | Antisipasi |
+|---|---|---|---|
+| E1 | Nominal scan ≠ total aplikasi (kode verifikasi) | ✅ web + mobile (59f054f5) | - |
+| E2 | Pelanggan bayar tapi layar kasir belum berubah | ⚠️ | Polling + realtime; tombol "Cek pembayaran" manual di layar QR |
+| E3 | Pelanggan minta refund pembayaran QRIS | ✅ | Refund tunai/transfer oleh tenant, dana QRIS tetap dicairkan |
+
+## Prioritas perbaikan
+
+1. ~~**B1**~~ selesai - webhook menambah nominal QR yg dibayar (juga B2, B3, B4, D6).
+2. ~~**C1**~~ selesai - pesanan batal tetap batal, dana perlu dikembalikan.
+3. **Batalkan QR lama di sistem** saat QR baru dibuat (attempt lama → `superseded`) supaya mudah dilacak di riwayat, walau QR fisiknya tetap bisa dibayar (hasilnya tetap tercatat benar setelah fix 1).
+4. **A5** - auto-close bon kasir tanpa meja di server saat lunas QRIS.
+5. **E2** - tombol "Cek pembayaran" di layar QR.
