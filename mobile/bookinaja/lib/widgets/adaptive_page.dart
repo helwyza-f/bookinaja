@@ -12,11 +12,7 @@ mixin FullWidthPage {}
 /// tak berpengaruh (lebar layar < batas). Area sisi (gutter) diberi warna bg
 /// supaya menyatu.
 class AdaptivePage extends StatelessWidget {
-  const AdaptivePage({
-    super.key,
-    required this.child,
-    this.maxWidth = kContentMaxWidth,
-  });
+  const AdaptivePage({super.key, required this.child, this.maxWidth = kContentMaxWidth});
 
   final Widget child;
   final double maxWidth;

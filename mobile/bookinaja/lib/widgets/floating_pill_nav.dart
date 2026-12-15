@@ -81,10 +81,7 @@ class FloatingPillNav extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ...left.map(vItem),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: center,
-            ),
+            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: center),
             ...right.map(vItem),
           ],
         ),
@@ -118,11 +115,7 @@ class FloatingPillNav extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.dest,
-    required this.selected,
-    required this.onTap,
-  });
+  const _NavItem({required this.dest, required this.selected, required this.onTap});
   final PillDest dest;
   final bool selected;
   final VoidCallback onTap;
@@ -139,21 +132,13 @@ class _NavItem extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              selected ? dest.activeIcon : dest.icon,
-              size: 22,
-              color: color,
-            ),
+            Icon(selected ? dest.activeIcon : dest.icon, size: 22, color: color),
             const SizedBox(height: 2),
             Text(
               dest.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: color,
-              ),
+              style: TextStyle(fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
             ),
           ],
         ),
@@ -163,13 +148,7 @@ class _NavItem extends StatelessWidget {
 }
 
 class _CenterButton extends StatelessWidget {
-  const _CenterButton({
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-    this.expanded = false,
-    this.axis = Axis.horizontal,
-  });
+  const _CenterButton({required this.icon, required this.onTap, this.tooltip, this.expanded = false, this.axis = Axis.horizontal});
   final IconData icon;
   final VoidCallback onTap;
   final String? tooltip;
@@ -181,9 +160,7 @@ class _CenterButton extends StatelessWidget {
     // Vertikal: TANPA padding horizontal (rail cuma 64px lebar - padding bikin
     // tombol 50px kepepet jadi oval). Horizontal: beri jarak kiri-kanan.
     final btn = Padding(
-      padding: axis == Axis.vertical
-          ? EdgeInsets.zero
-          : const EdgeInsets.symmetric(horizontal: 10),
+      padding: axis == Axis.vertical ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.rPill),
         onTap: onTap,

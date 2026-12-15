@@ -11,6 +11,8 @@ import '../screens/subscription_qris_screen.dart';
 import '../state/auth_controller.dart';
 import '../ui/toast.dart';
 
+
+
 /// Jalankan checkout langganan untuk [planKey] pada [interval]:
 ///   1. POST /billing/checkout → dapat halaman pembayaran
 ///   2. buka WebView pembayaran
@@ -52,11 +54,7 @@ Future<bool> runSubscriptionCheckout(
     final paid = res.hasQris
         ? await Navigator.of(context).push<bool>(
             MaterialPageRoute(
-              builder: (_) => SubscriptionQrisScreen(
-                result: res,
-                planKey: planKey,
-                interval: interval,
-              ),
+              builder: (_) => SubscriptionQrisScreen(result: res, planKey: planKey, interval: interval),
             ),
           )
         : await Navigator.of(context).push<bool>(
@@ -88,10 +86,8 @@ Future<bool> runSubscriptionCheckout(
 /// Buka halaman konsultasi Scale (paket enterprise) di browser.
 /// Konsultasi Lifetime Deal via WhatsApp tim Bookinaja (nomor runtime config).
 Future<void> openLifetimeConsult(BuildContext context) async {
-  final uri = Uri.parse(
-    'https://wa.me/${AppRuntimeConfig.instance.supportWhatsapp}'
-    '?text=${Uri.encodeComponent('Halo Bookinaja, saya tertarik paket Lifetime Deal.')}',
-  );
+  final uri = Uri.parse('https://wa.me/${AppRuntimeConfig.instance.supportWhatsapp}'
+      '?text=${Uri.encodeComponent('Halo Bookinaja, saya tertarik paket Lifetime Deal.')}');
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
     if (context.mounted) {
       BkToast.info(

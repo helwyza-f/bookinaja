@@ -41,9 +41,7 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
       // Belum terverifikasi → kartu tak tampil di Beranda.
       final registered = st == 'verified' || st == 'suspended';
       if (!registered) return;
-      final ledger = await repo
-          .bpayLedger(limit: 100)
-          .catchError((_) => <BPayLedgerItem>[]);
+      final ledger = await repo.bpayLedger(limit: 100).catchError((_) => <BPayLedgerItem>[]);
       final now = DateTime.now();
       var net = 0, count = 0;
       for (final l in ledger) {
@@ -104,50 +102,32 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
               borderRadius: BorderRadius.circular(BK.rLg),
               border: Border.all(color: BK.line),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: BK.accentSoft,
-                    borderRadius: BorderRadius.circular(12),
+            child: Row(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.account_balance_wallet_rounded, color: BK.accent, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: BKText.hintN),
+                  const SizedBox(height: 2),
+                  Text(value,
+                      style: BKText.title.copyWith(
+                          fontWeight: FontWeight.w900, color: waiting ? BK.pend : null)),
+                  const SizedBox(height: 2),
+                  Text(
+                    sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.smallN.copyWith(color: off ? BK.crit : null),
                   ),
-                  child: const Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: BK.accent,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: BKText.hintN),
-                      const SizedBox(height: 2),
-                      Text(
-                        value,
-                        style: BKText.title.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: waiting ? BK.pend : null,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        sub,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: BKText.smallN.copyWith(
-                          color: off ? BK.crit : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: BK.ink3),
-              ],
-            ),
+                ]),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: BK.ink3),
+            ]),
           ),
         ),
       ),

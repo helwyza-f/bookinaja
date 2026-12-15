@@ -3,12 +3,7 @@ import '../theme.dart';
 import '../ui/haptics.dart';
 
 /// Satu item nav customer.
-typedef CustNavDest = ({
-  IconData icon,
-  IconData activeIcon,
-  String label,
-  int badge,
-});
+typedef CustNavDest = ({IconData icon, IconData activeIcon, String label, int badge});
 
 /// Bottom nav customer berbentuk kapsul melayang - dengan **tombol aksi tengah
 /// (Scan)** yang menonjol sebagai FAB, selaras FloatingPillNav sisi admin.
@@ -39,13 +34,13 @@ class CustomerFloatingNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget item(int i) => _NavItem(
-      dest: destinations[i],
-      selected: i == currentIndex,
-      onTap: () {
-        if (i != currentIndex) BkHaptic.selection();
-        onSelect(i);
-      },
-    );
+          dest: destinations[i],
+          selected: i == currentIndex,
+          onTap: () {
+            if (i != currentIndex) BkHaptic.selection();
+            onSelect(i);
+          },
+        );
 
     final fab = onScan == null ? null : _ScanFab(axis: axis, onTap: onScan!);
 
@@ -53,12 +48,7 @@ class CustomerFloatingNav extends StatelessWidget {
       final children = <Widget>[];
       for (var i = 0; i < destinations.length; i++) {
         if (fab != null && i == _mid) {
-          children.add(
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: fab,
-            ),
-          );
+          children.add(Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: fab));
         }
         children.add(SizedBox(height: 66, width: 60, child: item(i)));
       }
@@ -141,18 +131,10 @@ class _ScanFab extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: BK.card, width: 3),
                   boxShadow: [
-                    BoxShadow(
-                      color: BK.accent.withValues(alpha: 0.42),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
-                    ),
+                    BoxShadow(color: BK.accent.withValues(alpha: 0.42), blurRadius: 16, offset: const Offset(0, 8)),
                   ],
                 ),
-                child: const Icon(
-                  Icons.qr_code_scanner_rounded,
-                  color: Colors.white,
-                  size: 25,
-                ),
+                child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 25),
               ),
             ),
           ),
@@ -163,11 +145,7 @@ class _ScanFab extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.dest,
-    required this.selected,
-    required this.onTap,
-  });
+  const _NavItem({required this.dest, required this.selected, required this.onTap});
   final CustNavDest dest;
   final bool selected;
   final VoidCallback onTap;
@@ -175,11 +153,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? BK.accent : BK.ink3;
-    Widget glyph = Icon(
-      selected ? dest.activeIcon : dest.icon,
-      size: 21,
-      color: color,
-    );
+    Widget glyph = Icon(selected ? dest.activeIcon : dest.icon, size: 21, color: color);
     if (dest.badge > 0) {
       glyph = Badge(
         label: Text(dest.badge > 9 ? '9+' : '${dest.badge}'),
@@ -203,10 +177,7 @@ class _NavItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: color,
-              ),
+                  fontSize: 10.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: color),
             ),
           ],
         ),
