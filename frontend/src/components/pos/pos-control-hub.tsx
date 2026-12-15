@@ -58,6 +58,7 @@ import { PromoPicker } from "@/components/pos/promo-picker";
 import { ReceiptShareButton } from "@/components/pos/receipt-share";
 import { printReceiptBluetooth, type ReceiptBooking } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
+import { formatTableLabel } from "@/lib/table-label";
 import { format, differenceInSeconds, parseISO } from "date-fns";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { toast } from "sonner";
@@ -221,6 +222,8 @@ export type POSSalesOrderDetail = {
   id: string;
   resource_id: string;
   order_number?: string;
+  channel?: string;
+  table_label?: string;
   resource_name?: string;
   customer_id?: string | null;
   customer_name?: string;
@@ -2303,7 +2306,11 @@ function DirectSaleControlHub({
   const hasReward = Boolean(order.membership_id);
   const hasPointsRedeem = Number(order.loyalty_points_used || 0) > 0;
   const customerId = order.customer_id || "";
-  const canEditPromo = canWriteBookings && !["completed", "cancelled"].includes(status);
+  // Samakan dgn backend: bon lunas tak boleh pasang/lepas promo (total berubah → kelebihan bayar/piutang).
+  const canEditPromo =
+    canWriteBookings &&
+    !["completed", "cancelled", "paid"].includes(status) &&
+    String(order.payment_status || "") !== "settled";
   const events = order.events || [];
   const showPromoSection = canEditPromo || Boolean(promoCode) || hasReward || hasPointsRedeem || discountAmount > 0;
   // Paritas mobile bottom bar: order masih terbuka → bisa tambah item; bon
@@ -2498,6 +2505,11 @@ function DirectSaleControlHub({
               <DetailChip label={orderStatusLabel} dot={orderStatusDot} />
               <DetailChip label={paymentStatusLabel} dot={paymentStatusDot} />
               <DetailChip label={methodLabel} icon={Wallet} />
+              {order.channel === "dinein" ? (
+                <DetailChip label={order.table_label?.trim() ? formatTableLabel(order.table_label.trim()) : "Pesan di Meja"} />
+              ) : order.channel === "takeaway" ? (
+                <DetailChip label="Bawa pulang" />
+              ) : null}
               {hasMixedResources ? (
                 <DetailChip label={`${resourceNames.length} resource`} />
               ) : null}

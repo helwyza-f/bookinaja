@@ -101,6 +101,15 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 
 // RemovePromo melepas promo dari order kasir.
 func (s *Service) RemovePromo(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	octx, err := s.repo.LoadPromoOrderContext(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	// Melepas promo menaikkan total → bon lunas jadi berpiutang. Tolak spt ApplyPromo.
+	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
+		octx.Status == "paid" || octx.Status == "cancelled" {
+		return nil, errors.New("order sudah lunas/selesai, promo tak bisa dilepas")
+	}
 	if err := s.repo.RemoveOrderPromo(ctx, tenantID, orderID); err != nil {
 		return nil, err
 	}

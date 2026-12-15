@@ -66,8 +66,18 @@ type POSFeedItem = {
   total?: number;
   balance_due?: number;
   operating_mode?: string;
+  channel?: string;
+  table_label?: string;
   created_at?: string | null;
 };
+
+// Label kanal pesanan kasir: pesanan dari QR meja tampil "Meja N", bukan "Kasir".
+function salesChannelLabel(channel?: string, tableLabel?: string, fallback = "Kasir") {
+  const ch = String(channel || "kasir");
+  if (ch === "dinein") return tableLabel?.trim() ? formatTableLabel(tableLabel.trim()) : "Pesan di Meja";
+  if (ch === "takeaway") return "Bawa pulang";
+  return fallback;
+}
 
 const POS_UPCOMING_WINDOW_MINUTES = 6 * 60;
 
@@ -289,7 +299,7 @@ function OrderRow({
   const start = item.scheduled_at;
   const today = formatTenantTime(now.toISOString(), "Asia/Jakarta", "dd/MM");
   const where = isSales
-    ? item.resource_name || "Kasir"
+    ? salesChannelLabel(item.channel, item.table_label, item.resource_name || "Kasir")
     : [item.resource_name || "Unit", start && ddmm(start) !== today ? ddmm(start) : ""].filter(Boolean).join(" · ");
   const remaining = isActiveBooking(item) && item.end_time ? differenceInMinutes(new Date(item.end_time), now) : null;
   const sub = [
@@ -856,8 +866,7 @@ export default function POSPage() {
         const badge = historyPayBadge(r);
         const due = Math.round(Number(r.balance_due || 0));
         const paid = badge.label === "Lunas" && due <= 0;
-        const ch = String(r.channel || "kasir");
-        const channel = ch === "dinein" ? (r.table_label?.trim() ? formatTableLabel(r.table_label.trim()) : "Pesan di Meja") : ch === "takeaway" ? "Bawa pulang" : "Kasir";
+        const channel = salesChannelLabel(r.channel, r.table_label);
         out.push({
           key: `s:${r.id}`,
           at: r.created_at || "",
