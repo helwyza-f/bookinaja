@@ -49,6 +49,10 @@ class DynamicQrisScreen extends StatefulWidget {
 
 class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
   late GatewayCheckout _charge = widget.initial;
+
+  /// Nominal yg diminta saat scan = tagihan + kode verifikasi (QiosPay).
+  int get _code => _charge.uniqueCode > 0 ? _charge.uniqueCode : 0;
+  int get _payAmount => _charge.payAmount > 0 ? _charge.payAmount : widget.amount;
   final _qrKey = GlobalKey();
   Timer? _tick;
   Timer? _poll;
@@ -195,7 +199,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
           const SizedBox(height: BK.s3),
           Text('Pembayaran diterima', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          Text('Rp${rupiah(widget.amount)} · tercatat otomatis',
+          Text('Rp${rupiah(_payAmount)} · tercatat otomatis',
               style: BKText.bodyMdN.copyWith(color: BK.ink3)),
         ],
       );
@@ -221,8 +225,13 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                 ),
                 const Divider(height: 1, color: BK.line),
                 const SizedBox(height: BK.s3),
-                Text('Rp${rupiah(widget.amount)}',
+                Text('Rp${rupiah(_payAmount)}',
                     style: BKText.title.copyWith(fontWeight: FontWeight.w900, fontSize: widget.kasirMode ? 28 : null)),
+                if (_code > 0) ...[
+                  const SizedBox(height: 2),
+                  Text('Tagihan Rp${rupiah(widget.amount)} + kode verifikasi Rp${rupiah(_code)}',
+                      style: BKText.captionN.copyWith(color: BK.ink3)),
+                ],
                 Stack(
                   alignment: Alignment.center,
                   children: [
@@ -288,6 +297,23 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
           const SizedBox(width: 8),
           Text('Menunggu pembayaran…', style: BKText.bodyMdN.copyWith(color: BK.accent)),
         ]),
+        if (_code > 0) ...[
+          const SizedBox(height: BK.s3),
+          Container(
+            padding: const EdgeInsets.all(BK.s3),
+            decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.r14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.info_outline_rounded, size: 16, color: BK.ink3),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    'Nominal saat scan Rp${rupiah(_payAmount)} sudah termasuk kode verifikasi Rp${rupiah(_code)}. '
+                    'Kode ini dipakai untuk mencocokkan pembayaranmu secara otomatis.',
+                    style: BKText.captionN.copyWith(color: BK.ink2, height: 1.35)),
+              ),
+            ]),
+          ),
+        ],
         if (widget.kasirMode) ...[
           const SizedBox(height: BK.s4),
           SizedBox(
