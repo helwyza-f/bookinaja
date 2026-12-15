@@ -207,7 +207,10 @@ export function KasirPaymentSheet({
   };
 
   const createQris = async () => {
-    const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+    const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, {
+      method: AUTO_QRIS_CODE,
+      close_on_paid: !keepOpen,
+    });
     const d = res.data || {};
     if (!d.qr_string) throw new Error("QR tidak tersedia");
     setQris({ qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id, pay_amount: d.pay_amount, unique_code: d.unique_code });

@@ -835,7 +835,7 @@ export default function KasirPage() {
 
   // Eksekusi pembayaran dari sheet. cashReceived hanya untuk tampilan kembalian
   // (tak dikirim - settle-cash tak butuh). Mirror PosController.pay* mobile.
-  const [autoQris, setAutoQris] = useState<{ orderId: string; amount: number; qris: DynamicQris } | null>(null);
+  const [autoQris, setAutoQris] = useState<{ orderId: string; amount: number; qris: DynamicQris; keepOpen?: boolean } | null>(null);
 
   const pay = async (opts: { methodCode: string; isCash: boolean; note: string; proofUrl: string; keepOpen: boolean; cashReceived: number }) => {
     if (cartLines.length === 0) return;
@@ -844,11 +844,15 @@ export default function KasirPage() {
       // Pakai ulang pending order (promo/reward sudah menempel di sana) atau buat baru.
       const orderId = await ensureOrder();
       if (opts.methodCode === AUTO_QRIS_CODE) {
-        const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+        const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, {
+          method: AUTO_QRIS_CODE,
+          close_on_paid: !opts.keepOpen,
+        });
         const d = res.data || {};
         if (!d.qr_string) throw new Error("QR tidak tersedia");
         setPaySheetOpen(false);
         setAutoQris({
+          keepOpen: opts.keepOpen,
           orderId,
           amount: Number(d.amount) || effectiveTotal,
           qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id, pay_amount: d.pay_amount, unique_code: d.unique_code },
@@ -1368,7 +1372,10 @@ export default function KasirPage() {
               detailEndpoint={`/sales-orders/${autoQris.orderId}`}
               onPaid={() => void onAutoQrisPaid()}
               onRegenerate={async () => {
-                const res = await api.post(`/sales-orders/${autoQris.orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+                const res = await api.post(`/sales-orders/${autoQris.orderId}/payment-checkout`, {
+                  method: AUTO_QRIS_CODE,
+                  close_on_paid: !autoQris.keepOpen,
+                });
                 const d = res.data || {};
                 setAutoQris((cur) =>
                   cur ? { ...cur, qris: { qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id, pay_amount: d.pay_amount, unique_code: d.unique_code } } : cur,

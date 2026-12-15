@@ -59,6 +59,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
   DateTime? _expiresAt;
   Duration _remaining = Duration.zero;
   String? _baseline;
+  bool _checking = false;
   bool _paid = false;
   bool _regenerating = false;
 
@@ -110,6 +111,16 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
     } catch (_) {
       // jaringan putus sesaat - coba lagi di tick berikutnya
     }
+  }
+
+  /// Tombol "Cek pembayaran": cek sekarang tanpa menunggu polling 4 dtk.
+  Future<void> _manualCheck() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    await _check();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (!_paid) BkToast.info(context, 'Belum ada pembayaran masuk', subtitle: 'Coba lagi beberapa detik lagi.');
   }
 
   Future<void> _regen() async {
@@ -297,6 +308,14 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
           const SizedBox(width: 8),
           Text('Menunggu pembayaran…', style: BKText.bodyMdN.copyWith(color: BK.accent)),
         ]),
+        if (!_expired)
+          TextButton.icon(
+            onPressed: _checking ? null : _manualCheck,
+            icon: _checking
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('Cek pembayaran'),
+          ),
         if (_code > 0) ...[
           const SizedBox(height: BK.s3),
           Container(

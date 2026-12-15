@@ -204,6 +204,9 @@ type CashSettleInput struct {
 type PaymentCheckoutInput struct {
 	guestOrder bool
 	Method     string `json:"method"`
+	// CloseOnPaid (kasir): saat QR lunas, server langsung menutup bon - tetap
+	// beres walau HP kasir tertutup/mati sebelum layar QR tahu lunas.
+	CloseOnPaid bool `json:"close_on_paid"`
 }
 
 type ManualPaymentInput struct {

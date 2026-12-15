@@ -263,9 +263,11 @@ class PosRepository {
 
   /// Buat QR dinamis Bookinaja Pay untuk order (kasir). Idempoten: QR segar
   /// dengan nominal sama dipakai ulang oleh backend.
-  Future<GatewayCheckout> autoQrisCheckout(String orderId) async {
+  /// [closeOnPaid]: server menutup bon saat QR lunas (walau HP kasir mati).
+  Future<GatewayCheckout> autoQrisCheckout(String orderId, {bool closeOnPaid = false}) async {
     BkSoundGate.markLocal(orderId);
-    final res = await _api.post('/sales-orders/$orderId/payment-checkout', body: {'method': 'bookinaja_qris'});
+    final res = await _api.post('/sales-orders/$orderId/payment-checkout',
+        body: {'method': 'bookinaja_qris', if (closeOnPaid) 'close_on_paid': true});
     return GatewayCheckout.fromJson(res);
   }
 

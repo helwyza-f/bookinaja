@@ -1012,16 +1012,18 @@ class PosController extends ChangeNotifier {
 
   /// QRIS otomatis (Bookinaja Pay): pastikan order ada (dari keranjang bila
   /// [orderId] null) lalu buat QR dinamis. Melempar exception bila gagal.
-  Future<(String, GatewayCheckout)> startAutoQris({String? orderId}) async {
+  Future<(String, GatewayCheckout)> startAutoQris({String? orderId, bool closeOnPaid = false}) async {
     final id = orderId ?? await _ensureOrder();
     if (orderId == null) _confirmOrderPrice(await _repo.getOrder(id));
-    return (id, await _repo.autoQrisCheckout(id));
+    return (id, await _repo.autoQrisCheckout(id, closeOnPaid: closeOnPaid));
   }
 
   /// Sidik status utk polling layar QR (berubah = lunas).
+  /// 'paid' hanya bila benar-benar lunas (QR lama yg dibayar sebagian tak
+  /// boleh dianggap lunas).
   Future<String> autoQrisProbe(String orderId) async {
     final o = await _repo.getOrder(orderId);
-    return '${o.paymentStatus}|${o.balanceDue}';
+    return o.paymentStatus == 'settled' && o.balanceDue <= 0 ? 'paid' : 'pending';
   }
 
   /// QR sudah lunas (webhook) → tutup bon; dari keranjang juga finalisasi nota.

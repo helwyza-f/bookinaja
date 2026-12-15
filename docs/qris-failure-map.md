@@ -19,7 +19,7 @@ Legenda: ✅ sudah aman · ⚠️ sebagian · ❌ belum ditangani
 | A2 | QR tampil → pelanggan pilih **tunai**, kasir batal QR & terima tunai, **QR tak di-scan** | Lunas tunai. QR lama kedaluwarsa sendiri 30 mnt | ✅ | Info "QR lama masih bisa dibayar hingga HH:MM" sudah tampil |
 | A3 | Sama dgn A2 tapi pelanggan **tetap scan QR lama** | Tercatat **kelebihan bayar** + notifikasi staf "Pembayaran ganda" | ✅ (d236c6da) | Kasir refund kelebihan dari detail pesanan |
 | A4 | Kasir batal QR → pilih **QRIS EDC / transfer manual** | Sama seperti A2/A3 | ✅ | - |
-| A5 | Kasir tutup aplikasi / HP mati saat QR tampil, pelanggan bayar | Webhook melunasi pesanan; bon **tidak ditutup** (close dilakukan klien) | ⚠️ | Pesanan muncul di Aktif sbg "Lunas · belum ditutup" (sudah ada). Pertimbangkan auto-close di server utk pesanan kasir tanpa meja |
+| A5 | Kasir tutup aplikasi / HP mati saat QR tampil, pelanggan bayar | QR dibuat dgn `close_on_paid` (bon tak dibiarkan terbuka) → webhook lunas langsung menutup bon di server | ✅ (A5) | - |
 
 ## B. Pesanan berubah setelah QR dibuat
 
@@ -53,7 +53,7 @@ Legenda: ✅ sudah aman · ⚠️ sebagian · ❌ belum ditangani
 | # | Skenario | Status | Antisipasi |
 |---|---|---|---|
 | E1 | Nominal scan ≠ total aplikasi (kode verifikasi) | ✅ web + mobile (59f054f5) | - |
-| E2 | Pelanggan bayar tapi layar kasir belum berubah | ⚠️ | Polling + realtime; tombol "Cek pembayaran" manual di layar QR |
+| E2 | Pelanggan bayar tapi layar kasir belum berubah | ✅ (E2) | Polling 4 dtk + tombol "Cek pembayaran" (mobile & web) |
 | E3 | Pelanggan minta refund pembayaran QRIS | ✅ | Refund tunai/transfer oleh tenant, dana QRIS tetap dicairkan |
 
 ## Prioritas perbaikan
@@ -61,5 +61,6 @@ Legenda: ✅ sudah aman · ⚠️ sebagian · ❌ belum ditangani
 1. ~~**B1**~~ selesai - webhook menambah nominal QR yg dibayar (juga B2, B3, B4, D6).
 2. ~~**C1**~~ selesai - pesanan batal tetap batal, dana perlu dikembalikan.
 3. **Batalkan QR lama di sistem** saat QR baru dibuat (attempt lama → `superseded`) supaya mudah dilacak di riwayat, walau QR fisiknya tetap bisa dibayar (hasilnya tetap tercatat benar setelah fix 1).
-4. **A5** - auto-close bon kasir tanpa meja di server saat lunas QRIS.
-5. **E2** - tombol "Cek pembayaran" di layar QR.
+4. ~~**A5**~~ selesai - bon kasir ditutup server saat QR lunas.
+5. ~~**E2**~~ selesai - tombol "Cek pembayaran".
+6. Web: polling layar QR menganggap pembayaran sebagian (QR lama) sebagai lunas - mobile sudah ketat (`paid` hanya bila sisa 0).

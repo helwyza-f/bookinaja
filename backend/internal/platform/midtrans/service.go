@@ -558,6 +558,11 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 						return err
 					}
 					paidInFull = res.Kind == midtransGatewayPaid || res.Kind == midtransGatewayDuplicate
+					if res.Kind == midtransGatewayPaid && attempt.CloseOnPaid {
+						if err := s.repo.CloseSalesOrderAfterGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID); err != nil {
+							return err
+						}
+					}
 					if res.Kind != midtransGatewayPaid {
 						gatewayNotice = &gatewayPayNotice{TenantID: attempt.TenantID, OrderID: salesOrderID,
 							Number: res.Number, Amount: attempt.Amount, Kind: res.Kind, Balance: res.Balance}

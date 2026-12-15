@@ -32,6 +32,7 @@ type SalesOrderPaymentAttempt struct {
 	CustomerID   *uuid.UUID `db:"customer_id"`
 	Amount       int64      `db:"amount"`
 	Status       string     `db:"status"`
+	CloseOnPaid  bool       `db:"close_on_paid"`
 }
 
 func NewRepository(db *sqlx.DB, rdb ...*redis.Client) *Repository {
@@ -365,7 +366,8 @@ func (r *Repository) GetBookingPaymentAttemptByGatewayOrderID(ctx context.Contex
 func (r *Repository) GetSalesOrderPaymentAttemptByGatewayOrderID(ctx context.Context, exec sqlx.ExtContext, orderID string) (*SalesOrderPaymentAttempt, error) {
 	var item SalesOrderPaymentAttempt
 	err := sqlx.GetContext(ctx, exec, &item, `
-		SELECT id, method_code, sales_order_id, tenant_id, customer_id, amount, COALESCE(status, '') AS status
+		SELECT id, method_code, sales_order_id, tenant_id, customer_id, amount, COALESCE(status, '') AS status,
+			COALESCE((metadata->>'close_on_paid')::boolean, false) AS close_on_paid
 		FROM sales_order_payment_attempts
 		WHERE gateway_order_id = $1
 		ORDER BY created_at DESC
@@ -446,6 +448,25 @@ func (r *Repository) ApplySalesOrderGatewayPayment(ctx context.Context, exec sql
 			updated_at = NOW()
 		WHERE id = $1`, salesOrderID, newPaid, balance, method)
 	return res, err
+}
+
+// CloseSalesOrderAfterGatewayPaid menutup bon kasir yg lunas lewat QR
+// (close_on_paid). No-op bila masih ada sisa / sudah ditutup.
+func (r *Repository) CloseSalesOrderAfterGatewayPaid(ctx context.Context, exec sqlx.ExtContext, salesOrderID, tenantID uuid.UUID) error {
+	res, err := exec.ExecContext(ctx, `UPDATE sales_orders SET status = 'completed',
+			completed_at = COALESCE(completed_at, NOW()), updated_at = NOW()
+		WHERE id = $1 AND COALESCE(balance_due, 0) <= 0 AND status NOT IN ('completed', 'cancelled')`, salesOrderID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	_, err = exec.ExecContext(ctx, `INSERT INTO sales_order_events
+			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, actor_type, actor_name, created_at)
+		VALUES ($1, $2, $3, 'closed', 'Bon ditutup', 0, '', 'system', 'Sistem', NOW())`,
+		uuid.New(), salesOrderID, tenantID)
+	return err
 }
 
 func (r *Repository) UpdateSalesOrderSettlementFromMidtrans(ctx context.Context, exec sqlx.ExtContext, salesOrderID uuid.UUID, status string, paymentType *string) error {

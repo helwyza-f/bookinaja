@@ -178,7 +178,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     String id;
     GatewayCheckout co;
     try {
-      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId ?? _qrOrderId);
+      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId ?? _qrOrderId, closeOnPaid: !_keepOpen);
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -195,7 +195,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       amount: co.amount > 0 ? co.amount : widget.total,
       title: 'QRIS otomatis',
       statusProbe: () => ctrl.autoQrisProbe(id),
-      regenerate: () async => (await ctrl.startAutoQris(orderId: id)).$2,
+      regenerate: () async => (await ctrl.startAutoQris(orderId: id, closeOnPaid: !_keepOpen)).$2,
       kasirMode: true,
     );
     final paid = isTabletDevice(context)
@@ -232,9 +232,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final id = _qrOrderId;
     if (id == null) return false;
     try {
-      final parts = (await ctrl.autoQrisProbe(id)).split('|');
-      final due = num.tryParse(parts.length > 1 ? parts[1] : '') ?? 1;
-      if (parts.first != 'settled' || due > 0) return false;
+      if (await ctrl.autoQrisProbe(id) != 'paid') return false;
     } catch (_) {
       return false;
     }

@@ -977,6 +977,9 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qr.QRString, qr.QRURL, qr.ExpiryTime
 		rawInit["pay_amount"], rawInit["unique_code"] = qr.PayAmount, qr.UniqueCode
 		rawInit["bookinaja_pay"] = true
+		if input.CloseOnPaid {
+			rawInit["close_on_paid"] = true
+		}
 	} else {
 		var err error
 		returnPath := "/user/me/orders/" + orderID.String()

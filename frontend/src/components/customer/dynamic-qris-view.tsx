@@ -65,6 +65,8 @@ export function DynamicQrisView({
   const canvasWrap = useRef<HTMLDivElement>(null);
   const baseline = useRef<DetailLike | null>(null);
   const doneRef = useRef(false);
+  const checkNowRef = useRef<(() => Promise<void>) | null>(null);
+  const [checking, setChecking] = useState(false);
   const onPaidRef = useRef(onPaid);
   const [now, setNow] = useState(() => Date.now());
   const [paid, setPaid] = useState(false);
@@ -106,10 +108,12 @@ export function DynamicQrisView({
         /* jaringan putus sesaat - coba lagi di tick berikutnya */
       }
     };
+    checkNowRef.current = tick;
     void tick();
     const t = setInterval(() => void tick(), 4000);
     return () => {
       alive = false;
+      checkNowRef.current = null;
       clearInterval(t);
     };
   }, [detailEndpoint, expired, qris.order_id]);
@@ -193,6 +197,24 @@ export function DynamicQrisView({
           ) : null}
         </div>
       </div>
+
+      {!expired ? (
+        <button
+          type="button"
+          disabled={checking}
+          onClick={async () => {
+            if (!checkNowRef.current) return;
+            setChecking(true);
+            await checkNowRef.current();
+            setChecking(false);
+            if (!doneRef.current) toast.info("Belum ada pembayaran masuk", { description: "Coba lagi beberapa detik lagi." });
+          }}
+          className="mx-auto flex items-center gap-1.5 text-[12.5px] font-bold text-[#2F6BFF] disabled:opacity-60"
+        >
+          {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          Cek pembayaran
+        </button>
+      ) : null}
 
       {kasirMode ? (
         <button
