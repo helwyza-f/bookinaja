@@ -273,6 +273,7 @@ class PosController extends ChangeNotifier {
     _menu = const AsyncValue.loading();
     paymentMethods = const [];
     _cart.clear();
+    _clearPricing();
     _pendingOrderId = null;
     lastResult = null;
     _resetPromo();
@@ -697,6 +698,16 @@ class PosController extends ChangeNotifier {
     _pendingOrderId = id;
     if (hasPromo) _promoOnOrder = true; // kini menempel di order
     return id;
+  }
+
+  /// Buang hitungan harga keranjang (preview/promo) saat keranjang dikosongkan
+  /// setelah order dibuat - tanpa ini Total lama tetap tampil di keranjang kosong.
+  void _clearPricing() {
+    _priceVersion++;
+    _priceDebounce?.cancel();
+    pricePreview = null;
+    priceChecking = false;
+    priceCheckFailed = false;
   }
 
   int _optionExtra() => _cart.values.fold<int>(
@@ -1255,6 +1266,7 @@ class PosController extends ChangeNotifier {
       _pendingOrderId =
           null; // jangan dibatalkan - ini pesanan terbuka yang sah
       _cart.clear();
+      _clearPricing();
       _resetCustomer();
       _resetPromo();
       RealtimeBus.instance.publish(
@@ -1278,6 +1290,7 @@ class PosController extends ChangeNotifier {
       await _repo.settleCash(id, method: method, keepOpen: true);
       _pendingOrderId = null; // bon sah - jangan dibatalkan
       _cart.clear();
+      _clearPricing();
       _resetCustomer();
       _resetPromo();
       RealtimeBus.instance.publish(
@@ -1314,6 +1327,7 @@ class PosController extends ChangeNotifier {
       );
       _pendingOrderId = null;
       _cart.clear();
+      _clearPricing();
       _resetCustomer();
       _resetPromo();
       RealtimeBus.instance.publish(
@@ -1569,6 +1583,7 @@ class PosController extends ChangeNotifier {
     _pendingOrderId = null;
     _resetPromo();
     _cart.clear();
+    _clearPricing();
     _resetCustomer();
     // Bersihkan pencarian agar order berikutnya mulai dari katalog penuh - tanpa
     // ini sisa query lama tetap menyaring grid (tampak "kosong/sedikit") padahal
