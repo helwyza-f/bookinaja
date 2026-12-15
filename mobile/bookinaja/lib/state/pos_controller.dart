@@ -1246,6 +1246,9 @@ class PosController extends ChangeNotifier {
           customerName: customerName,
           customerPhone: customerPhone,
           tableId: tableId,
+          // Promo keranjang ikut terpasang (juga saat order pending dibuat
+          // ulang krn catatan - dulu promo hilang diam-diam di jalur ini).
+          promoCode: hasPromo ? appliedPromoCode : null,
         );
       }
       lastOpenedOrderId = id;
