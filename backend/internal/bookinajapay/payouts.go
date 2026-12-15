@@ -177,7 +177,7 @@ func (s *Service) MarkPayoutPaid(ctx context.Context, tenantID uuid.UUID, by str
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	s.notifyTenantWA(ctx, tenantID, "Dana sudah dikirim",
+	s.notifyTenant(ctx, tenantID, "Dana sudah dikirim",
 		fmt.Sprintf("Rp%s sudah dikirim ke %s •••%s a.n. %s.", rupiah(amount), acc.BankName, last4(acc.BankAccountNumber), MaskName(acc.BankAccountName)))
 	return s.getWithdrawal(ctx, id)
 }
