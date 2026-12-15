@@ -192,6 +192,14 @@ class BookingDetailController extends ChangeNotifier {
   Future<bool> submitManualPayment({required String scope, required String method, String proofUrl = '', String note = '', int amount = 0}) =>
       _act(() => _repo.submitManualPayment(bookingId, scope: scope, method: method, proofUrl: proofUrl, note: note, amount: amount));
 
+  /// Klaim QRIS belum terdeteksi (error dilempar ke sheet).
+  Future<void> claimQris(String proofPath, String note) async {
+    final url = await _repo.uploadPaymentProof(bookingId, proofPath);
+    await _repo.claimQris(bookingId, proofUrl: url, note: note);
+    changed = true;
+    await load();
+  }
+
   /// Upload bukti (tidak mengubah state booking) → kembalikan URL, atau null jika gagal.
   Future<String?> uploadProof(String filePath) async {
     try {

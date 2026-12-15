@@ -1,4 +1,5 @@
 import '../ui/option_picker_sheet.dart';
+import '../widgets/qris_claim_sheet.dart';
 import '../widgets/booking_questions_fields.dart';
 import '../widgets/booking_items_editor.dart';
 import '../widgets/booking_refund_sheet.dart';
@@ -220,6 +221,14 @@ class _DetailView extends StatelessWidget {
     );
   }
 
+  /// QR Bookinaja Pay booking yg belum lunas (server memvalidasi ≤ 24 jam).
+  PaymentAttempt? _claimableQris(BookingDetail d) {
+    for (final a in d.attempts) {
+      if (a.methodCode == 'bookinaja_qris' && (a.status == 'pending' || a.status == 'expired')) return a;
+    }
+    return null;
+  }
+
   /// Menu ⋯ AppBar: aksi admin & berisiko (jarang) - dikumpulkan di satu
   /// tempat. Merah = berisiko. Kosong → ikon tak tampil.
   List<Widget> _menuActions(BuildContext context, BookingDetailController c, AuthController auth) {
@@ -230,6 +239,13 @@ class _DetailView extends StatelessWidget {
         ('Salin link pelanggan', Icons.link_rounded, false, () async {
           await Clipboard.setData(ClipboardData(text: d.customerLink));
           if (context.mounted) BkToast.success(context, 'Link disalin, tempel di chat WhatsApp pelanggan');
+        }),
+      if (!closed && auth.can(Perm.posCashSettle) && _claimableQris(d) != null)
+        ('QRIS sudah dibayar, belum terdeteksi', Icons.qr_code_rounded, false, () async {
+          final a = _claimableQris(d)!;
+          final ok = await showQrisClaimSheet(context,
+              payAmount: a.amount, submit: (path, note) => c.claimQris(path, note));
+          if (ok && context.mounted) BkToast.success(context, 'Tercatat sudah dibayar', subtitle: 'Saldo menyusul setelah dicocokkan');
         }),
       if (!closed && d.canReschedule && auth.can(Perm.bookingsUpdate))
         ('Jadwalkan ulang', Icons.event_repeat_rounded, false, () => _rescheduleSheet(context, d)),

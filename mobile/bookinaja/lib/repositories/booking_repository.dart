@@ -227,6 +227,14 @@ class BookingRepository {
 
   /// Tandai refund manual sudah dilakukan. POST /bookings/:id/refunded.
   /// [method] cash (dari laci shift) | transfer.
+  /// Klaim QRIS Bookinaja Pay yg sudah dibayar tapi tak terdeteksi (staf).
+  Future<void> claimQris(String id, {required String proofUrl, String note = ''}) async {
+    await _api.post('/bookings/$id/qris-claim', body: {
+      'proof_url': proofUrl,
+      if (note.trim().isNotEmpty) 'note': note.trim(),
+    });
+  }
+
   Future<void> markRefunded(String id, {String note = '', String method = 'transfer'}) async {
     BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) return;
