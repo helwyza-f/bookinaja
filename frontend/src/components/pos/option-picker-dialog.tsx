@@ -56,7 +56,15 @@ export function OptionPickerDialog({
 }) {
   return (
     <Dialog open={target != null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={cn("w-[calc(100vw-2rem)] overflow-hidden p-0", target?.imageUrl ? "max-w-md sm:max-w-md" : "max-w-sm")}>
+      <DialogContent
+        className={cn(
+          "w-[calc(100vw-2rem)] overflow-hidden p-0",
+          target?.imageUrl ? "max-w-md sm:max-w-md" : "max-w-sm",
+          // HP: sheet dari bawah hampir layar penuh (dulu dialog kecil → opsi
+          // tinggal area scroll sempit di antara foto & tombol).
+          "max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl",
+        )}
+      >
         {target ? <PickerBody key={target.edit?.key ?? target.id} target={target} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
@@ -161,7 +169,9 @@ function PickerBody({
   );
 
   return (
-    <div className="flex max-h-[85vh] flex-col">
+    <div className="flex max-h-[85vh] flex-col max-sm:max-h-[92dvh]">
+      {/* Foto, info & semua opsi dalam SATU area scroll; tombol tetap di bawah. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {target.imageUrl ? (
         <button
           type="button"
@@ -219,7 +229,7 @@ function PickerBody({
           </p>
         ) : null}
       </div>
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-3">
+      <div className="space-y-4 px-5 pb-3">
         {variants.length ? (
           <div>
             {header("Ukuran / varian", "Wajib · pilih 1", false)}
@@ -310,6 +320,7 @@ function PickerBody({
             </div>
           );
         })}
+      </div>
       </div>
       {target.readOnly ? null : target.soldOut ? (
         <div className="border-t border-slate-100 px-5 py-4 text-center text-sm font-bold text-red-500 dark:border-white/10">
