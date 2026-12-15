@@ -395,6 +395,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
                     checkout: `${orderEndpoint}/payment-checkout`,
                     detail: orderEndpoint,
                   }}
+                  fullPayment
                   onPaid={() => {
                     setShowPay(false);
                     void fetchDetail("background");

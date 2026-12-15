@@ -63,4 +63,4 @@ Legenda: ✅ sudah aman · ⚠️ sebagian · ❌ belum ditangani
 3. **Batalkan QR lama di sistem** saat QR baru dibuat (attempt lama → `superseded`) supaya mudah dilacak di riwayat, walau QR fisiknya tetap bisa dibayar (hasilnya tetap tercatat benar setelah fix 1).
 4. ~~**A5**~~ selesai - bon kasir ditutup server saat QR lunas.
 5. ~~**E2**~~ selesai - tombol "Cek pembayaran".
-6. Web: polling layar QR menganggap pembayaran sebagian (QR lama) sebagai lunas - mobile sudah ketat (`paid` hanya bila sisa 0).
+6. ~~Web: polling QR pesanan menganggap bayar sebagian sbg lunas~~ selesai - pesanan pakai `fullPayment` (DP booking tetap longgar).

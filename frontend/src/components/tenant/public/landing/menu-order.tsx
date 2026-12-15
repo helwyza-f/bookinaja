@@ -565,6 +565,7 @@ export function MenuOrderProvider({
                     checkout: `${paying.endpoint}/payment-checkout`,
                     detail: paying.endpoint,
                   }}
+                  fullPayment
                   onPaid={() => window.location.assign(paying.url)}
                 />
               </div>

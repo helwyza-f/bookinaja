@@ -25,7 +25,13 @@ export type DynamicQris = {
 type DetailLike = { balance_due?: number; payment_status?: string; paid_amount?: number };
 
 // Lunas bila sisa tagihan turun / dibayar bertambah / status jadi lunas.
-function settledSince(base: DetailLike | null, now: DetailLike): boolean {
+function settledSince(base: DetailLike | null, now: DetailLike, fullPayment = false): boolean {
+  // Pesanan: lunas hanya bila sisa tagihan 0 - QR lama yg dibayar sebagian
+  // (sebelum tambah item) tak boleh dianggap lunas.
+  if (fullPayment) {
+    const st = String(now.payment_status || "").toLowerCase();
+    return typeof now.balance_due === "number" && now.balance_due <= 0 && ["paid", "settled", "lunas"].includes(st);
+  }
   const st = String(now.payment_status || "").toLowerCase();
   if (["paid", "settled", "lunas"].includes(st) && String(base?.payment_status || "").toLowerCase() !== st) return true;
   if (base == null) return false;
@@ -50,9 +56,12 @@ export function DynamicQrisView({
   onRegenerate,
   onCancel,
   kasirMode = false,
+  fullPayment = false,
 }: {
   qris: DynamicQris;
   amount: number;
+  /** Pesanan (bukan DP booking): lunas hanya bila sisa tagihan 0. */
+  fullPayment?: boolean;
   /** Endpoint detail order/booking untuk polling status. */
   detailEndpoint: string;
   onPaid: () => void;
@@ -98,7 +107,7 @@ export function DynamicQrisView({
           baseline.current = d;
           return;
         }
-        if (settledSince(baseline.current, d)) {
+        if (settledSince(baseline.current, d, fullPayment)) {
           doneRef.current = true;
           setPaid(true);
           toast.success("Pembayaran diterima", { id: `qris-paid-${qris.order_id || ""}` });
@@ -116,7 +125,7 @@ export function DynamicQrisView({
       checkNowRef.current = null;
       clearInterval(t);
     };
-  }, [detailEndpoint, expired, qris.order_id]);
+  }, [detailEndpoint, expired, qris.order_id, fullPayment]);
 
   const save = () => {
     const canvas = canvasWrap.current?.querySelector("canvas");

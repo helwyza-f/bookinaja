@@ -306,6 +306,7 @@ export function KasirPaymentSheet({
             qris={qris}
             amount={total}
             detailEndpoint={`/sales-orders/${orderId}`}
+            fullPayment
             onPaid={() => void onQrisPaid()}
             onRegenerate={createQris}
             onCancel={() => setQris(null)}
