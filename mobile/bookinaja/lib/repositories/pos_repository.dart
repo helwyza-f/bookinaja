@@ -47,6 +47,8 @@ class PosRepository {
     String? customerPhone,
     String? tableId,
     String? promoCode,
+    bool useReward = false,
+    int points = 0,
   }) async {
     BkSoundGate.muteStaffSounds();
     final res = await _api.post(
@@ -72,6 +74,8 @@ class PosRepository {
           'table_id': tableId.trim(),
         if (promoCode != null && promoCode.trim().isNotEmpty)
           'promo_code': promoCode.trim(),
+        if (useReward) 'use_reward': true,
+        if (points > 0) 'points': points,
       },
     );
     final id = '${_asMap(res)['id'] ?? ''}';
@@ -89,6 +93,8 @@ class PosRepository {
     int subtotal, {
     int optionExtra = 0,
     String? promoCode,
+    bool useReward = false,
+    int points = 0,
     String? customerId,
   }) async {
     final res = await _api.post(
@@ -97,6 +103,8 @@ class PosRepository {
         'subtotal': subtotal,
         if (optionExtra > 0) 'option_extra': optionExtra,
         if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
+        if (useReward) 'use_reward': true,
+        if (points > 0) 'points': points,
         if (customerId != null && customerId.isNotEmpty)
           'customer_id': customerId,
       },

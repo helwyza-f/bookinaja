@@ -165,6 +165,10 @@ type CreateMenuOrderInput struct {
 	// PromoCode opsional: promo yg sudah dicek di keranjang (pricing-preview)
 	// dipasang begitu order dibuat.
 	PromoCode string `json:"promo_code"`
+	// UseReward / Points: reward membership / tukar poin yg sudah dicek di
+	// keranjang, dipasang begitu order dibuat (XOR dgn promo).
+	UseReward bool  `json:"use_reward"`
+	Points    int64 `json:"points"`
 }
 
 // CreateDineInOrderInput membuat sales order self-order dine-in dari customer:

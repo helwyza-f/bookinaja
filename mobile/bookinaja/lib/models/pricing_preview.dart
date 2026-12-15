@@ -34,6 +34,12 @@ class CartPricingPreview {
   final String promoName;
   final int promoDiscount;
   final String promoError;
+  // Reward membership & tukar poin keranjang (juga tanpa order).
+  final int rewardDiscount;
+  final String rewardError;
+  final int pointsUsed;
+  final int pointsDiscount;
+  final String pointsError;
 
   const CartPricingPreview({
     this.baseSubtotal = 0,
@@ -44,6 +50,11 @@ class CartPricingPreview {
     this.promoName = '',
     this.promoDiscount = 0,
     this.promoError = '',
+    this.rewardDiscount = 0,
+    this.rewardError = '',
+    this.pointsUsed = 0,
+    this.pointsDiscount = 0,
+    this.pointsError = '',
   });
 
   bool get hasRuleEffect => ruleDiscount != 0 && appliedRules.isNotEmpty;
@@ -58,5 +69,10 @@ class CartPricingPreview {
         promoName: '${j['promo_name'] ?? ''}',
         promoDiscount: _money(j['promo_discount']),
         promoError: '${j['promo_error'] ?? ''}',
+        rewardDiscount: _money(j['reward_discount']),
+        rewardError: '${j['reward_error'] ?? ''}',
+        pointsUsed: _money(j['points_used']),
+        pointsDiscount: _money(j['points_discount']),
+        pointsError: '${j['points_error'] ?? ''}',
       );
 }

@@ -200,6 +200,8 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 		OptionExtra float64 `json:"option_extra"`
 		// Promo keranjang (opsional) - dicek tanpa membuat order.
 		PromoCode  string `json:"promo_code"`
+		UseReward  bool   `json:"use_reward"`
+		Points     int64  `json:"points"`
 		CustomerID string `json:"customer_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -210,7 +212,8 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 	if id, err := uuid.Parse(strings.TrimSpace(req.CustomerID)); err == nil {
 		customerID = &id
 	}
-	c.JSON(http.StatusOK, h.service.PreviewCartPromo(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra, req.PromoCode, customerID))
+	c.JSON(http.StatusOK, h.service.PreviewCart(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra,
+		CartDiscountRequest{PromoCode: req.PromoCode, UseReward: req.UseReward, Points: req.Points}, customerID))
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {

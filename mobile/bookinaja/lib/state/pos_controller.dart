@@ -329,7 +329,7 @@ class PosController extends ChangeNotifier {
         ? phone.trim()
         : null;
     // Promo bisa bergantung pelanggan (kuota per pelanggan) → cek ulang.
-    if (hasPromo && !_promoOnOrder) _schedulePricePreview();
+    if (_hasCartDiscount && !_discountOnOrder) _schedulePricePreview();
     notifyListeners();
     // Perbarui saldo poin untuk menawarkan opsi tukar poin (hanya bila id dikenal).
     unawaited(refreshPointsBalance());
@@ -342,7 +342,7 @@ class PosController extends ChangeNotifier {
     pointsAvailable = false;
     pointsBalance = 0;
     pointsRpPerPoint = 0;
-    if (hasPromo && !_promoOnOrder) _schedulePricePreview();
+    if (_hasCartDiscount && !_discountOnOrder) _schedulePricePreview();
     notifyListeners();
   }
 
@@ -430,14 +430,16 @@ class PosController extends ChangeNotifier {
   // membuat order (dulu order pending langsung dibuat → muncul sbg bon terbuka
   // & sisa "Dibatalkan" di riwayat). Kode ikut dikirim saat order dibuat (Buka
   // bon / bayar). Bila order pending sudah ada (reward/poin), promo menempel ke
-  // order itu spt dulu ([_promoOnOrder]). Diskon tercermin di `effectiveTotal`.
+  // order itu spt dulu ([_discountOnOrder]). Diskon tercermin di `effectiveTotal`.
   String? appliedPromoCode; // kode promo terpakai (null = tak ada)
   String? appliedPromoName; // nama promo untuk tampilan
   int promoDiscount =
       0; // nilai potongan promo (positif), untuk baris ringkasan
   String? promoError; // pesan validasi promo terakhir (untuk UI)
   bool promoBusy = false; // sedang apply/lepas promo
-  bool _promoOnOrder = false; // promo menempel di order pending (bukan preview)
+  bool _discountOnOrder =
+      false; // promo/reward/poin menempel di order pending (bukan preview)
+  int _pointsRequested = 0; // poin yg diminta kasir (dikirim ke preview/create)
 
   bool get hasPromo => appliedPromoCode != null && appliedPromoCode!.isNotEmpty;
 
@@ -484,9 +486,11 @@ class PosController extends ChangeNotifier {
     priceChecking = false;
     priceCheckFailed = false;
     final subtotal = cartTotal;
-    final promoCode = (hasPromo && !_promoOnOrder) ? appliedPromoCode : null;
-    if (subtotal <= 0 || (!_pricingFeatureEnabled() && promoCode == null))
-      return;
+    final viaPreview = _hasCartDiscount && !_discountOnOrder;
+    final promoCode = (viaPreview && hasPromo) ? appliedPromoCode : null;
+    final useReward = viaPreview && rewardApplied;
+    final points = (viaPreview && pointsApplied) ? _pointsRequested : 0;
+    if (subtotal <= 0 || (!_pricingFeatureEnabled() && !viaPreview)) return;
     priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
@@ -494,13 +498,15 @@ class PosController extends ChangeNotifier {
           subtotal,
           optionExtra: _optionExtra(),
           promoCode: promoCode,
+          useReward: useReward,
+          points: points,
           customerId: customerId,
         );
         // Abaikan bila keranjang sudah berubah lagi sejak request dikirim.
         if (version == _priceVersion) {
           pricePreview = res;
           priceChecking = false;
-          if (promoCode != null) _syncPromoFromPreview(res);
+          if (viaPreview) _syncDiscountFromPreview(res);
           notifyListeners();
         }
       } catch (_) {
@@ -693,10 +699,12 @@ class PosController extends ChangeNotifier {
       customerName: customerName,
       customerPhone: customerPhone,
       tableId: tableId,
-      promoCode: (hasPromo && !_promoOnOrder) ? appliedPromoCode : null,
+      promoCode: (hasPromo && !_discountOnOrder) ? appliedPromoCode : null,
+      useReward: rewardApplied && !_discountOnOrder,
+      points: (pointsApplied && !_discountOnOrder) ? _pointsRequested : 0,
     );
     _pendingOrderId = id;
-    if (hasPromo) _promoOnOrder = true; // kini menempel di order
+    if (_hasCartDiscount) _discountOnOrder = true; // kini menempel di order
     return id;
   }
 
@@ -717,6 +725,37 @@ class PosController extends ChangeNotifier {
 
   /// Selaraskan state promo dgn hasil preview: kode tak berlaku lagi (mis.
   /// minimal belanja tak terpenuhi setelah item dikurangi) → promo dilepas.
+  bool get _hasCartDiscount => hasPromo || rewardApplied || pointsApplied;
+
+  /// Selaraskan reward/poin/promo dgn hasil preview; potongan yg tak berlaku
+  /// lagi dilepas dgn pesan dari server.
+  void _syncDiscountFromPreview(CartPricingPreview res) {
+    if (rewardApplied) {
+      if (res.rewardError.isNotEmpty) {
+        rewardError = res.rewardError;
+        rewardApplied = false;
+        rewardDiscount = 0;
+      } else {
+        rewardDiscount = res.rewardDiscount;
+      }
+      return;
+    }
+    if (pointsApplied) {
+      if (res.pointsError.isNotEmpty) {
+        pointsError = res.pointsError;
+        pointsApplied = false;
+        pointsUsed = 0;
+        pointsDiscount = 0;
+        _pointsRequested = 0;
+      } else {
+        pointsUsed = res.pointsUsed;
+        pointsDiscount = res.pointsDiscount;
+      }
+      return;
+    }
+    _syncPromoFromPreview(res);
+  }
+
   void _syncPromoFromPreview(CartPricingPreview res) {
     if (res.promoError.isNotEmpty) {
       promoError = res.promoError;
@@ -780,7 +819,7 @@ class PosController extends ChangeNotifier {
         appliedPromoCode = order.promoCode.isNotEmpty ? order.promoCode : code;
         appliedPromoName = order.promoName.isNotEmpty ? order.promoName : null;
         promoDiscount = order.discountAmount;
-        _promoOnOrder = true;
+        _discountOnOrder = true;
         _applyOrderPreview(order);
         return true;
       }
@@ -802,7 +841,8 @@ class PosController extends ChangeNotifier {
       appliedPromoCode = res.promoCode.isNotEmpty ? res.promoCode : code;
       appliedPromoName = res.promoName.isNotEmpty ? res.promoName : null;
       promoDiscount = res.promoDiscount;
-      _promoOnOrder = false;
+      _clearRewardPoints(); // promo XOR reward/poin
+      _discountOnOrder = false;
       pricePreview = res;
       priceChecking = false;
       priceCheckFailed = false;
@@ -818,12 +858,12 @@ class PosController extends ChangeNotifier {
 
   /// Lepas promo dari keranjang & kembalikan total ke harga tanpa promo.
   Future<void> clearCartPromo() async {
-    final id = _promoOnOrder ? _pendingOrderId : null;
+    final id = _discountOnOrder ? _pendingOrderId : null;
     appliedPromoCode = null;
     appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
-    _promoOnOrder = false;
+    _discountOnOrder = false;
     if (id != null) {
       try {
         final order = await _repo.removePromo(id);
@@ -849,22 +889,48 @@ class PosController extends ChangeNotifier {
     rewardBusy = true;
     rewardError = null;
     notifyListeners();
-    final createdHere = _pendingOrderId == null;
     try {
-      final id = await _ensureOrder();
-      final order = await _repo.applyReward(id);
-      rewardApplied = true;
-      rewardDiscount = order.discountAmount;
-      // Reward mengalahkan promo (server sudah melepas promo).
+      final id = _pendingOrderId;
+      if (id != null) {
+        // Order pending sudah ada (retry bayar) → pasang langsung di order itu.
+        final order = await _repo.applyReward(id);
+        rewardApplied = true;
+        rewardDiscount = order.discountAmount;
+        appliedPromoCode = null;
+        appliedPromoName = null;
+        promoDiscount = 0;
+        _discountOnOrder = true;
+        _applyOrderPreview(order);
+        return true;
+      }
+      // Tanpa order: hitung lewat preview; reward dipasang saat order dibuat.
+      final version = ++_priceVersion;
+      _priceDebounce?.cancel();
+      final res = await _repo.pricingPreview(
+        cartTotal,
+        optionExtra: _optionExtra(),
+        useReward: true,
+        customerId: customerId,
+      );
+      if (res.rewardError.isNotEmpty) {
+        rewardError = res.rewardError;
+        return false;
+      }
+      if (version != _priceVersion) return false;
+      // Reward mengalahkan promo & poin.
       appliedPromoCode = null;
       appliedPromoName = null;
       promoDiscount = 0;
-      _applyOrderPreview(order);
+      _clearRewardPoints();
+      rewardApplied = true;
+      rewardDiscount = res.rewardDiscount;
+      _discountOnOrder = false;
+      pricePreview = res;
+      priceChecking = false;
+      priceCheckFailed = false;
       return true;
     } catch (e) {
       rewardError = '$e'.replaceFirst('Exception: ', '');
-      // Atomik: order yg baru dibuat utk percobaan ini jangan ditinggalkan.
-      if (createdHere) _rollbackFreshOrder();
       return false;
     } finally {
       rewardBusy = false;
@@ -874,7 +940,8 @@ class PosController extends ChangeNotifier {
 
   /// Lepas reward dari keranjang & kembalikan credit.
   Future<void> clearCartReward() async {
-    final id = _pendingOrderId;
+    final id = _discountOnOrder ? _pendingOrderId : null;
+    _discountOnOrder = false;
     rewardApplied = false;
     rewardDiscount = 0;
     rewardError = null;
@@ -904,24 +971,52 @@ class PosController extends ChangeNotifier {
     pointsBusy = true;
     pointsError = null;
     notifyListeners();
-    final createdHere = _pendingOrderId == null;
     try {
-      final id = await _ensureOrder();
-      final order = await _repo.applyPoints(id, points);
-      pointsApplied = true;
-      pointsUsed = order.loyaltyPointsUsed;
-      pointsDiscount = order.discountAmount;
-      // Poin mengalahkan promo & reward (server sudah melepas keduanya).
+      final id = _pendingOrderId;
+      if (id != null) {
+        final order = await _repo.applyPoints(id, points);
+        appliedPromoCode = null;
+        appliedPromoName = null;
+        promoDiscount = 0;
+        _clearRewardPoints();
+        pointsApplied = true;
+        _pointsRequested = points;
+        pointsUsed = order.loyaltyPointsUsed;
+        pointsDiscount = order.discountAmount;
+        _discountOnOrder = true;
+        _applyOrderPreview(order);
+        return true;
+      }
+      // Tanpa order: hitung lewat preview; poin ditukar saat order dibuat.
+      final version = ++_priceVersion;
+      _priceDebounce?.cancel();
+      final res = await _repo.pricingPreview(
+        cartTotal,
+        optionExtra: _optionExtra(),
+        points: points,
+        customerId: customerId,
+      );
+      if (res.pointsError.isNotEmpty) {
+        pointsError = res.pointsError;
+        return false;
+      }
+      if (version != _priceVersion) return false;
+      // Poin mengalahkan promo & reward.
       appliedPromoCode = null;
       appliedPromoName = null;
       promoDiscount = 0;
-      rewardApplied = false;
-      rewardDiscount = 0;
-      _applyOrderPreview(order);
+      _clearRewardPoints();
+      pointsApplied = true;
+      _pointsRequested = points;
+      pointsUsed = res.pointsUsed;
+      pointsDiscount = res.pointsDiscount;
+      _discountOnOrder = false;
+      pricePreview = res;
+      priceChecking = false;
+      priceCheckFailed = false;
       return true;
     } catch (e) {
       pointsError = '$e'.replaceFirst('Exception: ', '');
-      if (createdHere) _rollbackFreshOrder();
       return false;
     } finally {
       pointsBusy = false;
@@ -931,7 +1026,9 @@ class PosController extends ChangeNotifier {
 
   /// Lepas tukar poin dari keranjang.
   Future<void> clearCartPoints() async {
-    final id = _pendingOrderId;
+    final id = _discountOnOrder ? _pendingOrderId : null;
+    _discountOnOrder = false;
+    _pointsRequested = 0;
     pointsApplied = false;
     pointsUsed = 0;
     pointsDiscount = 0;
@@ -990,7 +1087,7 @@ class PosController extends ChangeNotifier {
     appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
-    _promoOnOrder = false;
+    _discountOnOrder = false;
     rewardApplied = false;
     rewardDiscount = 0;
     rewardError = null;
@@ -998,6 +1095,16 @@ class PosController extends ChangeNotifier {
     pointsUsed = 0;
     pointsDiscount = 0;
     pointsError = null;
+    _pointsRequested = 0;
+  }
+
+  void _clearRewardPoints() {
+    rewardApplied = false;
+    rewardDiscount = 0;
+    pointsApplied = false;
+    pointsUsed = 0;
+    pointsDiscount = 0;
+    _pointsRequested = 0;
   }
 
   /// Batalkan order pending (best-effort) tanpa memblokir UI. Promo (bila ada)
@@ -1007,12 +1114,18 @@ class PosController extends ChangeNotifier {
     _pendingOrderId = null;
     // Promo hasil preview tak terikat order → tetap terpasang saat keranjang
     // berubah (dicek ulang oleh preview berikutnya). Promo di order ikut hangus.
-    final keepCode = (hasPromo && !_promoOnOrder) ? appliedPromoCode : null;
-    final keepName = appliedPromoName;
+    final keep = _hasCartDiscount && !_discountOnOrder;
+    final code = appliedPromoCode, name = appliedPromoName;
+    final reward = rewardApplied, pts = pointsApplied, req = _pointsRequested;
     _resetPromo();
-    if (keepCode != null) {
-      appliedPromoCode = keepCode;
-      appliedPromoName = keepName;
+    if (keep) {
+      // Potongan hasil preview tak terikat order → tetap terpasang & dicek
+      // ulang oleh preview berikutnya.
+      appliedPromoCode = code;
+      appliedPromoName = name;
+      rewardApplied = reward;
+      pointsApplied = pts;
+      _pointsRequested = req;
     }
     if (id != null) _repo.cancelOrder(id, background: true).catchError((_) {});
   }
@@ -1260,6 +1373,8 @@ class PosController extends ChangeNotifier {
           // Promo keranjang ikut terpasang (juga saat order pending dibuat
           // ulang krn catatan - dulu promo hilang diam-diam di jalur ini).
           promoCode: hasPromo ? appliedPromoCode : null,
+          useReward: rewardApplied,
+          points: pointsApplied ? _pointsRequested : 0,
         );
       }
       lastOpenedOrderId = id;

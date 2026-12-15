@@ -1736,6 +1736,23 @@ func (r *Repository) ApplyPoints(ctx context.Context, tenantID, orderID, custome
 	return used, disc, nil
 }
 
+// PreviewReward / PreviewPoints = hitung diskon reward / tukar poin utk
+// keranjang kasir TANPA order (read-only; credit & poin belum disentuh).
+func (r *Repository) PreviewReward(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, error) {
+	if r.membership == nil {
+		return 0, errors.New("fitur reward tidak aktif")
+	}
+	amount, _, err := r.membership.PrepareRewardForOrder(ctx, tenantID, customerID, effectiveSubtotal)
+	return amount, err
+}
+
+func (r *Repository) PreviewPoints(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (int64, int64, error) {
+	if r.points == nil {
+		return 0, 0, errors.New("fitur tukar poin tidak aktif")
+	}
+	return r.points.PreparePointsRedeem(ctx, tenantID, customerID, effectiveSubtotal, requestedPoints)
+}
+
 // ApplyReward memvalidasi kelayakan reward (lewat hook membership), menghitung
 // nilai diskon, lalu menerapkannya + reserve credit dalam satu tx.
 func (r *Repository) ApplyReward(ctx context.Context, tenantID, orderID, customerID uuid.UUID, effectiveSubtotal int64) error {

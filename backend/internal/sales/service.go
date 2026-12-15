@@ -268,24 +268,80 @@ type PricingPreview struct {
 	PromoName     string  `json:"promo_name,omitempty"`
 	PromoDiscount float64 `json:"promo_discount,omitempty"`
 	PromoError    string  `json:"promo_error,omitempty"`
+	// Reward membership & tukar poin keranjang (XOR dgn promo), juga tanpa order.
+	RewardDiscount float64 `json:"reward_discount,omitempty"`
+	RewardError    string  `json:"reward_error,omitempty"`
+	PointsUsed     int64   `json:"points_used,omitempty"`
+	PointsDiscount float64 `json:"points_discount,omitempty"`
+	PointsError    string  `json:"points_error,omitempty"`
+}
+
+// CartDiscountRequest = potongan yg diminta keranjang kasir (paling banyak satu:
+// promo XOR reward XOR poin, sama dgn aturan di order).
+type CartDiscountRequest struct {
+	PromoCode string
+	UseReward bool
+	Points    int64
 }
 
 // PreviewCartPromo = PreviewPricing + validasi kode promo pada keranjang kasir
 // TANPA membuat order (dulu promo butuh order pending → muncul sbg bon terbuka).
 // Basis promo sama dgn ApplyPromo: subtotal setelah aturan harga, tanpa opsi.
 func (s *Service) PreviewCartPromo(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64, code string, customerID *uuid.UUID) PricingPreview {
+	return s.PreviewCart(ctx, tenantID, subtotal, optionExtra, CartDiscountRequest{PromoCode: code}, customerID)
+}
+
+// PreviewCart = harga keranjang + satu potongan (promo/reward/poin) dihitung
+// TANPA membuat order; potongan baru dipasang saat order dibuat.
+func (s *Service) PreviewCart(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64, req CartDiscountRequest, customerID *uuid.UUID) PricingPreview {
 	p := s.PreviewPricing(ctx, tenantID, subtotal, optionExtra)
-	code = strings.TrimSpace(code)
+	ruleEff := p.GrandTotal
+	if optionExtra > 0 && optionExtra <= subtotal {
+		ruleEff -= optionExtra
+	}
+	discount := func(d float64) {
+		p.GrandTotal -= d
+		if p.GrandTotal < 0 {
+			p.GrandTotal = 0
+		}
+	}
+	noCustomer := customerID == nil || *customerID == uuid.Nil
+	switch {
+	case req.UseReward:
+		if noCustomer {
+			p.RewardError = "pilih pelanggan dulu untuk memakai reward"
+			return p
+		}
+		amt, err := s.repo.PreviewReward(ctx, tenantID, *customerID, int64(ruleEff))
+		if err != nil {
+			p.RewardError = err.Error()
+			return p
+		}
+		p.RewardDiscount = float64(amt)
+		discount(float64(amt))
+		return p
+	case req.Points > 0:
+		if noCustomer {
+			p.PointsError = "pilih pelanggan dulu untuk menukar poin"
+			return p
+		}
+		used, disc, err := s.repo.PreviewPoints(ctx, tenantID, *customerID, int64(ruleEff), req.Points)
+		if err != nil {
+			p.PointsError = err.Error()
+			return p
+		}
+		p.PointsUsed = used
+		p.PointsDiscount = float64(disc)
+		discount(float64(disc))
+		return p
+	}
+	code := strings.TrimSpace(req.PromoCode)
 	if code == "" {
 		return p
 	}
 	if s.promoSvc == nil {
 		p.PromoError = "fitur promo tidak aktif"
 		return p
-	}
-	ruleEff := p.GrandTotal
-	if optionExtra > 0 && optionExtra <= subtotal {
-		ruleEff -= optionExtra
 	}
 	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
 		TenantID:   tenantID,
@@ -301,10 +357,7 @@ func (s *Service) PreviewCartPromo(ctx context.Context, tenantID uuid.UUID, subt
 	p.PromoCode = res.Promo.Code
 	p.PromoName = res.Promo.Name
 	p.PromoDiscount = res.DiscountAmount
-	p.GrandTotal -= res.DiscountAmount
-	if p.GrandTotal < 0 {
-		p.GrandTotal = 0
-	}
+	discount(res.DiscountAmount)
 	return p
 }
 
@@ -472,11 +525,23 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 	// Promo dari keranjang kasir dipasang saat order benar-benar dibuat. Gagal
 	// (mis. kuota habis sejak preview) → order tetap tanpa promo; kasir melihat
 	// selisih harga lewat cek total di aplikasi.
-	if code := strings.TrimSpace(input.PromoCode); code != "" {
-		if _, err := s.ApplyPromo(ctx, tenantID, order.ID, code); err != nil {
-			s.repo.LogAudit(ctx, tenantID, createdByUserID, "pos_order_promo_failed", "sales_order", &order.ID,
-				map[string]any{"code": code, "error": err.Error()})
-		}
+	// Sama utk reward & tukar poin (XOR; urutan = prioritas bila klien kirim >1).
+	var discErr error
+	discKind := ""
+	switch {
+	case input.UseReward:
+		discKind = "reward"
+		_, discErr = s.ApplyReward(ctx, tenantID, order.ID)
+	case input.Points > 0:
+		discKind = "points"
+		_, discErr = s.ApplyPoints(ctx, tenantID, order.ID, input.Points)
+	case strings.TrimSpace(input.PromoCode) != "":
+		discKind = "promo"
+		_, discErr = s.ApplyPromo(ctx, tenantID, order.ID, strings.TrimSpace(input.PromoCode))
+	}
+	if discErr != nil {
+		s.repo.LogAudit(ctx, tenantID, createdByUserID, "pos_order_discount_failed", "sales_order", &order.ID,
+			map[string]any{"kind": discKind, "error": discErr.Error()})
 	}
 
 	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dibuat", 0, "")
