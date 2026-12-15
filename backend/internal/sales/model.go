@@ -263,6 +263,10 @@ type OrderPaymentAttempt struct {
 	SubmittedAt       *time.Time `json:"submitted_at" db:"submitted_at"`
 	VerifiedAt        *time.Time `json:"verified_at" db:"verified_at"`
 	RejectedAt        *time.Time `json:"rejected_at" db:"rejected_at"`
+	// Laporan pelanggan "sudah bayar QRIS tapi belum terdeteksi" (lapor ke kasir).
+	ReportedAt     *time.Time `json:"reported_at,omitempty" db:"reported_at"`
+	ReportProofURL string     `json:"report_proof_url,omitempty" db:"report_proof_url"`
+	ReportNote     string     `json:"report_note,omitempty" db:"report_note"`
 }
 
 type paymentAttemptRecord struct {

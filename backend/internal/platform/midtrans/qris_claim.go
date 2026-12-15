@@ -683,3 +683,115 @@ func (h *Handler) CustomerClaimBookingQris(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
+
+// ---- Lapor ke kasir (pelanggan pesanan menu) ----
+//
+// Pelanggan sudah bayar QRIS tapi belum terdeteksi → LAPOR (bukan klaim):
+// pesanan TIDAK dianggap lunas; kasir dapat notifikasi, mengecek bukti/mutasi,
+// lalu mencatat klaim via ClaimQris. Mencegah bukti palsu langsung memicu
+// dapur (pesanan meja = bayar dulu baru diproses).
+
+// minReportAge: QR harus sudah tampil sekian lama sebelum boleh dilapor -
+// beri waktu deteksi otomatis & cegah lapor terburu-buru.
+const minReportAge = 60 * time.Second
+
+type ReportQrisResult struct {
+	ReportedAt time.Time `json:"reported_at"`
+	Already    bool      `json:"already"`
+}
+
+func (s *Service) ReportQris(ctx context.Context, salesOrderID, customerID uuid.UUID, in ClaimQrisInput) (*ReportQrisResult, error) {
+	in.ProofURL, in.Note = strings.TrimSpace(in.ProofURL), strings.TrimSpace(in.Note)
+	if len(in.Note) > 300 {
+		in.Note = in.Note[:300]
+	}
+	var head struct {
+		TenantID    uuid.UUID `db:"tenant_id"`
+		OrderNumber string    `db:"order_number"`
+		Status      string    `db:"status"`
+	}
+	if err := s.db.GetContext(ctx, &head, `SELECT tenant_id, COALESCE(order_number, '') AS order_number, status
+		FROM sales_orders WHERE id = $1 AND customer_id = $2`, salesOrderID, customerID); err != nil {
+		return nil, claimInvalid("pesanan tidak ditemukan")
+	}
+	if head.Status == "cancelled" {
+		return nil, claimInvalid("pesanan sudah dibatalkan")
+	}
+	var att struct {
+		ID         uuid.UUID  `db:"id"`
+		Amount     int64      `db:"amount"`
+		Status     string     `db:"status"`
+		CreatedAt  time.Time  `db:"created_at"`
+		ReportedAt *time.Time `db:"reported_at"`
+	}
+	err := s.db.GetContext(ctx, &att, `
+		SELECT id, amount, COALESCE(status, '') AS status, created_at,
+			NULLIF(metadata->>'reported_at', '')::timestamptz AS reported_at
+		FROM sales_order_payment_attempts
+		WHERE sales_order_id = $1 AND tenant_id = $2 AND method_code = $3 AND gateway_order_id <> ''
+		  AND created_at > NOW() - INTERVAL '24 hours'
+		ORDER BY created_at DESC LIMIT 1`, salesOrderID, head.TenantID, bpay.Method)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, claimInvalid("belum ada QRIS untuk pesanan ini")
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch att.Status {
+	case "paid":
+		return nil, claimInvalid("pembayaran sudah terdeteksi lunas")
+	case attemptStatusClaimed:
+		return nil, claimInvalid("pembayaran sudah dicatat kasir dan sedang dikonfirmasi")
+	}
+	if att.ReportedAt != nil {
+		return &ReportQrisResult{ReportedAt: *att.ReportedAt, Already: true}, nil
+	}
+	if time.Since(att.CreatedAt) < minReportAge {
+		return nil, claimInvalid("tunggu sebentar - pembayaran biasanya terdeteksi otomatis dalam 1 menit")
+	}
+	now := time.Now()
+	if _, err := s.db.ExecContext(ctx, `UPDATE sales_order_payment_attempts
+		SET metadata = metadata || jsonb_build_object('reported_at', $2::text, 'report_proof_url', $3::text, 'report_note', $4::text),
+			updated_at = NOW()
+		WHERE id = $1`, att.ID, now.UTC().Format(time.RFC3339), in.ProofURL, in.Note); err != nil {
+		return nil, err
+	}
+	var name string
+	_ = s.db.GetContext(ctx, &name, `SELECT COALESCE(name, '') FROM customers WHERE id = $1`, customerID)
+	_, _ = s.db.ExecContext(ctx, `INSERT INTO sales_order_events
+		(id, sales_order_id, tenant_id, event_type, description, amount, method_code, metadata, actor_type, actor_name, created_at)
+		VALUES ($1,$2,$3,'payment',$4,$5,$6,$7::jsonb,'customer',$8,NOW())`,
+		uuid.New(), salesOrderID, head.TenantID, "Pelanggan melapor sudah bayar QRIS · perlu dicek kasir",
+		att.Amount, bpay.Method, fmt.Sprintf(`{"report_proof_url":%q}`, in.ProofURL), name)
+	if s.notifier != nil {
+		body := fmt.Sprintf("%s: pelanggan sudah bayar QRIS Rp%s tapi belum terdeteksi. Cek bukti/mutasi lalu catat klaim.",
+			head.OrderNumber, formatRupiahPlain(att.Amount))
+		go s.notifier.NotifyTenantStaff(context.Background(), head.TenantID.String(), "", "Pelanggan lapor sudah bayar", body,
+			map[string]string{"type": "qris_report", "order_id": salesOrderID.String()})
+	}
+	return &ReportQrisResult{ReportedAt: now}, nil
+}
+
+// CustomerReportQris POST /public/guest-orders/:id/qris-report |
+// /user/me/orders/:id/qris-report (pelanggan pemilik pesanan).
+func (h *Handler) CustomerReportQris(c *gin.Context) {
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "id pesanan tidak valid"})
+		return
+	}
+	raw, _ := c.Get("customerID")
+	cu, err := uuid.Parse(strings.TrimSpace(fmt.Sprint(raw)))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "akses pesanan tidak valid"})
+		return
+	}
+	var in ClaimQrisInput
+	_ = c.ShouldBindJSON(&in)
+	out, err := h.svc.ReportQris(c.Request.Context(), orderID, cu, in)
+	if err != nil {
+		claimFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}

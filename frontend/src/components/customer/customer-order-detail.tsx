@@ -391,6 +391,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
                   accent="#F5730A"
                   endpoints={{
                     uploadProof: `${orderEndpoint}/upload-proof`,
+                    qrisReport: `${orderEndpoint}/qris-report`,
                     manualPay: `${orderEndpoint}/manual-payment`,
                     checkout: `${orderEndpoint}/payment-checkout`,
                     detail: orderEndpoint,

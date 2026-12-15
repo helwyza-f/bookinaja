@@ -942,7 +942,10 @@ func (r *Repository) CreatePaymentAttemptTx(ctx context.Context, exec sqlx.ExtCo
 func (r *Repository) ListPaymentAttempts(ctx context.Context, orderID, tenantID uuid.UUID) ([]OrderPaymentAttempt, error) {
 	var items []OrderPaymentAttempt
 	query := `
-		SELECT id, method_code, method_label, verification_type, verification_owner, settlement_status, payment_scope, amount, status, reference_code, payer_note, admin_note, proof_url, created_at, submitted_at, verified_at, rejected_at
+		SELECT id, method_code, method_label, verification_type, verification_owner, settlement_status, payment_scope, amount, status, reference_code, payer_note, admin_note, proof_url, created_at, submitted_at, verified_at, rejected_at,
+			NULLIF(metadata->>'reported_at', '')::timestamptz AS reported_at,
+			COALESCE(metadata->>'report_proof_url', '') AS report_proof_url,
+			COALESCE(metadata->>'report_note', '') AS report_note
 		FROM sales_order_payment_attempts
 		WHERE sales_order_id = $1`
 	args := []any{orderID}

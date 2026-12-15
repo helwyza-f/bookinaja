@@ -65,6 +65,9 @@ class PosPaymentAttempt {
   final String payerNote;
   final String proofUrl;
   final DateTime? createdAt;
+  /// Pelanggan lapor "sudah bayar QRIS tapi belum terdeteksi" (lapor ke kasir).
+  final DateTime? reportedAt;
+  final String reportProofUrl;
 
   const PosPaymentAttempt({
     this.id = '',
@@ -77,7 +80,15 @@ class PosPaymentAttempt {
     this.payerNote = '',
     this.proofUrl = '',
     this.createdAt,
+    this.reportedAt,
+    this.reportProofUrl = '',
   });
+
+  /// Laporan pelanggan yg masih perlu ditindak kasir.
+  bool get needsReportCheck {
+    final s = status.toLowerCase();
+    return reportedAt != null && s != 'paid' && s != 'claimed';
+  }
 
   bool get hasProof => proofUrl.trim().isNotEmpty;
   // Menunggu keputusan admin (bisa diverifikasi / ditolak).
@@ -102,6 +113,8 @@ class PosPaymentAttempt {
       payerNote: '${j['payer_note'] ?? ''}',
       proofUrl: '${j['proof_url'] ?? ''}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      reportedAt: DateTime.tryParse('${j['reported_at'] ?? ''}')?.toLocal(),
+      reportProofUrl: '${j['report_proof_url'] ?? ''}',
     );
   }
 }

@@ -69,6 +69,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		guestOrder.POST("/payment-checkout", cfg.SalesHandler.CustomerCheckoutPayment)
 		guestOrder.POST("/manual-payment", cfg.SalesHandler.CustomerSubmitManualPayment)
 		guestOrder.POST("/cancel-payment", cfg.SalesHandler.CustomerWithdrawManualPayment)
+		if mh := cfg.MidtransHandler; mh != nil {
+			// Lapor ke kasir: sudah bayar QRIS tapi belum terdeteksi.
+			guestOrder.POST("/qris-report", mh.CustomerReportQris)
+		}
 		guestOrder.POST("/upload-proof", func(c *gin.Context) {
 			upload.HandleSingleUpload(c, "payments/proofs")
 		})

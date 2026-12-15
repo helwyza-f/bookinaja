@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/upload";
 import { getKasirMethodLabel } from "@/components/pos/pos-format";
 import { optionLabelsFromMetadata, splitOptionLabels, parseOptionGroups, parseVariants, sellableVariants } from "@/lib/menu-options";
+import { QrisClaimPanel } from "@/components/pos/qris-claim-panel";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
 
 // Id pilihan opsi tersimpan di metadata baris (utk buka ulang pemilih).
@@ -93,6 +95,7 @@ type Order = {
   customer_phone?: string;
   notes?: string;
   payment_method?: string; // kode metode (cash, qris_…, custom_…)
+  payment_attempts?: { id: string; status: string; amount: number; reported_at?: string; report_proof_url?: string }[];
   payment_method_label?: string;
   created_at?: string | null;
   completed_at?: string | null;
@@ -133,6 +136,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [uploadingProof, setUploadingProof] = useState(false);
   const [printingReceipt, setPrintingReceipt] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
   // Loyalti pelanggan di order ini - type-aware: poin (tukar poin) / stempel penuh
   // (tebus hadiah). Backend tahu program tenant; UI ikut. Gantikan blok reward legacy.
   const [loyalty, setLoyalty] = useState<{
@@ -536,6 +540,53 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       >
         <ArrowLeft className="h-4 w-4" /> Pesanan
       </Link>
+
+      {(() => {
+        // Pelanggan lapor "sudah bayar QRIS tapi belum terdeteksi" → kasir cek
+        // bukti/mutasi lalu catat klaim (pesanan belum lunas sebelum itu).
+        const rep = unpaid ? order.payment_attempts?.find((a) => a.reported_at && a.status !== "paid" && a.status !== "claimed") : undefined;
+        if (!rep) return null;
+        return (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+            <div className="font-bold">Pelanggan lapor sudah bayar QRIS</div>
+            <div className="mt-1 text-xs leading-5">
+              Rp{Number(rep.amount || 0).toLocaleString("id-ID")} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila
+              benar sudah masuk.
+              {rep.report_proof_url ? (
+                <>
+                  {" "}
+                  <a href={rep.report_proof_url} target="_blank" rel="noreferrer" className="font-semibold underline">
+                    Lihat bukti
+                  </a>
+                </>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setClaimOpen(true)}
+              className="mt-3 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
+            >
+              Catat sudah bayar
+            </button>
+            <Dialog open={claimOpen} onOpenChange={setClaimOpen}>
+              <DialogContent className="max-w-sm">
+                <DialogTitle className="sr-only">Catat QRIS sudah bayar</DialogTitle>
+                {claimOpen ? (
+                  <QrisClaimPanel
+                    orderId={order.id}
+                    payAmount={rep.amount}
+                    onClose={() => setClaimOpen(false)}
+                    onClaimed={() => {
+                      setClaimOpen(false);
+                      void load();
+                    }}
+                  />
+                ) : null}
+              </DialogContent>
+            </Dialog>
+          </div>
+        );
+      })()}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0f0f17]">
         <div className="flex items-start justify-between gap-3">

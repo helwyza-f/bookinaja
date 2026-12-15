@@ -574,6 +574,7 @@ export function MenuOrderProvider({
                   accent={primaryColor}
                   endpoints={{
                     uploadProof: `${paying.endpoint}/upload-proof`,
+                    qrisReport: `${paying.endpoint}/qris-report`,
                     manualPay: `${paying.endpoint}/manual-payment`,
                     checkout: `${paying.endpoint}/payment-checkout`,
                     detail: paying.endpoint,

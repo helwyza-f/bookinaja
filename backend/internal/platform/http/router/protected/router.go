@@ -243,6 +243,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.POST("/me/orders/:id/payment-checkout", cfg.SalesHandler.CustomerCheckoutPayment)
 			user.POST("/me/orders/:id/manual-payment", cfg.SalesHandler.CustomerSubmitManualPayment)
 			user.POST("/me/orders/:id/cancel-payment", cfg.SalesHandler.CustomerWithdrawManualPayment)
+			if mh := cfg.MidtransHandler; mh != nil {
+				user.POST("/me/orders/:id/qris-report", mh.CustomerReportQris)
+			}
 			user.POST("/me/bookings/:id/extend", cfg.ReservationHandler.CustomerExtendSession)
 			user.POST("/me/bookings/:id/orders", cfg.ReservationHandler.CustomerAddOrder)
 			user.POST("/me/bookings/:id/addons", cfg.ReservationHandler.CustomerAddAddonItem)

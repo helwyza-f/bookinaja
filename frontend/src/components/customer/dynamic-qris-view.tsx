@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { rupiah } from "./customer-kit";
 import { QrisClaimPanel } from "@/components/pos/qris-claim-panel";
+import { QrisReportPanel } from "@/components/customer/qris-report-panel";
 
 export type DynamicQris = {
   qr_string: string;
@@ -60,7 +61,10 @@ export function DynamicQrisView({
   fullPayment = false,
   claimOrderId,
   claim,
+  report,
 }: {
+  /** Pesanan menu: pelanggan LAPOR ke kasir (bukan klaim) bila belum terdeteksi. */
+  report?: { endpoint: string; uploadEndpoint?: string };
   /** Klaim di luar kasir (booking / pelanggan). */
   claim?: { endpoint: string; uploadEndpoint?: string; customer?: boolean };
   /** Kasir: tampilkan "sudah bayar tapi belum terdeteksi" utk pesanan ini. */
@@ -82,6 +86,9 @@ export function DynamicQrisView({
   const baseline = useRef<DetailLike | null>(null);
   const doneRef = useRef(false);
   const [claiming, setClaiming] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState(false);
+  const mountedAt = useRef(Date.now());
   const checkNowRef = useRef<(() => Promise<void>) | null>(null);
   const [checking, setChecking] = useState(false);
   const onPaidRef = useRef(onPaid);
@@ -169,6 +176,21 @@ export function DynamicQrisView({
         <div className="text-[16px] font-extrabold text-[#0D1526] dark:text-white">Pembayaran diterima</div>
         <div className="text-[13px] text-[#8A93A8]">{rupiah(payAmount)} · tercatat otomatis</div>
       </div>
+    );
+  }
+
+  if (reporting && report) {
+    return (
+      <QrisReportPanel
+        endpoint={report.endpoint}
+        uploadEndpoint={report.uploadEndpoint}
+        payAmount={payAmount}
+        onClose={() => setReporting(false)}
+        onReported={() => {
+          setReported(true);
+          setReporting(false);
+        }}
+      />
     );
   }
 
@@ -270,6 +292,20 @@ export function DynamicQrisView({
         </button>
       ) : (
       <>
+      {report && reported ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] leading-5 text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+          Laporan terkirim. Kasir sedang mengecek pembayaranmu - halaman ini otomatis berubah setelah dikonfirmasi.
+          Bila perlu, tunjukkan bukti bayar ke kasir.
+        </div>
+      ) : report && now - mountedAt.current >= 60_000 ? (
+        <button
+          type="button"
+          onClick={() => setReporting(true)}
+          className="mx-auto block text-[12px] text-[#8A93A8] underline"
+        >
+          Sudah bayar, tapi belum terkonfirmasi?
+        </button>
+      ) : null}
       {claim ? (
         <button
           type="button"

@@ -27,6 +27,7 @@ import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
 import '../widgets/catalog_tile.dart';
+import '../widgets/qris_claim_sheet.dart';
 
 /// Satu entri pada timeline riwayat transaksi.
 class _TlEvent {
@@ -90,6 +91,44 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     } catch (_) {
       // Abaikan error saat silent reload, biarkan pengguna melihat state terakhir
     }
+  }
+
+  // Pelanggan lapor sudah bayar QRIS tapi belum terdeteksi → kasir cek bukti /
+  // mutasi lalu catat klaim (pesanan belum lunas sebelum itu).
+  Widget _qrisReportBanner(PosOrder order, PosPaymentAttempt a) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFCD9A0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Pelanggan lapor sudah bayar QRIS',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 4),
+          Text(
+            'Rp${rupiah(a.amount)} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila benar sudah masuk.',
+            style: const TextStyle(fontSize: 12.5, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
+            onPressed: () async {
+              final ok = await showQrisClaimSheet(context,
+                  payAmount: a.amount,
+                  submit: (path, note) => context
+                      .read<PosController>()
+                      .claimQris(order.id, path, note));
+              if (ok && mounted) await _load();
+            },
+            child: const Text('Catat sudah bayar'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -503,6 +542,12 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             ),
           ),
           const SizedBox(height: 14),
+        ],
+        if (order.paymentStatus != 'paid' &&
+            order.attempts.any((a) => a.needsReportCheck)) ...[
+          _qrisReportBanner(order,
+              order.attempts.firstWhere((a) => a.needsReportCheck)),
+          const SizedBox(height: 10),
         ],
         if (order.attempts.any((a) => a.hasProof || a.isPending)) ...[
           ..._proofSection(order),
