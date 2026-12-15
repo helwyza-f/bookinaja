@@ -31,6 +31,7 @@ type SalesOrderPaymentAttempt struct {
 	TenantID     uuid.UUID  `db:"tenant_id"`
 	CustomerID   *uuid.UUID `db:"customer_id"`
 	Amount       int64      `db:"amount"`
+	Status       string     `db:"status"`
 }
 
 func NewRepository(db *sqlx.DB, rdb ...*redis.Client) *Repository {
@@ -364,7 +365,7 @@ func (r *Repository) GetBookingPaymentAttemptByGatewayOrderID(ctx context.Contex
 func (r *Repository) GetSalesOrderPaymentAttemptByGatewayOrderID(ctx context.Context, exec sqlx.ExtContext, orderID string) (*SalesOrderPaymentAttempt, error) {
 	var item SalesOrderPaymentAttempt
 	err := sqlx.GetContext(ctx, exec, &item, `
-		SELECT id, method_code, sales_order_id, tenant_id, customer_id, amount
+		SELECT id, method_code, sales_order_id, tenant_id, customer_id, amount, COALESCE(status, '') AS status
 		FROM sales_order_payment_attempts
 		WHERE gateway_order_id = $1
 		ORDER BY created_at DESC
@@ -378,6 +379,30 @@ func (r *Repository) GetSalesOrderPaymentAttemptByGatewayOrderID(ctx context.Con
 		return nil, err
 	}
 	return &item, nil
+}
+
+// DuplicateSalesOrderPayment: QRIS lunas utk pesanan yg SUDAH lunas lewat
+// metode lain (mis. kasir batal QR lalu terima tunai, pelanggan tetap scan QR
+// lama). Nominal ditambahkan ke paid_amount → pesanan tampil "kelebihan bayar"
+// & bisa direfund. Return (true, nomor pesanan) bila memang dobel.
+func (r *Repository) DuplicateSalesOrderPayment(ctx context.Context, exec sqlx.ExtContext, salesOrderID uuid.UUID, amount int64) (bool, string, error) {
+	var o struct {
+		Number  string  `db:"order_number"`
+		Balance float64 `db:"balance_due"`
+		Paid    float64 `db:"paid_amount"`
+		Status  string  `db:"status"`
+	}
+	if err := sqlx.GetContext(ctx, exec, &o, `SELECT order_number, COALESCE(balance_due,0) AS balance_due,
+			COALESCE(paid_amount,0) AS paid_amount, status
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, salesOrderID); err != nil {
+		return false, "", err
+	}
+	if o.Status == "cancelled" || o.Paid <= 0 || o.Balance > 0 {
+		return false, o.Number, nil
+	}
+	_, err := exec.ExecContext(ctx, `UPDATE sales_orders SET paid_amount = COALESCE(paid_amount,0) + $2,
+		updated_at = NOW() WHERE id = $1`, salesOrderID, amount)
+	return err == nil, o.Number, err
 }
 
 func (r *Repository) UpdateSalesOrderSettlementFromMidtrans(ctx context.Context, exec sqlx.ExtContext, salesOrderID uuid.UUID, status string, paymentType *string) error {
@@ -496,4 +521,3 @@ func (r *Repository) ActivateSubscriptionExec(ctx context.Context, exec sqlx.Ext
 	}
 	return err
 }
-

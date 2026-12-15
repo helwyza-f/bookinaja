@@ -260,6 +260,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var notify *BookingNotificationContext
 	var notifyMode string
 	var salesOrderNotify *SalesOrderRealtimeContext
+	var duplicateNotify *duplicatePaymentNotice
 	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
@@ -546,10 +547,25 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if salesMethod != "" {
 				salesMethodPtr = &salesMethod
 			}
-			if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
-				logCommon.ProcessingStatus = "failed"
-				logCommon.ErrorMessage = err.Error()
-				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+			// Pembayaran ganda: attempt ini baru lunas tapi pesanan sudah lunas
+			// lewat metode lain → catat sbg kelebihan bayar (bukan ditimpa).
+			duplicate := false
+			if attempt != nil && isFinalStatus && attempt.Status != "paid" {
+				dup, number, err := s.repo.DuplicateSalesOrderPayment(ctx, tx, salesOrderID, attempt.Amount)
+				if err != nil {
+					return err
+				}
+				if dup {
+					duplicate = true
+					duplicateNotify = &duplicatePaymentNotice{TenantID: attempt.TenantID, OrderID: salesOrderID, Number: number, Amount: attempt.Amount}
+				}
+			}
+			if !duplicate {
+				if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
+					logCommon.ProcessingStatus = "failed"
+					logCommon.ErrorMessage = err.Error()
+					return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+				}
 			}
 			if isFinalStatus {
 				accrualOrderID = salesOrderID // lunas → picu accrual loyalti post-commit
@@ -642,7 +658,34 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		}
 		s.emitSalesOrderRealtime(eventType, *salesOrderNotify)
 	}
+	if duplicateNotify != nil && s.notifier != nil {
+		d := *duplicateNotify
+		data := map[string]string{"type": "payment.duplicate", "order_id": d.OrderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), d.TenantID.String(), "", "Pembayaran ganda terdeteksi",
+			fmt.Sprintf("Pesanan %s sudah lunas, tapi QRIS Rp%s ikut dibayar. Kembalikan kelebihan bayar ke pelanggan dari detail pesanan.",
+				d.Number, formatRupiahPlain(d.Amount)), data)
+	}
 	return nil
+}
+
+// duplicatePaymentNotice = QRIS lunas di pesanan yg sudah dibayar metode lain.
+type duplicatePaymentNotice struct {
+	TenantID uuid.UUID
+	OrderID  uuid.UUID
+	Number   string
+	Amount   int64
+}
+
+func formatRupiahPlain(v int64) string {
+	raw := fmt.Sprintf("%d", v)
+	out := make([]byte, 0, len(raw)+len(raw)/3)
+	for i := range raw {
+		if i > 0 && (len(raw)-i)%3 == 0 {
+			out = append(out, '.')
+		}
+		out = append(out, raw[i])
+	}
+	return string(out)
 }
 
 type SalesOrderRealtimeContext struct {

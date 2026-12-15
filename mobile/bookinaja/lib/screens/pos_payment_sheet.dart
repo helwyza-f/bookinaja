@@ -51,6 +51,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   PosPaymentMethod? _method;
   bool _keepOpen = false;
   bool _busy = false;
+  /// Pesanan yg sempat dibuatkan QR otomatis di sheet ini (bisa lunas belakangan).
+  String? _qrOrderId;
+  DateTime? _qrExpiresAt;
   bool _showNote = false; // catatan manual dikolaps sampai diminta
   final _cashCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
@@ -101,6 +104,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final ctrl = context.read<PosController>();
     final cash = context.read<CashController>();
     final m = _method!;
+
+    // QR tadi ternyata sudah dibayar pelanggan → selesaikan sbg QRIS, jangan
+    // tagih ulang dgn metode lain (cegah bayar dobel / error "sudah lunas").
+    if (await _qrAlreadyPaid(ctrl)) return;
+    if (!mounted) return;
 
     // Konfirmasi lembut (bukan blokir): settle TUNAI tapi sesi kas belum dibuka
     // → penjualan tak masuk rekonsiliasi laci & tutup buku. Tawarkan buka kas
@@ -170,7 +178,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     String id;
     GatewayCheckout co;
     try {
-      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId);
+      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId ?? _qrOrderId);
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -179,6 +187,8 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       return;
     }
     if (!mounted) return;
+    _qrOrderId = id;
+    _qrExpiresAt = DateTime.tryParse(co.expiryTime)?.toLocal();
     // Tampil di atas kasir (dialog di tablet, sheet di HP) - paritas web.
     final qr = DynamicQrisScreen(
       initial: co,
@@ -208,9 +218,41 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           );
     if (!mounted) return;
     if (paid != true) {
+      // Batal ditekan - pembayaran bisa saja baru masuk. Cek dulu.
       setState(() => _busy = false);
+      if (await _qrAlreadyPaid(ctrl)) return;
+      if (mounted) _warnOldQr();
       return;
     }
+    await _finishQris(ctrl, id);
+  }
+
+  /// Cek pesanan QR sebelumnya; bila sudah lunas → tutup sebagai lunas QRIS.
+  Future<bool> _qrAlreadyPaid(PosController ctrl) async {
+    final id = _qrOrderId;
+    if (id == null) return false;
+    try {
+      final parts = (await ctrl.autoQrisProbe(id)).split('|');
+      final due = num.tryParse(parts.length > 1 ? parts[1] : '') ?? 1;
+      if (parts.first != 'settled' || due > 0) return false;
+    } catch (_) {
+      return false;
+    }
+    if (!mounted) return true;
+    BkToast.success(context, 'Pembayaran QRIS sudah diterima');
+    await _finishQris(ctrl, id);
+    return true;
+  }
+
+  void _warnOldQr() {
+    final exp = _qrExpiresAt;
+    final until = exp != null ? ' hingga ${exp.hour.toString().padLeft(2, '0')}:${exp.minute.toString().padLeft(2, '0')}' : '';
+    BkToast.info(context, 'QR sebelumnya masih bisa dibayar$until',
+        subtitle: 'Pastikan pelanggan tidak men-scan QR itu bila bayar dengan cara lain.');
+  }
+
+  Future<void> _finishQris(PosController ctrl, String id) async {
+    setState(() => _busy = true);
     final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null, keepOpen: _keepOpen);
     if (!mounted) return;
     setState(() => _busy = false);
