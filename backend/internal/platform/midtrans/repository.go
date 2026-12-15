@@ -515,7 +515,12 @@ func (r *Repository) MarkSalesOrderPaymentAttemptStatus(ctx context.Context, exe
 // (sekali per order+metode; webhook bisa datang berulang).
 // Satu event per QR (gatewayRef) - pesanan bisa dibayar lebih dari satu QR.
 func (r *Repository) RecordSalesOrderGatewayPaid(ctx context.Context, exec sqlx.ExtContext, salesOrderID, tenantID uuid.UUID, amount int64, methodCode, gatewayRef string) error {
-	desc := "Pembayaran QRIS · " + gatewayRef
+	// Ref pendek (6 char terakhir) cukup utk dedupe per pesanan & enak dibaca di riwayat.
+	short := gatewayRef
+	if len(short) > 6 {
+		short = short[len(short)-6:]
+	}
+	desc := "Pembayaran QRIS · #" + strings.ToUpper(short)
 	_, err := exec.ExecContext(ctx, `
 		INSERT INTO sales_order_events
 			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, actor_type, actor_name, created_at)
