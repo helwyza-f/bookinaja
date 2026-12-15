@@ -248,8 +248,9 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 	if c.Kind == "booking" {
 		// Booking sudah terkonfirmasi saat klaim; cukup lepas kredit yg ditahan.
 		if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
-			if _, err := tx.ExecContext(ctx, `UPDATE tenant_ledger_entries SET status = 'settled', updated_at = NOW()
-				WHERE source_ref = $1 AND status = 'held'`, c.GatewayOrderID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE tenant_ledger_entries e SET status = 'settled', updated_at = NOW(),
+					balance_after = `+bpay.BalanceSQL("e.tenant_id")+` + e.net_amount
+				WHERE e.source_ref = $1 AND e.status = 'held'`, c.GatewayOrderID); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE booking_payment_attempts SET status = 'paid',
@@ -472,8 +473,9 @@ func settleHeldCredit(ctx context.Context, tx *sqlx.Tx, orderID string) (bool, e
 	if len(st) == 0 {
 		return false, nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE tenant_ledger_entries SET status = 'settled', updated_at = NOW()
-		WHERE source_ref = $1 AND status = 'held'`, orderID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE tenant_ledger_entries e SET status = 'settled', updated_at = NOW(),
+			balance_after = `+bpay.BalanceSQL("e.tenant_id")+` + e.net_amount
+		WHERE e.source_ref = $1 AND e.status = 'held'`, orderID); err != nil {
 		return true, err
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_at = NOW(),

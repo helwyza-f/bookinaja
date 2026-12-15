@@ -424,10 +424,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if done, err := settleHeldCredit(ctx, tx, orderID); err != nil || done {
 					return err
 				}
-				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.GrandTotal))
 				split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
-				nextBalance := currentBalance + split.Net
+				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID, split.Source)
+				nextBalance := currentBalance
+				if ledgerStatus(ctx) == "settled" { // kredit 'held' (klaim) belum menambah saldo
+					nextBalance += split.Net
+				}
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              bookingInfo.TenantID,
 					SourceType:            split.Source,
@@ -499,10 +502,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if done, err := settleHeldCredit(ctx, tx, orderID); err != nil || done {
 				return err
 			}
-			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
 			netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.DepositAmount))
 			split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
-			nextBalance := currentBalance + split.Net
+			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID, split.Source)
+			nextBalance := currentBalance
+			if ledgerStatus(ctx) == "settled" { // kredit 'held' (klaim) belum menambah saldo
+				nextBalance += split.Net
+			}
 			if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 				TenantID:              bookingInfo.TenantID,
 				SourceType:            split.Source,
@@ -627,10 +633,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				}
 			}
 			if attempt != nil && isFinalStatus && !credited {
-				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID)
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), attempt.Amount)
 				split := s.ledgerSplit(ctx, salesMethod, "sales_order_payment", netAmount)
-				nextBalance := currentBalance + split.Net
+				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID, split.Source)
+				nextBalance := currentBalance
+				if ledgerStatus(ctx) == "settled" { // kredit 'held' (klaim) belum menambah saldo
+					nextBalance += split.Net
+				}
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              attempt.TenantID,
 					SourceType:            split.Source,

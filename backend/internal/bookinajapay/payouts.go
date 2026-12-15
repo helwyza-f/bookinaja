@@ -166,7 +166,7 @@ func (s *Service) MarkPayoutPaid(ctx context.Context, tenantID uuid.UUID, by str
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_id, source_ref, direction,
 			gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
-		VALUES ($1, $2, $3, $4, 'debit', $5, 0, 0, $5, 0, 'settled', $6, $7::jsonb)`,
+		VALUES ($1, $2, $3, $4, 'debit', $5, 0, 0, $5, `+bpay.BalanceSQL("$1")+` - $5, 'settled', $6, $7::jsonb)`,
 		tenantID, LedgerSourcePayout, id, strings.TrimSpace(req.TransferRef), amount, "bpay-payout:"+id,
 		fmt.Sprintf(`{"bank":%q,"account":%q,"kind":%q}`, acc.BankName, acc.BankAccountNumber, kind)); err != nil {
 		return nil, err

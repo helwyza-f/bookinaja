@@ -36,6 +36,16 @@ const (
 	LedgerSourceOrder   = "bpay_order"
 )
 
+// BalanceSQL = subquery saldo Bookinaja Pay (kredit − debit net, hanya
+// entri bpay_* 'settled') utk tenant pada ekspresi SQL tenantExpr. Dipakai
+// mengisi tenant_ledger_entries.balance_after: rumusnya harus sama dgn
+// saldo di panel (bookinajapay.balanceWith).
+func BalanceSQL(tenantExpr string) string {
+	return `(SELECT COALESCE(SUM(CASE WHEN bl.direction = 'credit' THEN bl.net_amount ELSE -bl.net_amount END), 0)
+		FROM tenant_ledger_entries bl
+		WHERE bl.tenant_id = ` + tenantExpr + ` AND bl.source_type LIKE 'bpay_%' AND bl.status = 'settled')`
+}
+
 type Config struct {
 	Enabled     bool     `json:"enabled"`
 	Provider    string   `json:"provider"` // qiospay (default) | midtrans
@@ -266,7 +276,7 @@ func RecordTenantRefundTx(ctx context.Context, tx *sqlx.Tx, tenantID, sourceID u
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_id, source_ref, midtrans_order_id, direction,
 				gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
-			VALUES ($1, $2, $3, $4, $4, 'debit', $5, 0, 0, 0, 0, 'settled', $6, $7::jsonb)
+			VALUES ($1, $2, $3, $4, $4, 'debit', $5, 0, 0, 0, `+BalanceSQL("$1")+`, 'settled', $6, $7::jsonb)
 			ON CONFLICT (dedupe_key) DO NOTHING`, tenantID, LedgerSourceRefund, sourceID, c.Ref, amt,
 			"tenant-refund:"+uuid.NewString(), string(payload)); err != nil {
 			return err

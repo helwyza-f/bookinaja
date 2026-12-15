@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"time"
 
 	"github.com/google/uuid"
@@ -566,8 +568,14 @@ func (r *Repository) CreateLedgerEntry(ctx context.Context, exec sqlx.ExtContext
 	return err
 }
 
-func (r *Repository) CurrentTenantBalance(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID) (int64, error) {
+// CurrentTenantBalance = saldo tenant sebelum entri baru. Dana Bookinaja Pay
+// (source bpay_*) punya saldo sendiri, terpisah dari saldo gateway lama.
+func (r *Repository) CurrentTenantBalance(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID, sourceType string) (int64, error) {
 	var balance int64
+	if strings.HasPrefix(sourceType, "bpay_") {
+		err := sqlx.GetContext(ctx, exec, &balance, `SELECT `+bpay.BalanceSQL("$1"), tenantID)
+		return balance, err
+	}
 	err := sqlx.GetContext(ctx, exec, &balance, `
 		SELECT COALESCE(SUM(CASE WHEN status = 'settled' AND direction = 'credit' THEN net_amount ELSE 0 END), 0)
 		     - COALESCE(SUM(CASE WHEN status = 'settled' AND direction = 'debit' THEN net_amount ELSE 0 END), 0) AS balance
