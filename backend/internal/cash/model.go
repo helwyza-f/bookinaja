@@ -92,6 +92,9 @@ const (
 	KindCashIn     = "cash_in"
 	KindCashOut    = "cash_out"
 	KindDrawerOpen = "drawer_open"
+	// KindRefund = uang dikembalikan tunai ke pelanggan dari laci (ditulis
+	// otomatis oleh refund pesanan/booking, bukan lewat RecordMovement).
+	KindRefund = "refund"
 )
 
 // Totals = ringkasan agregat mutasi tunai dalam satu shift (untuk expected & Z-report).
@@ -99,6 +102,7 @@ type Totals struct {
 	Sales      int64 `db:"sales" json:"sales"`
 	CashIn     int64 `db:"cash_in" json:"cash_in"`
 	CashOut    int64 `db:"cash_out" json:"cash_out"`
+	Refund     int64 `db:"refund" json:"refund"` // refund tunai ke pelanggan (keluar laci)
 	DrawerOpen int64 `db:"drawer_open" json:"drawer_open"` // jumlah kali laci dibuka manual
 }
 
@@ -121,15 +125,16 @@ type SessionHistoryRow struct {
 	Sales          int64      `db:"sales" json:"sales"`
 	CashIn         int64      `db:"cash_in" json:"cash_in"`
 	CashOut        int64      `db:"cash_out" json:"cash_out"`
+	Refund         int64      `db:"refund" json:"refund"`
 	TxnCount       int64      `db:"txn_count" json:"txn_count"`
-	ExpectedLive   int64      `db:"expected_live" json:"expected_live"` // float + sales + cash_in − cash_out
+	ExpectedLive   int64      `db:"expected_live" json:"expected_live"` // float + sales + cash_in − cash_out − refund
 }
 
 // SessionView = shift + ringkasan, dikembalikan ke client.
 type SessionView struct {
 	Session
 	Totals   Totals `json:"totals"`
-	Expected int64  `json:"expected"` // float + sales + cash_in - cash_out (shift terbuka)
+	Expected int64  `json:"expected"` // float + sales + cash_in - cash_out - refund (shift terbuka)
 	// NeedsDailyClose = sesi ini terbuka & sudah melewati batas hari (business-day
 	// timezone tenant) sementara owner mewajibkan tutup buku harian. Dipakai
 	// client untuk banner pengingat & gerbang "tutup buku kemarin dulu".

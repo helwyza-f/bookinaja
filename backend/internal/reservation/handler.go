@@ -973,10 +973,11 @@ func (h *Handler) SendReceiptWhatsApp(c *gin.Context) {
 // MarkRefunded POST /bookings/:id/refunded - tandai refund manual sudah dilakukan.
 func (h *Handler) MarkRefunded(c *gin.Context) {
 	var req struct {
-		Note string `json:"note"`
+		Note   string `json:"note"`
+		Method string `json:"method"` // cash | transfer (default transfer)
 	}
 	_ = c.ShouldBindJSON(&req)
-	if err := h.service.MarkRefunded(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req.Note, h.adminActor(c)); err != nil {
+	if err := h.service.MarkRefunded(c.Request.Context(), c.Param("id"), c.MustGet("tenantID").(string), req.Note, req.Method, h.adminActor(c)); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

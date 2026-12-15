@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/platform/bpay"
+	"math"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/helwiza/backend/internal/platform/audit"
+	"github.com/helwiza/backend/internal/platform/cashdrawer"
 	"github.com/helwiza/backend/internal/pricing"
 )
 
@@ -1924,6 +1926,7 @@ type RefundInput struct {
 	Method string // cash | transfer
 	Reason string
 	Cancel bool
+	Actor  *uuid.UUID // staf pelaku (wajib utk tunai: mutasi laci)
 }
 
 // Refund mengurangi paid_amount (pendapatan bersih) & menambah refunded_amount,
@@ -1980,44 +1983,16 @@ func (r *Repository) Refund(ctx context.Context, tenantID, orderID uuid.UUID, in
 	if err != nil {
 		return err
 	}
-	// Catat di ledger Bookinaja Pay (alokasi ke pembayaran QRIS yg masih bisa di-refund).
-	var credits []struct {
-		Ref   string  `db:"source_ref"`
-		Gross float64 `db:"gross_amount"`
+	// Tunai: uang keluar dari laci shift yg sedang buka (pengurang kas Z-Report).
+	if in.Method == "cash" {
+		if err := cashdrawer.RecordRefundTx(ctx, tx, tenantID, in.Actor, int64(math.Round(in.Amount)), nil,
+			"Refund pesanan · "+in.Reason); err != nil {
+			return err
+		}
 	}
-	if err := tx.SelectContext(ctx, &credits, `SELECT source_ref, gross_amount FROM tenant_ledger_entries
-		WHERE tenant_id = $1 AND source_id = $2 AND source_type = 'bpay_order' AND direction = 'credit'
-		ORDER BY created_at`, tenantID, orderID); err != nil {
+	// Pembayaran QRIS otomatis: jejak di ledger (saldo tetap milik tenant).
+	if err := bpay.RecordTenantRefundTx(ctx, tx, tenantID, orderID, bpay.LedgerSourceOrder, in.Amount, in.Method, in.Reason, "sales_order_id"); err != nil {
 		return err
-	}
-	left := in.Amount
-	for _, c := range credits {
-		if left <= 0 {
-			break
-		}
-		var done float64
-		if err := tx.GetContext(ctx, &done, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
-			WHERE tenant_id = $1 AND source_type = 'bpay_refund' AND source_ref = $2`, tenantID, c.Ref); err != nil {
-			return err
-		}
-		room := c.Gross - done
-		if room <= 0 {
-			continue
-		}
-		amt := left
-		if amt > room {
-			amt = room
-		}
-		key := "so-refund:" + uuid.NewString()
-		payload := fmt.Sprintf(`{"mode":"tenant_paid","method":%q,"reason":%q,"sales_order_id":%q}`, in.Method, in.Reason, orderID.String())
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_id, source_ref, midtrans_order_id, direction,
-				gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
-			VALUES ($1, 'bpay_refund', $2, $3, $3, 'debit', $4, 0, 0, 0, 0, 'settled', $5, $6::jsonb)
-			ON CONFLICT (dedupe_key) DO NOTHING`, tenantID, orderID, c.Ref, amt, key, payload); err != nil {
-			return err
-		}
-		left -= amt
 	}
 	return tx.Commit()
 }

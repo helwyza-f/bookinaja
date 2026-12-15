@@ -304,7 +304,7 @@ func (s *Service) buildView(ctx context.Context, sess *Session) (*SessionView, e
 	// Tunai di luar sesi (celah sebelum shift dibuka) masuk laci → bagian dari
 	// "kas seharusnya" agar rekonsiliasi tak menampilkan surplus misterius.
 	unrecorded := s.unrecordedCashSales(ctx, sess)
-	expected := sess.OpeningFloat + cashSales + totals.CashIn - totals.CashOut + unrecorded
+	expected := sess.OpeningFloat + cashSales + totals.CashIn - totals.CashOut - totals.Refund + unrecorded
 	payments, err := s.repo.SessionPayments(ctx, sess.TenantID, sess.OpenedAt, end)
 	if err != nil {
 		return nil, err
@@ -444,7 +444,7 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, closedBy uuid.UUID
 		return nil, err
 	}
 	// Konsisten dgn buildView: tunai di luar sesi ikut "kas seharusnya".
-	expected := sess.OpeningFloat + cashSales + totals.CashIn - totals.CashOut + s.unrecordedCashSales(ctx, sess)
+	expected := sess.OpeningFloat + cashSales + totals.CashIn - totals.CashOut - totals.Refund + s.unrecordedCashSales(ctx, sess)
 	variance := countedAmount - expected
 	if err := s.repo.CloseSession(ctx, tenantID, sess.ID, closedBy, expected, countedAmount, variance, strings.TrimSpace(note)); err != nil {
 		return nil, err

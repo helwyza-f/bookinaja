@@ -65,6 +65,7 @@ import {
 import { toast } from "sonner";
 import { GoogleReviewRequest } from "@/components/admin/google-review-request";
 import { NoteDialog } from "@/components/booking/note-dialog";
+import { BookingRefundDialog, type BookingRefundMethod } from "@/components/booking/booking-refund-dialog";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
 import { hasPermission } from "@/lib/admin-access";
@@ -744,15 +745,17 @@ export function BookingDetailView({
     await handleUpdateStatus("completed");
   };
 
-  const handleMarkRefunded = async () => {
-    if (!window.confirm("Pastikan dana sudah dikembalikan ke pelanggan. Tandai refund selesai?")) return;
+  const [refundOpen, setRefundOpen] = useState(false);
+  const handleMarkRefunded = async (method: BookingRefundMethod, note: string) => {
     setUpdating(true);
     try {
-      await api.post(`/bookings/${params.id}/refunded`, {});
+      await api.post(`/bookings/${params.id}/refunded`, { method, note });
       toast.success("Refund ditandai selesai");
+      setRefundOpen(false);
       fetchDetail();
-    } catch {
-      toast.error("Gagal menandai refund");
+    } catch (error) {
+      const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(message || "Gagal menandai refund");
     } finally {
       setUpdating(false);
     }
@@ -1929,7 +1932,7 @@ export function BookingDetailView({
                       variant="outline"
                       className="mt-2 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:text-rose-300"
                       disabled={updating}
-                      onClick={handleMarkRefunded}
+                      onClick={() => setRefundOpen(true)}
                     >
                       Tandai sudah direfund
                     </Button>
@@ -2749,6 +2752,13 @@ export function BookingDetailView({
               </div>
             </DialogContent>
           </Dialog>
+          <BookingRefundDialog
+            open={refundOpen}
+            onOpenChange={setRefundOpen}
+            paidAmount={Number(booking?.paid_amount || 0)}
+            saving={updating}
+            onSubmit={handleMarkRefunded}
+          />
           <NoteDialog
             open={noteDialogOpen}
             onOpenChange={setNoteDialogOpen}

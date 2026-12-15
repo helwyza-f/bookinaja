@@ -183,7 +183,8 @@ class BookingDetailController extends ChangeNotifier {
   }
   Future<bool> recordDeposit({int amount = 0}) => _act(() => _repo.recordDeposit(bookingId, amount: amount));
   Future<bool> settle() => _act(() => _repo.settleCash(bookingId));
-  Future<bool> markRefunded() => _act(() => _repo.markRefunded(bookingId));
+  Future<bool> markRefunded({String method = 'transfer', String note = ''}) =>
+      _act(() => _repo.markRefunded(bookingId, method: method, note: note));
   Future<bool> overrideDeposit({String reason = ''}) => _act(() => _repo.overrideDeposit(bookingId, reason: reason));
   Future<bool> verifyAttempt(String attemptId) => _act(() => _repo.verifyAttempt(attemptId));
   Future<bool> rejectAttempt(String attemptId, {String reason = ''}) => _act(() => _repo.rejectAttempt(attemptId, reason: reason));

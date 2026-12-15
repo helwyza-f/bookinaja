@@ -226,10 +226,11 @@ class BookingRepository {
   }
 
   /// Tandai refund manual sudah dilakukan. POST /bookings/:id/refunded.
-  Future<void> markRefunded(String id, {String note = ''}) async {
+  /// [method] cash (dari laci shift) | transfer.
+  Future<void> markRefunded(String id, {String note = '', String method = 'transfer'}) async {
     BkSoundGate.markLocal(id);
     if (AppConfig.useDemoData) return;
-    await _api.post('/bookings/$id/refunded', body: {'note': note});
+    await _api.post('/bookings/$id/refunded', body: {'note': note, 'method': method});
   }
 
   /// Verifikasi / tolak bukti transfer. POST /bookings/payment-attempts/:id/{verify|reject}.

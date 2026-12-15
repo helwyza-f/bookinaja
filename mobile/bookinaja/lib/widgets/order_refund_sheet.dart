@@ -140,6 +140,16 @@ class _OrderRefundSheetState extends State<_OrderRefundSheet> {
               const SizedBox(width: BK.s2),
               _methodChip('transfer', 'Transfer', Icons.account_balance_outlined),
             ]),
+            const SizedBox(height: 4),
+            Text(
+                _method == 'cash'
+                    ? 'Uang diambil dari laci - tercatat sebagai refund tunai di shift yang sedang buka.'
+                    : 'Ditransfer dari rekening usaha - laci & shift tidak terpengaruh.',
+                style: BKText.hintN),
+            if (o.paymentMethod == 'bookinaja_qris') ...[
+              const SizedBox(height: 2),
+              Text('Dana QRIS otomatis tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
+            ],
             const SizedBox(height: BK.s3),
             bkFieldLabel('Nominal', required: true),
             TextField(

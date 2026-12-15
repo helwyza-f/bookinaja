@@ -756,6 +756,7 @@ func (h *Handler) Refund(c *gin.Context) {
 	}
 	if err := h.service.Refund(reqCtx(c), tenantID, orderID, RefundInput{
 		Amount: req.Amount, Method: req.Method, Reason: req.Reason, Cancel: req.Cancel,
+		Actor: userIDFromContext(c),
 	}); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

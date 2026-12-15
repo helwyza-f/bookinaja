@@ -229,3 +229,49 @@ func ReadyFor(ctx context.Context, db *sqlx.DB, tenantID uuid.UUID, channel stri
 	}
 	return row.Online
 }
+
+// LedgerSourceRefund = debit ledger saat dana dikembalikan ke pelanggan.
+const LedgerSourceRefund = "bpay_refund"
+
+// RecordTenantRefundTx mencatat refund yg dibayar tenant SENDIRI (tunai dari
+// laci / transfer) atas pembayaran QRIS Bookinaja Pay. Hanya jejak: saldo
+// tenant tak dipotong (dana QRIS tetap milik tenant & ikut dicairkan).
+// Nominal dialokasikan ke kredit (creditSource, sourceID) yg masih bisa direfund.
+func RecordTenantRefundTx(ctx context.Context, tx *sqlx.Tx, tenantID, sourceID uuid.UUID, creditSource string, amount float64, method, reason, idField string) error {
+	var credits []struct {
+		Ref   string  `db:"source_ref"`
+		Gross float64 `db:"gross_amount"`
+	}
+	if err := tx.SelectContext(ctx, &credits, `SELECT source_ref, gross_amount FROM tenant_ledger_entries
+		WHERE tenant_id = $1 AND source_id = $2 AND source_type = $3 AND direction = 'credit'
+		ORDER BY created_at`, tenantID, sourceID, creditSource); err != nil {
+		return err
+	}
+	left := amount
+	for _, c := range credits {
+		if left <= 0 {
+			break
+		}
+		var done float64
+		if err := tx.GetContext(ctx, &done, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
+			WHERE tenant_id = $1 AND source_type = $2 AND source_ref = $3`, tenantID, LedgerSourceRefund, c.Ref); err != nil {
+			return err
+		}
+		room := c.Gross - done
+		if room <= 0 {
+			continue
+		}
+		amt := math.Min(left, room)
+		payload, _ := json.Marshal(map[string]string{"mode": "tenant_paid", "method": method, "reason": reason, idField: sourceID.String()})
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_id, source_ref, midtrans_order_id, direction,
+				gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
+			VALUES ($1, $2, $3, $4, $4, 'debit', $5, 0, 0, 0, 0, 'settled', $6, $7::jsonb)
+			ON CONFLICT (dedupe_key) DO NOTHING`, tenantID, LedgerSourceRefund, sourceID, c.Ref, amt,
+			"tenant-refund:"+uuid.NewString(), string(payload)); err != nil {
+			return err
+		}
+		left -= amt
+	}
+	return nil
+}

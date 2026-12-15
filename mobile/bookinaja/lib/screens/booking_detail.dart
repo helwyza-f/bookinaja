@@ -1,6 +1,7 @@
 import '../ui/option_picker_sheet.dart';
 import '../widgets/booking_questions_fields.dart';
 import '../widgets/booking_items_editor.dart';
+import '../widgets/booking_refund_sheet.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -1069,19 +1070,10 @@ class _DetailView extends StatelessWidget {
       );
 
   Future<void> _confirmRefunded(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sudah direfund?'),
-        content: const Text('Pastikan dana sudah dikembalikan ke pelanggan. Booking akan hilang dari daftar "perlu aksi".'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ya, sudah')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    await _run(context, context.read<BookingDetailController>().markRefunded, 'Refund ditandai selesai');
+    final res = await showBookingRefundSheet(context, context.read<BookingDetailController>().detail?.paidAmount ?? 0);
+    if (res == null || !context.mounted) return;
+    await _run(context, () => context.read<BookingDetailController>().markRefunded(method: res.method, note: res.note),
+        'Refund ditandai selesai');
   }
 
   Future<void> _itemActions(BuildContext context, BookingDetail d, OrderLine o,
