@@ -440,10 +440,10 @@ func (r *Repository) ApplySalesOrderGatewayPayment(ctx context.Context, exec sql
 	}
 	_, err := exec.ExecContext(ctx, `UPDATE sales_orders SET
 			paid_amount = $2,
-			balance_due = $3,
-			payment_status = CASE WHEN $3 <= 0 THEN 'settled' ELSE 'partial_paid' END,
-			status = CASE WHEN $3 <= 0 AND status IN ('open', 'pending_payment') THEN 'paid'
-				WHEN $3 > 0 AND status = 'open' THEN 'pending_payment' ELSE status END,
+			balance_due = $3::numeric,
+			payment_status = CASE WHEN $3::numeric <= 0 THEN 'settled' ELSE 'partial_paid' END,
+			status = CASE WHEN $3::numeric <= 0 AND status IN ('open', 'pending_payment') THEN 'paid'
+				WHEN $3::numeric > 0 AND status = 'open' THEN 'pending_payment' ELSE status END,
 			payment_method = COALESCE($4::text, payment_method),
 			updated_at = NOW()
 		WHERE id = $1`, salesOrderID, newPaid, balance, method)
