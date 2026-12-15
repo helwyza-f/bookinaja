@@ -262,6 +262,50 @@ type PricingPreview struct {
 	GrandTotal          float64           `json:"grand_total"`
 	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
 	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
+	// Promo keranjang (opsional): dihitung tanpa membuat order. GrandTotal sudah
+	// dikurangi PromoDiscount. PromoError terisi bila kode tak berlaku.
+	PromoCode     string  `json:"promo_code,omitempty"`
+	PromoName     string  `json:"promo_name,omitempty"`
+	PromoDiscount float64 `json:"promo_discount,omitempty"`
+	PromoError    string  `json:"promo_error,omitempty"`
+}
+
+// PreviewCartPromo = PreviewPricing + validasi kode promo pada keranjang kasir
+// TANPA membuat order (dulu promo butuh order pending → muncul sbg bon terbuka).
+// Basis promo sama dgn ApplyPromo: subtotal setelah aturan harga, tanpa opsi.
+func (s *Service) PreviewCartPromo(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64, code string, customerID *uuid.UUID) PricingPreview {
+	p := s.PreviewPricing(ctx, tenantID, subtotal, optionExtra)
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return p
+	}
+	if s.promoSvc == nil {
+		p.PromoError = "fitur promo tidak aktif"
+		return p
+	}
+	ruleEff := p.GrandTotal
+	if optionExtra > 0 && optionExtra <= subtotal {
+		ruleEff -= optionExtra
+	}
+	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
+		TenantID:   tenantID,
+		StartTime:  time.Now(),
+		Subtotal:   ruleEff,
+		CustomerID: customerID,
+		Code:       code,
+	})
+	if err != nil {
+		p.PromoError = err.Error()
+		return p
+	}
+	p.PromoCode = res.Promo.Code
+	p.PromoName = res.Promo.Name
+	p.PromoDiscount = res.DiscountAmount
+	p.GrandTotal -= res.DiscountAmount
+	if p.GrandTotal < 0 {
+		p.GrandTotal = 0
+	}
+	return p
 }
 
 // PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
@@ -422,6 +466,16 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 			Metadata:  line.meta,
 		}); err != nil {
 			return nil, err
+		}
+	}
+
+	// Promo dari keranjang kasir dipasang saat order benar-benar dibuat. Gagal
+	// (mis. kuota habis sejak preview) → order tetap tanpa promo; kasir melihat
+	// selisih harga lewat cek total di aplikasi.
+	if code := strings.TrimSpace(input.PromoCode); code != "" {
+		if _, err := s.ApplyPromo(ctx, tenantID, order.ID, code); err != nil {
+			s.repo.LogAudit(ctx, tenantID, createdByUserID, "pos_order_promo_failed", "sales_order", &order.ID,
+				map[string]any{"code": code, "error": err.Error()})
 		}
 	}
 

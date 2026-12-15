@@ -27,7 +27,8 @@ class PosResult {
   final int ruleDiscount; // delta aturan harga (negatif = turun)
   final String ruleNames; // nama aturan terpakai (untuk label baris)
   final int promoDiscount; // potongan promo (positif = nilai diskon)
-  final String discountLabel; // label baris potongan di nota (mis. "Promo DISKON 10%")
+  final String
+  discountLabel; // label baris potongan di nota (mis. "Promo DISKON 10%")
   // Status di nota: 'Lunas' (default, jalur bayar) atau mis. 'Belum dibayar' /
   // 'Belum lunas' untuk tagihan bon terbuka. [paidAmount]/[balanceDue] > 0
   // memunculkan baris Dibayar/Sisa.
@@ -86,7 +87,9 @@ class PosResult {
   static String _statusLabelFor(PosOrder o) {
     final s = o.status.toLowerCase();
     if (s == 'cancelled' || s == 'canceled' || s == 'void') return 'Dibatalkan';
-    if (o.balanceDue <= 0 && (o.paidAmount > 0 || s == 'completed' || s == 'paid')) return 'Lunas';
+    if (o.balanceDue <= 0 &&
+        (o.paidAmount > 0 || s == 'completed' || s == 'paid'))
+      return 'Lunas';
     if (o.paidAmount > 0) return 'Belum lunas';
     if (s == 'open' || s == 'pending_payment') return 'Belum dibayar';
     return 'Lunas';
@@ -155,7 +158,11 @@ class PosController extends ChangeNotifier {
     notifyListeners();
     final seq = _historySeq;
     try {
-      final p = await _repo.historyPage(range: historyRange, search: historySearch, offset: cur.length);
+      final p = await _repo.historyPage(
+        range: historyRange,
+        search: historySearch,
+        offset: cur.length,
+      );
       if (seq == _historySeq) _history = AsyncValue.data([...cur, ...p.items]);
     } catch (_) {
       // biarkan; scroll berikutnya mencoba lagi
@@ -163,6 +170,7 @@ class PosController extends ChangeNotifier {
     historyLoadingMore = false;
     notifyListeners();
   }
+
   Timer? _ordersRefreshDebounce;
 
   /// Ada item yg stoknya dihitung (terlacak/resep) → katalog perlu ikut segar.
@@ -235,7 +243,10 @@ class PosController extends ChangeNotifier {
       final seq = ++_historySeq;
       historyRefreshing = true;
       notifyListeners();
-      final p = await _repo.historyPage(range: historyRange, search: historySearch);
+      final p = await _repo.historyPage(
+        range: historyRange,
+        search: historySearch,
+      );
       if (seq != _historySeq) return;
       historyRefreshing = false;
       historyTotal = p.total;
@@ -316,6 +327,8 @@ class PosController extends ChangeNotifier {
     customerPhone = (phone != null && phone.trim().isNotEmpty)
         ? phone.trim()
         : null;
+    // Promo bisa bergantung pelanggan (kuota per pelanggan) → cek ulang.
+    if (hasPromo && !_promoOnOrder) _schedulePricePreview();
     notifyListeners();
     // Perbarui saldo poin untuk menawarkan opsi tukar poin (hanya bila id dikenal).
     unawaited(refreshPointsBalance());
@@ -328,6 +341,7 @@ class PosController extends ChangeNotifier {
     pointsAvailable = false;
     pointsBalance = 0;
     pointsRpPerPoint = 0;
+    if (hasPromo && !_promoOnOrder) _schedulePricePreview();
     notifyListeners();
   }
 
@@ -386,12 +400,16 @@ class PosController extends ChangeNotifier {
   }
 
   List<CartLine> get cart => _cart.values.toList();
+
   /// Jumlah satu menu di keranjang (semua kombinasi opsi).
-  int qtyOf(String id) => _cart.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
+  int qtyOf(String id) =>
+      _cart.values.fold(0, (a, l) => l.item.id == id ? a + l.qty : a);
 
   /// Jumlah satu kartu menu = induk + semua variannya.
-  int qtyOfCard(String id) =>
-      _cart.values.fold(0, (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a);
+  int qtyOfCard(String id) => _cart.values.fold(
+    0,
+    (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a,
+  );
   int get cartCount => _cart.values.fold(0, (a, l) => a + l.qty);
   int get cartTotal => _cart.values.fold(0, (a, l) => a + l.subtotal);
 
@@ -407,21 +425,26 @@ class PosController extends ChangeNotifier {
   int get effectiveTotal => pricePreview?.grandTotal ?? cartTotal;
   bool get hasRuleEffect => (pricePreview?.hasRuleEffect ?? false);
 
-  // Promo di keranjang (Fase 1 loyalty). Promo diterapkan ke order pending di
-  // server (butuh order id), maka begitu dipasang order langsung dibuat; diskon
-  // sudah tercermin di `effectiveTotal`. Direset otomatis saat keranjang berubah
-  // (lihat _discardPendingOrder) atau checkout selesai (_finalize).
+  // Promo di keranjang (Fase 1 loyalty). Promo dicek lewat pricing-preview TANPA
+  // membuat order (dulu order pending langsung dibuat → muncul sbg bon terbuka
+  // & sisa "Dibatalkan" di riwayat). Kode ikut dikirim saat order dibuat (Buka
+  // bon / bayar). Bila order pending sudah ada (reward/poin), promo menempel ke
+  // order itu spt dulu ([_promoOnOrder]). Diskon tercermin di `effectiveTotal`.
   String? appliedPromoCode; // kode promo terpakai (null = tak ada)
   String? appliedPromoName; // nama promo untuk tampilan
-  int promoDiscount = 0; // nilai potongan promo (positif), untuk baris ringkasan
+  int promoDiscount =
+      0; // nilai potongan promo (positif), untuk baris ringkasan
   String? promoError; // pesan validasi promo terakhir (untuk UI)
   bool promoBusy = false; // sedang apply/lepas promo
+  bool _promoOnOrder = false; // promo menempel di order pending (bukan preview)
 
   bool get hasPromo => appliedPromoCode != null && appliedPromoCode!.isNotEmpty;
 
   /// Teks tampilan promo terpasang: nama promo, fallback kode.
   String get promoLabel =>
-      (appliedPromoName != null && appliedPromoName!.isNotEmpty) ? appliedPromoName! : (appliedPromoCode ?? '');
+      (appliedPromoName != null && appliedPromoName!.isNotEmpty)
+      ? appliedPromoName!
+      : (appliedPromoCode ?? '');
 
   // Reward membership di keranjang (Fase 2). Reward XOR promo - memasang salah
   // satu melepas yang lain (server-authoritative). Menempel pada order pending
@@ -460,16 +483,23 @@ class PosController extends ChangeNotifier {
     priceChecking = false;
     priceCheckFailed = false;
     final subtotal = cartTotal;
-    if (subtotal <= 0 || !_pricingFeatureEnabled()) return;
+    final promoCode = (hasPromo && !_promoOnOrder) ? appliedPromoCode : null;
+    if (subtotal <= 0 || (!_pricingFeatureEnabled() && promoCode == null))
+      return;
     priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final optionExtra = _cart.values.fold<int>(0, (a, l) => a + (l.unitPrice - l.item.price) * l.qty);
-        final res = await _repo.pricingPreview(subtotal, optionExtra: optionExtra);
+        final res = await _repo.pricingPreview(
+          subtotal,
+          optionExtra: _optionExtra(),
+          promoCode: promoCode,
+          customerId: customerId,
+        );
         // Abaikan bila keranjang sudah berubah lagi sejak request dikirim.
         if (version == _priceVersion) {
           pricePreview = res;
           priceChecking = false;
+          if (promoCode != null) _syncPromoFromPreview(res);
           notifyListeners();
         }
       } catch (_) {
@@ -503,7 +533,9 @@ class PosController extends ChangeNotifier {
   static String? stockError(MenuItem m, int qty) {
     final limit = stockLimit(m);
     if (limit == null || qty <= limit) return null;
-    return limit == 0 ? 'Stok "${m.name}" habis' : 'Stok "${m.name}" tinggal ${m.qtyLabel}';
+    return limit == 0
+        ? 'Stok "${m.name}" habis'
+        : 'Stok "${m.name}" tinggal ${m.qtyLabel}';
   }
 
   /// Tambah 1. Return pesan error stok (null = berhasil) - dulu baru ketahuan
@@ -618,14 +650,10 @@ class PosController extends ChangeNotifier {
     if (current != null && current.qty == qty) return;
     BkHaptic.selection();
     _discardPendingOrder();
-    _cart.update(
-      item.id,
-      (l) {
-        l.qty = qty;
-        return l;
-      },
-      ifAbsent: () => CartLine(item, qty),
-    );
+    _cart.update(item.id, (l) {
+      l.qty = qty;
+      return l;
+    }, ifAbsent: () => CartLine(item, qty));
     _schedulePricePreview();
     notifyListeners();
   }
@@ -638,6 +666,7 @@ class PosController extends ChangeNotifier {
     priceChecking = false;
     priceCheckFailed = false;
     _discardPendingOrder();
+    _resetPromo();
     _resetCustomer();
     notifyListeners();
   }
@@ -663,9 +692,31 @@ class PosController extends ChangeNotifier {
       customerName: customerName,
       customerPhone: customerPhone,
       tableId: tableId,
+      promoCode: (hasPromo && !_promoOnOrder) ? appliedPromoCode : null,
     );
     _pendingOrderId = id;
+    if (hasPromo) _promoOnOrder = true; // kini menempel di order
     return id;
+  }
+
+  int _optionExtra() => _cart.values.fold<int>(
+    0,
+    (a, l) => a + (l.unitPrice - l.item.price) * l.qty,
+  );
+
+  /// Selaraskan state promo dgn hasil preview: kode tak berlaku lagi (mis.
+  /// minimal belanja tak terpenuhi setelah item dikurangi) → promo dilepas.
+  void _syncPromoFromPreview(CartPricingPreview res) {
+    if (res.promoError.isNotEmpty) {
+      promoError = res.promoError;
+      appliedPromoCode = null;
+      appliedPromoName = null;
+      promoDiscount = 0;
+      return;
+    }
+    if (res.promoCode.isNotEmpty) appliedPromoCode = res.promoCode;
+    if (res.promoName.isNotEmpty) appliedPromoName = res.promoName;
+    promoDiscount = res.promoDiscount;
   }
 
   /// Selaraskan preview harga keranjang dgn total server-authoritative sebuah
@@ -710,19 +761,43 @@ class PosController extends ChangeNotifier {
     promoBusy = true;
     promoError = null;
     notifyListeners();
-    final createdHere = _pendingOrderId == null;
     try {
-      final id = await _ensureOrder();
-      final order = await _repo.applyPromo(id, code);
-      appliedPromoCode = order.promoCode.isNotEmpty ? order.promoCode : code;
-      appliedPromoName = order.promoName.isNotEmpty ? order.promoName : null;
-      promoDiscount = order.discountAmount;
-      _applyOrderPreview(order);
+      final id = _pendingOrderId;
+      if (id != null) {
+        // Order pending sudah ada (reward/poin) → pasang langsung di order itu.
+        final order = await _repo.applyPromo(id, code);
+        appliedPromoCode = order.promoCode.isNotEmpty ? order.promoCode : code;
+        appliedPromoName = order.promoName.isNotEmpty ? order.promoName : null;
+        promoDiscount = order.discountAmount;
+        _promoOnOrder = true;
+        _applyOrderPreview(order);
+        return true;
+      }
+      // Tanpa order: cek lewat preview, order baru dibuat saat Buka bon/bayar.
+      final version = ++_priceVersion;
+      _priceDebounce?.cancel();
+      final res = await _repo.pricingPreview(
+        cartTotal,
+        optionExtra: _optionExtra(),
+        promoCode: code,
+        customerId: customerId,
+      );
+      if (res.promoError.isNotEmpty) {
+        promoError = res.promoError;
+        return false;
+      }
+      if (version != _priceVersion)
+        return false; // keranjang berubah di tengah jalan
+      appliedPromoCode = res.promoCode.isNotEmpty ? res.promoCode : code;
+      appliedPromoName = res.promoName.isNotEmpty ? res.promoName : null;
+      promoDiscount = res.promoDiscount;
+      _promoOnOrder = false;
+      pricePreview = res;
+      priceChecking = false;
+      priceCheckFailed = false;
       return true;
     } catch (e) {
       promoError = '$e'.replaceFirst('Exception: ', '');
-      // Atomik: order yg baru dibuat utk percobaan promo yg gagal jangan disisakan.
-      if (createdHere) _rollbackFreshOrder();
       return false;
     } finally {
       promoBusy = false;
@@ -732,11 +807,12 @@ class PosController extends ChangeNotifier {
 
   /// Lepas promo dari keranjang & kembalikan total ke harga tanpa promo.
   Future<void> clearCartPromo() async {
-    final id = _pendingOrderId;
+    final id = _promoOnOrder ? _pendingOrderId : null;
     appliedPromoCode = null;
     appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
+    _promoOnOrder = false;
     if (id != null) {
       try {
         final order = await _repo.removePromo(id);
@@ -770,7 +846,7 @@ class PosController extends ChangeNotifier {
       rewardDiscount = order.discountAmount;
       // Reward mengalahkan promo (server sudah melepas promo).
       appliedPromoCode = null;
-    appliedPromoName = null;
+      appliedPromoName = null;
       promoDiscount = 0;
       _applyOrderPreview(order);
       return true;
@@ -826,7 +902,7 @@ class PosController extends ChangeNotifier {
       pointsDiscount = order.discountAmount;
       // Poin mengalahkan promo & reward (server sudah melepas keduanya).
       appliedPromoCode = null;
-    appliedPromoName = null;
+      appliedPromoName = null;
       promoDiscount = 0;
       rewardApplied = false;
       rewardDiscount = 0;
@@ -879,10 +955,16 @@ class PosController extends ChangeNotifier {
     try {
       final info = await _repo.pointsBalance(cid);
       pointsAvailable = info['available'] == true;
-      pointsBalance = (info['balance'] is num) ? (info['balance'] as num).round() : 0;
-      pointsRpPerPoint = (info['rp_per_point'] is num) ? (info['rp_per_point'] as num).round() : 0;
+      pointsBalance = (info['balance'] is num)
+          ? (info['balance'] as num).round()
+          : 0;
+      pointsRpPerPoint = (info['rp_per_point'] is num)
+          ? (info['rp_per_point'] as num).round()
+          : 0;
       rewardAvailable = info['reward_available'] == true;
-      rewardValue = (info['reward_value'] is num) ? (info['reward_value'] as num).round() : 0;
+      rewardValue = (info['reward_value'] is num)
+          ? (info['reward_value'] as num).round()
+          : 0;
       rewardLabel = '${info['reward_label'] ?? ''}';
     } catch (_) {
       pointsAvailable = false;
@@ -897,6 +979,7 @@ class PosController extends ChangeNotifier {
     appliedPromoName = null;
     promoDiscount = 0;
     promoError = null;
+    _promoOnOrder = false;
     rewardApplied = false;
     rewardDiscount = 0;
     rewardError = null;
@@ -911,7 +994,15 @@ class PosController extends ChangeNotifier {
   void _discardPendingOrder() {
     final id = _pendingOrderId;
     _pendingOrderId = null;
+    // Promo hasil preview tak terikat order → tetap terpasang saat keranjang
+    // berubah (dicek ulang oleh preview berikutnya). Promo di order ikut hangus.
+    final keepCode = (hasPromo && !_promoOnOrder) ? appliedPromoCode : null;
+    final keepName = appliedPromoName;
     _resetPromo();
+    if (keepCode != null) {
+      appliedPromoCode = keepCode;
+      appliedPromoName = keepName;
+    }
     if (id != null) _repo.cancelOrder(id, background: true).catchError((_) {});
   }
 
@@ -997,7 +1088,10 @@ class PosController extends ChangeNotifier {
           total: order.grandTotal,
           cashReceived: cashReceived,
           items: order.items,
-          paymentMethod: _methodLabelForReceipt(method, fallbackLabel: order.paymentMethodLabel),
+          paymentMethod: _methodLabelForReceipt(
+            method,
+            fallbackLabel: order.paymentMethodLabel,
+          ),
           createdAt: order.createdAt,
           ruleDiscount: order.ruleDiscount,
           ruleNames: order.ruleNames,
@@ -1012,7 +1106,10 @@ class PosController extends ChangeNotifier {
 
   /// QRIS otomatis (Bookinaja Pay): pastikan order ada (dari keranjang bila
   /// [orderId] null) lalu buat QR dinamis. Melempar exception bila gagal.
-  Future<(String, GatewayCheckout)> startAutoQris({String? orderId, bool closeOnPaid = false}) async {
+  Future<(String, GatewayCheckout)> startAutoQris({
+    String? orderId,
+    bool closeOnPaid = false,
+  }) async {
     final id = orderId ?? await _ensureOrder();
     if (orderId == null) _confirmOrderPrice(await _repo.getOrder(id));
     return (id, await _repo.autoQrisCheckout(id, closeOnPaid: closeOnPaid));
@@ -1029,17 +1126,27 @@ class PosController extends ChangeNotifier {
   /// boleh dianggap lunas).
   Future<String> autoQrisProbe(String orderId) async {
     final o = await _repo.getOrder(orderId);
-    return o.paymentStatus == 'settled' && o.balanceDue <= 0 ? 'paid' : 'pending';
+    return o.paymentStatus == 'settled' && o.balanceDue <= 0
+        ? 'paid'
+        : 'pending';
   }
 
   /// QR sudah lunas (webhook) → tutup bon; dari keranjang juga finalisasi nota.
-  Future<bool> finishAutoQris(String orderId, {required bool fromCart, bool keepOpen = false}) async {
+  Future<bool> finishAutoQris(
+    String orderId, {
+    required bool fromCart,
+    bool keepOpen = false,
+  }) async {
     return _run(() async {
       // keepOpen (pesanan pakai meja): lunas tapi bon dibiarkan terbuka sampai
       // ditandai "Sudah diantar".
       if (!keepOpen) await _repo.closeOrder(orderId).catchError((_) {});
       RealtimeBus.instance.publish(
-        RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+        RealtimeEvent(
+          type: 'order.updated',
+          entityId: orderId,
+          refs: {'order_id': orderId},
+        ),
       );
       if (!fromCart) return;
       final order = await _repo.getOrder(orderId);
@@ -1091,7 +1198,10 @@ class PosController extends ChangeNotifier {
           orderNumber: order.orderNumber,
           total: order.grandTotal,
           items: order.items,
-          paymentMethod: _methodLabelForReceipt(method, fallbackLabel: order.paymentMethodLabel),
+          paymentMethod: _methodLabelForReceipt(
+            method,
+            fallbackLabel: order.paymentMethodLabel,
+          ),
           createdAt: order.createdAt,
           ruleDiscount: order.ruleDiscount,
           ruleNames: order.ruleNames,
@@ -1126,7 +1236,9 @@ class PosController extends ChangeNotifier {
         id = _pendingOrderId!;
       } else {
         if (_pendingOrderId != null)
-          _repo.cancelOrder(_pendingOrderId!, background: true).catchError((_) {});
+          _repo
+              .cancelOrder(_pendingOrderId!, background: true)
+              .catchError((_) {});
         id = await _repo.createMenuOrder(
           cart,
           notes: notes,
@@ -1227,9 +1339,18 @@ class PosController extends ChangeNotifier {
     String? fnbItemId,
   }) async {
     if (line.ids.isEmpty) throw Exception('Item tak bisa diubah');
-    final unit = line.quantity > 0 ? (line.subtotal / line.quantity).round() : line.unitPrice;
-    Future<void> updateFirst() => _repo.updateItem(orderId, line.ids.first,
-        name: line.name, qty: qty, unitPrice: unit, fnbItemId: fnbItemId ?? line.fnbItemId, choiceIds: choiceIds);
+    final unit = line.quantity > 0
+        ? (line.subtotal / line.quantity).round()
+        : line.unitPrice;
+    Future<void> updateFirst() => _repo.updateItem(
+      orderId,
+      line.ids.first,
+      name: line.name,
+      qty: qty,
+      unitPrice: unit,
+      fnbItemId: fnbItemId ?? line.fnbItemId,
+      choiceIds: choiceIds,
+    );
     Future<void> deleteRest() async {
       for (final id in line.ids.skip(1)) {
         await _repo.deleteItem(orderId, id);
@@ -1248,7 +1369,11 @@ class PosController extends ChangeNotifier {
       await updateFirst();
     }
     RealtimeBus.instance.publish(
-      RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ),
     );
   }
 
@@ -1339,11 +1464,14 @@ class PosController extends ChangeNotifier {
   Future<PosOrder> fetchOrderDetail(String orderId) => _repo.getOrder(orderId);
 
   /// Promo yang bisa dipilih kasir (tanpa ketik kode) untuk subtotal tertentu.
-  Future<List<PosPromoOption>> availablePromos(int subtotal, {String? customerId}) =>
-      _repo.availablePromos(subtotal: subtotal, customerId: customerId);
+  Future<List<PosPromoOption>> availablePromos(
+    int subtotal, {
+    String? customerId,
+  }) => _repo.availablePromos(subtotal: subtotal, customerId: customerId);
 
   /// Terapkan kode promo pada order kasir (server hitung diskon + total).
-  Future<PosOrder> applyPromo(String orderId, String code) => _repo.applyPromo(orderId, code);
+  Future<PosOrder> applyPromo(String orderId, String code) =>
+      _repo.applyPromo(orderId, code);
 
   /// Lepas promo dari order kasir.
   Future<PosOrder> removePromo(String orderId) => _repo.removePromo(orderId);
@@ -1353,11 +1481,26 @@ class PosController extends ChangeNotifier {
       _repo.setFulfillment(orderId, status);
 
   /// Batalkan order yang belum terbayar (mis. pembayaran manual ditolak).
-  Future<void> refundOrder(String orderId,
-      {required int amount, required String method, required String reason, bool cancel = false}) async {
-    await _repo.refundOrder(orderId, amount: amount, method: method, reason: reason, cancel: cancel);
+  Future<void> refundOrder(
+    String orderId, {
+    required int amount,
+    required String method,
+    required String reason,
+    bool cancel = false,
+  }) async {
+    await _repo.refundOrder(
+      orderId,
+      amount: amount,
+      method: method,
+      reason: reason,
+      cancel: cancel,
+    );
     RealtimeBus.instance.publish(
-      RealtimeEvent(type: 'order.updated', entityId: orderId, refs: {'order_id': orderId}),
+      RealtimeEvent(
+        type: 'order.updated',
+        entityId: orderId,
+        refs: {'order_id': orderId},
+      ),
     );
   }
 

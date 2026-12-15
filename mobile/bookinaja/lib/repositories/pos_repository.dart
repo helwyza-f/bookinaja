@@ -20,12 +20,18 @@ class PosRepository {
       return sampleMenu;
     }
     final res = await _api.get('/fnb');
-    final list = (res is List) ? res : (res is Map && res['data'] is List ? res['data'] as List : const []);
-    return list.whereType<Map>().map((e) => MenuItem.fromJson(Map<String, dynamic>.from(e))).toList();
+    final list = (res is List)
+        ? res
+        : (res is Map && res['data'] is List ? res['data'] as List : const []);
+    return list
+        .whereType<Map>()
+        .map((e) => MenuItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Map<String, dynamic> _asMap(dynamic res) {
-    if (res is Map && res['data'] is Map) return Map<String, dynamic>.from(res['data'] as Map);
+    if (res is Map && res['data'] is Map)
+      return Map<String, dynamic>.from(res['data'] as Map);
     if (res is Map) return Map<String, dynamic>.from(res);
     return <String, dynamic>{};
   }
@@ -40,22 +46,34 @@ class PosRepository {
     String? customerName,
     String? customerPhone,
     String? tableId,
+    String? promoCode,
   }) async {
     BkSoundGate.muteStaffSounds();
-    final res = await _api.post('/sales-orders/menu', body: {
-      'items': lines
-          .map((l) => {
+    final res = await _api.post(
+      '/sales-orders/menu',
+      body: {
+        'items': lines
+            .map(
+              (l) => {
                 'fnb_item_id': l.item.id,
                 'quantity': l.qty,
                 if (l.choiceIds.isNotEmpty) 'choice_ids': l.choiceIds,
-              })
-          .toList(),
-      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-      if (customerId != null && customerId.trim().isNotEmpty) 'customer_id': customerId.trim(),
-      if (customerName != null && customerName.trim().isNotEmpty) 'customer_name': customerName.trim(),
-      if (customerPhone != null && customerPhone.trim().isNotEmpty) 'customer_phone': customerPhone.trim(),
-      if (tableId != null && tableId.trim().isNotEmpty) 'table_id': tableId.trim(),
-    });
+              },
+            )
+            .toList(),
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        if (customerId != null && customerId.trim().isNotEmpty)
+          'customer_id': customerId.trim(),
+        if (customerName != null && customerName.trim().isNotEmpty)
+          'customer_name': customerName.trim(),
+        if (customerPhone != null && customerPhone.trim().isNotEmpty)
+          'customer_phone': customerPhone.trim(),
+        if (tableId != null && tableId.trim().isNotEmpty)
+          'table_id': tableId.trim(),
+        if (promoCode != null && promoCode.trim().isNotEmpty)
+          'promo_code': promoCode.trim(),
+      },
+    );
     final id = '${_asMap(res)['id'] ?? ''}';
     if (id.isEmpty) throw Exception('Order gagal dibuat (id kosong)');
     BkSoundGate.markLocal(id);
@@ -67,12 +85,25 @@ class PosRepository {
   /// konteks (login). POST /sales-orders/pricing-preview.
   /// [optionExtra] = total tambahan opsi menu (Cup dst.) - dikecualikan dari
   /// aturan harga (server sama).
-  Future<CartPricingPreview> pricingPreview(int subtotal, {int optionExtra = 0}) async {
-    final res = await _api.post('/sales-orders/pricing-preview', body: {
-      'subtotal': subtotal,
-      if (optionExtra > 0) 'option_extra': optionExtra,
-    });
-    return CartPricingPreview.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  Future<CartPricingPreview> pricingPreview(
+    int subtotal, {
+    int optionExtra = 0,
+    String? promoCode,
+    String? customerId,
+  }) async {
+    final res = await _api.post(
+      '/sales-orders/pricing-preview',
+      body: {
+        'subtotal': subtotal,
+        if (optionExtra > 0) 'option_extra': optionExtra,
+        if (promoCode != null && promoCode.isNotEmpty) 'promo_code': promoCode,
+        if (customerId != null && customerId.isNotEmpty)
+          'customer_id': customerId,
+      },
+    );
+    return CartPricingPreview.fromJson(
+      res is Map ? Map<String, dynamic>.from(res) : const {},
+    );
   }
 
   Future<List<PosPaymentMethod>> listPaymentMethods() async {
@@ -90,14 +121,26 @@ class PosRepository {
 
   /// Verifikasi (approve) pembayaran manual customer (transfer/QRIS statis).
   /// Menandai attempt terverifikasi → order lunas sesuai nominal.
-  Future<void> verifyPaymentAttempt(String attemptId, {String note = ''}) async {
-    await _api.post('/sales-orders/payment-attempts/$attemptId/verify', body: {'notes': note});
+  Future<void> verifyPaymentAttempt(
+    String attemptId, {
+    String note = '',
+  }) async {
+    await _api.post(
+      '/sales-orders/payment-attempts/$attemptId/verify',
+      body: {'notes': note},
+    );
   }
 
   /// Tolak pembayaran manual customer (bukti tak valid). Customer bisa mengajukan
   /// ulang atau bayar di kasir.
-  Future<void> rejectPaymentAttempt(String attemptId, {String note = ''}) async {
-    await _api.post('/sales-orders/payment-attempts/$attemptId/reject', body: {'notes': note});
+  Future<void> rejectPaymentAttempt(
+    String attemptId, {
+    String note = '',
+  }) async {
+    await _api.post(
+      '/sales-orders/payment-attempts/$attemptId/reject',
+      body: {'notes': note},
+    );
   }
 
   /// Ambil order lengkap (termasuk payment_methods & grand_total dari server).
@@ -108,18 +151,33 @@ class PosRepository {
 
   /// Promo aktif yang bisa dipilih kasir pada subtotal tertentu (tanpa ketik kode).
   /// GET /sales-orders/available-promos. Yang memenuhi syarat dulu, lalu yang belum.
-  Future<List<PosPromoOption>> availablePromos({required int subtotal, String? customerId}) async {
-    final q = ['subtotal=$subtotal', if (customerId != null && customerId.isNotEmpty) 'customer_id=$customerId'];
+  Future<List<PosPromoOption>> availablePromos({
+    required int subtotal,
+    String? customerId,
+  }) async {
+    final q = [
+      'subtotal=$subtotal',
+      if (customerId != null && customerId.isNotEmpty)
+        'customer_id=$customerId',
+    ];
     final res = await _api.get('/sales-orders/available-promos?${q.join('&')}');
-    final list = (res is Map && res['items'] is List) ? res['items'] as List : const [];
-    return list.whereType<Map>().map((e) => PosPromoOption.fromJson(Map<String, dynamic>.from(e))).toList();
+    final list = (res is Map && res['items'] is List)
+        ? res['items'] as List
+        : const [];
+    return list
+        .whereType<Map>()
+        .map((e) => PosPromoOption.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   /// Terapkan kode promo pada order kasir (server hitung diskon + total).
   /// POST /sales-orders/:id/apply-promo. Melempar bila kode tak valid.
   Future<PosOrder> applyPromo(String orderId, String code) async {
     BkSoundGate.markLocal(orderId);
-    final res = await _api.post('/sales-orders/$orderId/apply-promo', body: {'code': code});
+    final res = await _api.post(
+      '/sales-orders/$orderId/apply-promo',
+      body: {'code': code},
+    );
     return PosOrder.fromJson(_asMap(res));
   }
 
@@ -134,7 +192,10 @@ class PosRepository {
   /// POST /sales-orders/:id/apply-reward. Melempar bila tak ada reward/pelanggan.
   Future<PosOrder> applyReward(String orderId) async {
     BkSoundGate.markLocal(orderId);
-    final res = await _api.post('/sales-orders/$orderId/apply-reward', body: {});
+    final res = await _api.post(
+      '/sales-orders/$orderId/apply-reward',
+      body: {},
+    );
     return PosOrder.fromJson(_asMap(res));
   }
 
@@ -149,7 +210,10 @@ class PosRepository {
   /// poin ke saldo & subtotal. POST /sales-orders/:id/apply-points.
   Future<PosOrder> applyPoints(String orderId, int points) async {
     BkSoundGate.markLocal(orderId);
-    final res = await _api.post('/sales-orders/$orderId/apply-points', body: {'points': points});
+    final res = await _api.post(
+      '/sales-orders/$orderId/apply-points',
+      body: {'points': points},
+    );
     return PosOrder.fromJson(_asMap(res));
   }
 
@@ -163,7 +227,9 @@ class PosRepository {
   /// Saldo poin pelanggan di tenant (untuk opsi tukar poin di kasir).
   /// GET /admin/loyalty/points?customer_id=. {available, balance, rp_per_point}.
   Future<Map<String, dynamic>> pointsBalance(String customerId) async {
-    final res = await _api.get('/admin/loyalty/points?customer_id=${Uri.encodeQueryComponent(customerId)}');
+    final res = await _api.get(
+      '/admin/loyalty/points?customer_id=${Uri.encodeQueryComponent(customerId)}',
+    );
     return _asMap(res);
   }
 
@@ -177,14 +243,19 @@ class PosRepository {
     int limit = 50,
     int offset = 0,
   }) async {
-    final q = search.trim().isEmpty ? '' : '&search=${Uri.encodeQueryComponent(search.trim())}';
-    final res = await _api.get('/sales-orders?kind=menu&range=$range&limit=$limit&offset=$offset$q');
+    final q = search.trim().isEmpty
+        ? ''
+        : '&search=${Uri.encodeQueryComponent(search.trim())}';
+    final res = await _api.get(
+      '/sales-orders?kind=menu&range=$range&limit=$limit&offset=$offset$q',
+    );
     final m = res is Map ? res : const {};
     final items = (m['items'] is List ? m['items'] as List : const [])
         .whereType<Map>()
         .map((e) => PosOrder.fromJson(Map<String, dynamic>.from(e)))
         .toList();
-    int n(dynamic v) => v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
+    int n(dynamic v) =>
+        v is num ? v.round() : (num.tryParse('$v') ?? 0).round();
     return (items: items, total: n(m['total']), amount: n(m['total_amount']));
   }
 
@@ -226,14 +297,17 @@ class PosRepository {
     String? fnbItemId,
     List<String> choiceIds = const [],
   }) async {
-    await _api.post('/sales-orders/$orderId/items', body: {
-      'item_name': name,
-      'item_type': 'fnb',
-      'quantity': qty,
-      'unit_price': unitPrice,
-      if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
-      if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
-    });
+    await _api.post(
+      '/sales-orders/$orderId/items',
+      body: {
+        'item_name': name,
+        'item_type': 'fnb',
+        'quantity': qty,
+        'unit_price': unitPrice,
+        if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
+        if (choiceIds.isNotEmpty) 'choice_ids': choiceIds,
+      },
+    );
   }
 
   /// Ubah qty/opsi satu baris item bon terbuka (harga dihitung server).
@@ -246,14 +320,17 @@ class PosRepository {
     String? fnbItemId,
     List<String>? choiceIds,
   }) async {
-    await _api.put('/sales-orders/$orderId/items/$itemId', body: {
-      'item_name': name,
-      'item_type': 'fnb',
-      'quantity': qty,
-      'unit_price': unitPrice,
-      if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
-      'choice_ids': ?choiceIds,
-    });
+    await _api.put(
+      '/sales-orders/$orderId/items/$itemId',
+      body: {
+        'item_name': name,
+        'item_type': 'fnb',
+        'quantity': qty,
+        'unit_price': unitPrice,
+        if (fnbItemId != null && fnbItemId.isNotEmpty) 'fnb_item_id': fnbItemId,
+        'choice_ids': ?choiceIds,
+      },
+    );
   }
 
   Future<void> deleteItem(String orderId, String itemId) async {
@@ -264,10 +341,18 @@ class PosRepository {
   /// Buat QR dinamis Bookinaja Pay untuk order (kasir). Idempoten: QR segar
   /// dengan nominal sama dipakai ulang oleh backend.
   /// [closeOnPaid]: server menutup bon saat QR lunas (walau HP kasir mati).
-  Future<GatewayCheckout> autoQrisCheckout(String orderId, {bool closeOnPaid = false}) async {
+  Future<GatewayCheckout> autoQrisCheckout(
+    String orderId, {
+    bool closeOnPaid = false,
+  }) async {
     BkSoundGate.markLocal(orderId);
-    final res = await _api.post('/sales-orders/$orderId/payment-checkout',
-        body: {'method': 'bookinaja_qris', if (closeOnPaid) 'close_on_paid': true});
+    final res = await _api.post(
+      '/sales-orders/$orderId/payment-checkout',
+      body: {
+        'method': 'bookinaja_qris',
+        if (closeOnPaid) 'close_on_paid': true,
+      },
+    );
     return GatewayCheckout.fromJson(res);
   }
 
@@ -279,13 +364,21 @@ class PosRepository {
 
   /// Lunasi tunai. [keepOpen] = catat pelunasan tapi biarkan bon tetap terbuka
   /// (prabayar bon berjalan) - item masih bisa ditambah, tutup menyusul.
-  Future<void> settleCash(String orderId, {String method = 'cash', String? notes, bool keepOpen = false}) async {
+  Future<void> settleCash(
+    String orderId, {
+    String method = 'cash',
+    String? notes,
+    bool keepOpen = false,
+  }) async {
     BkSoundGate.markLocal(orderId);
-    await _api.post('/sales-orders/$orderId/settle-cash', body: {
-      'payment_method': method,
-      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-      if (keepOpen) 'keep_open': true,
-    });
+    await _api.post(
+      '/sales-orders/$orderId/settle-cash',
+      body: {
+        'payment_method': method,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        if (keepOpen) 'keep_open': true,
+      },
+    );
   }
 
   /// Unggah foto bukti pembayaran, kembalikan URL-nya.
@@ -301,7 +394,10 @@ class PosRepository {
   /// order terbaru.
   Future<PosOrder> setFulfillment(String orderId, String status) async {
     BkSoundGate.markLocal(orderId);
-    final res = await _api.post('/sales-orders/$orderId/fulfillment', body: {'status': status});
+    final res = await _api.post(
+      '/sales-orders/$orderId/fulfillment',
+      body: {'status': status},
+    );
     return PosOrder.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
@@ -315,37 +411,68 @@ class PosRepository {
   /// [background]=true untuk buang draft kasir di latar (tanpa keypad PIN Manajer).
   /// Catat refund (uang dikembalikan tenant: tunai/transfer). [cancel] =
   /// sekaligus batalkan pesanan (wajib refund penuh). PIN manajer bila diset.
-  Future<void> refundOrder(String orderId,
-      {required int amount, required String method, required String reason, bool cancel = false}) async {
+  Future<void> refundOrder(
+    String orderId, {
+    required int amount,
+    required String method,
+    required String reason,
+    bool cancel = false,
+  }) async {
     BkSoundGate.markLocal(orderId);
-    await _api.post('/sales-orders/$orderId/refund',
-        body: {'amount': amount, 'method': method, 'reason': reason, 'cancel': cancel});
+    await _api.post(
+      '/sales-orders/$orderId/refund',
+      body: {
+        'amount': amount,
+        'method': method,
+        'reason': reason,
+        'cancel': cancel,
+      },
+    );
   }
 
   Future<void> cancelOrder(String orderId, {bool background = false}) async {
     BkSoundGate.markLocal(orderId);
-    await _api.post('/sales-orders/$orderId/cancel', skipManagerPin: background);
+    await _api.post(
+      '/sales-orders/$orderId/cancel',
+      skipManagerPin: background,
+    );
   }
 
   /// Klaim QRIS Bookinaja Pay yg sudah dibayar tapi belum terdeteksi.
-  Future<void> claimQris(String orderId, {required String proofUrl, String? note}) async {
+  Future<void> claimQris(
+    String orderId, {
+    required String proofUrl,
+    String? note,
+  }) async {
     BkSoundGate.markLocal(orderId);
-    await _api.post('/sales-orders/$orderId/qris-claim', body: {
-      'proof_url': proofUrl,
-      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-    });
+    await _api.post(
+      '/sales-orders/$orderId/qris-claim',
+      body: {
+        'proof_url': proofUrl,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
   }
 
   /// Kirim pembayaran manual (transfer/QRIS) → menunggu verifikasi.
   /// [proofUrl] & [note] opsional.
-  Future<void> submitManual(String orderId, {required String method, String? proofUrl, String? note, bool keepOpen = false}) async {
+  Future<void> submitManual(
+    String orderId, {
+    required String method,
+    String? proofUrl,
+    String? note,
+    bool keepOpen = false,
+  }) async {
     BkSoundGate.markLocal(orderId);
-    await _api.post('/sales-orders/$orderId/manual-payment', body: {
-      'method': method,
-      if (proofUrl != null && proofUrl.trim().isNotEmpty) 'proof_url': proofUrl.trim(),
-      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-      if (keepOpen) 'keep_open': true,
-    });
+    await _api.post(
+      '/sales-orders/$orderId/manual-payment',
+      body: {
+        'method': method,
+        if (proofUrl != null && proofUrl.trim().isNotEmpty)
+          'proof_url': proofUrl.trim(),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (keepOpen) 'keep_open': true,
+      },
+    );
   }
-
 }

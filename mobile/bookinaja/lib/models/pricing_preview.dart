@@ -9,13 +9,16 @@ class AppliedPricingRule {
   final int delta; // perubahan Rp (negatif = turun)
   const AppliedPricingRule({this.name = '', this.delta = 0});
 
-  factory AppliedPricingRule.fromJson(Map<String, dynamic> j) => AppliedPricingRule(
-        name: '${j['name'] ?? ''}',
-        delta: _money(j['delta']),
-      );
+  factory AppliedPricingRule.fromJson(Map<String, dynamic> j) =>
+      AppliedPricingRule(name: '${j['name'] ?? ''}', delta: _money(j['delta']));
 
   static List<AppliedPricingRule> listFrom(dynamic v) => (v is List)
-      ? v.whereType<Map>().map((e) => AppliedPricingRule.fromJson(Map<String, dynamic>.from(e))).toList()
+      ? v
+            .whereType<Map>()
+            .map(
+              (e) => AppliedPricingRule.fromJson(Map<String, dynamic>.from(e)),
+            )
+            .toList()
       : const [];
 }
 
@@ -25,20 +28,35 @@ class CartPricingPreview {
   final int grandTotal; // efektif setelah aturan
   final int ruleDiscount; // delta (negatif = turun)
   final List<AppliedPricingRule> appliedRules;
+  // Promo keranjang kasir (dicek server tanpa membuat order). grandTotal sudah
+  // dikurangi promoDiscount; promoError terisi bila kode tak berlaku.
+  final String promoCode;
+  final String promoName;
+  final int promoDiscount;
+  final String promoError;
 
   const CartPricingPreview({
     this.baseSubtotal = 0,
     this.grandTotal = 0,
     this.ruleDiscount = 0,
     this.appliedRules = const [],
+    this.promoCode = '',
+    this.promoName = '',
+    this.promoDiscount = 0,
+    this.promoError = '',
   });
 
   bool get hasRuleEffect => ruleDiscount != 0 && appliedRules.isNotEmpty;
 
-  factory CartPricingPreview.fromJson(Map<String, dynamic> j) => CartPricingPreview(
+  factory CartPricingPreview.fromJson(Map<String, dynamic> j) =>
+      CartPricingPreview(
         baseSubtotal: _money(j['base_subtotal']),
         grandTotal: _money(j['grand_total']),
         ruleDiscount: _money(j['pricing_rule_discount']),
         appliedRules: AppliedPricingRule.listFrom(j['applied_pricing_rules']),
+        promoCode: '${j['promo_code'] ?? ''}',
+        promoName: '${j['promo_name'] ?? ''}',
+        promoDiscount: _money(j['promo_discount']),
+        promoError: '${j['promo_error'] ?? ''}',
       );
 }

@@ -198,12 +198,19 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 		Subtotal float64 `json:"subtotal"`
 		// Total tambahan opsi menu di subtotal (dikecualikan dari aturan harga).
 		OptionExtra float64 `json:"option_extra"`
+		// Promo keranjang (opsional) - dicek tanpa membuat order.
+		PromoCode  string `json:"promo_code"`
+		CustomerID string `json:"customer_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra))
+	var customerID *uuid.UUID
+	if id, err := uuid.Parse(strings.TrimSpace(req.CustomerID)); err == nil {
+		customerID = &id
+	}
+	c.JSON(http.StatusOK, h.service.PreviewCartPromo(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra, req.PromoCode, customerID))
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {

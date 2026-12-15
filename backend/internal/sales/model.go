@@ -162,6 +162,9 @@ type CreateMenuOrderInput struct {
 	TableID string               `json:"table_id"`
 	Notes   string               `json:"notes"`
 	Items   []MenuOrderItemInput `json:"items"`
+	// PromoCode opsional: promo yg sudah dicek di keranjang (pricing-preview)
+	// dipasang begitu order dibuat.
+	PromoCode string `json:"promo_code"`
 }
 
 // CreateDineInOrderInput membuat sales order self-order dine-in dari customer:
