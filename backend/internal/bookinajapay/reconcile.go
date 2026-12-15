@@ -265,9 +265,43 @@ func (s *Service) StartAutoReconcile(every time.Duration) {
 				} else if rep.Recovered > 0 || rep.Mismatch > 0 || rep.Errors > 0 {
 					log.Printf("[BPAY RECONCILE] checked=%d recovered=%d mismatch=%d errors=%d",
 						rep.Checked, rep.Recovered, rep.Mismatch, rep.Errors)
+					alertReconcile(rep)
 				}
 			}
 			cancel()
 		}
 	}()
+}
+
+// alertReconcile: kabari grup ops bila ada transaksi yg dipulihkan (webhook
+// terlewat), nominal tak cocok, atau gagal diproses - sekali per order.
+var alerted = map[string]time.Time{}
+
+func alertReconcile(rep ReconcileReport) {
+	var b strings.Builder
+	now := time.Now()
+	for k, t := range alerted {
+		if now.Sub(t) > 72*time.Hour {
+			delete(alerted, k)
+		}
+	}
+	for _, it := range rep.Items {
+		if it.Result != "recovered" && it.Result != "mismatch" && it.Result != "error" {
+			continue
+		}
+		key := it.OrderID + ":" + it.Result
+		if _, ok := alerted[key]; ok {
+			continue
+		}
+		alerted[key] = now
+		label := map[string]string{"recovered": "✅ dipulihkan", "mismatch": "⚠️ nominal beda", "error": "❌ gagal"}[it.Result]
+		fmt.Fprintf(&b, "\n• %s · %s · Rp%s %s", label, it.TenantName, rupiah(it.Amount), it.OrderID)
+		if it.Note != "" {
+			fmt.Fprintf(&b, " (%s)", it.Note)
+		}
+	}
+	if b.Len() == 0 {
+		return
+	}
+	notifyOps("🔎 *Rekonsiliasi QRIS*" + b.String())
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/helwiza/backend/internal/opsnotify"
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/qiospay"
 )
@@ -176,7 +177,7 @@ func (s *Service) MarkPayoutPaid(ctx context.Context, tenantID uuid.UUID, by str
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	s.notifyTenant(ctx, tenantID, "Dana sudah dikirim",
+	s.notifyTenantWA(ctx, tenantID, "Dana sudah dikirim",
 		fmt.Sprintf("Rp%s sudah dikirim ke %s •••%s a.n. %s.", rupiah(amount), acc.BankName, last4(acc.BankAccountNumber), MaskName(acc.BankAccountName)))
 	return s.getWithdrawal(ctx, id)
 }
@@ -422,25 +423,34 @@ func (s *Service) sendPayoutReminder(ctx context.Context) {
 	}
 	var b strings.Builder
 	var total int64
-	n := 0
+	ready := []PayoutDue{}
 	for _, d := range due {
 		if d.Due <= 0 {
 			continue
 		}
-		n++
 		total += d.Due
-		hold := ""
 		if d.Hold {
-			hold = " ⚠️ " + d.HoldReason
+			fmt.Fprintf(&b, "\n• ⚠️ %s · Rp%s - DITAHAN: %s", d.TenantName, rupiah(d.Due), d.HoldReason)
+			continue
 		}
-		fmt.Fprintf(&b, "\n• %s · Rp%s → %s %s%s", d.TenantName, rupiah(d.Due), d.BankName, d.AccountNumber, hold)
+		ready = append(ready, d)
+		fmt.Fprintf(&b, "\n• %s · Rp%s", d.TenantName, rupiah(d.Due))
 	}
-	if n == 0 {
+	if total == 0 {
 		return
 	}
-	msg := fmt.Sprintf("💸 *Pencairan hari ini · batas 12.00*\n%d tenant · Rp%s%s\n%s", n, rupiah(total), b.String(), adminLink(uuid.Nil))
+	msg := fmt.Sprintf("💸 *Pencairan hari ini · batas 12.00*\nTotal Rp%s · %d siap transfer%s\n\nData transfer menyusul per tenant (tinggal salin ke m-banking). Setelah transfer, tandai di panel:\n%s",
+		rupiah(total), len(ready), b.String(), adminLink(uuid.Nil))
 	if bal, ok := qiospay.Balance(ctx, nil); ok && bal < 15000 {
 		msg += fmt.Sprintf("\n\n⚠️ Saldo Aktif QiosPay tinggal Rp%s - top up agar QRIS tetap bisa dibuat.", rupiah(bal))
 	}
-	notifyOps(msg)
+	msgs := []string{msg + "\n" + time.Now().In(wib).Format("02/01 15.04")}
+	// Satu pesan per tenant: tiap baris bisa disalin langsung (nomor & nominal
+	// polos tanpa titik) - tujuan cair sudah terverifikasi saat aktivasi.
+	date := time.Now().In(wib).Format("02/01")
+	for _, d := range ready {
+		msgs = append(msgs, fmt.Sprintf("🏦 *%s* · %s\n%s\n%s\n%d\nBerita: Bookinaja %s %s",
+			d.BankName, d.TenantName, d.AccountNumber, d.AccountName, d.Due, date, d.TenantSlug))
+	}
+	opsnotify.NotifyMany(opsnotify.EventBookinajaPay, msgs)
 }

@@ -189,6 +189,30 @@ func Notify(event, message string) {
 	}()
 }
 
+// NotifyMany mengirim beberapa pesan berurutan (jeda 1,5 dtk) - utk data
+// yang harus terbaca runtut, mis. ringkasan lalu data transfer per tenant.
+func NotifyMany(event string, messages []string) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[opsnotify] panic: %v", r)
+			}
+		}()
+		s, ok := current()
+		if !ok || !s.Enabled || s.GroupID == "" || !s.Events[event] {
+			return
+		}
+		for i, m := range messages {
+			if i > 0 {
+				time.Sleep(1500 * time.Millisecond)
+			}
+			if _, err := sender(s.GroupID, m); err != nil {
+				log.Printf("[opsnotify] kirim %s gagal: %v", event, err)
+			}
+		}
+	}()
+}
+
 // NotifyWABAInbound - notif chat WABA masuk, dibatasi per kontak sesuai cooldown.
 func NotifyWABAInbound(contactKey, name, phone, preview string) {
 	s, ok := current()

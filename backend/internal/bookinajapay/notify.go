@@ -18,11 +18,17 @@ type StaffNotifier interface {
 
 func (s *Service) SetStaffNotifier(n StaffNotifier) { s.staff = n }
 
-// notifyTenant: inbox+push ke staff tenant DAN WA ke nomor owner (best-effort).
+// notifyTenant: inbox+push ke staff tenant (aplikasi saja, tanpa WA).
 func (s *Service) notifyTenant(ctx context.Context, tenantID uuid.UUID, title, body string) {
 	if s.staff != nil {
 		s.staff.NotifyStaff(ctx, tenantID, "", "bookinaja_pay", title, body, map[string]string{"route": "/admin/settings/bookinaja-pay"})
 	}
+}
+
+// notifyTenantWA: seperti notifyTenant + WA ke nomor owner (hanya utk uang
+// terkirim, agar owner yakin dana masuk).
+func (s *Service) notifyTenantWA(ctx context.Context, tenantID uuid.UUID, title, body string) {
+	s.notifyTenant(ctx, tenantID, title, body)
 	var phone string
 	_ = s.db.GetContext(ctx, &phone, `
 		SELECT COALESCE(a.phone, '') FROM users u
