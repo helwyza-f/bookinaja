@@ -173,6 +173,7 @@ export default function TenantPublicLanding() {
               <MenuSectionBody
                 items={menuItems}
                 variant="grouped"
+                standalone
                 showUnavailable
                 showPrices
                 orderHint="none"

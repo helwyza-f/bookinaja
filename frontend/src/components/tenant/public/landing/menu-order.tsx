@@ -171,11 +171,24 @@ export function MenuOrderProvider({
     setLoggedIn(Boolean(getCookie("customer_auth")));
     const recent = listGuestOrders(config.tenantId).find((o) => Date.now() - o.createdAt < 24 * 60 * 60 * 1000);
     const token = recent ? storedGuestToken(recent.id) : "";
-    if (recent && token) {
-      const url = new URL(getRootPortalUrl(guestOrderPath(recent.id)), window.location.origin);
-      url.hash = new URLSearchParams({ access: token }).toString();
-      setRecentOrderUrl(url.toString());
-    }
+    if (!recent || !token) return;
+    const url = new URL(getRootPortalUrl(guestOrderPath(recent.id)), window.location.origin);
+    url.hash = new URLSearchParams({ access: token }).toString();
+    // Tampilkan hanya bila pesanan masih berjalan - pesanan selesai/batal tak
+    // perlu dipintas lagi (dulu tetap muncul 24 jam walau sudah lunas & ditutup).
+    let alive = true;
+    api
+      .get(`/public/guest-orders/${recent.id}`)
+      .then((res) => {
+        const st = String((res.data as { status?: string })?.status || "").toLowerCase();
+        if (alive && !["completed", "cancelled", "canceled"].includes(st)) setRecentOrderUrl(url.toString());
+      })
+      .catch(() => {
+        /* token kedaluwarsa / pesanan tak ditemukan → jangan tampilkan */
+      });
+    return () => {
+      alive = false;
+    };
   }, [config.tenantId]);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
