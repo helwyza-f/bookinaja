@@ -197,16 +197,37 @@ func (s *Service) ListQrisClaims(ctx context.Context, status string) ([]QrisClai
 // ApproveQrisClaim: dana sudah dicocokkan di mutasi → kredit saldo tenant
 // lewat pipeline settlement yang sama dgn webhook (idempoten).
 func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisClaim, error) {
-	c, err := s.getClaim(ctx, id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, claimInvalid("klaim tidak ditemukan")
+	// Kunci klaim agar setujui & tolak bersamaan tak saling timpa: klaim
+	// ditandai 'approving' dulu, tolak hanya memproses 'pending'.
+	var c *QrisClaim
+	if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
+		var st string
+		if err := tx.GetContext(ctx, &st, `SELECT status FROM bpay_qris_claims WHERE id = $1 FOR UPDATE`, id); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return claimInvalid("klaim tidak ditemukan")
+			}
+			return err
 		}
+		if st != "pending" {
+			return claimInvalid("klaim sudah diproses")
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approving', reviewed_by = $2 WHERE id = $1`, id, by)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	if c.Status != "pending" {
-		return nil, claimInvalid("klaim sudah diproses")
+	c, err := s.getClaim(ctx, id)
+	if err != nil {
+		return nil, err
 	}
+	c.Status = "pending"
+	// Gagal di tengah → kembalikan ke pending agar bisa dicoba lagi.
+	approved := false
+	defer func() {
+		if !approved {
+			_, _ = s.db.ExecContext(context.WithoutCancel(ctx), `UPDATE bpay_qris_claims SET status = 'pending' WHERE id = $1 AND status = 'approving'`, id)
+		}
+	}()
 	if c.Kind == "booking" {
 		// Booking sudah terkonfirmasi saat klaim; cukup lepas kredit yg ditahan.
 		if err := s.withTx(ctx, func(tx *sqlx.Tx) error {
@@ -219,11 +240,12 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 				return err
 			}
 			_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_by = $2, reviewed_at = NOW()
-				WHERE id = $1 AND status = 'pending'`, c.ID, by)
+				WHERE id = $1 AND status = 'approving'`, c.ID, by)
 			return err
 		}); err != nil {
 			return nil, err
 		}
+		approved = true
 		s.notifyClaim(ctx, c, "QRIS manual dikonfirmasi",
 			fmt.Sprintf("Pembayaran QRIS Rp%s (%s) sudah dicocokkan & masuk saldo Bookinaja Pay.", formatRupiahPlain(c.Amount), c.OrderNumber))
 		return s.getClaim(ctx, c.ID)
@@ -233,7 +255,9 @@ func (s *Service) ApproveQrisClaim(ctx context.Context, id, by string) (*QrisCla
 		"claim-"+c.ID, fmt.Sprintf("%d", c.Amount), payload); err != nil {
 		return nil, err
 	}
-	_, _ = s.db.ExecContext(ctx, `UPDATE bpay_qris_claims SET reviewed_by = $2 WHERE id = $1`, c.ID, by)
+	approved = true
+	_, _ = s.db.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_by = $2,
+		reviewed_at = COALESCE(reviewed_at, NOW()) WHERE id = $1 AND status IN ('approving', 'approved')`, c.ID, by)
 	s.notifyClaim(ctx, c, "QRIS manual dikonfirmasi",
 		fmt.Sprintf("Pembayaran QRIS Rp%s (%s) sudah dicocokkan & masuk saldo Bookinaja Pay.", formatRupiahPlain(c.Amount), c.OrderNumber))
 	return s.getClaim(ctx, c.ID)
@@ -268,7 +292,7 @@ func (s *Service) RejectQrisClaim(ctx context.Context, id, by, reason string) (*
 				status = CASE WHEN status IN ('paid', 'completed') THEN 'open' ELSE status END,
 				completed_at = CASE WHEN status = 'completed' THEN NULL ELSE completed_at END,
 				updated_at = NOW()
-			WHERE id = $1 AND status <> 'cancelled'`, c.SalesOrderID, c.Amount); err != nil {
+			WHERE id = $1`, c.SalesOrderID, c.Amount); err != nil {
 			return err
 		}
 		// Hapus baris pembayaran klaim agar laporan per-metode/Z-Report tak menghitungnya.
@@ -316,7 +340,7 @@ func (s *Service) notifyClaim(ctx context.Context, c *QrisClaim, title, body str
 func markClaimApprovedTx(ctx context.Context, tx *sqlx.Tx, attemptID uuid.UUID) error {
 	_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_at = NOW(),
 		reviewed_by = CASE WHEN reviewed_by = '' THEN 'otomatis (QiosPay)' ELSE reviewed_by END
-		WHERE attempt_id = $1 AND status = 'pending'`, attemptID)
+		WHERE attempt_id = $1 AND status IN ('pending', 'approving')`, attemptID)
 	return err
 }
 
@@ -436,7 +460,7 @@ func settleHeldCredit(ctx context.Context, tx *sqlx.Tx, orderID string) (bool, e
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE bpay_qris_claims SET status = 'approved', reviewed_at = NOW(),
 		reviewed_by = CASE WHEN reviewed_by = '' THEN 'otomatis (QiosPay)' ELSE reviewed_by END
-		WHERE gateway_order_id = $1 AND status = 'pending'`, orderID)
+		WHERE gateway_order_id = $1 AND status IN ('pending', 'approving')`, orderID)
 	return true, err
 }
 
@@ -550,18 +574,30 @@ func rejectBookingClaimTx(ctx context.Context, tx *sqlx.Tx, c *QrisClaim, by, re
 	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_ledger_entries WHERE source_ref = $1 AND status = 'held'`, c.GatewayOrderID); err != nil {
 		return err
 	}
+	// Tak ada pembayaran lain sejak klaim → pulihkan snapshot persis.
+	// Ada pembayaran lain (mis. pelunasan tunai) → cukup kurangi nominal
+	// klaim agar pembayaran itu tidak ikut hilang.
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bookings b SET
-			status = COALESCE(p.prev->>'status', b.status),
-			payment_status = COALESCE(p.prev->>'payment_status', b.payment_status),
-			paid_amount = COALESCE((p.prev->>'paid_amount')::numeric, b.paid_amount),
-			balance_due = COALESCE((p.prev->>'balance_due')::numeric, b.balance_due),
-			settled_at = (p.prev->>'settled_at')::timestamptz,
-			completed_at = (p.prev->>'completed_at')::timestamptz,
-			payment_method = p.prev->>'payment_method',
+			status = CASE WHEN p.untouched THEN COALESCE(p.prev->>'status', b.status) ELSE b.status END,
+			payment_status = CASE
+				WHEN p.untouched THEN COALESCE(p.prev->>'payment_status', b.payment_status)
+				WHEN GREATEST(COALESCE(b.paid_amount, 0) - $3, 0) <= 0 THEN COALESCE(p.prev->>'payment_status', 'unpaid')
+				ELSE 'partial_paid' END,
+			paid_amount = CASE WHEN p.untouched THEN COALESCE((p.prev->>'paid_amount')::numeric, b.paid_amount)
+				ELSE GREATEST(COALESCE(b.paid_amount, 0) - $3, 0) END,
+			balance_due = CASE WHEN p.untouched THEN COALESCE((p.prev->>'balance_due')::numeric, b.balance_due)
+				ELSE COALESCE(b.balance_due, 0) + LEAST($3, COALESCE(b.paid_amount, 0)) END,
+			settled_at = CASE WHEN p.untouched THEN (p.prev->>'settled_at')::timestamptz ELSE b.settled_at END,
+			completed_at = CASE WHEN p.untouched THEN (p.prev->>'completed_at')::timestamptz ELSE b.completed_at END,
+			payment_method = CASE WHEN p.untouched THEN p.prev->>'payment_method' ELSE b.payment_method END,
 			last_status_changed_at = NOW()
-		FROM (SELECT prev_state AS prev FROM bpay_qris_claims WHERE id = $2) p
-		WHERE b.id = $1`, c.BookingID, c.ID); err != nil {
+		FROM (
+			SELECT c.prev_state AS prev,
+				ABS(COALESCE(bk.paid_amount, 0) - COALESCE((c.prev_state->>'paid_amount')::numeric, 0) - $3) < 1 AS untouched
+			FROM bpay_qris_claims c JOIN bookings bk ON bk.id = c.booking_id WHERE c.id = $2
+		) p
+		WHERE b.id = $1`, c.BookingID, c.ID, c.Amount); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE booking_payment_attempts SET status = 'rejected', rejected_at = NOW(),
