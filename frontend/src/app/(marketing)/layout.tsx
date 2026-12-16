@@ -640,6 +640,7 @@ export default function MarketingLayout({
                     <a
                       href={bookinajaWaLink(
                         "Halo Bookinaja, saya mau konsultasi soal produk.",
+                        "footer",
                       )}
                       target="_blank"
                       rel="noreferrer"
@@ -651,7 +652,7 @@ export default function MarketingLayout({
                   <p className="flex items-center gap-4">
                     <Phone className="h-5 w-5 text-blue-500" />
                     <a
-                      href={bookinajaWaLink("Halo Bookinaja, saya mau tanya soal produk.")}
+                      href={bookinajaWaLink("Halo Bookinaja, saya mau tanya soal produk.", "footer-phone")}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] font-bold uppercase tracking-[0.08em] hover:text-blue-500 transition-colors"

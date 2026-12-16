@@ -13,10 +13,24 @@ export const BOOKINAJA_WA_NUMBER = "6282164630383";
 export const BOOKINAJA_WA_DISPLAY = "+62 821-6463-0383";
 
 // Link wa.me dengan pesan siap-kirim. Pesan bisa di-override per konteks.
+// `ref` = penanda halaman asal (mis. "pricing") → ditempel "[ref:pricing]" di
+// akhir pesan; backend WA membacanya sebagai sumber chat & memilih sapaan bot.
 export function bookinajaWaLink(
   message = "Halo Bookinaja, saya mau jadwalkan demo untuk bisnis saya.",
+  ref?: string,
 ): string {
-  return `https://wa.me/${BOOKINAJA_WA_NUMBER}?text=${encodeURIComponent(message)}`;
+  const tag = waRef(ref);
+  const text = tag ? `${message} [ref:${tag}]` : message;
+  return `https://wa.me/${BOOKINAJA_WA_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+
+// Normalisasi ref: huruf kecil, a-z0-9 - _ /, maks 60 karakter.
+export function waRef(ref?: string): string {
+  return (ref ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_\-/]+/g, "-")
+    .replace(/^[-/]+|[-/]+$/g, "")
+    .slice(0, 60);
 }
 
 // Aplikasi Android di Google Play (package id = id.bookinaja.app).

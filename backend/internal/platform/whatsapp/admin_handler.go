@@ -604,3 +604,34 @@ func (h *AdminHandler) Reply(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": msg})
 }
+
+// --- Bot balasan otomatis ---
+
+// GetBotSettings mengembalikan setelan sapaan otomatis.
+func (h *AdminHandler) GetBotSettings(c *gin.Context) {
+	b, err := h.svc.LoadBotSettings(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"settings": b})
+}
+
+// SaveBotSettings menyimpan setelan bot (berlaku < 1 menit).
+func (h *AdminHandler) SaveBotSettings(c *gin.Context) {
+	var b BotSettings
+	if err := c.ShouldBindJSON(&b); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if len([]rune(b.GreetingDefault)) > 1000 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "teks maksimal 1000 karakter"})
+		return
+	}
+	out, err := h.svc.SaveBotSettings(c.Request.Context(), b)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"settings": out})
+}

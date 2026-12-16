@@ -74,6 +74,7 @@ export const demoSectors: DemoSector[] = [
     demoUrl: "https://gaming-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk bisnis gaming atau rental.",
+      "demo-gaming",
     ),
     description:
       "Untuk rental PS, PC, billiard, atau unit berbasis durasi yang butuh tagihan per sesi, DP, dan status unit real-time.",
@@ -132,6 +133,7 @@ export const demoSectors: DemoSector[] = [
     demoUrl: "https://studio-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk studio atau creative space.",
+      "demo-studio",
     ),
     description:
       "Untuk studio foto, podcast room, kelas kreatif, atau creative space yang menjual jadwal, add-on, dan DP.",
@@ -180,6 +182,7 @@ export const demoSectors: DemoSector[] = [
     demoUrl: "https://sport-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk lapangan atau venue olahraga.",
+      "demo-sport",
     ),
     description:
       "Untuk futsal, badminton, tenis, billiard, atau venue olahraga yang butuh slot lapangan dan pelunasan jelas.",
@@ -228,6 +231,7 @@ export const demoSectors: DemoSector[] = [
     demoUrl: "https://office-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk office space atau meeting room.",
+      "demo-office",
     ),
     description:
       "Untuk meeting room, coworking, private office, atau event space yang menjual ruangan per jam atau harian.",
@@ -276,6 +280,7 @@ export const demoSectors: DemoSector[] = [
     demoUrl: "https://apartemen-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo dashboard untuk sewa apartemen atau kos.",
+      "demo-apartemen",
     ),
     description:
       "Untuk apartemen, kos, guest house, atau unit sewa yang dijual per jam, harian, bulanan, sampai tahunan.",
@@ -324,6 +329,7 @@ export const demoSectors: DemoSector[] = [
     demoUrl: "https://kafe-demo.bookinaja.com",
     scheduleUrl: bookinajaWaLink(
       "Halo Bookinaja, saya ingin jadwalkan demo kasir untuk kafe atau resto.",
+      "demo-kafe",
     ),
     description:
       "Untuk kafe, coffee shop, resto, bakery, atau toko yang butuh kasir cepat, menu dengan stok, dan laporan penjualan harian.",

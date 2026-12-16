@@ -43,6 +43,8 @@ type Contact struct {
 	Tags            pq.StringArray `db:"tags" json:"tags"`
 	UnreadIn        int            `db:"unread_in" json:"unread_in"`
 	MarketingOptOut bool           `db:"marketing_opt_out" json:"marketing_opt_out"`
+	Source          string         `db:"source" json:"source"`               // website|ads|direct (chat pertama)
+	SourceDetail    string         `db:"source_detail" json:"source_detail"` // halaman (ref) / judul iklan
 	LastReadAt      *time.Time     `db:"last_read_at" json:"last_read_at,omitempty"`
 	LastInboundAt   *time.Time     `db:"last_inbound_at" json:"last_inbound_at,omitempty"`
 	CreatedAt       time.Time      `db:"created_at" json:"created_at"`
@@ -77,6 +79,7 @@ type Message struct {
 	MediaURL      string    `db:"media_url" json:"media_url"`
 	Billable      bool      `db:"billable" json:"billable"`
 	CostMicros    int64     `db:"cost_micros" json:"cost_micros"`
+	AutoReply     string    `db:"auto_reply" json:"auto_reply"` // ""|greeting (dikirim bot)
 	CreatedAt     time.Time `db:"created_at" json:"created_at"`
 }
 

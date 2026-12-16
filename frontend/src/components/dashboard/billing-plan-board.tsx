@@ -412,7 +412,7 @@ export function BillingPlanBoard({
           {/* Lifetime Deal - dijual manual via konsultasi WhatsApp */}
           {!compact ? (
             <a
-              href={bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal untuk bisnis saya.")}
+              href={bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal untuk bisnis saya.", "dashboard-billing")}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f1117] dark:hover:bg-white/[0.03]"

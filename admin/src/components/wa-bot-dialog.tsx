@@ -1,0 +1,192 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Bot, Loader2, Plus, X } from "lucide-react";
+import {
+  getWABotSettings,
+  saveWABotSettings,
+  type WABotRule,
+  type WABotSettings,
+} from "@/lib/wa-crm";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
+const textareaCls =
+  "min-h-[90px] w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function RuleList({
+  rules,
+  onChange,
+  keyPlaceholder,
+}: {
+  rules: WABotRule[];
+  onChange: (r: WABotRule[]) => void;
+  keyPlaceholder: string;
+}) {
+  function set(i: number, patch: Partial<WABotRule>) {
+    onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  }
+  return (
+    <div className="space-y-3">
+      {rules.map((r, i) => (
+        <div key={i} className="space-y-1.5 rounded-md border p-2">
+          <div className="flex items-center gap-2">
+            <Input
+              value={r.key}
+              placeholder={keyPlaceholder}
+              onChange={(e) => set(i, { key: e.target.value })}
+              className="h-8 text-sm"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={() => onChange(rules.filter((_, j) => j !== i))}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <textarea
+            value={r.text}
+            onChange={(e) => set(i, { text: e.target.value })}
+            className={textareaCls}
+          />
+        </div>
+      ))}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange([...rules, { key: "", text: "" }])}
+      >
+        <Plus className="mr-1 h-4 w-4" /> Tambah aturan
+      </Button>
+    </div>
+  );
+}
+
+// WABotDialog = setelan balasan otomatis utk setiap orang yang menyapa.
+export function WABotDialog() {
+  const [open, setOpen] = useState(false);
+  const [s, setS] = useState<WABotSettings | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    getWABotSettings()
+      .then((v) =>
+        setS({
+          ...v,
+          greeting_by_source: v.greeting_by_source ?? [],
+        }),
+      )
+      .catch(() => toast.error("Gagal memuat setelan bot"));
+  }, [open]);
+
+  async function save() {
+    if (!s) return;
+    setSaving(true);
+    try {
+      setS(await saveWABotSettings(s));
+      toast.success("Setelan bot disimpan (aktif < 1 menit)");
+      setOpen(false);
+    } catch {
+      toast.error("Gagal menyimpan setelan bot");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Bot className="mr-2 h-4 w-4" />
+          Balasan otomatis
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Balasan otomatis</DialogTitle>
+          <DialogDescription>
+            Pakai <code>{"{nama}"}</code> untuk nama profil WA customer.
+          </DialogDescription>
+        </DialogHeader>
+
+        {!s ? (
+          <div className="flex justify-center py-10">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <section className="space-y-3">
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  checked={s.greeting_enabled}
+                  onChange={(e) => setS({ ...s, greeting_enabled: e.target.checked })}
+                />
+                Balas otomatis setiap orang yang menyapa (tanyakan kebutuhannya)
+              </label>
+              <div className="space-y-1.5">
+                <Label>Sapaan umum</Label>
+                <textarea
+                  value={s.greeting_default}
+                  onChange={(e) => setS({ ...s, greeting_default: e.target.value })}
+                  className={textareaCls}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Sapaan per sumber (opsional)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Kunci: <code>website</code>, <code>website:pricing</code>,{" "}
+                  <code>website:fab/home</code>, <code>ads</code>, <code>post</code>,{" "}
+                  <code>direct</code>. Yang paling spesifik dipakai lebih dulu.
+                </p>
+                <RuleList
+                  rules={s.greeting_by_source}
+                  onChange={(r) => setS({ ...s, greeting_by_source: r })}
+                  keyPlaceholder="mis. website atau ads"
+                />
+              </div>
+            </section>
+
+            <section className="space-y-1.5 border-t pt-4">
+              <Label>Sapa ulang kontak lama setelah tidak chat selama (hari)</Label>
+              <Input
+                type="number"
+                min={0}
+                max={365}
+                value={s.returning_after_days}
+                onChange={(e) =>
+                  setS({ ...s, returning_after_days: Math.max(0, Number(e.target.value) || 0) })
+                }
+                className="w-32"
+              />
+              <p className="text-xs text-muted-foreground">0 = hanya kontak baru yang disapa.</p>
+            </section>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button onClick={save} disabled={!s || saving}>
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Simpan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

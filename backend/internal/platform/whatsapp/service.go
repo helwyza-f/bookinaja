@@ -28,7 +28,8 @@ type Service struct {
 	repo         *Repository
 	onNewCont    NewContactHook
 	onInbound    InboundHook
-	greetingText string // sapaan otomatis untuk kontak baru (opsional)
+	greetingText string // sapaan otomatis untuk kontak baru (fallback tanpa DB)
+	bot          *botStore
 }
 
 func NewService(repo *Repository) *Service {
@@ -112,6 +113,15 @@ type inboundPayload struct {
 					Audio    *mediaObj `json:"audio"`
 					Video    *mediaObj `json:"video"`
 					Sticker  *mediaObj `json:"sticker"`
+					Referral *referral `json:"referral"`
+					Button   *struct {
+						Text string `json:"text"`
+					} `json:"button"`
+					Interactive *struct {
+						ButtonReply *struct {
+							Title string `json:"title"`
+						} `json:"button_reply"`
+					} `json:"interactive"`
 				} `json:"messages"`
 				Statuses []struct {
 					ID     string `json:"id"`
@@ -174,7 +184,15 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 						msg.Body = md.Caption
 					}
 				}
-				if err := s.repo.InsertMessage(ctx, msg); err != nil {
+				// Tombol quick-reply template → isi body dgn teks tombolnya.
+				if msg.Body == "" && m.Button != nil {
+					msg.Body = m.Button.Text
+				}
+				if msg.Body == "" && m.Interactive != nil && m.Interactive.ButtonReply != nil {
+					msg.Body = m.Interactive.ButtonReply.Title
+				}
+				fresh, err := s.repo.InsertMessageNew(ctx, msg)
+				if err != nil {
 					return err
 				}
 				// Auto opt-out/opt-in marketing dari kata kunci balasan customer.
@@ -187,12 +205,25 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 					if s.onNewCont != nil {
 						s.onNewCont(ctx, contact)
 					}
-					// Sapaan otomatis: window pasti terbuka (customer baru chat).
-					if s.greetingText != "" {
-						if _, gErr := s.SendText(ctx, contact.ID, s.greetingText); gErr != nil {
-							log.Printf("[whatsapp] gagal kirim sapaan otomatis: %v", gErr)
-						}
+				}
+				// Sumber chat: diisi sekali (kontak baru, atau chat lama yg datang dari iklan).
+				source, detail := detectSource(m.Referral, msg.Body)
+				if inserted || source == "ads" || source == "post" {
+					if err := s.repo.SetContactSource(ctx, contact.ID, source, detail); err != nil {
+						log.Printf("[whatsapp] gagal simpan sumber kontak %s: %v", contact.ID, err)
+					} else if contact.Source == "" {
+						contact.Source, contact.SourceDetail = source, detail
 					}
+				}
+				// Balasan bot hanya utk pesan yg benar-benar baru (bukan retry Meta).
+				if fresh {
+					// Async: webhook tetap cepat dibalas 200 (Meta retry bila lambat).
+					cCopy, mCopy, isNew := *contact, *msg, inserted
+					go func() {
+						bctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+						defer cancel()
+						s.autoReply(bctx, &cCopy, &mCopy, isNew, source, detail)
+					}()
 				}
 				if s.onInbound != nil {
 					s.onInbound(ctx, contact, msg)
@@ -217,6 +248,11 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 
 // SendText mengirim balasan teks (harus dalam 24h window).
 func (s *Service) SendText(ctx context.Context, contactID uuid.UUID, body string) (*Message, error) {
+	return s.sendTextTagged(ctx, contactID, body, "")
+}
+
+// sendTextTagged = SendText dgn penanda auto_reply (” = dikirim manusia).
+func (s *Service) sendTextTagged(ctx context.Context, contactID uuid.UUID, body, autoReply string) (*Message, error) {
 	contact, err := s.repo.ContactByID(ctx, contactID)
 	if err != nil {
 		return nil, err
@@ -242,6 +278,7 @@ func (s *Service) SendText(ctx context.Context, contactID uuid.UUID, body string
 		Body:      body,
 		Category:  "service",
 		Status:    "sent",
+		AutoReply: autoReply,
 	}
 	if sendErr != nil {
 		msg.Status = "failed"

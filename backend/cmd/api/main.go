@@ -303,6 +303,7 @@ func main() {
 	// diproses ke DB via service; kontak baru auto-jadi lead.
 	waRepo := whatsapp.NewRepository(db)
 	waSvc := whatsapp.NewService(waRepo)
+	waSvc.SetBotDB(db) // sapaan otomatis utk chat masuk (setelan di panel)
 	leadsRepo := leads.NewRepository(db)
 	waSvc.SetNewContactHook(leadsRepo.ContactHook())
 	// Realtime: pesan WA masuk → broadcast ke platform admin (auto-refresh inbox

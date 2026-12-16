@@ -43,7 +43,7 @@ export function PrimaryTrialCta({ label = "Coba Gratis 30 Hari" }: { label?: str
 export function DemoTextLink() {
   return (
     <a
-      href={bookinajaWaLink()}
+      href={bookinajaWaLink(undefined, "landing")}
       target="_blank"
       rel="noreferrer"
       className="text-sm font-bold text-slate-600 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"

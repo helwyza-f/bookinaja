@@ -34,6 +34,7 @@ import {
   addWANote,
   fetchWAMediaObjectURL,
   CONTACT_STATUSES,
+  waSourceLabel,
   type WAThread,
   type WATemplate,
   type WAContactStatus,
@@ -43,6 +44,7 @@ import {
 } from "@/lib/wa-crm";
 import { useWAInboxRealtime } from "@/lib/wa-realtime";
 import { listPICMembers, type PICMember } from "@/lib/crm-team";
+import { WABotDialog } from "@/components/wa-bot-dialog";
 import {
   Card,
   CardContent,
@@ -145,7 +147,10 @@ function WAInboxInner() {
             itu wajib pakai template.
           </p>
         </div>
-        <AccountDialog configured={hasAccount} account={accounts?.[0]} />
+        <div className="flex items-center gap-2">
+          <WABotDialog />
+          <AccountDialog configured={hasAccount} account={accounts?.[0]} />
+        </div>
       </div>
 
       {!hasAccount ? (
@@ -309,6 +314,9 @@ function ThreadList({
                   {t.last_direction === "out" ? "Anda: " : ""}
                   {t.last_message || "-"}
                 </span>
+                <span className="truncate text-[11px] text-muted-foreground/80">
+                  {waSourceLabel(t.contact)}
+                </span>
                 {(t.contact.assignee || t.contact.tags?.length > 0) && (
                   <span className="mt-0.5 flex flex-wrap items-center gap-1">
                     {t.contact.assignee && (
@@ -437,7 +445,10 @@ function Conversation({
           <CardTitle className="truncate text-base">
             {contact.profile_name || contact.wa_phone}
           </CardTitle>
-          <CardDescription>{contact.wa_phone}</CardDescription>
+          <CardDescription className="truncate">
+            {contact.wa_phone}
+            {waSourceLabel(contact) ? ` · ${waSourceLabel(contact)}` : ""}
+          </CardDescription>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -564,6 +575,7 @@ function Conversation({
                 )}
                 <div className="mt-1 text-right text-[10px] opacity-60">
                   {fmtTime(m.created_at)}
+                  {m.auto_reply ? " · 🤖 bot" : ""}
                   {m.direction === "out" && m.status ? ` · ${m.status}` : ""}
                 </div>
               </div>

@@ -33,6 +33,8 @@ export type WAContact = {
   tags: string[];
   unread_in: number;
   marketing_opt_out: boolean;
+  source?: string; // website|ads|post|direct (chat pertama)
+  source_detail?: string; // halaman (ref) / judul iklan
   last_read_at?: string;
   last_inbound_at?: string;
 };
@@ -66,8 +68,47 @@ export type WAMessage = {
   media_mime: string;
   media_filename: string;
   media_url: string;
+  auto_reply?: string; // ''|greeting = dikirim bot
   created_at: string;
 };
+
+// Label sumber chat untuk ditampilkan di inbox.
+export function waSourceLabel(c: Pick<WAContact, "source" | "source_detail">): string {
+  const d = c.source_detail ? ` · ${c.source_detail}` : "";
+  switch (c.source) {
+    case "website":
+      return `Website${d}`;
+    case "ads":
+      return `Iklan${d}`;
+    case "post":
+      return `Postingan${d}`;
+    case "direct":
+      return "Chat langsung";
+    default:
+      return "";
+  }
+}
+
+// --- Bot balasan otomatis ---
+
+export type WABotRule = { key: string; text: string };
+
+export type WABotSettings = {
+  greeting_enabled: boolean;
+  greeting_default: string;
+  greeting_by_source: WABotRule[];
+  returning_after_days: number; // sapa ulang kontak lama (0 = tidak)
+};
+
+export async function getWABotSettings(): Promise<WABotSettings> {
+  const { data } = await api.get("/platform/wa/bot-settings");
+  return data.settings;
+}
+
+export async function saveWABotSettings(s: WABotSettings): Promise<WABotSettings> {
+  const { data } = await api.put("/platform/wa/bot-settings", s);
+  return data.settings;
+}
 
 export type WAThreadFilter = {
   status?: WAContactStatus;
