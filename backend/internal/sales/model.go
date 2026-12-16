@@ -267,6 +267,8 @@ type OrderPaymentAttempt struct {
 	ReportedAt     *time.Time `json:"reported_at,omitempty" db:"reported_at"`
 	ReportProofURL string     `json:"report_proof_url,omitempty" db:"report_proof_url"`
 	ReportNote     string     `json:"report_note,omitempty" db:"report_note"`
+	// Nominal persis yg dibayar (termasuk kode verifikasi QRIS) - dicari di mutasi.
+	PayAmount int64 `json:"pay_amount" db:"pay_amount"`
 }
 
 type paymentAttemptRecord struct {

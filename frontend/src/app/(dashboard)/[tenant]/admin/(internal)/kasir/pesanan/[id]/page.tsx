@@ -95,7 +95,7 @@ type Order = {
   customer_phone?: string;
   notes?: string;
   payment_method?: string; // kode metode (cash, qris_…, custom_…)
-  payment_attempts?: { id: string; status: string; amount: number; reported_at?: string; report_proof_url?: string }[];
+  payment_attempts?: { id: string; status: string; amount: number; pay_amount?: number; reported_at?: string; report_proof_url?: string }[];
   payment_method_label?: string;
   created_at?: string | null;
   completed_at?: string | null;
@@ -555,7 +555,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
             <div className="font-bold">Pelanggan lapor sudah bayar QRIS</div>
             <div className="mt-1 text-xs leading-5">
-              Rp{Number(rep.amount || 0).toLocaleString("id-ID")} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila
+              Rp{Number(rep.pay_amount || rep.amount || 0).toLocaleString("id-ID")} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila
               benar sudah masuk.
               {rep.report_proof_url ? (
                 <>
@@ -579,7 +579,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                 {claimOpen ? (
                   <QrisClaimPanel
                     orderId={order.id}
-                    payAmount={rep.amount}
+                    payAmount={rep.pay_amount || rep.amount}
                     onClose={() => setClaimOpen(false)}
                     onClaimed={() => {
                       setClaimOpen(false);

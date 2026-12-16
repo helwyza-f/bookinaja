@@ -68,6 +68,8 @@ class PosPaymentAttempt {
   /// Pelanggan lapor "sudah bayar QRIS tapi belum terdeteksi" (lapor ke kasir).
   final DateTime? reportedAt;
   final String reportProofUrl;
+  /// Nominal persis dibayar (termasuk kode verifikasi QRIS).
+  final int payAmount;
 
   const PosPaymentAttempt({
     this.id = '',
@@ -82,6 +84,7 @@ class PosPaymentAttempt {
     this.createdAt,
     this.reportedAt,
     this.reportProofUrl = '',
+    this.payAmount = 0,
   });
 
   /// Laporan pelanggan yg masih perlu ditindak kasir.
@@ -115,6 +118,7 @@ class PosPaymentAttempt {
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
       reportedAt: DateTime.tryParse('${j['reported_at'] ?? ''}')?.toLocal(),
       reportProofUrl: '${j['report_proof_url'] ?? ''}',
+      payAmount: money(j['pay_amount']),
     );
   }
 }

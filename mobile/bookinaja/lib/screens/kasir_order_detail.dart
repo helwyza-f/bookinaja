@@ -110,7 +110,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           const SizedBox(height: 4),
           Text(
-            'Rp${rupiah(a.amount)} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila benar sudah masuk.',
+            'Rp${rupiah(a.payAmount > 0 ? a.payAmount : a.amount)} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila benar sudah masuk.',
             style: const TextStyle(fontSize: 12.5, height: 1.4),
           ),
           const SizedBox(height: 10),
@@ -118,7 +118,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
             onPressed: () async {
               final ok = await showQrisClaimSheet(context,
-                  payAmount: a.amount,
+                  payAmount: a.payAmount > 0 ? a.payAmount : a.amount,
                   submit: (path, note) => context
                       .read<PosController>()
                       .claimQris(order.id, path, note));
