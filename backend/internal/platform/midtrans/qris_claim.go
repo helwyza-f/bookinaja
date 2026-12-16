@@ -720,12 +720,14 @@ func (s *Service) ReportQris(ctx context.Context, salesOrderID, customerID uuid.
 	var att struct {
 		ID         uuid.UUID  `db:"id"`
 		Amount     int64      `db:"amount"`
+		PayAmount  int64      `db:"pay_amount"`
 		Status     string     `db:"status"`
 		CreatedAt  time.Time  `db:"created_at"`
 		ReportedAt *time.Time `db:"reported_at"`
 	}
 	err := s.db.GetContext(ctx, &att, `
 		SELECT id, amount, COALESCE(status, '') AS status, created_at,
+			COALESCE(NULLIF(metadata->>'pay_amount', '')::bigint, amount) AS pay_amount,
 			NULLIF(metadata->>'reported_at', '')::timestamptz AS reported_at
 		FROM sales_order_payment_attempts
 		WHERE sales_order_id = $1 AND tenant_id = $2 AND method_code = $3 AND gateway_order_id <> ''
@@ -765,7 +767,7 @@ func (s *Service) ReportQris(ctx context.Context, salesOrderID, customerID uuid.
 		att.Amount, bpay.Method, fmt.Sprintf(`{"report_proof_url":%q}`, in.ProofURL), name)
 	if s.notifier != nil {
 		body := fmt.Sprintf("%s: pelanggan sudah bayar QRIS Rp%s tapi belum terdeteksi. Cek bukti/mutasi lalu catat klaim.",
-			head.OrderNumber, formatRupiahPlain(att.Amount))
+			head.OrderNumber, formatRupiahPlain(att.PayAmount))
 		go s.notifier.NotifyTenantStaff(context.Background(), head.TenantID.String(), "", "Pelanggan lapor sudah bayar", body,
 			map[string]string{"type": "qris_report", "order_id": salesOrderID.String()})
 	}
