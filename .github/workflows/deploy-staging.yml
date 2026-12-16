@@ -47,6 +47,18 @@ jobs:
             printf 'QIOSPAY_API_KEY=%s\n' "${{ secrets.QIOSPAY_API_KEY }}" >> backend/.env.staging
             printf 'QIOSPAY_PRIVATE_KEY=%s\n' "${{ secrets.QIOSPAY_PRIVATE_KEY }}" >> backend/.env.staging
           fi
+          # WhatsApp Cloud API utk staging (nomor TEST Meta, webhook WABA test
+          # di-override ke api.dev) - secret terpisah, tak perlu menyunting BE_ENV.
+          if [ -n "${{ secrets.STAGING_WHATSAPP_PHONE_NUMBER_ID }}" ]; then
+            for k in ACCESS_TOKEN PHONE_NUMBER_ID WABA_ID APP_SECRET DISPLAY_NAME; do sed -i "/^WHATSAPP_${k}=/d" backend/.env.staging; done
+            {
+              printf 'WHATSAPP_ACCESS_TOKEN=%s\n' "${{ secrets.STAGING_WHATSAPP_ACCESS_TOKEN }}"
+              printf 'WHATSAPP_PHONE_NUMBER_ID=%s\n' "${{ secrets.STAGING_WHATSAPP_PHONE_NUMBER_ID }}"
+              printf 'WHATSAPP_WABA_ID=%s\n' "${{ secrets.STAGING_WHATSAPP_WABA_ID }}"
+              printf 'WHATSAPP_APP_SECRET=%s\n' "${{ secrets.STAGING_WHATSAPP_APP_SECRET }}"
+              printf 'WHATSAPP_DISPLAY_NAME=Bookinaja Staging\n'
+            } >> backend/.env.staging
+          fi
           # Firebase Web (notifikasi browser dashboard) - nilai publik, dari repo variables.
           for k in API_KEY PROJECT_ID SENDER_ID APP_ID VAPID_KEY; do sed -i "/^FIREBASE_WEB_${k}=/d" backend/.env.staging; done
           {
