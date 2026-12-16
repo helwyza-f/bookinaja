@@ -18,7 +18,8 @@ declare global {
   }
 }
 
-const SDK_VERSION = "v21.0";
+// Versi Graph API untuk FB.init (samakan dgn backend whatsapp.graphVersion).
+const SDK_VERSION = "v27.0";
 
 export function loadFacebookSDK(appId: string): Promise<FBSDK> {
   return new Promise((resolve, reject) => {
@@ -51,8 +52,10 @@ export function runEmbeddedSignup(FB: FBSDK, configId: string, coexist: boolean)
         if (!/(^|\.)facebook\.com$/.test(new URL(e.origin).hostname)) return;
         const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
         if (d?.type !== "WA_EMBEDDED_SIGNUP") return;
+        // v4: FINISH (Cloud API) / FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING (coexistence).
+        // waba_id ada di v4; v5 menggantinya dgn messaging_account_ids[] - dukung keduanya.
         if (String(d.event || "").startsWith("FINISH")) {
-          session.waba_id = d.data?.waba_id;
+          session.waba_id = d.data?.waba_id || d.data?.messaging_account_ids?.[0];
           session.phone_number_id = d.data?.phone_number_id;
         }
       } catch {
@@ -85,11 +88,10 @@ export function runEmbeddedSignup(FB: FBSDK, configId: string, coexist: boolean)
         config_id: configId,
         response_type: "code",
         override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: coexist ? "whatsapp_business_app_onboarding" : "",
-          sessionInfoVersion: "3",
-        },
+        // Embedded Signup v4 (v2/v3 deprecated 15 Okt 2026): versi ditentukan oleh
+        // config_id (konfigurasi Facebook Login for Business baru dgn produk
+        // WhatsApp). featureType = alur coexistence (nomor WhatsApp Business app).
+        extras: coexist ? { setup: {}, featureType: "whatsapp_business_app_onboarding" } : { setup: {} },
       },
     );
   });

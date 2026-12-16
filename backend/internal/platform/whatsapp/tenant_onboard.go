@@ -144,3 +144,14 @@ func SendTextRaw(ctx context.Context, phoneNumberID, token, to, body string) err
 	_, err := sendText(ctx, phoneNumberID, token, to, body)
 	return err
 }
+
+// SyncSMBApp meminta sinkronisasi data WhatsApp Business app untuk nomor
+// coexistence: syncType "smb_app_state_sync" (kontak) atau "history" (riwayat
+// chat 6 bulan). Wajib dalam 24 jam setelah onboarding & hanya sekali per jenis.
+func SyncSMBApp(ctx context.Context, phoneNumberID, token, syncType string) error {
+	_, err := graphDo(ctx, http.MethodPost, phoneNumberID+"/smb_app_data", token, map[string]any{
+		"messaging_product": "whatsapp",
+		"sync_type":         syncType,
+	})
+	return err
+}
