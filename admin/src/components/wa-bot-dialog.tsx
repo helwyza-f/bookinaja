@@ -182,13 +182,13 @@ export function WABotDialog() {
               <label className="flex items-center gap-2 font-medium">
                 <input
                   type="checkbox"
-                  checked={s.call_permission_enabled ?? true}
+                  checked={s.call_permission_enabled ?? false}
                   onChange={(e) => setS({ ...s, call_permission_enabled: e.target.checked })}
                 />
                 Setelah sapaan, minta izin menelepon (tombol WhatsApp “Izinkan ditelepon”)
               </label>
               <p className="text-xs text-muted-foreground">
-                Bila pelanggan mengizinkan, tim bisa langsung menelepon dari inbox selama 7 hari.
+                Bawaan mati: kartu izin dibuat WhatsApp (tampilan & bahasanya tak bisa diatur) dan tetap bisa dikirim manual lewat tombol Telepon di inbox. Bila diizinkan, tim bisa menelepon selama 7 hari.
                 Meta membatasi 1 permintaan per hari dan 2 per minggu per pelanggan.
               </p>
               <textarea

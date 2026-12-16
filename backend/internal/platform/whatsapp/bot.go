@@ -37,13 +37,14 @@ type BotSettings struct {
 	// Sapa ulang kontak lama bila chat terakhirnya >= N hari lalu (0 = tidak).
 	ReturningAfterDays int `json:"returning_after_days"`
 	// Setelah sapaan, kirim tombol "izinkan ditelepon" (WhatsApp Calling) agar
-	// tim bisa langsung menelepon lead dari inbox. Pointer: nil = default aktif.
+	// tim bisa langsung menelepon lead dari inbox. Pointer: nil = default mati
+	// (kartu izin dirender WhatsApp, tak bisa diatur; dikirim manual dari inbox).
 	CallPermissionEnabled *bool  `json:"call_permission_enabled"`
 	CallPermissionText    string `json:"call_permission_text"`
 }
 
 func (b BotSettings) callPermissionOn() bool {
-	return b.CallPermissionEnabled == nil || *b.CallPermissionEnabled
+	return b.CallPermissionEnabled != nil && *b.CallPermissionEnabled
 }
 
 // DefaultGreeting = sapaan bawaan: menggali jenis bisnis, skala & kebutuhan.
@@ -53,6 +54,8 @@ Biar kami bisa bantu dengan tepat, boleh diceritakan sedikit:
 1. Jenis bisnisnya apa? (mis. rental PS/PC, studio, lapangan olahraga, kafe/F&B, lainnya)
 2. Ada berapa cabang / unit?
 3. Yang paling ingin dibantu: booking online, kasir (POS), laporan keuangan, atau semuanya?
+
+Kalau lebih nyaman ngobrol langsung, kakak juga bisa langsung telepon nomor ini ya 📞
 
 Tim kami akan segera membalas 😊`
 
@@ -68,8 +71,8 @@ func (b *BotSettings) normalize() {
 	b.GreetingDefault = strings.TrimSpace(b.GreetingDefault)
 	b.CallPermissionText = strings.TrimSpace(b.CallPermissionText)
 	if b.CallPermissionEnabled == nil {
-		on := true
-		b.CallPermissionEnabled = &on
+		off := false
+		b.CallPermissionEnabled = &off
 	}
 	if b.ReturningAfterDays < 0 {
 		b.ReturningAfterDays = 0
