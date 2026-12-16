@@ -30,6 +30,7 @@ type Service struct {
 	onInbound    InboundHook
 	greetingText string // sapaan otomatis untuk kontak baru (fallback tanpa DB)
 	bot          *botStore
+	onCall       CallHook
 }
 
 func NewService(repo *Repository) *Service {
@@ -118,13 +119,20 @@ type inboundPayload struct {
 						Text string `json:"text"`
 					} `json:"button"`
 					Interactive *struct {
+						Type        string `json:"type"`
 						ButtonReply *struct {
 							Title string `json:"title"`
 						} `json:"button_reply"`
+						CallPermissionReply *struct {
+							Response    string `json:"response"` // accept|reject
+							IsPermanent bool   `json:"is_permanent"`
+						} `json:"call_permission_reply"`
 					} `json:"interactive"`
 				} `json:"messages"`
+				Calls    []callWebhook `json:"calls"`
 				Statuses []struct {
 					ID     string `json:"id"`
+					Type   string `json:"type"` // "call" utk status panggilan
 					Status string `json:"status"`
 					Errors []struct {
 						Title string `json:"title"`
@@ -191,6 +199,18 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 				if msg.Body == "" && m.Interactive != nil && m.Interactive.ButtonReply != nil {
 					msg.Body = m.Interactive.ButtonReply.Title
 				}
+				// Balasan izin telepon → pesan sistem yg terbaca di inbox.
+				if m.Interactive != nil && m.Interactive.CallPermissionReply != nil {
+					msg.MsgType = "call_permission_reply"
+					if m.Interactive.CallPermissionReply.Response == "accept" {
+						msg.Body = "✅ Mengizinkan ditelepon (7 hari)"
+						if m.Interactive.CallPermissionReply.IsPermanent {
+							msg.Body = "✅ Mengizinkan ditelepon (permanen)"
+						}
+					} else {
+						msg.Body = "❌ Menolak ditelepon"
+					}
+				}
 				fresh, err := s.repo.InsertMessageNew(ctx, msg)
 				if err != nil {
 					return err
@@ -230,7 +250,17 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 				}
 			}
 
+			for _, cw := range v.Calls {
+				if err := s.handleCallEvent(ctx, acc, cw, nameByPhone); err != nil {
+					return err
+				}
+			}
+
 			for _, st := range v.Statuses {
+				if st.Type == "call" {
+					logCallErr("status panggilan", s.handleCallStatus(ctx, st.ID, st.Status))
+					continue
+				}
 				var errMsg string
 				if len(st.Errors) > 0 {
 					errMsg = st.Errors[0].Title

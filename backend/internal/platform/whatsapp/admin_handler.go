@@ -174,8 +174,13 @@ func (h *AdminHandler) GetThread(c *gin.Context) {
 		_ = h.repo.MarkRead(c.Request.Context(), contactID)
 		contact.UnreadIn = 0
 	}
+	calls, err := h.repo.CallsByContact(c.Request.Context(), contactID, 50)
+	if err != nil {
+		calls = []Call{}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"contact":     contact,
+		"calls":       calls,
 		"messages":    msgs,
 		"notes":       notes,
 		"window_open": contact.WindowOpen(time.Now()),
@@ -634,4 +639,98 @@ func (h *AdminHandler) SaveBotSettings(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"settings": out})
+}
+
+// --- Telepon WhatsApp ---
+
+// GetCallPermission: status izin telepon pelanggan (dari Meta).
+func (h *AdminHandler) GetCallPermission(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	p, err := h.svc.GetCallPermission(c.Request.Context(), contactID)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"permission": p})
+}
+
+// RequestCallPermission: kirim pesan "izinkan ditelepon" ke pelanggan.
+func (h *AdminHandler) RequestCallPermission(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	var req struct {
+		Text string `json:"text"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	msg, err := h.svc.SendCallPermissionRequest(c.Request.Context(), contactID, req.Text, "")
+	if errors.Is(err, ErrWindowClosed) {
+		c.JSON(http.StatusConflict, gin.H{"error": "di luar 24 jam window, pelanggan harus chat dulu", "code": "window_closed"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error(), "message": msg})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": msg})
+}
+
+// StartCall: mulai panggilan keluar dgn SDP offer dari browser admin.
+func (h *AdminHandler) StartCall(c *gin.Context) {
+	contactID, err := uuid.Parse(c.Param("contactId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "contactId tidak valid"})
+		return
+	}
+	var req struct {
+		SDP string `json:"sdp"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.SDP) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sdp offer wajib"})
+		return
+	}
+	call, err := h.svc.StartCall(c.Request.Context(), contactID, req.SDP, adminEmail(c))
+	if errors.Is(err, ErrNoCallPermission) {
+		c.JSON(http.StatusConflict, gin.H{"error": "pelanggan belum mengizinkan ditelepon", "code": "no_permission"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"call": call})
+}
+
+// CallAction: pre_accept | accept | reject | terminate.
+func (h *AdminHandler) CallAction(c *gin.Context) {
+	var req struct {
+		Action string `json:"action"`
+		SDP    string `json:"sdp"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	switch req.Action {
+	case "pre_accept", "accept", "reject", "terminate":
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "aksi tidak dikenal"})
+		return
+	}
+	err := h.svc.CallAction(c.Request.Context(), c.Param("callId"), req.Action, req.SDP, adminEmail(c))
+	if errors.Is(err, ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "panggilan tidak ditemukan"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

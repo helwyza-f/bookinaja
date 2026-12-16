@@ -17,6 +17,7 @@ import {
   X,
   Plus,
   ArrowLeft,
+  Phone,
 } from "lucide-react";
 import {
   listWAThreads,
@@ -45,6 +46,7 @@ import {
 import { useWAInboxRealtime } from "@/lib/wa-realtime";
 import { listPICMembers, type PICMember } from "@/lib/crm-team";
 import { WABotDialog } from "@/components/wa-bot-dialog";
+import { WACallProvider, useWACall } from "@/components/wa-call";
 import {
   Card,
   CardContent,
@@ -79,7 +81,9 @@ function fmtTime(s?: string) {
 export default function WAInboxPage() {
   return (
     <Suspense fallback={null}>
-      <WAInboxInner />
+      <WACallProvider>
+        <WAInboxInner />
+      </WACallProvider>
     </Suspense>
   );
 }
@@ -103,8 +107,15 @@ function WAInboxInner() {
   const [selected, setSelected] = useState<WAThread | null>(null);
   const hasAccount = (accounts?.length ?? 0) > 0;
 
+  const waCall = useWACall();
   // Realtime: pesan masuk → refresh daftar + toast bila bukan thread yang dibuka.
+  // Event panggilan (wa.call.*) diteruskan ke WACallProvider.
   useWAInboxRealtime((e) => {
+    if (e.type.startsWith("wa.call.")) {
+      waCall.handleEvent(e);
+      if (e.type === "wa.call.ended") mutateThreads();
+      return;
+    }
     mutateThreads();
     const s = e.summary;
     if (s && s.contact_id !== selected?.contact.id) {
@@ -368,6 +379,7 @@ function Conversation({
   const [sending, setSending] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [showTools, setShowTools] = useState(false); // toolbar CRM di HP
+  const waCall = useWACall();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -386,6 +398,14 @@ function Conversation({
   }
 
   const windowOpen = data?.window_open ?? false;
+  // Pesan + riwayat panggilan, urut waktu.
+  type TimelineItem =
+    | { kind: "msg"; at: string; msg: NonNullable<typeof data>["messages"][number] }
+    | { kind: "call"; at: string; call: NonNullable<NonNullable<typeof data>["calls"]>[number] };
+  const timeline: TimelineItem[] = [
+    ...(data?.messages ?? []).map((m) => ({ kind: "msg" as const, at: m.created_at, msg: m })),
+    ...(data?.calls ?? []).map((c) => ({ kind: "call" as const, at: c.created_at, call: c })),
+  ].sort((x, y) => x.at.localeCompare(y.at));
   const contact = data?.contact ?? thread.contact;
 
   async function patch(payload: {
@@ -459,6 +479,15 @@ function Conversation({
             <span className="md:hidden">{windowOpen ? "24j ✓" : "24j ✕"}</span>
             <span className="hidden md:inline">{windowOpen ? "Window terbuka" : "Window tertutup"}</span>
           </Badge>
+          <Button
+            size="icon"
+            className="h-8 w-8 bg-emerald-600 text-white hover:bg-emerald-700"
+            title="Telepon via WhatsApp"
+            disabled={waCall.busy}
+            onClick={() => contactId && waCall.callContact(contactId, contact.profile_name || contact.wa_phone)}
+          >
+            <Phone className="h-4 w-4" />
+          </Button>
           <Button
             variant={showTools ? "default" : "outline"}
             size="icon"
@@ -545,7 +574,24 @@ function Conversation({
         {isLoading ? (
           <div className="text-sm text-muted-foreground">Memuat…</div>
         ) : (
-          data?.messages.map((m) => (
+          timeline.map((it) =>
+            it.kind === "call" ? ((c) => (
+            <div
+              key={c.id}
+              className="flex justify-center"
+            >
+              <div className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+                <Phone className="h-3 w-3" />
+                {c.direction === "in" ? "Panggilan masuk" : "Panggilan keluar"}
+                {" · "}
+                {c.status === "completed" && c.duration > 0
+                  ? `${Math.floor(c.duration / 60)}:${String(c.duration % 60).padStart(2, "0")}`
+                  : ({ missed: "tidak dijawab", rejected: "ditolak", failed: "gagal", ringing: "berdering", accepted: "berlangsung" } as Record<string, string>)[c.status] ?? c.status}
+                {" · "}
+                {fmtTime(c.created_at)}
+              </div>
+            </div>
+            ))(it.call) : ((m) => (
             <div
               key={m.id}
               className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}
@@ -594,7 +640,8 @@ function Conversation({
                 </div>
               </div>
             </div>
-          ))
+          ))(it.msg),
+          )
         )}
       </div>
 

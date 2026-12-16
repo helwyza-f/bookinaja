@@ -65,6 +65,9 @@ func graphDo(ctx context.Context, method, path, token string, body any) (map[str
 		if msg == "" {
 			msg = strings.TrimSpace(string(raw))
 		}
+		if ge.Error.Code != 0 {
+			msg = fmt.Sprintf("(#%d) %s", ge.Error.Code, msg)
+		}
 		return out, fmt.Errorf("meta graph %d: %s", resp.StatusCode, msg)
 	}
 	return out, nil

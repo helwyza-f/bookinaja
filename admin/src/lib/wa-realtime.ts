@@ -10,6 +10,12 @@ export type WAInboxEvent = {
     wa_phone?: string;
     preview?: string;
     unread_in?: number;
+    // event panggilan (wa.call.*)
+    call_id?: string;
+    direction?: "in" | "out" | "";
+    status?: string;
+    sdp?: string;
+    duration?: number;
   };
 };
 
@@ -25,7 +31,7 @@ function wsURL(token: string): string {
 }
 
 // useWAInboxRealtime membuka WS ke channel platform:wa:inbox dan memanggil
-// onEvent tiap pesan WA masuk. Auto-reconnect dengan backoff sederhana.
+// onEvent tiap event WA (pesan masuk wa.message.in & panggilan wa.call.*). Auto-reconnect dengan backoff sederhana.
 // Fallback tetap ada: SWR polling di halaman inbox jalan walau WS gagal.
 export function useWAInboxRealtime(onEvent: (e: WAInboxEvent) => void) {
   const cbRef = useRef(onEvent);
@@ -62,7 +68,7 @@ export function useWAInboxRealtime(onEvent: (e: WAInboxEvent) => void) {
       ws.onmessage = (msg) => {
         try {
           const data = JSON.parse(msg.data) as WAInboxEvent;
-          if (data?.type === "wa.message.in") cbRef.current(data);
+          if (data?.type?.startsWith("wa.")) cbRef.current(data);
         } catch {
           /* abaikan frame non-JSON (mis. system welcome) */
         }

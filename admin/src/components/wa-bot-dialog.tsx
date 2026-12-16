@@ -177,6 +177,27 @@ export function WABotDialog() {
               />
               <p className="text-xs text-muted-foreground">0 = hanya kontak baru yang disapa.</p>
             </section>
+
+            <section className="space-y-2 border-t pt-4">
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  checked={s.call_permission_enabled ?? true}
+                  onChange={(e) => setS({ ...s, call_permission_enabled: e.target.checked })}
+                />
+                Setelah sapaan, minta izin menelepon (tombol WhatsApp “Izinkan ditelepon”)
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Bila pelanggan mengizinkan, tim bisa langsung menelepon dari inbox selama 7 hari.
+                Meta membatasi 1 permintaan per hari dan 2 per minggu per pelanggan.
+              </p>
+              <textarea
+                value={s.call_permission_text ?? ""}
+                placeholder="Boleh tim Bookinaja menelepon kakak lewat WhatsApp untuk menjelaskan lebih lanjut? 📞"
+                onChange={(e) => setS({ ...s, call_permission_text: e.target.value })}
+                className={textareaCls}
+              />
+            </section>
           </div>
         )}
 

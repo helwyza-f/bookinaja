@@ -327,6 +327,29 @@ func main() {
 		// Notif ke grup WA tim (Fonnte), dibatasi per kontak.
 		opsnotify.NotifyWABAInbound(c.ID.String(), c.ProfileName, c.WAPhone, preview)
 	})
+	// Telepon WhatsApp: event panggilan (SDP offer/answer, status) → admin.
+	waSvc.SetCallHook(func(ctx context.Context, e whatsapp.CallEvent) {
+		ev := platformrealtime.NewEvent(e.Type)
+		ev.EntityType = "wa_call"
+		ev.EntityID = e.CallID
+		sum := map[string]any{
+			"call_id":   e.CallID,
+			"direction": e.Direction,
+			"status":    e.Status,
+			"sdp":       e.SDP,
+			"duration":  e.Duration,
+		}
+		if e.Contact != nil {
+			sum["contact_id"] = e.Contact.ID.String()
+			sum["profile_name"] = e.Contact.ProfileName
+			sum["wa_phone"] = e.Contact.WAPhone
+		}
+		ev.Summary = sum
+		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
+		if e.Type == "wa.call.incoming" && e.Contact != nil {
+			opsnotify.NotifyWABAInbound(e.Contact.ID.String(), e.Contact.ProfileName, e.Contact.WAPhone, "📞 Panggilan WhatsApp masuk")
+		}
+	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
 	// OTP: WABA jadi jalur utama (kredibilitas), dibatasi cap harian; di atas cap
 	// atau bila WABA gagal, customer.sendOTP otomatis fallback ke Fonnte.

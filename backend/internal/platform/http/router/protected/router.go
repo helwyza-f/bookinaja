@@ -152,6 +152,10 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.WhatsAppAdminHandler != nil {
 				platformProtected.GET("/wa/accounts", cfg.WhatsAppAdminHandler.ListAccounts)
 				platformProtected.POST("/wa/accounts", cfg.WhatsAppAdminHandler.SaveAccount)
+				platformProtected.GET("/wa/threads/:contactId/call-permission", cfg.WhatsAppAdminHandler.GetCallPermission)
+				platformProtected.POST("/wa/threads/:contactId/call-permission", cfg.WhatsAppAdminHandler.RequestCallPermission)
+				platformProtected.POST("/wa/threads/:contactId/calls", cfg.WhatsAppAdminHandler.StartCall)
+				platformProtected.POST("/wa/calls/:callId/action", cfg.WhatsAppAdminHandler.CallAction)
 				platformProtected.GET("/wa/bot-settings", cfg.WhatsAppAdminHandler.GetBotSettings)
 				platformProtected.PUT("/wa/bot-settings", cfg.WhatsAppAdminHandler.SaveBotSettings)
 				platformProtected.GET("/wa/templates", cfg.WhatsAppAdminHandler.ListTemplates)

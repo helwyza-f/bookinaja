@@ -36,6 +36,14 @@ type BotSettings struct {
 	GreetingBySource []BotRule `json:"greeting_by_source"` // key: website|website:<ref>|ads|direct
 	// Sapa ulang kontak lama bila chat terakhirnya >= N hari lalu (0 = tidak).
 	ReturningAfterDays int `json:"returning_after_days"`
+	// Setelah sapaan, kirim tombol "izinkan ditelepon" (WhatsApp Calling) agar
+	// tim bisa langsung menelepon lead dari inbox. Pointer: nil = default aktif.
+	CallPermissionEnabled *bool  `json:"call_permission_enabled"`
+	CallPermissionText    string `json:"call_permission_text"`
+}
+
+func (b BotSettings) callPermissionOn() bool {
+	return b.CallPermissionEnabled == nil || *b.CallPermissionEnabled
 }
 
 // DefaultGreeting = sapaan bawaan: menggali jenis bisnis, skala & kebutuhan.
@@ -58,6 +66,11 @@ func defaultBotSettings() BotSettings {
 
 func (b *BotSettings) normalize() {
 	b.GreetingDefault = strings.TrimSpace(b.GreetingDefault)
+	b.CallPermissionText = strings.TrimSpace(b.CallPermissionText)
+	if b.CallPermissionEnabled == nil {
+		on := true
+		b.CallPermissionEnabled = &on
+	}
 	if b.ReturningAfterDays < 0 {
 		b.ReturningAfterDays = 0
 	}
@@ -256,6 +269,9 @@ func (s *Service) autoReply(ctx context.Context, c *Contact, m *Message, isNew b
 	if matched, _ := matchOptKeyword(m.Body); matched {
 		return // BERHENTI/MULAI: jangan dibalas bot
 	}
+	if m.MsgType == "call_permission_reply" {
+		return // jawaban izin telepon: bukan sapaan baru
+	}
 	b, _ := s.botSettings(ctx)
 	if !b.GreetingEnabled {
 		return
@@ -270,4 +286,9 @@ func (s *Service) autoReply(ctx context.Context, c *Contact, m *Message, isNew b
 		}
 	}
 	s.sendAuto(ctx, c, "greeting", b.greetingFor(source, detail))
+	if b.callPermissionOn() {
+		if _, err := s.SendCallPermissionRequest(ctx, c.ID, b.CallPermissionText, "greeting"); err != nil {
+			log.Printf("[whatsapp] gagal kirim minta izin telepon ke %s: %v", c.WAPhone, err)
+		}
+	}
 }

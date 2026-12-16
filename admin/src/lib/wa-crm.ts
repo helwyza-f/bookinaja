@@ -98,6 +98,8 @@ export type WABotSettings = {
   greeting_default: string;
   greeting_by_source: WABotRule[];
   returning_after_days: number; // sapa ulang kontak lama (0 = tidak)
+  call_permission_enabled?: boolean; // kirim tombol "izinkan ditelepon" setelah sapaan
+  call_permission_text?: string;
 };
 
 export async function getWABotSettings(): Promise<WABotSettings> {
@@ -234,6 +236,53 @@ export type LeadImportResult = {
   messages?: string[];
 };
 
+// --- Telepon WhatsApp ---
+
+export type WACall = {
+  id: string;
+  contact_id: string;
+  wa_call_id: string;
+  direction: "in" | "out";
+  status: string; // ringing|accepted|rejected|completed|failed|missed
+  started_by: string;
+  duration: number;
+  error: string;
+  started_at?: string;
+  ended_at?: string;
+  created_at: string;
+};
+
+export type WACallPermission = {
+  status: "no_permission" | "temporary" | "permanent" | string;
+  expires_at?: number;
+  can_call: boolean;
+  can_request: boolean;
+  window_open: boolean;
+  request_blocked?: "window_closed" | "limit";
+};
+
+export async function getWACallPermission(contactId: string): Promise<WACallPermission> {
+  const { data } = await api.get(`/platform/wa/threads/${contactId}/call-permission`);
+  return data.permission;
+}
+
+export async function requestWACallPermission(contactId: string, text?: string): Promise<void> {
+  await api.post(`/platform/wa/threads/${contactId}/call-permission`, { text });
+}
+
+export async function startWACall(contactId: string, sdp: string): Promise<WACall> {
+  const { data } = await api.post(`/platform/wa/threads/${contactId}/calls`, { sdp });
+  return data.call;
+}
+
+export async function waCallAction(
+  waCallId: string,
+  action: "pre_accept" | "accept" | "reject" | "terminate",
+  sdp?: string,
+): Promise<void> {
+  await api.post(`/platform/wa/calls/${encodeURIComponent(waCallId)}/action`, { action, sdp });
+}
+
 // --- WhatsApp accounts ---
 
 export async function listWAAccounts(): Promise<WAAccount[]> {
@@ -269,6 +318,7 @@ export async function listWAThreads(
 }
 
 export async function getWAThread(contactId: string): Promise<{
+  calls?: WACall[];
   contact: WAContact;
   messages: WAMessage[];
   notes: WANote[];
