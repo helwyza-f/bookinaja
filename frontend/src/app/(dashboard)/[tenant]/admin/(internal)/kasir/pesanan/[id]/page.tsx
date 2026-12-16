@@ -481,7 +481,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           ? "Lunas"
           : Number(order.paid_amount || 0) > 0
             ? "Belum lunas"
-            : order.payment_status === "unpaid" || order.status === "open"
+            : order.payment_status === "unpaid" || order.status === "open" || Number(order.balance_due || 0) > 0
               ? "Belum dibayar"
               : "Lunas",
       payment_method: getKasirMethodLabel(order.payment_method || "", order.payment_method_label || ""),
@@ -528,7 +528,12 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
     );
   }
 
-  const unpaid = order.status === "open" || order.payment_status === "unpaid";
+  // Self-order QR meja menunggu QRIS = status pending_payment → tetap belum
+  // dibayar selama masih ada sisa tagihan.
+  const unpaid =
+    order.status === "open" ||
+    order.payment_status === "unpaid" ||
+    (order.status !== "cancelled" && order.status !== "completed" && Number(order.balance_due || 0) > 0);
   // Item bisa diubah selama bon belum ditutup/dibatalkan (server menjaga sisanya).
   const editable = !["completed", "cancelled"].includes(order.status);
 
