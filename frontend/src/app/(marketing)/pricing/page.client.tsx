@@ -76,7 +76,7 @@ const plans: Plan[] = [
   {
     key: "scale",
     cta: "Konsultasi via WhatsApp",
-    href: bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal.", "pricing-lifetime"),
+    href: bookinajaWaLink("Halo Bookinaja, saya sudah lihat daftar harga dan tertarik paket Lifetime Deal."),
     icon: BarChart3,
     detailHref: "/pricing/lifetime",
     kicker: "Lifetime",
@@ -527,7 +527,6 @@ export default function PricingPage({
             <Link
               href={bookinajaWaLink(
                 "Halo Bookinaja, saya mau konsultasi dulu sebelum pilih paket.",
-                "pricing",
               )}
               target="_blank"
               rel="noreferrer"

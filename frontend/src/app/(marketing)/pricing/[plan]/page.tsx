@@ -477,7 +477,7 @@ async function PricingPlanDetailContent({
                 {billingPlan.comingSoon ? (
                   <Button asChild className="h-12 rounded-xl bg-blue-600 text-white hover:bg-blue-700">
                     <a
-                      href={bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal.", "pricing-plan-lifetime")}
+                      href={bookinajaWaLink("Halo Bookinaja, saya sudah lihat daftar harga dan tertarik paket Lifetime Deal.")}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

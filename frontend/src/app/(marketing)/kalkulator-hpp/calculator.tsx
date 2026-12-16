@@ -228,7 +228,7 @@ export function HppCalculator() {
                 Coba gratis
               </Button>
             </Link>
-            <a href={bookinajaWaLink(waText, "kalkulator-hpp")} target="_blank" rel="noopener noreferrer">
+            <a href={bookinajaWaLink(waText)} target="_blank" rel="noopener noreferrer">
               <Button variant="outline" className="h-11 w-full">
                 <MessageCircle className="mr-2 h-4 w-4" />
                 Kirim hasil & tanya via WA

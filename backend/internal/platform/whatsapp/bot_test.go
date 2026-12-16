@@ -11,7 +11,12 @@ func TestDetectSource(t *testing.T) {
 		{&referral{SourceID: "123", SourceType: "ad", Headline: "Promo Kasir"}, "halo", "ads", "Promo Kasir"},
 		{&referral{SourceURL: "https://fb.com/p/1", SourceType: "post"}, "", "post", "https://fb.com/p/1"},
 		{nil, "Halo Bookinaja, saya tertarik. [ref:pricing]", "website", "pricing"},
-		{nil, "Halo Bookinaja, saya mau tanya soal produk.", "website", ""},
+		{nil, "Halo Bookinaja, saya mau tanya soal produk.", "website", "footer"},
+		{nil, "Halo Bookinaja, saya sudah lihat daftar harga dan mau tanya soal aplikasi booking & kasir untuk bisnis saya.", "website", "pricing"},
+		{nil, "Halo Bookinaja, saya mau tanya soal aplikasi booking & kasir untuk bisnis saya.", "website", "tombol-wa"},
+		{nil, "Halo Bookinaja, saya tertarik paket Lifetime Deal untuk bisnis saya.", "website", "dashboard-billing"},
+		{nil, "Halo Bookinaja, saya baru hitung HPP \"Kopi\":", "website", "kalkulator-hpp"},
+		{nil, "Halo Bookinaja, ada promo?", "website", ""},
 		{nil, "ini brapa ya sis ?", "direct", ""},
 		{&referral{}, "ini brapa", "direct", ""},
 	}

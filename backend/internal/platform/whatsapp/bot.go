@@ -199,13 +199,34 @@ func detectSource(ref *referral, body string) (source, detail string) {
 	}
 	low := strings.ToLower(body)
 	if m := refTag.FindStringSubmatch(low); m != nil {
-		return "website", m[1]
+		return "website", m[1] // link lama yg masih bertag [ref:...]
 	}
-	// Link website lama (sebelum ada tag ref) selalu dibuka "Halo Bookinaja,".
+	for _, p := range sourcePhrases {
+		if strings.Contains(low, p.phrase) {
+			return "website", p.ref
+		}
+	}
+	// Link website lain selalu dibuka "Halo Bookinaja,".
 	if strings.HasPrefix(strings.TrimSpace(low), "halo bookinaja") {
 		return "website", ""
 	}
 	return "direct", ""
+}
+
+// sourcePhrases = kalimat pembuka link wa.me per halaman website (frontend
+// lib/brand.ts & pemanggilnya). Dicek berurutan: yang lebih spesifik di atas.
+var sourcePhrases = []struct{ phrase, ref string }{
+	{"lifetime deal untuk bisnis saya", "dashboard-billing"},
+	{"daftar harga", "pricing"},
+	{"sebelum pilih paket", "pricing"},
+	{"lifetime deal", "home"},
+	{"baru hitung hpp", "kalkulator-hpp"},
+	{"jadwalkan demo dashboard", "demo"},
+	{"jadwalkan demo kasir", "demo"},
+	{"jadwalkan demo untuk bisnis saya", "home"},
+	{"soal produk", "footer"},
+	{"aplikasi booking & kasir", "tombol-wa"},
+	{"saya tertarik dengan", "use-case"},
 }
 
 // renderBotText mengganti placeholder {nama}.

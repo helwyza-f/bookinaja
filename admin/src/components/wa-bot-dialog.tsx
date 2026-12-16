@@ -112,9 +112,9 @@ export function WABotDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">
-          <Bot className="mr-2 h-4 w-4" />
-          Balasan otomatis
+        <Button variant="outline" title="Balasan otomatis">
+          <Bot className="h-4 w-4 sm:mr-2" />
+          <span className="hidden sm:inline">Balasan otomatis</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -152,7 +152,7 @@ export function WABotDialog() {
                 <Label>Sapaan per sumber (opsional)</Label>
                 <p className="text-xs text-muted-foreground">
                   Kunci: <code>website</code>, <code>website:pricing</code>,{" "}
-                  <code>website:fab/home</code>, <code>ads</code>, <code>post</code>,{" "}
+                  <code>website:tombol-wa</code>, <code>ads</code>, <code>post</code>,{" "}
                   <code>direct</code>. Yang paling spesifik dipakai lebih dulu.
                 </p>
                 <RuleList

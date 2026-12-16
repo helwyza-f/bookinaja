@@ -158,7 +158,7 @@ function WaIcon({ className }: { className?: string }) {
 function DemoCta({ children = "Jadwalkan Demo via WhatsApp" }: { children?: string }) {
   return (
     <a
-      href={bookinajaWaLink(undefined, "home")}
+      href={bookinajaWaLink()}
       target="_blank"
       rel="noreferrer"
       className="w-full sm:w-auto"
@@ -2095,7 +2095,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
       desc: "Semua fitur Pro dengan sekali bayar, tanpa biaya bulanan, tanpa perpanjangan.",
       cta: "Konsultasi via WhatsApp",
       note: "Kuota Terbatas",
-      href: bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal.", "home-lifetime"),
+      href: bookinajaWaLink("Halo Bookinaja, saya tertarik paket Lifetime Deal."),
       comingSoon: true,
     },
   };

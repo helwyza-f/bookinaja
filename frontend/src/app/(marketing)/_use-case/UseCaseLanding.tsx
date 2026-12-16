@@ -92,7 +92,6 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
   const signupHref = `/signup?mode=${uc.signupMode}`;
   const waHref = bookinajaWaLink(
     `Halo Bookinaja, saya tertarik dengan ${uc.eyebrow.toLowerCase()} untuk bisnis saya.`,
-    `usecase-${uc.slug}`,
   );
   const fixes = SOLUTIONS[uc.slug];
   const niche = NICHE[uc.slug];
