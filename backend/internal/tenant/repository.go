@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/platform/access"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
@@ -3371,4 +3372,21 @@ func (r *Repository) GetDemoOwnerBySlug(ctx context.Context, slug string) (*User
 		return nil, nil
 	}
 	return &u, err
+}
+
+// OnlinePayReady true bila pelanggan bisa membayar pesanan dari HP: QRIS
+// otomatis (Bookinaja Pay) siap untuk channel online, atau tenant punya metode
+// pembayaran online aktif lain (transfer/QRIS static/gateway).
+func (r *Repository) OnlinePayReady(ctx context.Context, tenantID uuid.UUID) bool {
+	if bpay.ReadyFor(ctx, r.db, tenantID, bpay.ChannelOnline) {
+		return true
+	}
+	var ok bool
+	_ = r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM tenant_payment_methods
+			WHERE tenant_id = $1 AND is_active = true
+			  AND LOWER(COALESCE(channel, '')) <> 'offline'
+		)`, tenantID)
+	return ok
 }

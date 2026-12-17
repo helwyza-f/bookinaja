@@ -857,6 +857,10 @@ type PublicTenantProfile struct {
 	FnbPublished           bool   `db:"fnb_published" json:"fnb_published"`
 	TakeawayEnabled        bool   `db:"takeaway_enabled" json:"takeaway_enabled"`
 	SelfOrderPaymentTiming string `db:"self_order_payment_timing" json:"self_order_payment_timing"`
+	// OnlinePayReady = pelanggan bisa membayar dari HP (QRIS otomatis siap utk
+	// channel online, atau ada metode online aktif lain). Dihitung tiap
+	// request (tak ikut cache profil) agar ikut toggle program seketika.
+	OnlinePayReady bool `db:"-" json:"online_pay_ready"`
 	// MenuPublic = gate tampil section menu/produk di landing publik.
 	MenuPublic bool `db:"menu_public" json:"menu_public"`
 	// DiscoverListed false = unlisted → halaman publik diberi noindex.

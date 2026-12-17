@@ -158,6 +158,7 @@ func (s *Service) GetPublicProfile(ctx context.Context, slug string) (*PublicTen
 		return profile, err
 	}
 	s.applyBuilderDefaultsToPublicProfile(profile)
+	profile.OnlinePayReady = s.repo.OnlinePayReady(ctx, profile.ID)
 	return profile, nil
 }
 

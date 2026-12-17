@@ -168,6 +168,7 @@ export default function TenantPublicLanding() {
                 tableToken,
                 tableLabel,
                 paymentTiming: resolvedProfile.self_order_payment_timing,
+                onlinePayReady: resolvedProfile.online_pay_ready !== false,
               }}
             >
               <MenuSectionBody
@@ -219,6 +220,7 @@ export default function TenantPublicLanding() {
                 tenantId: String(resolvedProfile.id),
                 tenantSlug: typeof tenantSlug === "string" ? tenantSlug : undefined,
                 paymentTiming: resolvedProfile.self_order_payment_timing,
+                onlinePayReady: resolvedProfile.online_pay_ready !== false,
               }
             : null
         }

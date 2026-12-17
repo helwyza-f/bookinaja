@@ -25,6 +25,9 @@ export type MenuOrderingConfig = {
   /** Label meja hasil resolve QR (mis. "Meja 1") - konteks dine-in yang tampil. */
   tableLabel?: string;
   paymentTiming?: string;
+  /** false = pelanggan tak bisa bayar dari HP (mis. QRIS otomatis dimatikan &
+   *  tak ada metode online lain) → bayar di kasir. Default true. */
+  onlinePayReady?: boolean;
 };
 
 type MenuCart = {
@@ -354,6 +357,9 @@ export function MenuOrderProvider({
   const effectiveTotal = hasRuleEffect ? pricePreview!.grand_total : total;
 
   const payFirst = config.paymentTiming !== "pay_later";
+  // Tak ada cara bayar dari HP → jangan arahkan ke layar bayar online.
+  const onlinePay = config.onlinePayReady !== false;
+  const payInApp = payFirst && onlinePay;
 
   const currentPath = () =>
     typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
@@ -431,7 +437,7 @@ export function MenuOrderProvider({
         orderUrl = `/user/me/orders/${orderId}`;
         endpoint = `/user/me/orders/${orderId}`;
       }
-      if (payFirst && endpoint) {
+      if (payInApp && endpoint) {
         try {
           const detail = (await api.get(endpoint)).data as {
             balance_due?: number;
@@ -480,9 +486,14 @@ export function MenuOrderProvider({
   // dituju agar customer yakin pesanannya diantar ke meja yang benar.
   const dineIn = Boolean(config.tableToken);
   const tableName = config.tableLabel?.trim() || (dineIn ? "meja kamu" : "");
-  const paymentHint = !payFirst
-    ? "Bayar di kasir atau online."
-    : "Bayar dulu agar pesanan diproses.";
+  const paymentHint = !onlinePay
+    ? "Bayar langsung di kasir ya."
+    : !payFirst
+      ? "Bayar di kasir atau online."
+      : "Bayar dulu agar pesanan diproses.";
+  // Bawa pulang + bayar di depan + tak bisa bayar dari HP → pesanan akan
+  // tertahan tanpa bisa dibayar. Tutup pemesanan bawa pulang dari landing.
+  const takeawayClosed = !dineIn && payFirst && !onlinePay;
 
   return (
     <MenuCartContext.Provider value={cart}>
@@ -509,7 +520,9 @@ export function MenuOrderProvider({
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {dineIn
               ? `Pesanan diantar ke meja. ${paymentHint}`
-              : "Makan di tempat? Pindai QR di meja untuk memesan."}
+              : takeawayClosed
+                ? "Pesan dari rumah belum tersedia. Datang langsung ke kasir, atau pindai QR di meja."
+                : "Makan di tempat? Pindai QR di meja untuk memesan."}
           </p>
         </div>
       </div>
@@ -757,13 +770,15 @@ export function MenuOrderProvider({
             <Button
               className="h-12 w-full rounded-xl text-sm font-black text-white"
               style={{ backgroundColor: primaryColor }}
-              disabled={submitting}
+              disabled={submitting || takeawayClosed}
               onClick={() => void submit()}
             >
               {submitting ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
+              ) : takeawayClosed ? (
+                "Pesan dari rumah belum tersedia"
               ) : (
-                `${payFirst ? "Pesan & bayar" : "Kirim pesanan"} • Rp${effectiveTotal.toLocaleString("id-ID")}`
+                `${payInApp ? "Pesan & bayar" : payFirst ? "Pesan" : "Kirim pesanan"} • Rp${effectiveTotal.toLocaleString("id-ID")}`
               )}
             </Button>
             {!loggedIn ? (
