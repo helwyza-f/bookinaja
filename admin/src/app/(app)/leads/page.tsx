@@ -307,7 +307,7 @@ function LeadsInner() {
             jadwal follow-up.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <OutreachTemplateDialog
             value={outreachTpl}
             onSave={(v) => {
@@ -493,7 +493,7 @@ function LeadsInner() {
 
           <div className="flex flex-row flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm">
             <form
-              className="relative"
+              className="relative w-full sm:w-auto"
               onSubmit={(e) => {
                 e.preventDefault();
                 mutate();
@@ -505,7 +505,7 @@ function LeadsInner() {
                 onChange={(e) => setQ(e.target.value)}
                 onBlur={() => mutate()}
                 placeholder="Cari nama / nomor / kategori"
-                className="h-8 w-56 pl-8"
+                className="h-9 w-full pl-8 sm:h-8 sm:w-56"
               />
             </form>
             {provinces.length > 0 && (
@@ -580,213 +580,319 @@ function LeadsInner() {
               Impor.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10">
-                      <input
-                        type="checkbox"
-                        aria-label="Pilih semua lead"
-                        checked={
-                          Boolean(leads?.length) &&
-                          (leads ?? []).every((lead) => selected.has(lead.id))
-                        }
-                        onChange={(event) =>
-                          setSelected(
-                            event.target.checked
-                              ? new Set((leads ?? []).map((lead) => lead.id))
-                              : new Set(),
-                          )
-                        }
-                        className="h-4 w-4 accent-primary"
-                      />
-                    </TableHead>
-                    <TableHead>Bisnis</TableHead>
-                    <TableHead>Tahap</TableHead>
-                    <TableHead>Suhu</TableHead>
-                    <TableHead>Terakhir</TableHead>
-                    <TableHead className="text-right">Aksi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {leads.map((l) => {
-                    const age = daysSince(l.last_contacted_at);
-                    const staleAge = daysSince(
-                      l.last_activity_at || l.created_at,
-                    );
-                    const stale =
-                      !TERMINAL.includes(l.stage) &&
-                      staleAge !== null &&
-                      staleAge >= 7;
-                    return (
-                      <TableRow key={l.id}>
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            aria-label={`Pilih ${l.name || l.phone}`}
-                            checked={selected.has(l.id)}
-                            onChange={(event) =>
-                              setSelected((current) => {
-                                const next = new Set(current);
-                                if (event.target.checked) next.add(l.id);
-                                else next.delete(l.id);
-                                return next;
-                              })
-                            }
-                            className="h-4 w-4 accent-primary"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <button
-                            type="button"
-                            onClick={() => setDetailTarget(l)}
-                            className="text-left font-medium hover:text-primary hover:underline"
-                            title="Lihat detail lead"
-                          >
+            <>
+              {/* HP: kartu per lead, tombol besar */}
+              <ul className="space-y-2 md:hidden">
+                {leads.map((l) => {
+                  const age = daysSince(l.last_contacted_at);
+                  return (
+                    <li key={l.id} className="rounded-xl border bg-card p-3">
+                      <div className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${l.name || l.phone}`}
+                          checked={selected.has(l.id)}
+                          onChange={(event) =>
+                            setSelected((current) => {
+                              const next = new Set(current);
+                              if (event.target.checked) next.add(l.id);
+                              else next.delete(l.id);
+                              return next;
+                            })
+                          }
+                          className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setDetailTarget(l)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate font-medium">
                             {l.name || l.phone || "(tanpa nama)"}
-                          </button>
-                          <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                            {l.phone && <span>{l.phone}</span>}
-                            {l.business_category && (
-                              <span>· {l.business_category}</span>
-                            )}
-                            {l.city && <span>· {l.city}</span>}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {[l.business_category, l.city]
+                              .filter(Boolean)
+                              .join(" · ") || l.phone}
                             {(l.rating ?? 0) > 0 && (
-                              <span>
-                                · ★ {l.rating?.toFixed(1)}
-                                {(l.review_count ?? 0) > 0 &&
-                                  ` (${l.review_count})`}
-                              </span>
-                            )}
-                            {l.maps_url && (
-                              <a
-                                href={l.maps_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary underline-offset-2 hover:underline"
-                              >
-                                · Maps
-                              </a>
+                              <>
+                                {" "}
+                                · ★ {l.rating?.toFixed(1)} (
+                                {l.review_count ?? 0})
+                              </>
                             )}
                           </div>
-                          {l.contact_id && (
-                            <Badge
-                              variant="outline"
-                              className="mt-1 text-[10px]"
-                            >
-                              Chat WA
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <InlineSelect
-                            value={l.stage}
-                            options={LEAD_STAGES}
-                            onChange={(v) =>
-                              patch(l.id, { stage: v as LeadStage })
-                            }
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <InlineSelect
-                            value={l.fit || ""}
-                            placeholder="-"
-                            options={LEAD_FITS}
-                            onChange={(v) => patch(l.id, { fit: v as LeadFit })}
-                          />
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <div
-                            className={
-                              stale
-                                ? "mt-1 font-medium text-amber-600"
-                                : "mt-1 text-muted-foreground"
-                            }
-                          >
+                          <div className="mt-0.5 text-[11px] text-muted-foreground">
                             {age === null
                               ? "Belum dihubungi"
                               : age === 0
-                                ? "hari ini"
-                                : `${age} hari lalu`}
+                                ? "Dihubungi hari ini"
+                                : `Dihubungi ${age} hari lalu`}
+                            {l.next_follow_up_at && (
+                              <span className="font-medium text-primary">
+                                {" "}
+                                · Follow-up{" "}
+                                {formatActivityTime(l.next_follow_up_at)}
+                              </span>
+                            )}
                           </div>
-                          {l.last_contact_outcome && (
-                            <div className="mt-1 text-[10px] text-muted-foreground">
-                              {outcomeLabel(l.last_contact_outcome)}
-                            </div>
-                          )}
-                          {l.next_follow_up_at && (
-                            <div className="mt-1 text-[10px] font-medium text-primary">
-                              Follow-up{" "}
-                              {formatActivityTime(l.next_follow_up_at)}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              size="sm"
-                              className="h-8 gap-1 px-2 text-xs"
-                              onClick={() => startCall(l)}
-                              title={
-                                l.contact_id
-                                  ? "Telepon via WhatsApp"
-                                  : "Telepon dan catat hasil"
+                        </button>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <InlineSelect
+                          value={l.stage}
+                          options={LEAD_STAGES}
+                          onChange={(v) =>
+                            patch(l.id, { stage: v as LeadStage })
+                          }
+                        />
+                        <InlineSelect
+                          value={l.fit || ""}
+                          placeholder="Suhu"
+                          options={LEAD_FITS}
+                          onChange={(v) => patch(l.id, { fit: v as LeadFit })}
+                        />
+                      </div>
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        <Button
+                          size="sm"
+                          className="h-9 gap-1"
+                          onClick={() => startCall(l)}
+                        >
+                          <Phone className="h-4 w-4" /> Telepon
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-9 gap-1 text-emerald-700"
+                          onClick={() => openWA(l)}
+                        >
+                          <MessageCircle className="h-4 w-4" />{" "}
+                          {l.contact_id ? "Chat" : "WA"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-9 gap-1"
+                          onClick={() => setDetailTarget(l)}
+                        >
+                          <Pencil className="h-4 w-4" /> Detail
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden overflow-x-auto rounded-md border md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">
+                        <input
+                          type="checkbox"
+                          aria-label="Pilih semua lead"
+                          checked={
+                            Boolean(leads?.length) &&
+                            (leads ?? []).every((lead) => selected.has(lead.id))
+                          }
+                          onChange={(event) =>
+                            setSelected(
+                              event.target.checked
+                                ? new Set((leads ?? []).map((lead) => lead.id))
+                                : new Set(),
+                            )
+                          }
+                          className="h-4 w-4 accent-primary"
+                        />
+                      </TableHead>
+                      <TableHead>Bisnis</TableHead>
+                      <TableHead>Tahap</TableHead>
+                      <TableHead>Suhu</TableHead>
+                      <TableHead>Terakhir</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {leads.map((l) => {
+                      const age = daysSince(l.last_contacted_at);
+                      const staleAge = daysSince(
+                        l.last_activity_at || l.created_at,
+                      );
+                      const stale =
+                        !TERMINAL.includes(l.stage) &&
+                        staleAge !== null &&
+                        staleAge >= 7;
+                      return (
+                        <TableRow key={l.id}>
+                          <TableCell>
+                            <input
+                              type="checkbox"
+                              aria-label={`Pilih ${l.name || l.phone}`}
+                              checked={selected.has(l.id)}
+                              onChange={(event) =>
+                                setSelected((current) => {
+                                  const next = new Set(current);
+                                  if (event.target.checked) next.add(l.id);
+                                  else next.delete(l.id);
+                                  return next;
+                                })
                               }
-                            >
-                              <Phone className="h-3.5 w-3.5" /> Telepon
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 gap-1 px-2 text-xs text-emerald-700"
-                              onClick={() => openWA(l)}
-                              title={
-                                l.contact_id
-                                  ? "Buka chat di WA Inbox"
-                                  : "Chat via WhatsApp (wa.me)"
-                              }
-                            >
-                              <MessageCircle className="h-3.5 w-3.5" />{" "}
-                              {l.contact_id ? "Chat" : "WA"}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 gap-1"
+                              className="h-4 w-4 accent-primary"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <button
+                              type="button"
                               onClick={() => setDetailTarget(l)}
-                              title="Lihat detail & catat hasil"
+                              className="text-left font-medium hover:text-primary hover:underline"
+                              title="Lihat detail lead"
                             >
-                              <Pencil className="h-3.5 w-3.5" /> Detail
-                            </Button>
-                            {l.converted_tenant_id ? (
+                              {l.name || l.phone || "(tanpa nama)"}
+                            </button>
+                            <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                              {l.phone && <span>{l.phone}</span>}
+                              {l.business_category && (
+                                <span>· {l.business_category}</span>
+                              )}
+                              {l.city && <span>· {l.city}</span>}
+                              {(l.rating ?? 0) > 0 && (
+                                <span>
+                                  · ★ {l.rating?.toFixed(1)}
+                                  {(l.review_count ?? 0) > 0 &&
+                                    ` (${l.review_count})`}
+                                </span>
+                              )}
+                              {l.maps_url && (
+                                <a
+                                  href={l.maps_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary underline-offset-2 hover:underline"
+                                >
+                                  · Maps
+                                </a>
+                              )}
+                            </div>
+                            {l.contact_id && (
                               <Badge
-                                variant="secondary"
-                                className="text-[10px]"
+                                variant="outline"
+                                className="mt-1 text-[10px]"
                               >
-                                Tenant
+                                Chat WA
                               </Badge>
-                            ) : (
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <InlineSelect
+                              value={l.stage}
+                              options={LEAD_STAGES}
+                              onChange={(v) =>
+                                patch(l.id, { stage: v as LeadStage })
+                              }
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <InlineSelect
+                              value={l.fit || ""}
+                              placeholder="-"
+                              options={LEAD_FITS}
+                              onChange={(v) =>
+                                patch(l.id, { fit: v as LeadFit })
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div
+                              className={
+                                stale
+                                  ? "mt-1 font-medium text-amber-600"
+                                  : "mt-1 text-muted-foreground"
+                              }
+                            >
+                              {age === null
+                                ? "Belum dihubungi"
+                                : age === 0
+                                  ? "hari ini"
+                                  : `${age} hari lalu`}
+                            </div>
+                            {l.last_contact_outcome && (
+                              <div className="mt-1 text-[10px] text-muted-foreground">
+                                {outcomeLabel(l.last_contact_outcome)}
+                              </div>
+                            )}
+                            {l.next_follow_up_at && (
+                              <div className="mt-1 text-[10px] font-medium text-primary">
+                                Follow-up{" "}
+                                {formatActivityTime(l.next_follow_up_at)}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                size="sm"
+                                className="h-8 gap-1 px-2 text-xs"
+                                onClick={() => startCall(l)}
+                                title={
+                                  l.contact_id
+                                    ? "Telepon via WhatsApp"
+                                    : "Telepon dan catat hasil"
+                                }
+                              >
+                                <Phone className="h-3.5 w-3.5" /> Telepon
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1 px-2 text-xs text-emerald-700"
+                                onClick={() => openWA(l)}
+                                title={
+                                  l.contact_id
+                                    ? "Buka chat di WA Inbox"
+                                    : "Chat via WhatsApp (wa.me)"
+                                }
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />{" "}
+                                {l.contact_id ? "Chat" : "WA"}
+                              </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-8 px-2 text-xs"
-                                onClick={() => setConvertTarget(l)}
+                                className="h-8 gap-1"
+                                onClick={() => setDetailTarget(l)}
+                                title="Lihat detail & catat hasil"
                               >
-                                →Tenant
+                                <Pencil className="h-3.5 w-3.5" /> Detail
                               </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                              {l.converted_tenant_id ? (
+                                <Badge
+                                  variant="secondary"
+                                  className="text-[10px]"
+                                >
+                                  Tenant
+                                </Badge>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 px-2 text-xs"
+                                  onClick={() => setConvertTarget(l)}
+                                >
+                                  →Tenant
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
           {totalLeads > 0 && (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>
                 Menampilkan {page * PAGE + 1}–
                 {Math.min((page + 1) * PAGE, totalLeads)} dari{" "}
@@ -899,7 +1005,7 @@ function FilterSelect({
       value={value || ALL}
       onValueChange={(v) => onChange(v === ALL ? undefined : v)}
     >
-      <SelectTrigger className="h-8 w-[150px] text-xs">
+      <SelectTrigger className="h-8 w-[calc(50%-0.25rem)] text-xs sm:w-[150px]">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -929,7 +1035,9 @@ function InlineSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={`h-7 w-[110px] text-xs ${toneClass ?? ""}`}>
+      <SelectTrigger
+        className={`h-8 w-full text-xs md:h-7 md:w-[110px] ${toneClass ?? ""}`}
+      >
         <SelectValue placeholder={placeholder ?? "-"} />
       </SelectTrigger>
       <SelectContent>
@@ -1178,7 +1286,7 @@ function LeadDetailDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[100dvh] overflow-y-auto max-sm:h-[100dvh] max-sm:max-w-full max-sm:rounded-none sm:max-h-[90vh] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {lead?.name || lead?.phone || "Detail lead"}

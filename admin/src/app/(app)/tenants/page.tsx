@@ -252,8 +252,8 @@ export default function TenantsPage() {
 
       {/* Filter & urutan */}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative min-w-[220px] flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Cari nama, slug, kategori, atau email owner…"
@@ -263,7 +263,7 @@ export default function TenantsPage() {
             />
           </div>
           <Select value={period} onValueChange={setPeriod}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -275,7 +275,7 @@ export default function TenantsPage() {
             </SelectContent>
           </Select>
           <Select value={mode} onValueChange={setMode}>
-            <SelectTrigger className="w-44">
+            <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -286,9 +286,9 @@ export default function TenantsPage() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex items-center gap-1">
+          <div className="flex w-full items-center gap-1 sm:w-auto">
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="flex-1 sm:w-48 sm:flex-none">
                 <span className="mr-1 text-muted-foreground">Urut:</span>
                 <SelectValue />
               </SelectTrigger>
@@ -310,23 +310,99 @@ export default function TenantsPage() {
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
           {STATUSES.map((s) => (
             <button
               key={s}
               onClick={() => setStatus(s)}
-              className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+              className={`shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors ${
                 status === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
               }`}
             >
               {STATUS_LABEL[s] ?? s}
             </button>
           ))}
-          <span className="ml-auto text-xs text-muted-foreground">{rows.length} tenant</span>
+          <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">{rows.length} tenant</span>
         </div>
       </div>
 
-      <Card>
+      {/* HP: kartu per tenant */}
+      <ul className="space-y-2 md:hidden">
+        {isLoading &&
+          Array.from({ length: 4 }).map((_, i) => (
+            <li key={i}>
+              <Skeleton className="h-28 w-full rounded-xl" />
+            </li>
+          ))}
+        {!isLoading && rows.length === 0 && (
+          <li className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+            Tidak ada tenant yang cocok.
+          </li>
+        )}
+        {!isLoading &&
+          rows.map((t) => {
+            const f = tenantFlags(t);
+            const stage = setupStage(t);
+            const left = daysFromNow(t.subscription_current_period_end);
+            return (
+              <li key={t.id} className={`rounded-xl border bg-card p-3 ${f.archived ? "opacity-60" : ""}`}>
+                <Link href={`/tenants/${t.id}`} className="block">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">
+                        {f.nameless ? <span className="italic text-muted-foreground">(tanpa nama)</span> : t.name}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {[t.business_category, t.owner_name].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                    <StatusBadge status={t.status} />
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-muted/50 p-1.5">
+                      <div className="text-sm font-semibold tabular-nums">{formatNumber(n(t.bookings_30d) + n(t.sales_30d))}</div>
+                      <div className="text-[10px] text-muted-foreground">Transaksi 30h</div>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-1.5">
+                      <div className="text-sm font-semibold tabular-nums">{formatNumber(n(t.customers_count))}</div>
+                      <div className="text-[10px] text-muted-foreground">Pelanggan</div>
+                    </div>
+                    <div className="rounded-lg bg-muted/50 p-1.5">
+                      <div className="truncate text-sm font-semibold tabular-nums">{formatIDR(n(t.revenue))}</div>
+                      <div className="text-[10px] text-muted-foreground">Dibayar</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                    <span className={stage.tone}>{stage.label}</span>
+                    <span className="text-muted-foreground">Daftar {ago(t.created_at)}</span>
+                  </div>
+                  {left !== null && !t.lifetime_deal && (
+                    <div
+                      className={`mt-1 text-xs ${
+                        left < 0 ? "text-rose-600" : left <= 7 ? "font-medium text-amber-600" : "text-muted-foreground"
+                      }`}
+                    >
+                      <span className="capitalize">{t.plan || "-"}</span> ·{" "}
+                      {left < 0 ? `berakhir ${-left} hari lalu` : `${left} hari lagi`}
+                    </div>
+                  )}
+                </Link>
+                {f.archived && (
+                  <button
+                    type="button"
+                    onClick={() => restore(t.id)}
+                    disabled={restoring === t.id}
+                    className="mt-2 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                  >
+                    {restoring === t.id ? "Memulihkan…" : "Pulihkan"}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+      </ul>
+
+      <Card className="hidden md:block">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
