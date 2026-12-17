@@ -128,22 +128,27 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState(Date.now());
 
   // Notifikasi push (FCM): telepon masuk tetap sampai walau panel tertutup.
-  // Izin diminta pada klik pertama (browser mewajibkan gestur pengguna).
+  // Status izin ditampilkan sebagai bar kecil sampai notifikasi aktif.
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported" | "">("");
+  const [notifHidden, setNotifHidden] = useState(false);
   useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission === "granted") {
-      void refreshWebPush();
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setNotifPerm("unsupported");
       return;
     }
-    if (Notification.permission !== "default") return;
-    const ask = () => {
-      window.removeEventListener("click", ask);
-      void enableWebPush().then((ok) => {
-        if (ok) toast.success("Notifikasi telepon aktif di perangkat ini");
+    setNotifPerm(Notification.permission);
+    setNotifHidden(window.localStorage.getItem("wa_call_notif_hidden") === "1");
+    if (Notification.permission === "granted") void refreshWebPush();
+  }, []);
+  const turnOnNotif = useCallback(async () => {
+    const ok = await enableWebPush();
+    setNotifPerm(Notification.permission);
+    if (ok) toast.success("Notifikasi telepon aktif di perangkat ini");
+    else if (Notification.permission === "denied")
+      toast.error("Notifikasi diblokir browser", {
+        description: "Klik ikon di kiri alamat situs → Site settings → Notifications → Allow, lalu muat ulang.",
       });
-    };
-    window.addEventListener("click", ask);
-    return () => window.removeEventListener("click", ask);
+    else toast.error("Gagal mengaktifkan notifikasi");
   }, []);
 
   // Dering selama ada panggilan masuk.
@@ -372,6 +377,36 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
     <WACallContext.Provider value={{ callContact, busy: state.phase !== "idle" }}>
       {children}
       <audio ref={audioRef} autoPlay className="hidden" />
+      {notifPerm !== "" && notifPerm !== "granted" && notifPerm !== "unsupported" && !notifHidden && state.phase === "idle" && (
+        <div className="fixed bottom-3 left-3 z-40 flex max-w-sm items-center gap-2 rounded-xl border bg-background p-3 text-sm shadow-lg">
+          <PhoneIncoming className="h-4 w-4 shrink-0 text-emerald-600" />
+          <div className="min-w-0 flex-1">
+            {notifPerm === "denied" ? (
+              <>
+                Notifikasi telepon <b>diblokir</b>. Klik ikon di kiri alamat situs → Site settings → Notifications →
+                Allow, lalu muat ulang.
+              </>
+            ) : (
+              <>Aktifkan notifikasi agar telepon WhatsApp masuk tetap terdengar walau panel tertutup.</>
+            )}
+          </div>
+          {notifPerm === "default" && (
+            <Button size="sm" className="shrink-0" onClick={turnOnNotif}>
+              Aktifkan
+            </Button>
+          )}
+          <button
+            className="shrink-0 px-1 text-muted-foreground hover:text-foreground"
+            title="Tutup"
+            onClick={() => {
+              window.localStorage.setItem("wa_call_notif_hidden", "1");
+              setNotifHidden(true);
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
       {state.phase !== "idle" && (
         <div className="fixed inset-x-2 bottom-2 z-50 mx-auto max-w-md rounded-2xl border bg-background p-4 shadow-2xl md:inset-x-auto md:right-6 md:bottom-6">
           <div className="flex items-center gap-3">

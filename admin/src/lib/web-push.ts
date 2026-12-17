@@ -55,10 +55,11 @@ async function registerToken(cfg: WebPushConfig) {
 /** Minta izin lalu daftarkan. true = notifikasi aktif. */
 export async function enableWebPush() {
   if (!webPushSupported()) return false;
-  const cfg = await getConfig();
-  if (!cfg.enabled) return false;
+  // Minta izin LEBIH DULU (masih dalam gestur klik); fetch config sesudahnya.
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return false;
+  const cfg = await getConfig();
+  if (!cfg.enabled) return false;
   return registerToken(cfg);
 }
 
