@@ -66,7 +66,7 @@ func (b BotSettings) callPermissionMode() string {
 
 // DefaultMissedCallText = balasan bawaan saat telepon lead tak terangkat.
 const DefaultMissedCallText = `Maaf kak {nama}, tim kami sedang tidak bisa mengangkat telepon 🙏
-Kami telepon balik sebentar lagi ya. Sambil menunggu, boleh ceritakan dulu kebutuhannya di sini 😊`
+Kami telepon balik sebentar lagi ya 😊`
 
 // missedCallReply mengirim balasan otomatis utk telepon masuk yg terlewat.
 // Telepon tak membuka 24 jam window: bila window tertutup, Meta menolak dan
