@@ -16,7 +16,7 @@ import {
   startWACall,
   waCallAction,
 } from "@/lib/wa-crm";
-import type { WAInboxEvent } from "@/lib/wa-realtime";
+import { useWAInboxRealtime, type WAInboxEvent } from "@/lib/wa-realtime";
 
 type Phase = "idle" | "preparing" | "ringing" | "incoming" | "connecting" | "active" | "ended";
 
@@ -34,8 +34,6 @@ type CallState = {
 type Ctx = {
   /** Mulai telepon ke kontak; minta izin dulu bila belum ada. */
   callContact: (contactId: string, name: string) => Promise<void>;
-  /** Teruskan event realtime wa.call.* dari halaman inbox. */
-  handleEvent: (e: WAInboxEvent) => void;
   busy: boolean;
 };
 
@@ -69,6 +67,48 @@ function errMsg(e: unknown, fallback: string) {
   return err?.response?.data?.error || err?.message || fallback;
 }
 
+// Nada dering sintetis (WebAudio, tanpa file): dua nada pendek tiap 2 dtk.
+function startRingtone(): () => void {
+  if (typeof window === "undefined") return () => {};
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return () => {};
+  const ctx = new Ctx();
+  const ring = () => {
+    [0, 0.25].forEach((off) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + off);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + off + 0.2);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + off);
+      o.stop(ctx.currentTime + off + 0.22);
+    });
+  };
+  void ctx.resume().catch(() => {});
+  ring();
+  const id = setInterval(ring, 2000);
+  return () => {
+    clearInterval(id);
+    void ctx.close().catch(() => {});
+  };
+}
+
+function notifyIncoming(name: string) {
+  if (typeof window === "undefined" || !("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  try {
+    const n = new Notification("📞 Panggilan WhatsApp masuk", { body: name, tag: "wa-call", requireInteraction: true });
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
+  } catch {
+    /* abaikan */
+  }
+}
+
 function fmtDur(sec: number) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -85,6 +125,31 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
   const pendingAnswer = useRef<Record<string, string>>({}); // answer yg tiba sebelum POST selesai
   const [muted, setMuted] = useState(false);
   const [now, setNow] = useState(Date.now());
+
+  // Minta izin notifikasi browser sekali (dipakai saat panggilan masuk).
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "default") return;
+    const ask = () => {
+      void Notification.requestPermission().catch(() => {});
+      window.removeEventListener("click", ask);
+    };
+    window.addEventListener("click", ask);
+    return () => window.removeEventListener("click", ask);
+  }, []);
+
+  // Dering selama ada panggilan masuk.
+  useEffect(() => {
+    if (state.phase !== "incoming") return;
+    const stop = startRingtone();
+    notifyIncoming(state.name);
+    const prevTitle = document.title;
+    document.title = "📞 Panggilan masuk…";
+    return () => {
+      stop();
+      document.title = prevTitle;
+    };
+  }, [state.phase, state.name]);
 
   useEffect(() => {
     if (state.phase !== "active") return;
@@ -281,6 +346,9 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
     [applyAnswer, cleanup],
   );
 
+  // Langganan realtime sendiri → kartu dering muncul di halaman admin mana pun.
+  useWAInboxRealtime(handleEvent);
+
   const elapsed = state.startedAt ? Math.max(0, Math.floor((now - state.startedAt) / 1000)) : 0;
   const statusText: Record<Phase, string> = {
     idle: "",
@@ -293,7 +361,7 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <WACallContext.Provider value={{ callContact, handleEvent, busy: state.phase !== "idle" }}>
+    <WACallContext.Provider value={{ callContact, busy: state.phase !== "idle" }}>
       {children}
       <audio ref={audioRef} autoPlay className="hidden" />
       {state.phase !== "idle" && (

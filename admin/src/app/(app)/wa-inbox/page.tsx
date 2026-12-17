@@ -46,7 +46,7 @@ import {
 import { useWAInboxRealtime } from "@/lib/wa-realtime";
 import { listPICMembers, type PICMember } from "@/lib/crm-team";
 import { WABotDialog } from "@/components/wa-bot-dialog";
-import { WACallProvider, useWACall } from "@/components/wa-call";
+import { useWACall } from "@/components/wa-call";
 import {
   Card,
   CardContent,
@@ -81,9 +81,7 @@ function fmtTime(s?: string) {
 export default function WAInboxPage() {
   return (
     <Suspense fallback={null}>
-      <WACallProvider>
-        <WAInboxInner />
-      </WACallProvider>
+      <WAInboxInner />
     </Suspense>
   );
 }
@@ -107,12 +105,10 @@ function WAInboxInner() {
   const [selected, setSelected] = useState<WAThread | null>(null);
   const hasAccount = (accounts?.length ?? 0) > 0;
 
-  const waCall = useWACall();
   // Realtime: pesan masuk → refresh daftar + toast bila bukan thread yang dibuka.
-  // Event panggilan (wa.call.*) diteruskan ke WACallProvider.
+  // Event panggilan (wa.call.*) ditangani WACallProvider di layout.
   useWAInboxRealtime((e) => {
     if (e.type.startsWith("wa.call.")) {
-      waCall.handleEvent(e);
       if (e.type === "wa.call.ended") mutateThreads();
       return;
     }

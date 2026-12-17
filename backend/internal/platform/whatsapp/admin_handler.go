@@ -2,6 +2,7 @@ package whatsapp
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -696,6 +697,9 @@ func (h *AdminHandler) StartCall(c *gin.Context) {
 		return
 	}
 	call, err := h.svc.StartCall(c.Request.Context(), contactID, req.SDP, adminEmail(c))
+	if err != nil {
+		log.Printf("[whatsapp] gagal mulai panggilan ke kontak %s: %v", contactID, err)
+	}
 	if errors.Is(err, ErrNoCallPermission) {
 		c.JSON(http.StatusConflict, gin.H{"error": "pelanggan belum mengizinkan ditelepon", "code": "no_permission"})
 		return
@@ -724,6 +728,9 @@ func (h *AdminHandler) CallAction(c *gin.Context) {
 		return
 	}
 	err := h.svc.CallAction(c.Request.Context(), c.Param("callId"), req.Action, req.SDP, adminEmail(c))
+	if err != nil {
+		log.Printf("[whatsapp] aksi panggilan %s %s gagal: %v", req.Action, c.Param("callId"), err)
+	}
 	if errors.Is(err, ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "panggilan tidak ditemukan"})
 		return
