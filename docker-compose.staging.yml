@@ -6,8 +6,8 @@
 #      pernah menimpa container/volume/DB production.
 #   2. mem_limit per service → total di-cap ~400 MB. Kalau staging meledak,
 #      kernel membunuh container STAGING, bukan prod.
-#   3. TIDAK ada build berat di server: image backend hanya COPY binary `main`
-#      yang sudah dikompilasi di GitHub Actions (branch develop).
+#   3. TIDAK ada build di server: semua image dirakit di GitHub Actions dan
+#      di-push ke GHCR (private); server hanya `pull` + `up -d`.
 #   4. On-demand: `docker compose -f docker-compose.staging.yml stop` saat tidak
 #      dipakai → RAM staging kembali 0. `restart: unless-stopped` = auto-recover
 #      selagi dipakai, tapi tetap mati setelah kamu stop (termasuk lewat reboot).
@@ -67,10 +67,8 @@ services:
 
   # --- Backend API STAGING (image = COPY binary hasil build CI, bukan compile) -
   api_staging:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    image: bookinaja-backend-staging:latest
+    # Image dirakit di GitHub Actions (GHCR); server hanya pull.
+    image: ${STAGING_REGISTRY:-ghcr.io/helwyza-f}/bookinaja-backend-staging:${STAGING_TAG:-latest}
     container_name: bookinaja_api_staging
     restart: unless-stopped
     depends_on:
@@ -99,10 +97,8 @@ services:
 
   # --- Frontend/webapp tenant STAGING (Next.js standalone, image = COPY CI) ---
   fe_staging:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    image: bookinaja-frontend-staging:latest
+    # Image dirakit di GitHub Actions (GHCR); server hanya pull.
+    image: ${STAGING_REGISTRY:-ghcr.io/helwyza-f}/bookinaja-frontend-staging:${STAGING_TAG:-latest}
     container_name: bookinaja_fe_staging
     restart: unless-stopped
     depends_on:
@@ -131,10 +127,8 @@ services:
 
   # --- Platform Admin STAGING (Next.js standalone, image = COPY hasil CI) -----
   admin_staging:
-    build:
-      context: ./admin
-      dockerfile: Dockerfile
-    image: bookinaja-admin-staging:latest
+    # Image dirakit di GitHub Actions (GHCR); server hanya pull.
+    image: ${STAGING_REGISTRY:-ghcr.io/helwyza-f}/bookinaja-admin-staging:${STAGING_TAG:-latest}
     container_name: bookinaja_admin_staging
     restart: unless-stopped
     depends_on:

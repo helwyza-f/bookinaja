@@ -1,9 +1,9 @@
 name: Deploy Bookinaja STAGING (co-located) on develop
 
 # Staging co-located di VPS production, DIREKTORI & PROJECT docker TERPISAH
-# (~/bookinaja-staging, compose project "bookinaja-staging"). Build berat
-# (Go compile + next build) dilakukan DI SINI (GitHub Actions), server hanya
-# merakit image copy-only → aman untuk RAM 2 GB.
+# (~/bookinaja-staging, compose project "bookinaja-staging"). Semua build
+# (Go compile, next build, rakit image) di GitHub Actions → image di GHCR;
+# server hanya pull & restart → tak membebani prod di VPS 2 GB.
 
 on:
   push:
@@ -17,6 +17,9 @@ concurrency:
 jobs:
   build-and-deploy-staging:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     env:
       STAGING_API_URL: https://dev-api.bookinaja.com/api/v1
     steps:
@@ -113,57 +116,72 @@ jobs:
           npm ci --prefer-offline --no-audit --no-fund
           npm run build
 
-      # --- 4. PRE-CLEAN direktori staging di VPS (jangan sentuh ~/bookinaja prod) -
-      - name: Reset Staging Dir on VPS
-        uses: appleboy/ssh-action@v1.0.3
+      # --- 4. RAKIT IMAGE DI SINI & PUSH KE GHCR (private) ---
+      # VPS (2 GB, dipakai prod) tidak lagi upload ribuan file & merakit image:
+      # cukup `docker pull` lalu `up -d`. .env.staging TIDAK di-bake (env_file
+      # runtime); frontend/.env ikut standalone → image tetap privat di GHCR.
+      - name: Login GHCR
+        uses: docker/login-action@v3
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            mkdir -p ~/bookinaja-staging/backend ~/bookinaja-staging/frontend ~/bookinaja-staging/admin
-            rm -f  ~/bookinaja-staging/backend/main
-            rm -rf ~/bookinaja-staging/backend/migrations
-            rm -rf ~/bookinaja-staging/backend/internal
-            rm -f  ~/bookinaja-staging/backend/.env.staging
-            rm -rf ~/bookinaja-staging/frontend/.next
-            rm -f  ~/bookinaja-staging/frontend/.env
-            rm -rf ~/bookinaja-staging/admin/.next
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build & Push Staging Images
+        run: |
+          set -e
+          REG=ghcr.io/${{ github.repository_owner }}
+          for app in backend frontend admin; do
+            img="$REG/bookinaja-$app-staging"
+            docker build -t "$img:${{ github.sha }}" -t "$img:latest" "$app"
+            docker push "$img:${{ github.sha }}"
+            docker push "$img:latest"
+          done
 
-      # --- 5. TRANSFER artefak ke ~/bookinaja-staging ---
-      - name: Transfer Files to VPS (staging)
+      # --- 5. KIRIM compose + env saja ---
+      - name: Transfer Compose & Env to VPS (staging)
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "backend/main,backend/migrations,backend/internal,backend/Dockerfile,backend/.env.staging,frontend/.next/standalone,frontend/.next/static,frontend/public,frontend/Dockerfile,frontend/.env,admin/.next/standalone,admin/.next/static,admin/public,admin/Dockerfile,docker-compose.staging.yml"
+          source: "backend/.env.staging,docker-compose.staging.yml"
           target: "~/bookinaja-staging"
           strip_components: 0
           overwrite: true
 
-      # --- 6. RAKIT & JALANKAN stack staging (image copy-only → ringan) ---
+      # --- 6. PULL image jadi & JALANKAN (tanpa build di server) ---
       - name: Bring up staging stack
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          STAGING_TAG: ${{ github.sha }}
+          STAGING_REGISTRY: ghcr.io/${{ github.repository_owner }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          # VPS 2GB dipakai bareng prod → build bisa lambat; default 10m bikin putus.
-          command_timeout: 25m
+          envs: GHCR_TOKEN,GHCR_USER,STAGING_TAG,STAGING_REGISTRY
+          command_timeout: 15m
           script: |
+            set -e
             cd ~/bookinaja-staging
             sed -i 's/\r$//' docker-compose.staging.yml || true
-            export DOCKER_BUILDKIT=1
-            export COMPOSE_DOCKER_CLI_BUILD=1
-            # up -d --build: merakit image dari binary/standalone yang sudah jadi.
-            # Migrasi backend jalan saat api_staging boot (DB staging terpisah).
-            # Rakit image satu per satu (paralel → berebut RAM dgn prod & swap).
-            for svc in api_staging fe_staging admin_staging; do
-              docker compose -f docker-compose.staging.yml build "$svc"
-            done
+            export STAGING_TAG STAGING_REGISTRY
+            # Token GITHUB_TOKEN hanya berlaku selama job ini; config login
+            # dipisah dari ~/.docker agar tak menimpa login prod.
+            export DOCKER_CONFIG="$HOME/.docker-staging"
+            mkdir -p "$DOCKER_CONFIG"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker compose -f docker-compose.staging.yml pull api_staging fe_staging admin_staging
+            docker logout ghcr.io || true
             docker compose -f docker-compose.staging.yml up -d
-            # Buang build cache >3 hari agar tak menumpuk (sempat 16GB).
-            docker builder prune -f --filter until=72h >/dev/null 2>&1 || true
+            # Buang HANYA image staging GHCR versi lama (image prod tak disentuh).
+            docker images --format '{{.Repository}}:{{.Tag}}' \
+              | grep -E "/bookinaja-(backend|frontend|admin)-staging:" \
+              | grep -vE ":($STAGING_TAG|latest)$" \
+              | xargs -r docker rmi >/dev/null 2>&1 || true
+            # Sisa artefak model lama (tak dipakai lagi).
+            rm -rf backend/main backend/migrations backend/internal frontend/.next admin/.next
             echo "== status staging =="
             docker compose -f docker-compose.staging.yml ps
