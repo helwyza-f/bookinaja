@@ -407,6 +407,30 @@ function WithdrawalsTab({ onChange }: { onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const rows = data ?? [];
 
+  // Pencairan salah tandai bisa dibatalkan ≤ 24 jam (sama dgn aturan backend).
+  function canUndo(w: BPayWithdrawal) {
+    if (w.status !== "paid" || !w.processed_at) return false;
+    return Date.now() - new Date(w.processed_at).getTime() < 24 * 60 * 60 * 1000;
+  }
+
+  async function undo(w: BPayWithdrawal) {
+    const ok = window.confirm(
+      `Batalkan pencairan Rp${w.amount.toLocaleString("id-ID")} ke ${w.tenant_name || "tenant"}?\n\nSaldo kembali ke tenant. Lakukan hanya bila transfer TIDAK jadi dikirim / salah tandai.`,
+    );
+    if (!ok) return;
+    setBusy(w.id);
+    try {
+      await undoPayout(w.tenant_id, w.id);
+      toast.success("Pencairan dibatalkan, saldo kembali ke tenant");
+      await mutate();
+      onChange();
+    } catch (e) {
+      toast.error(errMsg(e, "Gagal membatalkan pencairan"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function approve(w: BPayWithdrawal) {
     setBusy(w.id);
     try {
@@ -496,6 +520,10 @@ function WithdrawalsTab({ onChange }: { onChange: () => void }) {
                           Tolak
                         </Button>
                       </div>
+                    ) : canUndo(w) ? (
+                      <Button size="sm" variant="outline" disabled={busy === w.id} onClick={() => void undo(w)}>
+                        Batalkan
+                      </Button>
                     ) : null}
                   </TableCell>
                 </TableRow>
