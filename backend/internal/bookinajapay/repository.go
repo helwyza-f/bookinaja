@@ -41,8 +41,8 @@ func (r *Repository) upsertAccount(ctx context.Context, tenantID uuid.UUID, row 
 			tenant_id, status, owner_name, owner_nik_enc, owner_nik_last4, owner_phone,
 			business_name, business_nib, business_address, bank_name, bank_account_number,
 			bank_account_name, terms_version, terms_accepted_at, terms_accepted_by,
-			submitted_at, rejection_reason, updated_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
+			submitted_at, rejection_reason, payout_type, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
 		ON CONFLICT (tenant_id) DO UPDATE SET
 			status = EXCLUDED.status, owner_name = EXCLUDED.owner_name,
 			owner_nik_enc = EXCLUDED.owner_nik_enc, owner_nik_last4 = EXCLUDED.owner_nik_last4,
@@ -53,13 +53,14 @@ func (r *Repository) upsertAccount(ctx context.Context, tenantID uuid.UUID, row 
 			terms_accepted_at = EXCLUDED.terms_accepted_at,
 			terms_accepted_by = COALESCE(EXCLUDED.terms_accepted_by, tenant_bpay_accounts.terms_accepted_by),
 			submitted_at = EXCLUDED.submitted_at, rejection_reason = EXCLUDED.rejection_reason,
+			payout_type = EXCLUDED.payout_type,
 			verified_at = CASE WHEN EXCLUDED.status = 'verified' THEN tenant_bpay_accounts.verified_at ELSE NULL END,
 			verified_by = CASE WHEN EXCLUDED.status = 'verified' THEN tenant_bpay_accounts.verified_by ELSE '' END,
 			updated_at = NOW()`,
 		tenantID, row.Status, row.OwnerName, row.OwnerNIKEnc, row.OwnerNIKLast4, row.OwnerPhone,
 		row.BusinessName, row.BusinessNIB, row.BusinessAddress, row.BankName, row.BankAccountNumber,
 		row.BankAccountName, row.TermsVersion, row.TermsAcceptedAt, actor,
-		row.SubmittedAt, row.RejectionReason)
+		row.SubmittedAt, row.RejectionReason, payoutTypeOr(row.PayoutType))
 	return err
 }
 
