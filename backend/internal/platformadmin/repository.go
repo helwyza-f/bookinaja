@@ -589,6 +589,11 @@ func (r *Repository) ListTenants(ctx context.Context) ([]map[string]any, error) 
             u.email AS owner_email,
             (SELECT COUNT(*) FROM customers c WHERE c.tenant_id = t.id) AS customers_count,
             (SELECT COUNT(*) FROM bookings b WHERE b.tenant_id = t.id) AS bookings_count,
+            -- Sinyal progres/adopsi utk pantau pertumbuhan klien dari admin.
+            (SELECT COUNT(*) FROM bookings b WHERE b.tenant_id = t.id AND b.created_at >= NOW() - INTERVAL '30 days') AS bookings_30d,
+            (SELECT COUNT(*) FROM sales_orders so WHERE so.tenant_id = t.id) AS sales_count,
+            (SELECT COUNT(*) FROM sales_orders so WHERE so.tenant_id = t.id AND so.created_at >= NOW() - INTERVAL '30 days') AS sales_30d,
+            (SELECT COUNT(*) FROM resources rs WHERE rs.tenant_id = t.id) AS resources_count,
             COALESCE((SELECT SUM(COALESCE(bo.amount,0)) FROM billing_orders bo WHERE bo.tenant_id = t.id AND bo.status IN ('settlement','capture','paid')), 0) AS revenue,
             COALESCE((SELECT COUNT(*) FROM billing_orders bo WHERE bo.tenant_id = t.id), 0) AS transactions_count,
             -- Sinyal "workspace tak aktif" (dinilai di UI admin): publish, arsip,

@@ -17,6 +17,7 @@ import {
   Flame,
   CalendarClock,
   Inbox,
+  Target,
 } from "lucide-react";
 import { useWACall } from "@/components/wa-call";
 import { waSourceLabel } from "@/lib/wa-crm";
@@ -28,7 +29,7 @@ import {
   waMeUrl,
 } from "./outreach";
 import {
-  listLeads,
+  listLeadsPage,
   createLead,
   patchLead,
   getLeadStats,
@@ -137,16 +138,29 @@ function LeadsInner() {
     () => ["leads", JSON.stringify(effFilter), q] as const,
     [effFilter, q],
   );
-  useEffect(() => setSelected(new Set()), [swrKey]);
+  const PAGE = 100;
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    setSelected(new Set());
+    setPage(0);
+  }, [swrKey]);
   const {
-    data: leads,
+    data: leadsPage,
     isLoading,
     mutate,
   } = useSWR(
-    swrKey,
-    () => listLeads({ ...effFilter, q: q.trim() || undefined }),
-    { refreshInterval: 20000 },
+    [...swrKey, page],
+    () =>
+      listLeadsPage({
+        ...effFilter,
+        q: q.trim() || undefined,
+        limit: PAGE,
+        offset: page * PAGE,
+      }),
+    { refreshInterval: 20000, keepPreviousData: true },
   );
+  const leads = leadsPage?.leads;
+  const totalLeads = leadsPage?.total ?? 0;
   const { data: stats, mutate: mutateStats } = useSWR(
     "lead-stats",
     getLeadStats,
@@ -154,6 +168,11 @@ function LeadsInner() {
       refreshInterval: 30000,
     },
   );
+  const provinces = useMemo(
+    () => Object.keys(stats?.by_province ?? {}).sort(),
+    [stats],
+  );
+  const batches = stats?.batches ?? [];
   const { data: today, mutate: mutateToday } = useSWR(
     "leads-today",
     getLeadsToday,
@@ -194,9 +213,13 @@ function LeadsInner() {
       "phone",
       "business_category",
       "city",
+      "province",
+      "rating",
+      "review_count",
       "fit",
       "stage",
       "source",
+      "maps_url",
       "note",
     ];
     const csv = [
@@ -377,12 +400,14 @@ function LeadsInner() {
           {today &&
             today.unanswered.length +
               today.follow_ups.length +
-              today.hot_idle.length >
+              today.hot_idle.length +
+              today.prospects.length >
               0 && (
               <Badge className="ml-2 h-5 px-1.5 text-[10px]">
                 {today.unanswered.length +
                   today.follow_ups.length +
-                  today.hot_idle.length}
+                  today.hot_idle.length +
+                  today.prospects.length}
               </Badge>
             )}
         </button>
@@ -483,6 +508,14 @@ function LeadsInner() {
                 className="h-8 w-56 pl-8"
               />
             </form>
+            {provinces.length > 0 && (
+              <FilterSelect
+                placeholder="Semua provinsi"
+                value={filter.province}
+                onChange={(v) => setFilter((f) => ({ ...f, province: v }))}
+                options={provinces.map((p) => ({ key: p, label: p }))}
+              />
+            )}
             <FilterSelect
               placeholder="Semua kota"
               value={filter.city}
@@ -503,7 +536,24 @@ function LeadsInner() {
               onChange={(v) => setFilter((f) => ({ ...f, fit: v as LeadFit }))}
               options={LEAD_FITS}
             />
+            {batches.length > 0 && (
+              <FilterSelect
+                placeholder="Semua impor"
+                value={filter.batch_id}
+                onChange={(v) => setFilter((f) => ({ ...f, batch_id: v }))}
+                options={batches.map((b) => ({
+                  key: b.id,
+                  label:
+                    `${new Date(b.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} · ${b.total} · ${b.cities || "-"}`.slice(
+                      0,
+                      48,
+                    ),
+                }))}
+              />
+            )}
             {(filter.city ||
+              filter.province ||
+              filter.batch_id ||
               filter.owner ||
               filter.fit ||
               filter.priority ||
@@ -597,6 +647,23 @@ function LeadsInner() {
                               <span>· {l.business_category}</span>
                             )}
                             {l.city && <span>· {l.city}</span>}
+                            {(l.rating ?? 0) > 0 && (
+                              <span>
+                                · ★ {l.rating?.toFixed(1)}
+                                {(l.review_count ?? 0) > 0 &&
+                                  ` (${l.review_count})`}
+                              </span>
+                            )}
+                            {l.maps_url && (
+                              <a
+                                href={l.maps_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary underline-offset-2 hover:underline"
+                              >
+                                · Maps
+                              </a>
+                            )}
                           </div>
                           {l.contact_id && (
                             <Badge
@@ -711,6 +778,35 @@ function LeadsInner() {
                   })}
                 </TableBody>
               </Table>
+            </div>
+          )}
+          {totalLeads > 0 && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                Menampilkan {page * PAGE + 1}–
+                {Math.min((page + 1) * PAGE, totalLeads)} dari{" "}
+                {totalLeads.toLocaleString("id-ID")} lead
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7"
+                  disabled={page === 0}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7"
+                  disabled={(page + 1) * PAGE >= totalLeads}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                </Button>
+              </div>
             </div>
           )}
         </>
@@ -1090,6 +1186,45 @@ function LeadDetailDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
+          {lead &&
+            (lead.province ||
+              (lead.rating ?? 0) > 0 ||
+              lead.maps_url ||
+              lead.website) && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg border p-3 text-xs text-muted-foreground">
+                {lead.province && (
+                  <span>
+                    📍 {[lead.city, lead.province].filter(Boolean).join(", ")}
+                  </span>
+                )}
+                {(lead.rating ?? 0) > 0 && (
+                  <span>
+                    ★ {lead.rating?.toFixed(1)} · {lead.review_count ?? 0}{" "}
+                    ulasan
+                  </span>
+                )}
+                {lead.maps_url && (
+                  <a
+                    href={lead.maps_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    Buka Google Maps
+                  </a>
+                )}
+                {lead.website && (
+                  <a
+                    href={lead.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    Website
+                  </a>
+                )}
+              </div>
+            )}
           {lead?.last_contacted_at && (
             <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm sm:grid-cols-3">
               <div>
@@ -1450,6 +1585,9 @@ function TodayView({
     unanswered: TodayLead[];
     follow_ups: TodayLead[];
     hot_idle: TodayLead[];
+    prospects: TodayLead[];
+    prospect_quota: number;
+    prospects_done: number;
   };
   onChat: (l: Lead) => void;
   onCall: (l: Lead) => void;
@@ -1458,7 +1596,10 @@ function TodayView({
   if (!data)
     return <div className="text-sm text-muted-foreground">Memuat…</div>;
   const empty =
-    !data.unanswered.length && !data.follow_ups.length && !data.hot_idle.length;
+    !data.unanswered.length &&
+    !data.follow_ups.length &&
+    !data.hot_idle.length &&
+    !data.prospects.length;
   if (empty) {
     return (
       <div className="rounded-xl border border-dashed p-10 text-center">
@@ -1472,7 +1613,7 @@ function TodayView({
     );
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-2">
       <TodaySection
         icon={<Inbox className="h-4 w-4 text-emerald-600" />}
         title="Chat belum dibalas"
@@ -1546,6 +1687,39 @@ function TodayView({
         onCall={onCall}
         onDetail={onDetail}
       />
+      <TodaySection
+        icon={<Target className="h-4 w-4 text-sky-600" />}
+        title={`Prospek baru hari ini · ${data.prospects_done}/${data.prospect_quota}`}
+        hint="Hasil impor yang belum pernah dihubungi, terpanas & ulasan terbanyak dulu. Dibatasi per hari agar nomor tetap aman."
+        items={data.prospects}
+        render={(l) => (
+          <div className="text-[11px] text-muted-foreground">
+            {[l.business_category, l.city].filter(Boolean).join(" · ")}
+            {(l.rating ?? 0) > 0 && (
+              <>
+                {" "}
+                · ★ {l.rating?.toFixed(1)} ({l.review_count ?? 0})
+              </>
+            )}
+            {l.maps_url && (
+              <>
+                {" · "}
+                <a
+                  href={l.maps_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  Maps
+                </a>
+              </>
+            )}
+          </div>
+        )}
+        onChat={onChat}
+        onCall={onCall}
+        onDetail={onDetail}
+      />
     </div>
   );
 }
@@ -1605,7 +1779,7 @@ function TodaySection({
                 </div>
               </button>
               {render(l)}
-              <div className="flex gap-1.5 pt-0.5">
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
                 <Button
                   size="sm"
                   variant="outline"

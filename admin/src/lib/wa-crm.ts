@@ -163,6 +163,11 @@ export type Lead = {
   last_contact_outcome?: string;
   next_follow_up_at?: string;
   created_at: string;
+  province?: string;
+  rating?: number;
+  review_count?: number;
+  maps_url?: string;
+  website?: string;
 };
 
 export type LeadStage = "new" | "contacted" | "demo" | "trial" | "won" | "lost";
@@ -202,6 +207,8 @@ export type LeadFilter = {
   app_mode?: LeadAppMode;
   owner?: string;
   contact_id?: string;
+  province?: string;
+  batch_id?: string;
   q?: string;
   stale_days?: number;
   follow_up?: "due";
@@ -212,6 +219,8 @@ export type LeadFilter = {
 export type LeadStats = {
   by_stage: Record<string, number>;
   by_city: Record<string, number>;
+  by_province?: Record<string, number>;
+  batches?: { id: string; created_at: string; total: number; cities: string }[];
   total: number;
   stale: number;
   follow_up_due: number;
@@ -228,6 +237,11 @@ export type LeadImportRow = {
   priority?: string;
   use_case?: string;
   source_url?: string;
+  province?: string;
+  rating?: string;
+  review_count?: string;
+  maps_url?: string;
+  website?: string;
 };
 
 export type LeadImportResult = {
@@ -482,13 +496,17 @@ export async function cancelWABroadcast(id: string): Promise<void> {
 
 // --- Leads ---
 
-export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
+export async function listLeadsPage(filter: LeadFilter = {}): Promise<{ leads: Lead[]; total: number }> {
   const params: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(filter)) {
     if (v !== undefined && v !== null && v !== "") params[k] = v as string | number;
   }
   const { data } = await api.get("/platform/leads", { params });
-  return data.leads ?? [];
+  return { leads: data.leads ?? [], total: data.total ?? 0 };
+}
+
+export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
+  return (await listLeadsPage(filter)).leads;
 }
 
 export async function getLeadByContact(contactId: string): Promise<Lead | null> {
@@ -510,6 +528,9 @@ export type LeadsToday = {
   unanswered: TodayLead[];
   follow_ups: TodayLead[];
   hot_idle: TodayLead[];
+  prospects: TodayLead[];
+  prospect_quota: number;
+  prospects_done: number;
 };
 
 export async function getLeadsToday(): Promise<LeadsToday> {
@@ -548,8 +569,9 @@ export async function listLeadActivities(
 
 export async function importLeads(
   rows: LeadImportRow[],
+  batchId?: string,
 ): Promise<LeadImportResult> {
-  const { data } = await api.post("/platform/leads/import", { rows });
+  const { data } = await api.post("/platform/leads/import", { rows, batch_id: batchId });
   return data;
 }
 

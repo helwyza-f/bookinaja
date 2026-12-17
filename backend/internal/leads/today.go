@@ -6,6 +6,7 @@ package leads
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,11 @@ type Today struct {
 	FollowUps []TodayLead `json:"follow_ups"`
 	// Lead panas (fit=high) yang belum disentuh >= 3 hari.
 	HotIdle []TodayLead `json:"hot_idle"`
+	// Jatah prospek baru hari ini (hasil import yg belum pernah dihubungi),
+	// panas & ulasan terbanyak dulu. Dibatasi agar kontak keluar bertahap.
+	Prospects     []TodayLead `json:"prospects"`
+	ProspectQuota int         `json:"prospect_quota"`
+	ProspectsDone int         `json:"prospects_done"` // prospek yg dihubungi hari ini
 }
 
 const todaySelect = `
@@ -46,8 +52,24 @@ const todaySelect = `
 	LEFT JOIN whatsapp_contacts c ON c.id = l.contact_id`
 
 // Today menyusun daftar kerja harian (zona Asia/Jakarta utk "hari ini").
-func (r *Repository) Today(ctx context.Context) (*Today, error) {
-	out := &Today{Unanswered: []TodayLead{}, FollowUps: []TodayLead{}, HotIdle: []TodayLead{}}
+func (r *Repository) Today(ctx context.Context, quota int) (*Today, error) {
+	out := &Today{Unanswered: []TodayLead{}, FollowUps: []TodayLead{}, HotIdle: []TodayLead{}, Prospects: []TodayLead{}, ProspectQuota: quota}
+	// Prospek yg sudah dihubungi pertama kali hari ini (WIB) mengurangi jatah.
+	if err := r.db.GetContext(ctx, &out.ProspectsDone, `
+		SELECT count(*) FROM leads WHERE contact_id IS NULL
+		  AND first_contacted_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'`); err != nil {
+		return nil, err
+	}
+	if left := quota - out.ProspectsDone; left > 0 {
+		if err := r.db.SelectContext(ctx, &out.Prospects, todaySelect+`
+			WHERE l.stage='new' AND l.contact_id IS NULL AND l.first_contacted_at IS NULL
+			  AND l.phone_norm <> '' AND l.next_follow_up_at IS NULL
+			ORDER BY CASE l.fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN '' THEN 2 ELSE 3 END,
+				l.review_count DESC, l.rating DESC, l.created_at ASC
+			LIMIT $1`, left); err != nil {
+			return nil, err
+		}
+	}
 	if err := r.db.SelectContext(ctx, &out.Unanswered, todaySelect+`
 		WHERE l.stage NOT IN ('won','lost') AND c.last_inbound_at IS NOT NULL
 		  AND c.last_inbound_at > COALESCE((SELECT max(m.created_at) FROM whatsapp_messages m
@@ -66,6 +88,7 @@ func (r *Repository) Today(ctx context.Context) (*Today, error) {
 	}
 	if err := r.db.SelectContext(ctx, &out.HotIdle, todaySelect+`
 		WHERE l.stage NOT IN ('won','lost') AND l.fit='high'
+		  AND (l.first_contacted_at IS NOT NULL OR l.contact_id IS NOT NULL)
 		  AND COALESCE(l.last_activity_at, l.created_at) < now() - interval '3 days'
 		  AND (l.next_follow_up_at IS NULL OR l.next_follow_up_at > now())
 		ORDER BY COALESCE(l.last_activity_at, l.created_at) ASC
@@ -77,7 +100,11 @@ func (r *Repository) Today(ctx context.Context) (*Today, error) {
 
 // Today - GET /platform/leads/today.
 func (h *Handler) Today(c *gin.Context) {
-	t, err := h.repo.Today(c.Request.Context())
+	quota, _ := strconv.Atoi(c.Query("quota"))
+	if quota <= 0 || quota > 200 {
+		quota = 20
+	}
+	t, err := h.repo.Today(c.Request.Context(), quota)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
