@@ -116,7 +116,7 @@ func (s *Service) Refund(ctx context.Context, tenantID uuid.UUID, actor string, 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_ref, midtrans_order_id, direction,
 			gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
-		VALUES ($1, $2, $3, $3, 'debit', $4, 0, 0, $5, `+bpay.BalanceSQL("$1")+` - $5, 'settled', $6, $7::jsonb)
+		VALUES ($1, $2, $3, $3, 'debit', $4, 0, 0, $5, `+bpay.BalanceSQL("$1")+` - $5::bigint, 'settled', $6, $7::jsonb)
 		ON CONFLICT (dedupe_key) DO NOTHING`,
 		tenantID, LedgerSourceRefund, src.OrderID, req.Amount, net, "bpay-refund:"+refundKey, payload); err != nil {
 		return nil, err
