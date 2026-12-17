@@ -17,6 +17,7 @@ import {
   waCallAction,
 } from "@/lib/wa-crm";
 import { useWAInboxRealtime, type WAInboxEvent } from "@/lib/wa-realtime";
+import { enableWebPush, refreshWebPush } from "@/lib/web-push";
 
 type Phase = "idle" | "preparing" | "ringing" | "incoming" | "connecting" | "active" | "ended";
 
@@ -126,13 +127,20 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
   const [muted, setMuted] = useState(false);
   const [now, setNow] = useState(Date.now());
 
-  // Minta izin notifikasi browser sekali (dipakai saat panggilan masuk).
+  // Notifikasi push (FCM): telepon masuk tetap sampai walau panel tertutup.
+  // Izin diminta pada klik pertama (browser mewajibkan gestur pengguna).
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission === "granted") {
+      void refreshWebPush();
+      return;
+    }
     if (Notification.permission !== "default") return;
     const ask = () => {
-      void Notification.requestPermission().catch(() => {});
       window.removeEventListener("click", ask);
+      void enableWebPush().then((ok) => {
+        if (ok) toast.success("Notifikasi telepon aktif di perangkat ini");
+      });
     };
     window.addEventListener("click", ask);
     return () => window.removeEventListener("click", ask);

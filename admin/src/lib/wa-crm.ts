@@ -101,6 +101,8 @@ export type WABotSettings = {
   call_permission_enabled?: boolean; // kirim tombol "izinkan ditelepon" setelah sapaan
   call_permission_text?: string;
   call_permission_mode?: "after_reply" | "greeting" | "off";
+  missed_call_enabled?: boolean; // balas otomatis telepon yg tak terangkat
+  missed_call_text?: string;
 };
 
 export async function getWABotSettings(): Promise<WABotSettings> {

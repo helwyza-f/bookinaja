@@ -43,6 +43,9 @@ type BotSettings struct {
 	CallPermissionEnabled *bool  `json:"call_permission_enabled"`
 	CallPermissionText    string `json:"call_permission_text"`
 	CallPermissionMode    string `json:"call_permission_mode"`
+	// Balasan otomatis saat telepon lead tidak terangkat (nil = aktif).
+	MissedCallEnabled *bool  `json:"missed_call_enabled"`
+	MissedCallText    string `json:"missed_call_text"`
 }
 
 // Kapan tombol "📞 Telepon Bookinaja" dikirim otomatis:
@@ -59,6 +62,25 @@ func (b BotSettings) callPermissionMode() string {
 		return "off"
 	}
 	return "after_reply"
+}
+
+// DefaultMissedCallText = balasan bawaan saat telepon lead tak terangkat.
+const DefaultMissedCallText = `Maaf kak {nama}, tim kami sedang tidak bisa mengangkat telepon 🙏
+Kami telepon balik sebentar lagi ya. Sambil menunggu, boleh ceritakan dulu kebutuhannya di sini 😊`
+
+// missedCallReply mengirim balasan otomatis utk telepon masuk yg terlewat.
+// Telepon tak membuka 24 jam window: bila window tertutup, Meta menolak dan
+// kita cukup mencatat log (tim tetap bisa telepon balik dgn izin callback).
+func (s *Service) missedCallReply(ctx context.Context, c *Contact) {
+	b, _ := s.botSettings(ctx)
+	if b.MissedCallEnabled != nil && !*b.MissedCallEnabled {
+		return
+	}
+	text := b.MissedCallText
+	if text == "" {
+		text = DefaultMissedCallText
+	}
+	s.sendAuto(ctx, c, "missed_call", text)
 }
 
 // DefaultGreeting = sapaan bawaan: menggali jenis bisnis, skala & kebutuhan.
@@ -85,6 +107,11 @@ func (b *BotSettings) normalize() {
 	b.GreetingDefault = strings.TrimSpace(b.GreetingDefault)
 	b.CallPermissionText = strings.TrimSpace(b.CallPermissionText)
 	b.CallPermissionMode = b.callPermissionMode()
+	b.MissedCallText = strings.TrimSpace(b.MissedCallText)
+	if b.MissedCallEnabled == nil {
+		on := true
+		b.MissedCallEnabled = &on
+	}
 	if b.ReturningAfterDays < 0 {
 		b.ReturningAfterDays = 0
 	}

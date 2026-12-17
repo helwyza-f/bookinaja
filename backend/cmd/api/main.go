@@ -348,6 +348,16 @@ func main() {
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
 		if e.Type == "wa.call.incoming" && e.Contact != nil {
 			opsnotify.NotifyWABAInbound(e.Contact.ID.String(), e.Contact.ProfileName, e.Contact.WAPhone, "📞 Panggilan WhatsApp masuk")
+			// Push ke perangkat admin (browser/PWA) walau panel tak terbuka.
+			name := e.Contact.ProfileName
+			if name == "" {
+				name = "+" + e.Contact.WAPhone
+			}
+			go pushSvc.PushToPlatform(context.Background(), "📞 Panggilan WhatsApp masuk", name+" menelepon - ketuk untuk mengangkat", map[string]string{
+				"type":       "wa_call",
+				"call_id":    e.CallID,
+				"contact_id": e.Contact.ID.String(),
+			})
 		}
 	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada

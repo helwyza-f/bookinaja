@@ -202,6 +202,26 @@ export function WABotDialog() {
                 className={textareaCls}
               />
             </section>
+
+            <section className="space-y-2 border-t pt-4">
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  checked={s.missed_call_enabled ?? true}
+                  onChange={(e) => setS({ ...s, missed_call_enabled: e.target.checked })}
+                />
+                Balas otomatis bila telepon lead tidak terangkat
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Terkirim bila lead masih dalam 24 jam sejak chat terakhirnya. Gunakan {"{nama}"} untuk nama lead.
+              </p>
+              <textarea
+                value={s.missed_call_text ?? ""}
+                placeholder="Maaf kak {nama}, tim kami sedang tidak bisa mengangkat telepon 🙏 Kami telepon balik sebentar lagi ya."
+                onChange={(e) => setS({ ...s, missed_call_text: e.target.value })}
+                className={textareaCls}
+              />
+            </section>
           </div>
         )}
 

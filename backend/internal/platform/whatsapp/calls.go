@@ -144,6 +144,10 @@ func (s *Service) handleCallEvent(ctx context.Context, acc *Account, w callWebho
 		}
 		call, contact := s.callWithContact(ctx, w.ID)
 		s.emitCall(ctx, CallEvent{Type: "wa.call.ended", CallID: w.ID, Contact: contact, Direction: dir(call), Status: status, Duration: w.Duration})
+		// Telepon masuk tak terangkat → balasan otomatis (bukan bila ditolak admin).
+		if userInit && status == "missed" && contact != nil && (call == nil || call.Status != "rejected") {
+			go s.missedCallReply(context.WithoutCancel(ctx), contact)
+		}
 	}
 	return nil
 }

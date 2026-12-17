@@ -47,6 +47,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		platformProtected.Use(middleware.PlatformOnly())
 		{
 			platformProtected.GET("/me", cfg.PlatformHandler.Me)
+			platformProtected.POST("/devices", cfg.PushHandler.RegisterPlatform)
+			platformProtected.DELETE("/devices", cfg.PushHandler.Unregister)
+			platformProtected.GET("/devices/web-config", cfg.PushHandler.WebConfig)
 			platformProtected.GET("/summary", cfg.PlatformHandler.Summary)
 			platformProtected.POST("/emails/send", cfg.PlatformHandler.SendEmail)
 			platformProtected.GET("/emails/logs", cfg.PlatformHandler.ListEmailLogs)

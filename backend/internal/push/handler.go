@@ -91,3 +91,18 @@ func (h *Handler) WebConfig(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"enabled": true, "firebase": cfg, "vapid_key": vapid})
 }
+
+// RegisterPlatform - POST /platform/devices {token, platform, app_version}.
+// Perangkat admin platform (notifikasi telepon WhatsApp masuk, dst).
+func (h *Handler) RegisterPlatform(c *gin.Context) {
+	var req RegisterReq
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Token) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "token perangkat wajib diisi"})
+		return
+	}
+	if err := h.svc.Register(c.Request.Context(), "platform", PlatformOwnerID, nil, req); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal menyimpan token perangkat"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
