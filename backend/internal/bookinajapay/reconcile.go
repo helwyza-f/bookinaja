@@ -103,6 +103,15 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 		// (transaksi lama / provider midtrans).
 		if qiospay.Configured() {
 			inv, qerr := qiospay.GetInvoice(ctx, nil, r.OrderID)
+			// Gangguan sesaat (timeout/jaringan) → coba ulang sekali sebelum
+			// dianggap gagal.
+			if qerr != nil && !errors.Is(qerr, qiospay.ErrNotFound) && ctx.Err() == nil {
+				select {
+				case <-ctx.Done():
+				case <-time.After(3 * time.Second):
+					inv, qerr = qiospay.GetInvoice(ctx, nil, r.OrderID)
+				}
+			}
 			if qerr == nil {
 				s.reconcileQiosPay(ctx, &rep, item, inv)
 				continue
@@ -262,7 +271,10 @@ func (s *Service) StartAutoReconcile(every time.Duration) {
 				rep, err := s.Reconcile(ctx, 2)
 				if err != nil {
 					log.Printf("[BPAY RECONCILE] gagal: %v", err)
-				} else if rep.Recovered > 0 || rep.Mismatch > 0 || rep.Errors > 0 {
+				} else {
+					trackErrorStreak(rep)
+				}
+				if err == nil && (rep.Recovered > 0 || rep.Mismatch > 0 || rep.Errors > 0) {
 					log.Printf("[BPAY RECONCILE] checked=%d recovered=%d mismatch=%d errors=%d",
 						rep.Checked, rep.Recovered, rep.Mismatch, rep.Errors)
 					alertReconcile(rep)
@@ -277,6 +289,25 @@ func (s *Service) StartAutoReconcile(every time.Duration) {
 // terlewat), nominal tak cocok, atau gagal diproses - sekali per order.
 var alerted = map[string]time.Time{}
 
+// errorStreak = berapa putaran berturut-turut sebuah order gagal dicek
+// (koneksi ke provider). Gangguan sesaat tak perlu dikabarkan; baru alert
+// bila gagal ≥ errorAlertAfter putaran beruntun.
+var errorStreak = map[string]int{}
+
+const errorAlertAfter = 2
+
+// trackErrorStreak memperbarui hitungan: order yg kali ini gagal +1, yang
+// lain (berhasil dicek / tak lagi masuk jendela) direset.
+func trackErrorStreak(rep ReconcileReport) {
+	next := map[string]int{}
+	for _, it := range rep.Items {
+		if it.Result == "error" {
+			next[it.OrderID] = errorStreak[it.OrderID] + 1
+		}
+	}
+	errorStreak = next
+}
+
 func alertReconcile(rep ReconcileReport) {
 	var b strings.Builder
 	now := time.Now()
@@ -287,6 +318,9 @@ func alertReconcile(rep ReconcileReport) {
 	}
 	for _, it := range rep.Items {
 		if it.Result != "recovered" && it.Result != "mismatch" && it.Result != "error" {
+			continue
+		}
+		if it.Result == "error" && errorStreak[it.OrderID] < errorAlertAfter {
 			continue
 		}
 		key := it.OrderID + ":" + it.Result
