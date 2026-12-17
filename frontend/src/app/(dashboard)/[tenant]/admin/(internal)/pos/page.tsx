@@ -76,6 +76,8 @@ function salesChannelLabel(channel?: string, tableLabel?: string, fallback = "Ka
   const ch = String(channel || "kasir");
   if (ch === "dinein") return tableLabel?.trim() ? formatTableLabel(tableLabel.trim()) : "Pesan di Meja";
   if (ch === "takeaway") return "Bawa pulang";
+  // Pesanan kasir yg diikat ke meja → tampil nama meja (paritas mobile).
+  if (tableLabel?.trim()) return formatTableLabel(tableLabel.trim());
   return fallback;
 }
 
