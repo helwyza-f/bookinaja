@@ -619,6 +619,98 @@ export const blogPosts: BlogPost[] = [
     ctaLabel: "Lihat aplikasi kasir",
   },
   {
+    slug: "cara-kerja-qris-otomatis-bookinaja",
+    title: "Cara Kerja QRIS Otomatis Bookinaja: Lunas Tercatat Sendiri, Cair H+1",
+    description:
+      "Penjelasan lengkap QRIS otomatis (Bookinaja Pay): cara pelanggan membayar, kenapa ada kode verifikasi, biaya 0,7%, pencairan H+1, refund, dan cara mengaktifkannya.",
+    keywords: [
+      "qris otomatis",
+      "qris dinamis umkm",
+      "bookinaja pay",
+      "qris lunas otomatis",
+      "biaya qris 0,7%",
+    ],
+    datePublished: "2026-12-18",
+    readingMinutes: 6,
+    excerpt:
+      "Pelanggan scan, bayar, dan pesanan langsung lunas tanpa kasir mengecek mutasi. Begini cara kerja QRIS otomatis, biayanya, dan kapan uangnya cair.",
+    body: [
+      {
+        type: "p",
+        text: "QRIS biasa (statis) membuat kasir harus mengecek mutasi atau notifikasi setiap kali pelanggan bilang sudah bayar. QRIS otomatis di Bookinaja menghilangkan langkah itu: setiap pembayaran dicocokkan sendiri dan pesanan langsung berstatus lunas.",
+      },
+      { type: "h2", text: "Alurnya dalam 4 langkah" },
+      {
+        type: "ul",
+        items: [
+          "Kasir memilih \"QRIS otomatis\" saat bayar, atau pelanggan memesan dari QR meja / halaman online bisnismu.",
+          "Bookinaja membuat QR khusus untuk tagihan itu, lengkap dengan nominal yang harus dibayar. Pelanggan tidak perlu mengetik nominal.",
+          "Pelanggan scan dengan aplikasi bank atau e-wallet apa pun, lalu membayar.",
+          "Beberapa detik kemudian layar kasir dan pelanggan berubah menjadi Lunas, pesanan masuk ke laporan, dan saldo bisnismu bertambah.",
+        ],
+      },
+      { type: "h2", text: "Kenapa nominalnya sedikit berbeda?" },
+      {
+        type: "p",
+        text: "Supaya setiap pembayaran bisa dikenali otomatis, nominal QR ditambah kode verifikasi kecil (Rp1 sampai Rp999), misalnya tagihan Rp25.000 menjadi Rp25.318. Angkanya tertera jelas di layar sebelum pelanggan membayar. Kode verifikasi dibayar pelanggan dan tidak mengurangi pendapatanmu: yang dicatat sebagai penjualan tetap Rp25.000.",
+      },
+      { type: "h2", text: "Biaya" },
+      {
+        type: "ul",
+        items: [
+          "0,7% per transaksi yang lunas, sesuai rata-rata MDR QRIS nasional.",
+          "Tidak ada biaya daftar, biaya bulanan, atau biaya pencairan.",
+          "Contoh: penjualan Rp100.000 → saldo yang masuk Rp99.300.",
+        ],
+      },
+      { type: "h2", text: "Kapan uangnya cair?" },
+      {
+        type: "p",
+        text: "H+1, artinya sehari setelah transaksi. Semua pembayaran hari ini dicairkan ke rekening bank atau e-wallet tujuanmu besok, paling lambat pukul 12.00 WIB. Riwayat saldo dan pencairan bisa dilihat kapan saja di menu Bookinaja Pay, baik di web maupun aplikasi.",
+      },
+      { type: "h2", text: "Kalau pelanggan sudah bayar tapi status belum berubah" },
+      {
+        type: "p",
+        text: "Sesekali notifikasi dari jaringan pembayaran bisa terlambat. Bookinaja mengecek ulang pembayaran secara berkala, jadi biasanya status menyusul sendiri dalam beberapa menit. Kalau mendesak, pelanggan bisa menekan \"Sudah bayar, tapi status belum berubah?\" dan mengunggah bukti, lalu kasir mengonfirmasi.",
+      },
+      { type: "h2", text: "Pembatalan & refund" },
+      {
+        type: "p",
+        text: "Pengembalian dana ke pelanggan dilakukan langsung oleh bisnismu (tunai atau transfer) dan dicatat dari detail pesanan, sehingga saldo dan laporan tetap rapi. Biaya transaksi 0,7% tidak dikembalikan.",
+      },
+      { type: "h2", text: "Cara mengaktifkan" },
+      {
+        type: "ul",
+        items: [
+          "Buka Pengaturan → Pembayaran → Bookinaja Pay di web atau aplikasi.",
+          "Isi data pemilik dan tujuan pencairan (rekening bank atau e-wallet), lalu setujui syarat & ketentuan.",
+          "Tim Bookinaja memverifikasi data. Setelah terverifikasi, QRIS otomatis langsung muncul di kasir dan halaman pesan online.",
+          "Kamu bisa mengatur QRIS otomatis aktif untuk kasir, pesanan online, atau keduanya.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Apakah pelanggan butuh aplikasi khusus?",
+        a: "Tidak. Semua aplikasi bank dan e-wallet yang mendukung QRIS bisa dipakai.",
+      },
+      {
+        q: "Uangnya masuk ke rekening siapa dulu?",
+        a: "Pembayaran diterima di rekening Bookinaja, langsung dicatat sebagai saldo milik bisnismu, lalu dicairkan H+1 ke tujuan cairmu.",
+      },
+      {
+        q: "Apakah QRIS statis milikku masih bisa dipakai?",
+        a: "Bisa. QRIS otomatis hanya pilihan tambahan; metode lain seperti tunai, QRIS statis, atau EDC tetap tersedia.",
+      },
+      {
+        q: "Di mana syarat & ketentuan lengkapnya?",
+        a: "Lihat halaman Syarat & Ketentuan Bookinaja Pay di bookinaja.com/terms/bookinaja-pay.",
+      },
+    ],
+    ctaHref: "/terms/bookinaja-pay",
+    ctaLabel: "Baca syarat & ketentuan",
+  },
+  {
     slug: "cara-tutup-shift-kasir",
     title: "Cara Tutup Shift Kasir & Tutup Buku Harian tanpa Selisih",
     description:
