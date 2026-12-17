@@ -10,9 +10,11 @@ on:
     branches: [develop]
   workflow_dispatch: {}   # bisa dipicu manual dari tab Actions
 
+# Deploy baru MENUNGGU deploy yang berjalan (bukan membatalkannya): pembatalan
+# di tengah `compose up` pernah meninggalkan container staging tak menyala.
 concurrency:
   group: staging-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy-staging:
