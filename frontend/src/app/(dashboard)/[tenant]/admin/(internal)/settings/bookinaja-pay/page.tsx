@@ -110,6 +110,21 @@ export default function BookinajaPayPage() {
         </div>
       </div>
 
+      {/* Program dinonaktifkan platform sesudah tenant terdaftar: pembayaran
+          baru berhenti, tapi saldo/pencairan/riwayat tetap jalan. */}
+      {!ov.program_enabled && registered ? (
+        <Card className="flex items-start gap-3 border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+          <div className="text-sm">
+            <div className="font-semibold">QRIS otomatis sedang dinonaktifkan</div>
+            <p className="text-muted-foreground">
+              Untuk sementara pembayaran baru lewat QRIS otomatis belum bisa diterima, jadi opsi ini disembunyikan
+              dari kasir dan halaman pesan. Saldo dan pencairanmu tetap aman dan berjalan seperti biasa.
+            </p>
+          </div>
+        </Card>
+      ) : null}
+
       {!ov.program_enabled && !registered ? (
         <Card className="flex items-start gap-3 p-4">
           <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />

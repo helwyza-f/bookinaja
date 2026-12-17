@@ -260,14 +260,17 @@ func parseAmount(v any) int64 {
 	return int64(f + 0.5)
 }
 
-// StartAutoReconcile menjalankan rekonsiliasi berkala (bila program menyala).
+// StartAutoReconcile menjalankan rekonsiliasi berkala. Tetap jalan walau
+// program dimatikan: QR yang terlanjur tampil masih bisa dibayar pelanggan,
+// dan pembayaran yang webhook-nya hilang harus tetap terpulihkan. Tanpa
+// attempt QRIS beberapa hari terakhir, putaran ini tak memanggil QiosPay.
 func (s *Service) StartAutoReconcile(every time.Duration) {
 	go func() {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for range t.C {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-			if bpay.Load(ctx, s.db).Enabled {
+			{
 				rep, err := s.Reconcile(ctx, 2)
 				if err != nil {
 					log.Printf("[BPAY RECONCILE] gagal: %v", err)

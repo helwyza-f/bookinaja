@@ -37,6 +37,7 @@ import {
   getBPayAudit,
   getBPayConfig,
   getBPaySummary,
+  type BPaySummary,
   listBPayAccounts,
   listBPayWithdrawals,
   saveBPayConfig,
@@ -875,10 +876,37 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
   const [cfg, setCfg] = useState<BPayConfig>({ ...initial, tenant_ids: initial.tenant_ids ?? [] });
   const [ids, setIds] = useState<string[]>(initial.tenant_ids ?? []);
   const [busy, setBusy] = useState(false);
+  // Konfirmasi dampak saat program dimatikan / tenant dikeluarkan.
+  const [impact, setImpact] = useState<{ title: string; summary: BPaySummary | null } | null>(null);
   const num = (k: keyof BPayConfig) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setCfg((c) => ({ ...c, [k]: Number(e.target.value || 0) }));
 
+  // Apa yang dinonaktifkan oleh perubahan ini (null = tidak ada).
+  function turningOff(): string | null {
+    if (initial.enabled && !cfg.enabled) return "Matikan program Bookinaja Pay?";
+    if (!cfg.enabled) return null;
+    if (initial.all_tenants && !cfg.all_tenants) return "Batasi Bookinaja Pay ke tenant terpilih saja?";
+    if (!cfg.all_tenants) {
+      const removed = (initial.tenant_ids ?? []).filter((id) => !ids.includes(id)).length;
+      if (removed > 0) return `Keluarkan ${removed} tenant dari Bookinaja Pay?`;
+    }
+    return null;
+  }
+
   async function save() {
+    const off = turningOff();
+    if (off) {
+      setBusy(true);
+      const summary = await getBPaySummary().catch(() => null);
+      setBusy(false);
+      setImpact({ title: off, summary });
+      return;
+    }
+    await doSave();
+  }
+
+  async function doSave() {
+    setImpact(null);
     setBusy(true);
     try {
       await saveBPayConfig({
@@ -946,6 +974,58 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
           </Button>
         </div>
       </CardContent>
+      <Dialog open={impact !== null} onOpenChange={(o) => !o && setImpact(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{impact?.title}</DialogTitle>
+            <DialogDescription>
+              Pembayaran baru lewat QRIS otomatis berhenti untuk tenant yang terdampak. Uang yang sudah masuk tetap
+              milik tenant.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 text-sm">
+            <div className="rounded-lg border p-3">
+              <div className="mb-1.5 font-medium">Yang berhenti</div>
+              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                <li>Opsi QRIS otomatis hilang dari kasir, landing, QR meja & booking.</li>
+                <li>Tenant melihat banner &quot;QRIS otomatis sedang dinonaktifkan&quot;.</li>
+              </ul>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="mb-1.5 font-medium">Yang tetap jalan</div>
+              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                <li>QR yang sudah tampil masih bisa dibayar & tetap tercatat (rekonsiliasi tetap aktif).</li>
+                <li>Saldo, pencairan H+1, tarik saldo, refund & riwayat tenant.</li>
+              </ul>
+            </div>
+            {impact?.summary ? (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-muted p-2">
+                  <div className="text-base font-semibold">{impact.summary.open_qr ?? 0}</div>
+                  <div className="text-[11px] text-muted-foreground">QR masih terbuka</div>
+                </div>
+                <div className="rounded-lg bg-muted p-2">
+                  <div className="text-base font-semibold">{impact.summary.active_tenants ?? 0}</div>
+                  <div className="text-[11px] text-muted-foreground">Tenant terverifikasi</div>
+                </div>
+                <div className="rounded-lg bg-muted p-2">
+                  <div className="text-base font-semibold">{formatIDR(impact.summary.owed_to_tenants)}</div>
+                  <div className="text-[11px] text-muted-foreground">Saldo tenant belum cair</div>
+                </div>
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setImpact(null)}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={() => void doSave()} disabled={busy}>
+              {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              Ya, simpan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -269,6 +269,9 @@ type PlatformSummary struct {
 	PendingWithdrawal int64 `db:"-" json:"pending_withdrawal"`
 	PendingCount      int64 `db:"-" json:"pending_count"`
 	AccountsToVerify  int64 `db:"-" json:"accounts_to_verify"`
+	// Dampak bila program dimatikan: QR yang masih bisa dibayar & tenant aktif.
+	OpenQR        int64 `db:"-" json:"open_qr"`
+	ActiveTenants int64 `db:"-" json:"active_tenants"`
 }
 
 func (s *Service) PlatformSummary(ctx context.Context) (PlatformSummary, error) {
@@ -287,6 +290,12 @@ func (s *Service) PlatformSummary(ctx context.Context) (PlatformSummary, error) 
 	_ = s.db.GetContext(ctx, &p.PendingWithdrawal, `SELECT COALESCE(SUM(amount),0) FROM tenant_bpay_withdrawals WHERE status IN ('requested','approved')`)
 	_ = s.db.GetContext(ctx, &p.PendingCount, `SELECT COUNT(*) FROM tenant_bpay_withdrawals WHERE status IN ('requested','approved')`)
 	_ = s.db.GetContext(ctx, &p.AccountsToVerify, `SELECT COUNT(*) FROM tenant_bpay_accounts WHERE status = 'submitted'`)
+	_ = s.db.GetContext(ctx, &p.OpenQR, `
+		SELECT (SELECT COUNT(*) FROM sales_order_payment_attempts
+		         WHERE method_code = $1 AND status = 'pending' AND expires_at > NOW())
+		     + (SELECT COUNT(*) FROM booking_payment_attempts
+		         WHERE method_code = $1 AND status = 'pending' AND expires_at > NOW())`, bpay.Method)
+	_ = s.db.GetContext(ctx, &p.ActiveTenants, `SELECT COUNT(*) FROM tenant_bpay_accounts WHERE status = 'verified'`)
 	return p, nil
 }
 

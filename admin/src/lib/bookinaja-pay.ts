@@ -23,6 +23,8 @@ export type BPaySummary = {
   pending_withdrawal: number;
   pending_count: number;
   accounts_to_verify: number;
+  open_qr?: number;
+  active_tenants?: number;
 };
 
 export type BPayBalance = {

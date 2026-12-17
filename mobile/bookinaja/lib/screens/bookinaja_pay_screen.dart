@@ -127,7 +127,36 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
         ),
       ];
     }
-    return _home(ov);
+    return [
+      // Program dinonaktifkan platform sesudah terdaftar: pembayaran baru
+      // berhenti, saldo/pencairan/riwayat tetap jalan.
+      if (!ov.programEnabled && registered) ...[
+        Container(
+          padding: const EdgeInsets.all(BK.s3),
+          decoration: BoxDecoration(
+            color: BK.pend.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: BK.pend.withValues(alpha: 0.3)),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.pause_circle_outline_rounded, color: BK.pend),
+            const SizedBox(width: BK.s3),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('QRIS otomatis sedang dinonaktifkan', style: BKText.bodyStrong),
+                const SizedBox(height: 2),
+                Text(
+                    'Untuk sementara pembayaran baru lewat QRIS otomatis belum bisa diterima, jadi opsi ini '
+                    'disembunyikan dari kasir dan halaman pesan. Saldo dan pencairanmu tetap aman dan berjalan seperti biasa.',
+                    style: BKText.bodySmN),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: BK.s3),
+      ],
+      ..._home(ov),
+    ];
   }
 
   Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.all(14), Color? color, Color? border}) =>
