@@ -1174,9 +1174,13 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 	}
 	if r.rdb != nil {
 		slug = strings.ToLower(strings.TrimSpace(slug))
+		// Admin membaca profil lewat cache per-ID (GetByID) - wajib ikut
+		// dibuang, kalau tidak isian lama yang tampil lagi seolah tak tersimpan.
 		_ = r.rdb.Del(ctx,
+			r.getProfileByIDCacheKey(tenantID.String()),
 			r.getProfileCacheKey(slug),
 			r.getPublicProfileCacheKey(slug),
+			r.getLandingCacheKey(slug),
 		).Err()
 	}
 	return nil
