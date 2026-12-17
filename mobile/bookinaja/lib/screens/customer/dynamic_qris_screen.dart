@@ -210,6 +210,10 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
 
   Widget _qrBody() {
     final low = _expiresAt != null && _remaining < const Duration(minutes: 5);
+    // Kasir (tablet landscape): QR menyesuaikan tinggi layar agar dialog muat
+    // tanpa scroll.
+    final screenH = MediaQuery.sizeOf(context).height;
+    final qrSize = widget.kasirMode ? (screenH * 0.34).clamp(190.0, 280.0) : 232.0;
     return Column(
       children: [
         RepaintBoundary(
@@ -223,19 +227,41 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: BK.s3),
-                  child: Image.asset('assets/payment/qris_standard_logo.webp', height: 26),
+                // Header ala web: logo QRIS + nominal scan (hijau saat lunas).
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 450),
+                  padding: const EdgeInsets.symmetric(horizontal: BK.s4, vertical: BK.s3),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: _paid
+                          ? const [Color(0xFF047857), Color(0xFF10B981)] // design-ok: hijau lunas
+                          : const [Color(0xFF1B2B5A), Color(0xFF2F6BFF)], // design-ok: biru QRIS (paritas web)
+                    ),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                      child: Image.asset('assets/payment/qris_standard_logo.webp', height: 16),
+                    ),
+                    const SizedBox(width: BK.s3),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text('Rp${rupiah(_payAmount)}',
+                            style: BKText.title.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: widget.kasirMode ? 24 : 18,
+                              fontFeatures: const [ui.FontFeature.tabularFigures()],
+                            )),
+                        if (_code > 0)
+                          Text('Tagihan Rp${rupiah(widget.amount)} + kode verifikasi Rp${rupiah(_code)}',
+                              textAlign: TextAlign.right,
+                              style: BKText.captionN.copyWith(color: Colors.white.withValues(alpha: 0.85))),
+                      ]),
+                    ),
+                  ]),
                 ),
-                const Divider(height: 1, color: BK.line),
-                const SizedBox(height: BK.s3),
-                Text('Rp${rupiah(_payAmount)}',
-                    style: BKText.title.copyWith(fontWeight: FontWeight.w900, fontSize: widget.kasirMode ? 28 : null)),
-                if (_code > 0) ...[
-                  const SizedBox(height: 2),
-                  Text('Tagihan Rp${rupiah(widget.amount)} + kode verifikasi Rp${rupiah(_code)}',
-                      style: BKText.captionN.copyWith(color: BK.ink3)),
-                ],
                 Stack(
                   alignment: Alignment.center,
                   children: [
@@ -249,16 +275,16 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                         child: QrImageView(
                           data: _charge.qrString,
                           version: QrVersions.auto,
-                          size: widget.kasirMode ? 280 : 232,
+                          size: qrSize,
                           backgroundColor: Colors.white,
                         ),
                       ),
                     ),
                     if (_paid) _PaidOverlay(amount: _payAmount),
-                    if (_expired)
+                    if (_expired && !_paid)
                       Container(
-                        width: widget.kasirMode ? 288 : 240,
-                        height: widget.kasirMode ? 288 : 240,
+                        width: qrSize + 8,
+                        height: qrSize + 8,
                         color: Colors.white.withValues(alpha: 0.92),
                         alignment: Alignment.center,
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -279,44 +305,44 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                       ),
                   ],
                 ),
+                // Status + sisa waktu di dalam kartu (paritas web).
                 Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: BK.s2),
-                  color: BK.card2,
-                  child: Text('Satu QR untuk semua aplikasi pembayaran',
-                      textAlign: TextAlign.center, style: BKText.small.copyWith(color: BK.ink3)),
+                  padding: const EdgeInsets.symmetric(horizontal: BK.s4, vertical: BK.s3),
+                  decoration: const BoxDecoration(border: Border(top: BorderSide(color: BK.line))),
+                  child: Row(children: [
+                    if (_paid) ...[
+                      const Icon(Icons.check_circle_rounded, size: 16, color: BK.live),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text('Pembayaran diterima · tercatat otomatis',
+                            style: BKText.bodyStrong.copyWith(color: BK.live)),
+                      ),
+                    ] else ...[
+                      if (!_expired) ...[
+                        const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(_expired ? 'QR kedaluwarsa' : 'Menunggu pembayaran…',
+                            style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+                      ),
+                      if (_expiresAt != null && !_expired) ...[
+                        Icon(Icons.schedule_rounded, size: 16, color: low ? BK.pend : BK.ink2),
+                        const SizedBox(width: 4),
+                        Text(_fmt(_remaining),
+                            style: BKText.bodyStrong.copyWith(
+                              color: low ? BK.pend : BK.ink,
+                              fontFeatures: const [ui.FontFeature.tabularFigures()],
+                            )),
+                      ],
+                    ],
+                  ]),
                 ),
               ],
             ),
           ),
         ),
-        if (_paid) ...[
-          const SizedBox(height: BK.s3),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.check_circle_rounded, size: 16, color: BK.live),
-            const SizedBox(width: 6),
-            Text('Pembayaran diterima · tercatat otomatis',
-                style: BKText.bodyStrong.copyWith(color: BK.live)),
-          ]),
-        ] else ...[
-        if (_expiresAt != null && !_expired) ...[
-          const SizedBox(height: BK.s3),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.schedule_rounded, size: 16, color: low ? BK.pend : BK.ink2),
-            const SizedBox(width: 6),
-            Text('Bayar dalam ${_fmt(_remaining)}',
-                style: BKText.bodyStrong.copyWith(
-                  color: low ? BK.pend : BK.ink,
-                  fontFeatures: const [ui.FontFeature.tabularFigures()],
-                )),
-          ]),
-        ],
-        const SizedBox(height: BK.s2),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-          const SizedBox(width: 8),
-          Text('Menunggu pembayaran…', style: BKText.bodyMdN.copyWith(color: BK.accent)),
-        ]),
+        if (!_paid) ...[
         if (!_expired)
           TextButton.icon(
             onPressed: _checking ? null : _manualCheck,
@@ -325,7 +351,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                 : const Icon(Icons.refresh_rounded, size: 16),
             label: const Text('Cek pembayaran'),
           ),
-        if (_code > 0) ...[
+        if (_code > 0 && !widget.kasirMode) ...[
           const SizedBox(height: BK.s3),
           Container(
             padding: const EdgeInsets.all(BK.s3),
