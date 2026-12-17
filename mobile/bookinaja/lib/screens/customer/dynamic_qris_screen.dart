@@ -110,7 +110,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
         setState(() => _paid = true);
         _poll?.cancel();
         HapticFeedback.mediumImpact();
-        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        await Future<void>.delayed(const Duration(milliseconds: 1400));
         if (mounted) Navigator.of(context).pop(true);
       }
     } catch (_) {
@@ -182,7 +182,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
               ),
             ]),
             const SizedBox(height: BK.s2),
-            _paid ? _paidBody() : _qrBody(),
+            _qrBody(),
           ]),
         ),
       );
@@ -200,25 +200,13 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
             padding: const EdgeInsets.all(BK.s4),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: _paid ? _paidBody() : _qrBody(),
+              child: _qrBody(),
             ),
           ),
         ),
       ),
     );
   }
-
-  Widget _paidBody() => Column(
-        children: [
-          const SizedBox(height: 40),
-          const Icon(Icons.check_circle_rounded, size: 64, color: BK.live),
-          const SizedBox(height: BK.s3),
-          Text('Pembayaran diterima', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text('Rp${rupiah(_payAmount)} · tercatat otomatis',
-              style: BKText.bodyMdN.copyWith(color: BK.ink3)),
-        ],
-      );
 
   Widget _qrBody() {
     final low = _expiresAt != null && _remaining < const Duration(minutes: 5);
@@ -253,13 +241,20 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(BK.s3),
-                      child: QrImageView(
-                        data: _charge.qrString,
-                        version: QrVersions.auto,
-                        size: widget.kasirMode ? 280 : 232,
-                        backgroundColor: Colors.white,
+                      // Lunas → QR memudar, overlay centang muncul di atasnya
+                      // (ukuran kartu tetap, tak melompat).
+                      child: AnimatedOpacity(
+                        opacity: _paid ? 0.08 : 1,
+                        duration: const Duration(milliseconds: 400),
+                        child: QrImageView(
+                          data: _charge.qrString,
+                          version: QrVersions.auto,
+                          size: widget.kasirMode ? 280 : 232,
+                          backgroundColor: Colors.white,
+                        ),
                       ),
                     ),
+                    if (_paid) _PaidOverlay(amount: _payAmount),
                     if (_expired)
                       Container(
                         width: widget.kasirMode ? 288 : 240,
@@ -295,6 +290,15 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
             ),
           ),
         ),
+        if (_paid) ...[
+          const SizedBox(height: BK.s3),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.check_circle_rounded, size: 16, color: BK.live),
+            const SizedBox(width: 6),
+            Text('Pembayaran diterima · tercatat otomatis',
+                style: BKText.bodyStrong.copyWith(color: BK.live)),
+          ]),
+        ] else ...[
         if (_expiresAt != null && !_expired) ...[
           const SizedBox(height: BK.s3),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -411,6 +415,7 @@ class _DynamicQrisScreenState extends State<DynamicQrisScreen> {
             child: const Text('Salin URL QR (sandbox)'),
           ),
         ],
+        ],
       ],
     );
   }
@@ -452,4 +457,43 @@ DateTime? parseMidtransExpiry(String raw) {
   final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(v);
   final iso = hasZone ? v : '${v.replaceFirst(' ', 'T')}+07:00';
   return DateTime.tryParse(iso)?.toLocal();
+}
+
+/// Overlay "Lunas" di atas QR: lingkaran hijau + centang memantul, lalu teks.
+class _PaidOverlay extends StatelessWidget {
+  final int amount;
+  const _PaidOverlay({required this.amount});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutBack,
+      builder: (context, t, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Transform.scale(
+          scale: t,
+          child: Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: BK.live,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: BK.live.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 6))],
+            ),
+            child: const Icon(Icons.check_rounded, size: 50, color: Colors.white),
+          ),
+        ),
+        const SizedBox(height: BK.s3),
+        Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Column(children: [
+            Text('Lunas', style: BKText.title.copyWith(fontWeight: FontWeight.w900, color: BK.live)),
+            const SizedBox(height: 2),
+            Text('Rp${rupiah(amount)} diterima', style: BKText.bodyMdN.copyWith(color: BK.ink2)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
