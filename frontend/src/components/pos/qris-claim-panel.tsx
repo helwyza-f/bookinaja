@@ -17,6 +17,7 @@ export function QrisClaimPanel({
   uploadEndpoint = "/admin/upload",
   customer = false,
   payAmount,
+  billAmount,
   onClaimed,
   onClose,
 }: {
@@ -27,6 +28,8 @@ export function QrisClaimPanel({
   /** Teks utk pelanggan (bukan kasir). */
   customer?: boolean;
   payAmount: number;
+  /** Tagihan pesanan (hak tenant). Beda dgn payAmount = selisih kode unik. */
+  billAmount?: number;
   onClaimed: () => void;
   onClose: () => void;
 }) {
@@ -76,7 +79,9 @@ export function QrisClaimPanel({
         <div className="text-[12px] text-[#8A93A8]">
           {customer
             ? `Lampirkan bukti transaksi ${rupiah(payAmount)} yang BERHASIL dari aplikasi pembayaranmu.`
-            : `Pastikan di HP pelanggan transaksi ${rupiah(payAmount)} BERHASIL.`}
+            : billAmount && billAmount !== payAmount
+              ? `Tagihan ${rupiah(billAmount)} · pastikan di HP pelanggan transaksi ${rupiah(payAmount)} (termasuk kode unik) BERHASIL.`
+              : `Pastikan di HP pelanggan transaksi ${rupiah(payAmount)} BERHASIL.`}
         </div>
       </div>
       <label className="flex h-40 cursor-pointer items-center justify-center overflow-hidden rounded-[0.9rem] border border-dashed border-[#E2E6EE] bg-[#F7F8FB] text-[12px] text-[#8A93A8] dark:border-white/10 dark:bg-white/5">

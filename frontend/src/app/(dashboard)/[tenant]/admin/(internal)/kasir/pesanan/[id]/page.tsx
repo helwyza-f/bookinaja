@@ -555,8 +555,11 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
             <div className="font-bold">Pelanggan lapor sudah bayar QRIS</div>
             <div className="mt-1 text-xs leading-5">
-              Rp{Number(rep.pay_amount || rep.amount || 0).toLocaleString("id-ID")} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila
-              benar sudah masuk.
+              Belum terdeteksi otomatis. Tagihan Rp{Number(rep.amount || 0).toLocaleString("id-ID")}
+              {rep.pay_amount && rep.pay_amount !== rep.amount
+                ? ` · di HP pelanggan Rp${Number(rep.pay_amount).toLocaleString("id-ID")} (termasuk kode unik)`
+                : ""}
+              . Cek bukti di HP pelanggan, lalu catat bila benar berhasil.
               {rep.report_proof_url ? (
                 <>
                   {" "}
@@ -580,6 +583,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                   <QrisClaimPanel
                     orderId={order.id}
                     payAmount={rep.pay_amount || rep.amount}
+                    billAmount={rep.amount}
                     onClose={() => setClaimOpen(false)}
                     onClaimed={() => {
                       setClaimOpen(false);

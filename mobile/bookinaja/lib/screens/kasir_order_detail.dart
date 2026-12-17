@@ -110,7 +110,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           const SizedBox(height: 4),
           Text(
-            'Rp${rupiah(a.payAmount > 0 ? a.payAmount : a.amount)} belum terdeteksi otomatis. Cek bukti di HP pelanggan / mutasi, lalu catat bila benar sudah masuk.',
+            'Belum terdeteksi otomatis. Tagihan Rp${rupiah(a.amount)}'
+            '${a.payAmount > 0 && a.payAmount != a.amount ? ' · di HP pelanggan Rp${rupiah(a.payAmount)} (termasuk kode unik)' : ''}'
+            '. Cek bukti di HP pelanggan, lalu catat bila benar berhasil.',
             style: const TextStyle(fontSize: 12.5, height: 1.4),
           ),
           const SizedBox(height: 10),
@@ -119,6 +121,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             onPressed: () async {
               final ok = await showQrisClaimSheet(context,
                   payAmount: a.payAmount > 0 ? a.payAmount : a.amount,
+                  billAmount: a.amount,
                   submit: (path, note) => context
                       .read<PosController>()
                       .claimQris(order.id, path, note));

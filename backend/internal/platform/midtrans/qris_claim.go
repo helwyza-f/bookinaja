@@ -766,8 +766,10 @@ func (s *Service) ReportQris(ctx context.Context, salesOrderID, customerID uuid.
 		uuid.New(), salesOrderID, head.TenantID, "Pelanggan melapor sudah bayar QRIS · perlu dicek kasir",
 		att.Amount, bpay.Method, fmt.Sprintf(`{"report_proof_url":%q}`, in.ProofURL), name)
 	if s.notifier != nil {
-		body := fmt.Sprintf("%s: pelanggan sudah bayar QRIS Rp%s tapi belum terdeteksi. Cek bukti/mutasi lalu catat klaim.",
-			head.OrderNumber, formatRupiahPlain(att.PayAmount))
+		// Tagihan = hak tenant; nominal di HP pelanggan = tagihan + kode unik
+		// verifikasi (milik platform) - ditampilkan terpisah agar tak rancu.
+		body := fmt.Sprintf("%s: pelanggan lapor sudah bayar QRIS tapi belum terdeteksi. Tagihan Rp%s · di HP pelanggan Rp%s (termasuk kode unik). Cek bukti lalu catat klaim.",
+			head.OrderNumber, formatRupiahPlain(att.Amount), formatRupiahPlain(att.PayAmount))
 		go s.notifier.NotifyTenantStaff(context.Background(), head.TenantID.String(), "", "Pelanggan lapor sudah bayar", body,
 			map[string]string{"type": "qris_report", "order_id": salesOrderID.String()})
 	}

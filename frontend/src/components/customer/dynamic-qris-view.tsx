@@ -202,6 +202,7 @@ export function DynamicQrisView({
         uploadEndpoint={claim?.uploadEndpoint}
         customer={claim?.customer}
         payAmount={payAmount}
+        billAmount={amount}
         onClose={() => setClaiming(false)}
         onClaimed={() => {
           doneRef.current = true;

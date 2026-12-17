@@ -199,7 +199,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       regenerate: () async => (await ctrl.startAutoQris(orderId: id, closeOnPaid: !_keepOpen)).$2,
       kasirMode: true,
       onClaim: (ctx, pay) => showQrisClaimSheet(ctx,
-          payAmount: pay, submit: (path, note) => ctrl.claimQris(id, path, note)),
+          payAmount: pay,
+          billAmount: co.amount > 0 ? co.amount : widget.total,
+          submit: (path, note) => ctrl.claimQris(id, path, note)),
     );
     final paid = isTabletDevice(context)
         ? await showDialog<bool>(

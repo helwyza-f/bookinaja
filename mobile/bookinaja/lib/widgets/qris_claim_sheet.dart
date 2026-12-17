@@ -15,6 +15,7 @@ import 'ingredient_create_form.dart' show bkFieldLabel, bkInputDecoration;
 Future<bool> showQrisClaimSheet(
   BuildContext context, {
   required int payAmount,
+  int billAmount = 0,
   required Future<void> Function(String proofPath, String note) submit,
   bool customer = false,
 }) async {
@@ -23,14 +24,16 @@ Future<bool> showQrisClaimSheet(
     isScrollControlled: true,
     backgroundColor: BK.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
-    builder: (_) => _QrisClaimSheet(payAmount: payAmount, submit: submit, customer: customer),
+    builder: (_) => _QrisClaimSheet(payAmount: payAmount, billAmount: billAmount, submit: submit, customer: customer),
   );
   return ok == true;
 }
 
 class _QrisClaimSheet extends StatefulWidget {
-  const _QrisClaimSheet({required this.payAmount, required this.submit, this.customer = false});
+  const _QrisClaimSheet({required this.payAmount, required this.submit, this.customer = false, this.billAmount = 0});
   final int payAmount;
+  /// Tagihan pesanan (hak tenant); selisih dgn payAmount = kode unik.
+  final int billAmount;
   final bool customer;
   final Future<void> Function(String proofPath, String note) submit;
 
@@ -84,7 +87,9 @@ class _QrisClaimSheetState extends State<_QrisClaimSheet> {
             Text(
                 widget.customer
                     ? 'Lampirkan bukti transaksi Rp${rupiah(widget.payAmount)} yang BERHASIL dari aplikasi pembayaranmu.'
-                    : 'Pastikan di HP pelanggan transaksi Rp${rupiah(widget.payAmount)} BERHASIL.',
+                    : (widget.billAmount > 0 && widget.billAmount != widget.payAmount)
+                        ? 'Tagihan Rp${rupiah(widget.billAmount)} · pastikan di HP pelanggan transaksi Rp${rupiah(widget.payAmount)} (termasuk kode unik) BERHASIL.'
+                        : 'Pastikan di HP pelanggan transaksi Rp${rupiah(widget.payAmount)} BERHASIL.',
                 style: BKText.hintN),
             const SizedBox(height: BK.s3),
             bkFieldLabel('Foto bukti bayar', required: true),
