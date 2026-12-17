@@ -157,7 +157,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
     final steps = [
       ('Pelanggan scan & bayar', 'QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas.'),
       ('Biaya ${bpayPct(_feeBps)} per transaksi', 'Tanpa biaya daftar, bulanan, atau pencairan.'),
-      ('Uang cair besok, sebelum 12.00', 'Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok siang.'),
+      ('Uang cair H+1, sebelum 12.00', 'H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok, paling lambat pukul 12.00 WIB.'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (rejected) ...[
@@ -298,13 +298,13 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
               gradient: LinearGradient(colors: BK.heroGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(dueNow ? 'Dicairkan hari ini, sebelum 12.00' : 'Cair besok, sebelum 12.00',
+              Text(dueNow ? 'Dicairkan hari ini, sebelum 12.00' : 'Cair H+1 (besok), sebelum 12.00',
                   style: BKText.hint.copyWith(color: BK.onImage)),
               const SizedBox(height: 4),
               Text('Rp${rupiah(dueNow ? b.available : b.pending)}',
                   style: BKText.h1.copyWith(color: BK.card, fontSize: 28, fontWeight: FontWeight.w900)),
               if (dueNow && b.pending > 0)
-                Text('+ Rp${rupiah(b.pending)} transaksi hari ini, cair besok',
+                Text('+ Rp${rupiah(b.pending)} transaksi hari ini, cair H+1 (besok)',
                     style: BKText.hintN.copyWith(color: BK.onImage)),
             ]),
           ),
@@ -472,7 +472,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             const SizedBox(height: BK.s3),
             step(1, 'Pelanggan scan & bayar', 'QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas, tanpa cek mutasi.'),
             step(2, 'Uang masuk saldo', 'Dana diterima di rekening Bookinaja lalu dicatat sebagai saldo bisnismu, dipotong biaya ${bpayPct(_feeBps)}.'),
-            step(3, 'Cair otomatis besok', 'Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB.'),
+            step(3, 'Cair otomatis H+1', 'H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB.'),
             step(4, 'Kalau perlu refund', 'Kembalikan uang langsung ke pelanggan (tunai/transfer), lalu catat dari detail pesanan: Batalkan & refund, atau kembalikan kelebihan bayar. Biaya transaksi tidak dikembalikan.'),
             Container(
               padding: const EdgeInsets.all(BK.s3),

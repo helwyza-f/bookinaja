@@ -184,7 +184,7 @@ function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
               <div className="text-right">
                 <div className="text-lg font-bold tabular-nums">{formatIDR(d.due)}</div>
                 <div className="text-xs text-muted-foreground">
-                  {d.due_tx_count} transaksi{d.processing > 0 ? ` · +${formatIDR(d.processing)} hari ini (cair besok)` : ""}
+                  {d.due_tx_count} transaksi{d.processing > 0 ? ` · +${formatIDR(d.processing)} hari ini (cair H+1)` : ""}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">

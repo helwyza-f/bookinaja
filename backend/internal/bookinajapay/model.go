@@ -15,7 +15,7 @@ const TermsVersion = "2026-12-v1"
 var Terms = []string{
 	"Pembayaran pelanggan lewat QRIS Bookinaja Pay diterima di rekening Bookinaja, lalu dicatat sebagai saldo milik bisnismu.",
 	"Biaya {fee} per transaksi yang lunas. Tidak ada biaya daftar, bulanan, atau pencairan.",
-	"Uang dari transaksi hari ini dicairkan ke tujuan cairmu besok, paling lambat pukul 12.00 WIB.",
+	"Uang cair H+1 (sehari setelah transaksi): transaksi hari ini dicairkan ke tujuan cairmu besok, paling lambat pukul 12.00 WIB.",
 	"Pembatalan atau pengembalian dana ke pelanggan dilakukan langsung oleh bisnismu (tunai/transfer) dan dicatat dari detail pesanan. Biaya transaksi tidak dikembalikan.",
 	"Pastikan nomor tujuan cair benar. Setiap perubahan nomor dicek ulang tim Bookinaja sebelum pencairan berikutnya.",
 	"Bookinaja dapat menahan pencairan bila ada indikasi penipuan atau sengketa pembayaran.",

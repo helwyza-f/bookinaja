@@ -177,7 +177,7 @@ function Intro({ ov, onStart }: { ov: BPayOverview; onStart: () => void }) {
           {[
             ["Pelanggan scan & bayar", "QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas."],
             [`Biaya ${pct(feeBps)} per transaksi`, "Tanpa biaya daftar, bulanan, atau pencairan."],
-            ["Uang cair besok, sebelum 12.00", "Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok siang paling lambat."],
+            ["Uang cair H+1, sebelum 12.00", "H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok, paling lambat pukul 12.00 WIB."],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold dark:bg-white/10">
@@ -394,13 +394,13 @@ function Home({
         <div className="bg-gradient-to-br from-[#1b2b5a] to-[#2F6BFF] p-5 text-white">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-white/80">
             <CalendarClock className="h-3.5 w-3.5" />
-            {ov.balance.available > 0 ? "Dicairkan hari ini, sebelum 12.00" : "Cair besok, sebelum 12.00"}
+            {ov.balance.available > 0 ? "Dicairkan hari ini, sebelum 12.00" : "Cair H+1 (besok), sebelum 12.00"}
           </div>
           <div className="mt-1 text-3xl font-black tabular-nums">
             {formatIDR(ov.balance.available > 0 ? ov.balance.available : ov.balance.pending)}
           </div>
           {ov.balance.available > 0 && ov.balance.pending > 0 ? (
-            <div className="mt-1 text-xs text-white/80">+ {formatIDR(ov.balance.pending)} transaksi hari ini, cair besok</div>
+            <div className="mt-1 text-xs text-white/80">+ {formatIDR(ov.balance.pending)} transaksi hari ini, cair H+1 (besok)</div>
           ) : null}
         </div>
         <button type="button" onClick={onEditDest} className="flex w-full items-center gap-3 px-5 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-white/5">
@@ -631,7 +631,7 @@ function TermsDialog({ ov, open, onClose }: { ov: BPayOverview; open: boolean; o
   const steps: [string, string][] = [
     ["Pelanggan scan & bayar", "QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas, tanpa cek mutasi."],
     ["Uang masuk saldo", `Dana diterima di rekening Bookinaja lalu dicatat sebagai saldo bisnismu, dipotong biaya ${pct(bps)}.`],
-    ["Cair otomatis besok", "Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB."],
+    ["Cair otomatis H+1", "H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB."],
     [
       "Kalau perlu refund",
       "Kembalikan uang langsung ke pelanggan (tunai/transfer), lalu catat dari detail pesanan: Batalkan & refund, atau kembalikan kelebihan bayar. Biaya transaksi tidak dikembalikan.",
