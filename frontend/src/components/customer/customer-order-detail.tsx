@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatTableLabel } from "@/lib/table-label";
 import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { clearTenantSession, isTenantAuthError } from "@/lib/tenant-session";
@@ -109,6 +110,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
   const [loadError, setLoadError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   // Metode bayar disembunyikan sampai user menekan CTA (mirror mobile).
   const [showPay, setShowPay] = useState(false);
   const lastBg = useRef(0);
@@ -183,12 +185,15 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
 
   const cancelOrder = async () => {
     if (busy) return;
-    if (
-      !window.confirm(
-        "Batalkan pesanan? Pesanan ini belum dibayar, pembatalan gratis, tanpa biaya. Hanya bisa sebelum dapur mulai menyiapkan.",
-      )
-    )
-      return;
+    const ok = await confirm({
+      title: "Batalkan pesanan?",
+      description:
+        "Pesanan ini belum dibayar, jadi pembatalan gratis tanpa biaya. Hanya bisa sebelum dapur mulai menyiapkan.",
+      confirmLabel: "Ya, batalkan",
+      cancelLabel: "Tidak jadi",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api.post(`${orderEndpoint}/cancel`);
@@ -203,7 +208,13 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
 
   const withdrawPayment = async () => {
     if (busy) return;
-    if (!window.confirm("Tarik pengajuan pembayaran yang menunggu verifikasi?")) return;
+    const ok = await confirm({
+      title: "Tarik pengajuan pembayaran?",
+      description: "Pengajuan yang sedang menunggu verifikasi kasir akan dibatalkan. Kamu bisa bayar ulang setelahnya.",
+      confirmLabel: "Ya, tarik",
+      cancelLabel: "Tidak jadi",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api.post(`${orderEndpoint}/cancel-payment`);
@@ -449,6 +460,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
           </span>
         </BkCard>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }
