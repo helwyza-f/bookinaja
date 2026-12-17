@@ -25,11 +25,13 @@ import {
   Printer,
   Check,
   Pencil,
+  Armchair,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { PromoPicker } from "@/components/pos/promo-picker";
 import { cn } from "@/lib/utils";
+import { formatTableLabel } from "@/lib/table-label";
 import { useScrollHideHeader } from "@/lib/use-scroll-hide";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
@@ -198,8 +200,9 @@ export default function KasirPage() {
   const [paySheetOpen, setPaySheetOpen] = useState(false);
 
   // Pelanggan + promo + reward di tingkat keranjang (mirror PosController mobile).
-  // Promo/reward butuh order id di server, jadi sebuah "pending order" dibuat
-  // sekali (_ensureOrder) lalu dipakai ulang untuk apply & pelunasan.
+  // Promo/reward/poin dicek lewat pricing-preview TANPA membuat order, lalu
+  // dipasang saat order dibuat (Buka bon / Bayar). Order pending hanya ada
+  // selama checkout (dipakai ulang bila bayar gagal lalu dicoba lagi).
   const [customer, setCustomer] = useState<CartCustomer | null>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
   const pendingOrderId = useRef<string | null>(null);
@@ -224,6 +227,16 @@ export default function KasirPage() {
   const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoOpen, setPromoOpen] = useState(false);
+  // Kode promo mentah utk preview/create (promoCode = label tampilan).
+  const [promoRaw, setPromoRaw] = useState<string | null>(null);
+  // Poin yg diminta kasir (dikirim ke preview & saat order dibuat).
+  const [pointsRequested, setPointsRequested] = useState(0);
+  // true = diskon sudah menempel di order pending (bukan lagi via preview).
+  const discountOnOrder = useRef(false);
+  // Meja (opsional) - paritas PosController.tableId mobile.
+  const [tables, setTables] = useState<{ id: string; label: string }[]>([]);
+  const [table, setTable] = useState<{ id: string; label: string } | null>(null);
+  const [tableOpen, setTableOpen] = useState(false);
 
   // Tinggi header sticky berubah-ubah (banner stale kas muncul/hilang) - cart
   // panel desktop mengukur ini via ResizeObserver supaya top-offset & max-height
@@ -319,6 +332,22 @@ export default function KasirPage() {
       .catch(() => setMethods([CASH_METHOD]));
   }, []);
 
+  // Meja aktif tenant (opsional). Gagal/tak ada meja → baris meja tak tampil.
+  useEffect(() => {
+    api
+      .get("/tables")
+      .then((res) => {
+        const rows: Record<string, unknown>[] = Array.isArray(res.data) ? res.data : [];
+        setTables(
+          rows
+            .filter((r) => r.is_active === undefined || r.is_active === null || r.is_active === true)
+            .map((r) => ({ id: String(r.id ?? ""), label: String(r.label ?? "") }))
+            .filter((t) => t.id),
+        );
+      })
+      .catch(() => setTables([]));
+  }, []);
+
   // Cache setelan nota di latar (untuk auto-print saat lunas). Best-effort.
   useEffect(() => {
     api
@@ -394,33 +423,74 @@ export default function KasirPage() {
   // Pricing preview (happy hour/peak) - harga efektif dihitung server; di sini
   // hanya untuk TAMPILAN agar total tak meleset dari yang dicatat server saat
   // ada aturan harga. Mirror pricingPreview() mobile.
-  const [preview, setPreview] = useState<{
-    grandTotal: number;
-    ruleDiscount: number;
-    rules: { name: string; delta: number }[];
-  } | null>(null);
+  const [preview, setPreview] = useState<CartPreview | null>(null);
+  const hasCartDiscount = Boolean(promoRaw) || rewardApplied || pointsApplied;
+  // Body pricing-preview; diskon keranjang ikut bila belum menempel di order.
+  const previewBody = useCallback(
+    (over: { promo_code?: string; use_reward?: boolean; points?: number } | null) => {
+      const disc =
+        over ??
+        (discountOnOrder.current
+          ? {}
+          : rewardApplied
+            ? { use_reward: true }
+            : pointsApplied && pointsRequested > 0
+              ? { points: pointsRequested }
+              : promoRaw
+                ? { promo_code: promoRaw }
+                : {});
+      return {
+        subtotal: total,
+        option_extra: optionExtra,
+        ...disc,
+        ...(customer?.id ? { customer_id: customer.id } : {}),
+      };
+    },
+    [total, optionExtra, customer?.id, promoRaw, rewardApplied, pointsApplied, pointsRequested],
+  );
   useEffect(() => {
     if (total <= 0) {
       setPreview(null);
       return;
     }
     let alive = true;
+    const viaPreview = !discountOnOrder.current;
     const timer = setTimeout(() => {
       api
-        .post("/sales-orders/pricing-preview", { subtotal: total, option_extra: optionExtra })
+        .post("/sales-orders/pricing-preview", previewBody(null))
         .then((res) => {
           if (!alive) return;
-          const d = res.data || {};
-          setPreview({
-            grandTotal: Number(d.grand_total || total),
-            ruleDiscount: Number(d.pricing_rule_discount || 0),
-            rules: Array.isArray(d.applied_pricing_rules)
-              ? d.applied_pricing_rules.map((r: Record<string, unknown>) => ({
-                  name: String(r.name || ""),
-                  delta: Number(r.delta || 0),
-                }))
-              : [],
-          });
+          const pv = parseCartPreview(res.data, total);
+          setPreview(pv);
+          if (!viaPreview) return;
+          // Selaraskan diskon dgn hasil preview; yg tak berlaku lagi dilepas
+          // dgn pesan server (mis. minimal belanja tak terpenuhi). Paritas
+          // _syncDiscountFromPreview mobile.
+          if (rewardApplied) {
+            if (pv.rewardError) {
+              toast.error(pv.rewardError);
+              setRewardApplied(false);
+              setRewardDiscount(0);
+            } else setRewardDiscount(pv.rewardDiscount);
+          } else if (pointsApplied) {
+            if (pv.pointsError) {
+              toast.error(pv.pointsError);
+              setPointsApplied(false);
+              setPointsUsed(0);
+              setPointsDiscount(0);
+              setPointsRequested(0);
+            } else {
+              setPointsUsed(pv.pointsUsed);
+              setPointsDiscount(pv.pointsDiscount);
+            }
+          } else if (promoRaw) {
+            if (pv.promoError) {
+              toast.error(pv.promoError);
+              setPromoRaw(null);
+              setPromoCode(null);
+              setPromoDiscount(0);
+            } else setPromoDiscount(pv.promoDiscount);
+          }
         })
         .catch(() => {
           if (alive) setPreview(null);
@@ -430,12 +500,21 @@ export default function KasirPage() {
       alive = false;
       clearTimeout(timer);
     };
-  }, [total, optionExtra]);
+  }, [total, previewBody, rewardApplied, pointsApplied, promoRaw]);
   const hasRuleEffect = Boolean(preview && preview.ruleDiscount !== 0 && preview.rules.length);
-  // Promo/reward aktif → total server-authoritative (sudah termasuk aturan harga).
-  // Selain itu pakai preview aturan harga, lalu subtotal mentah.
+  // Diskon menempel di order → total server-authoritative. Selain itu total
+  // preview (aturan harga + promo/reward/poin), lalu subtotal mentah.
   const effectiveTotal =
-    serverTotal != null ? serverTotal : hasRuleEffect && preview ? preview.grandTotal : total;
+    discountOnOrder.current && serverTotal != null
+      ? serverTotal
+      : preview && (hasRuleEffect || hasCartDiscount)
+        ? preview.grandTotal
+        : total;
+  // Total yg sedang tampil (dibandingkan dgn total server saat order dibuat).
+  const shownTotal = useRef(effectiveTotal);
+  useEffect(() => {
+    shownTotal.current = effectiveTotal;
+  }, [effectiveTotal]);
 
   // Reset state promo/reward/total-server (dipakai saat keranjang/pelanggan
   // berubah atau checkout selesai). Mirror PosController._resetPromo mobile.
@@ -449,7 +528,10 @@ export default function KasirPage() {
     setPointsApplied(false);
     setPointsUsed(0);
     setPointsDiscount(0);
+    setPointsRequested(0);
+    setPromoRaw(null);
     setServerTotal(null);
+    discountOnOrder.current = false;
   }, []);
 
   // Buang pending order (best-effort cancel) + reset promo/reward. Dipanggil saat
@@ -460,13 +542,17 @@ export default function KasirPage() {
   const orderInflight = useRef<Promise<string> | null>(null);
   const cartGen = useRef(0);
 
+  // Diskon keranjang TIDAK dilepas - dicek ulang lewat preview (paritas mobile).
   const discardPending = useCallback(() => {
     const id = pendingOrderId.current;
     cartGen.current += 1;
     orderInflight.current = null;
-    resetOrderState();
+    pendingOrderId.current = null;
+    pendingOrderNumber.current = "";
+    discountOnOrder.current = false;
+    setServerTotal(null);
     if (id) api.post(`/sales-orders/${id}/cancel`, undefined, { skipManagerPin: true }).catch(() => {});
-  }, [resetOrderState]);
+  }, []);
 
   // Pastikan ada order pending untuk cart sekarang (promo/reward/pelunasan butuh
   // id). Dipakai ulang bila sudah ada / sedang dibuat. Mirror PosController._ensureOrder mobile.
@@ -481,11 +567,23 @@ export default function KasirPage() {
         return { fnb_item_id: id, quantity: cart[key], ...(choiceIds.length ? { choice_ids: choiceIds } : {}) };
       });
     const p = (async () => {
+      // Diskon yg sudah dicek di keranjang (preview) dipasang begitu order dibuat.
+      const disc = discountOnOrder.current
+        ? {}
+        : rewardApplied
+          ? { use_reward: true }
+          : pointsApplied && pointsRequested > 0
+            ? { points: pointsRequested }
+            : promoRaw
+              ? { promo_code: promoRaw }
+              : {};
       const res = await api.post("/sales-orders/menu", {
         items,
         ...(customer?.id ? { customer_id: customer.id } : {}),
         ...(customer?.name ? { customer_name: customer.name } : {}),
         ...(customer?.phone ? { customer_phone: customer.phone } : {}),
+        ...(table?.id ? { table_id: table.id } : {}),
+        ...disc,
       });
       const id = String(res.data?.id || "");
       if (!id) throw new Error("Order gagal dibuat");
@@ -496,6 +594,17 @@ export default function KasirPage() {
       }
       pendingOrderId.current = id;
       pendingOrderNumber.current = String(res.data?.order_number || "");
+      // Total server ≠ yg tampil (harga/diskon berubah) → tampilkan total baru
+      // & minta kasir konfirmasi ulang. Paritas _confirmOrderPrice mobile.
+      const serverGrand = Number(res.data?.grand_total);
+      if (Number.isFinite(serverGrand) && serverGrand > 0) {
+        // Order kini ada → diskon (bila ada) menempel; total dari server.
+        setServerTotal(serverGrand);
+        discountOnOrder.current = true;
+        if (Math.round(serverGrand) !== Math.round(shownTotal.current)) {
+          throw new PriceChangedError(serverGrand);
+        }
+      }
       return id;
     })();
     orderInflight.current = p;
@@ -504,7 +613,7 @@ export default function KasirPage() {
     } finally {
       if (orderInflight.current === p) orderInflight.current = null;
     }
-  }, [cart, customer]);
+  }, [cart, customer, table, promoRaw, rewardApplied, pointsApplied, pointsRequested]);
 
   // Cegah tambah melebihi stok (paritas PosController.add mobile) - dulu baru
   // ketahuan saat bayar: 'stok "X" tidak mencukupi'.
@@ -623,6 +732,7 @@ export default function KasirPage() {
   };
   const clearCart = () => {
     discardPending();
+    resetOrderState();
     setCart({});
   };
 
@@ -636,56 +746,73 @@ export default function KasirPage() {
   const clearCustomer = () => {
     discardPending();
     setCustomer(null);
-    // Reward butuh pelanggan - lepas bila pelanggan dicabut (sudah via discardPending).
+    // Reward & poin butuh pelanggan - lepas bila pelanggan dicabut.
+    setRewardApplied(false);
+    setRewardDiscount(0);
+    setPointsApplied(false);
+    setPointsUsed(0);
+    setPointsDiscount(0);
+    setPointsRequested(0);
   };
 
-  // Buka picker promo + pra-buat pending order di latar belakang. Tanpa ini,
-  // apply-promo harus create-order DULU lalu apply (2 round-trip berurutan →
-  // terasa lambat). Dengan prefetch, saat user memilih promo order sudah siap →
-  // apply-promo cukup 1 request.
-  const openPromo = () => {
-    setPromoOpen(true);
-    if (!pendingOrderId.current && cartLines.length > 0) void ensureOrder().catch(() => {});
+  // Pilih / lepas meja - order belum dibuat, cukup simpan pilihan.
+  const pickTable = (t: { id: string; label: string } | null) => {
+    discardPending();
+    setTable(t);
+    setTableOpen(false);
   };
 
-  // Terapkan kode promo pada keranjang (order pending dibuat dulu). Reward dilepas
-  // server (promo XOR reward). Mirror PosController.applyCartPromo mobile.
+  // Buka picker promo. Tak ada lagi pra-buat order (dulu meninggalkan pesanan
+  // batal "hantu" di Riwayat) - promo dicek lewat pricing-preview.
+  const openPromo = () => setPromoOpen(true);
+
+  // Terapkan kode promo pada keranjang. Tanpa order: dicek lewat pricing-preview
+  // lalu dipasang saat order dibuat. Order pending sudah ada (retry bayar) →
+  // pasang langsung di order itu. Mirror PosController.applyCartPromo mobile.
   const applyPromo = async (code: string) => {
     code = code.trim();
     if (!code || cartLines.length === 0) return;
     setPromoBusy(true);
-    const createdHere = pendingOrderId.current === null;
     try {
-      const id = await ensureOrder();
-      const res = await api.post(`/sales-orders/${id}/apply-promo`, { code });
-      const o = res.data || {};
-      setPromoCode(String(o.promo_name || o.promo_code || code));
-      setPromoDiscount(Number(o.discount_amount || 0));
-      setServerTotal(Number(o.grand_total || 0) || null);
+      const id = discountOnOrder.current ? pendingOrderId.current : null;
+      if (id) {
+        const res = await api.post(`/sales-orders/${id}/apply-promo`, { code });
+        const o = res.data || {};
+        setPromoRaw(String(o.promo_code || code));
+        setPromoCode(String(o.promo_name || o.promo_code || code));
+        setPromoDiscount(Number(o.discount_amount || 0));
+        setServerTotal(Number(o.grand_total || 0) || null);
+      } else {
+        const res = await api.post("/sales-orders/pricing-preview", previewBody({ promo_code: code }));
+        const pv = parseCartPreview(res.data, total);
+        if (pv.promoError) throw new Error(pv.promoError);
+        setPromoRaw(pv.promoCode || code);
+        setPromoCode(pv.promoName || pv.promoCode || code);
+        setPromoDiscount(pv.promoDiscount);
+        setPreview(pv);
+      }
+      // Promo XOR reward/poin.
       setRewardApplied(false);
       setRewardDiscount(0);
       setPointsApplied(false);
       setPointsUsed(0);
       setPointsDiscount(0);
+      setPointsRequested(0);
       setPromoOpen(false);
       toast.success("Promo diterapkan");
     } catch (error) {
-      if (createdHere) discardPending();
-      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      toast.error(msg || "Kode promo tidak valid");
+      toast.error((error as { response?: { data?: { error?: string } } })?.response?.data?.error || (error as Error)?.message || "Kode promo tidak valid");
     } finally {
       setPromoBusy(false);
     }
   };
 
   const removePromo = async () => {
-    const id = pendingOrderId.current;
+    const id = discountOnOrder.current ? pendingOrderId.current : null;
+    setPromoRaw(null);
     setPromoCode(null);
     setPromoDiscount(0);
-    if (!id) {
-      setServerTotal(null);
-      return;
-    }
+    if (!id) return; // via preview: total dihitung ulang otomatis
     setPromoBusy(true);
     try {
       const res = await api.delete(`/sales-orders/${id}/promo`);
@@ -719,51 +846,59 @@ export default function KasirPage() {
   }, [customer?.id]);
 
   // Tukar poin → diskon (program poin). Satu ketuk pakai saldo; server membatasi
-  // ke subtotal & minimal. Poin XOR promo/reward.
+  // ke subtotal & minimal. Poin XOR promo/reward. Dicek lewat preview, ditukar
+  // saat order dibuat. Mirror PosController.applyCartPoints mobile.
   const applyPoints = async () => {
     if (cartLines.length === 0) return;
     if (!customer) {
       toast.info("Pilih pelanggan dulu untuk menukar poin");
       return;
     }
+    const points = Math.floor(loyalty?.balance || 0);
+    if (points <= 0) return;
     setPromoBusy(true);
-    const createdHere = pendingOrderId.current === null;
     try {
-      const id = await ensureOrder();
-      const res = await api.post(`/sales-orders/${id}/apply-points`, { points: Math.floor(loyalty?.balance || 0) });
-      const o = res.data || {};
+      const id = discountOnOrder.current ? pendingOrderId.current : null;
+      if (id) {
+        const res = await api.post(`/sales-orders/${id}/apply-points`, { points });
+        const o = res.data || {};
+        setPointsUsed(Number(o.loyalty_points_used || 0));
+        setPointsDiscount(Number(o.discount_amount || 0));
+        setServerTotal(Number(o.grand_total || 0) || null);
+      } else {
+        const res = await api.post("/sales-orders/pricing-preview", previewBody({ points }));
+        const pv = parseCartPreview(res.data, total);
+        if (pv.pointsError) throw new Error(pv.pointsError);
+        setPointsUsed(pv.pointsUsed);
+        setPointsDiscount(pv.pointsDiscount);
+        setPreview(pv);
+      }
       setPointsApplied(true);
-      setPointsUsed(Number(o.loyalty_points_used || 0));
-      setPointsDiscount(Number(o.discount_amount || 0));
-      setServerTotal(Number(o.grand_total || 0) || null);
+      setPointsRequested(points);
+      setPromoRaw(null);
       setPromoCode(null);
       setPromoDiscount(0);
       setRewardApplied(false);
       setRewardDiscount(0);
       toast.success("Poin ditukar");
     } catch (error) {
-      if (createdHere) discardPending();
-      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      toast.error(msg || "Gagal menukar poin");
+      toast.error((error as { response?: { data?: { error?: string } } })?.response?.data?.error || (error as Error)?.message || "Gagal menukar poin");
     } finally {
       setPromoBusy(false);
     }
   };
 
   const removePoints = async () => {
-    const id = pendingOrderId.current;
+    const id = discountOnOrder.current ? pendingOrderId.current : null;
     setPointsApplied(false);
     setPointsUsed(0);
     setPointsDiscount(0);
-    if (!id) {
-      setServerTotal(null);
-      return;
-    }
+    setPointsRequested(0);
+    if (!id) return;
     setPromoBusy(true);
     try {
       const res = await api.delete(`/sales-orders/${id}/points`);
-      const o = res.data || {};
-      setServerTotal(Number(o.grand_total || 0) || null);
+      setServerTotal(Number(res.data?.grand_total || 0) || null);
     } catch {
       setServerTotal(null);
     } finally {
@@ -771,7 +906,8 @@ export default function KasirPage() {
     }
   };
 
-  // Tebus hadiah stempel (butuh pelanggan). Mirror applyCartReward mobile.
+  // Tebus hadiah stempel (butuh pelanggan). Dicek lewat preview, dipasang saat
+  // order dibuat. Mirror applyCartReward mobile.
   const applyReward = async () => {
     if (cartLines.length === 0) return;
     if (!customer) {
@@ -779,40 +915,42 @@ export default function KasirPage() {
       return;
     }
     setPromoBusy(true);
-    const createdHere = pendingOrderId.current === null;
     try {
-      const id = await ensureOrder();
-      const res = await api.post(`/sales-orders/${id}/apply-reward`, {});
-      const o = res.data || {};
+      const id = discountOnOrder.current ? pendingOrderId.current : null;
+      if (id) {
+        const res = await api.post(`/sales-orders/${id}/apply-reward`, {});
+        const o = res.data || {};
+        setRewardDiscount(Number(o.discount_amount || 0));
+        setServerTotal(Number(o.grand_total || 0) || null);
+      } else {
+        const res = await api.post("/sales-orders/pricing-preview", previewBody({ use_reward: true }));
+        const pv = parseCartPreview(res.data, total);
+        if (pv.rewardError) throw new Error(pv.rewardError);
+        setRewardDiscount(pv.rewardDiscount);
+        setPreview(pv);
+      }
+      // Reward mengalahkan promo & poin.
       setRewardApplied(true);
-      setRewardDiscount(Number(o.discount_amount || 0));
-      setServerTotal(Number(o.grand_total || 0) || null);
+      setPromoRaw(null);
       setPromoCode(null);
       setPromoDiscount(0);
       setPointsApplied(false);
       setPointsUsed(0);
       setPointsDiscount(0);
+      setPointsRequested(0);
       toast.success("Hadiah ditebus");
     } catch (error) {
-      if (createdHere) discardPending();
-      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      toast.error(msg || "Reward tidak tersedia untuk pelanggan ini");
+      toast.error((error as { response?: { data?: { error?: string } } })?.response?.data?.error || (error as Error)?.message || "Reward tidak tersedia untuk pelanggan ini");
     } finally {
       setPromoBusy(false);
     }
   };
 
   const removeReward = async () => {
-    const id = pendingOrderId.current;
+    const id = discountOnOrder.current ? pendingOrderId.current : null;
     setRewardApplied(false);
     setRewardDiscount(0);
-    setPointsApplied(false);
-    setPointsUsed(0);
-    setPointsDiscount(0);
-    if (!id) {
-      setServerTotal(null);
-      return;
-    }
+    if (!id) return;
     setPromoBusy(true);
     try {
       const res = await api.delete(`/sales-orders/${id}/reward`);
@@ -827,6 +965,7 @@ export default function KasirPage() {
   // Reset keranjang + pelanggan + sheet setelah checkout tuntas.
   const afterCheckout = () => {
     setCustomer(null);
+    setTable(null);
     resetOrderState();
     setCart({});
     setSheetOpen(false);
@@ -1172,6 +1311,9 @@ export default function KasirPage() {
               customer={customer}
               onOpenCustomer={() => setCustomerOpen(true)}
               onClearCustomer={clearCustomer}
+              tableLabel={tables.length ? (table ? formatTableLabel(table.label) || "Meja" : "") : null}
+              onOpenTable={() => setTableOpen(true)}
+              onClearTable={() => pickTable(null)}
               promoCode={promoCode}
               promoDiscount={promoDiscount}
               rewardApplied={rewardApplied}
@@ -1247,6 +1389,9 @@ export default function KasirPage() {
               customer={customer}
               onOpenCustomer={() => setCustomerOpen(true)}
               onClearCustomer={clearCustomer}
+              tableLabel={tables.length ? (table ? formatTableLabel(table.label) || "Meja" : "") : null}
+              onOpenTable={() => setTableOpen(true)}
+              onClearTable={() => pickTable(null)}
               promoCode={promoCode}
               promoDiscount={promoDiscount}
               rewardApplied={rewardApplied}
@@ -1320,8 +1465,47 @@ export default function KasirPage() {
           </div>
         </div>
       ) : null}
+      {tableOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setTableOpen(false)} />
+          <div className="relative w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl dark:bg-[#0f0f17]">
+            <div className="text-base font-bold text-slate-900 dark:text-white">Pilih meja</div>
+            <div className="mt-0.5 text-xs text-slate-500">Lampirkan ke pesanan, opsional</div>
+            <div className="mt-4 grid max-h-[50vh] grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2.5 overflow-y-auto p-0.5">
+              {tables.map((t) => {
+                const selected = table?.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => pickTable(t)}
+                    className={cn(
+                      "flex h-14 items-center justify-center rounded-xl border px-2 text-sm font-bold",
+                      selected
+                        ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+                        : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5",
+                    )}
+                  >
+                    <span className="truncate">{t.label ? formatTableLabel(t.label) : "-"}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {table ? (
+              <button
+                type="button"
+                onClick={() => pickTable(null)}
+                className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-bold text-red-600 dark:border-white/10"
+              >
+                <X className="h-4 w-4" /> Lepas meja
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {paySheetOpen ? (
         <PaymentSheet
+          defaultKeepOpen={Boolean(table)}
           total={effectiveTotal}
           methods={methods}
           saving={saving}
@@ -1611,6 +1795,9 @@ function CartBody({
   customer,
   onOpenCustomer,
   onClearCustomer,
+  tableLabel,
+  onOpenTable,
+  onClearTable,
   promoCode,
   promoDiscount,
   rewardApplied,
@@ -1645,6 +1832,10 @@ function CartBody({
   customer: CartCustomer | null;
   onOpenCustomer: () => void;
   onClearCustomer: () => void;
+  /** null = tenant tak punya meja aktif (baris disembunyikan); "" = belum dipilih. */
+  tableLabel: string | null;
+  onOpenTable: () => void;
+  onClearTable: () => void;
   promoCode: string | null;
   promoDiscount: number;
   rewardApplied: boolean;
@@ -1797,6 +1988,36 @@ function CartBody({
               )}
             </button>
 
+            {/* Meja (opsional) - paritas baris meja kasir mobile. */}
+            {tableLabel !== null ? (
+              <button
+                type="button"
+                onClick={onOpenTable}
+                className="flex w-full items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm dark:border-white/10"
+              >
+                <Armchair className={cn("h-4 w-4 shrink-0", tableLabel ? "text-blue-500" : "text-slate-400")} />
+                <span className="min-w-0 flex-1 truncate font-semibold text-slate-700 dark:text-slate-200">
+                  {tableLabel || "Tambah meja (opsional)"}
+                </span>
+                {tableLabel ? (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClearTable();
+                    }}
+                    className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                    aria-label="Lepas meja"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </span>
+                ) : (
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                )}
+              </button>
+            ) : null}
+
             {/* Promo (opsional). Reward XOR promo - sembunyikan saat reward aktif. */}
             {!rewardApplied ? (
               promoCode ? (
@@ -1943,16 +2164,65 @@ function quickCash(total: number): number[] {
     .slice(0, 4);
 }
 
+// Hasil pricing-preview keranjang (aturan harga + promo/reward/poin tanpa
+// membuat order). Paritas CartPricingPreview mobile.
+type CartPreview = {
+  grandTotal: number;
+  ruleDiscount: number;
+  rules: { name: string; delta: number }[];
+  promoCode: string;
+  promoName: string;
+  promoDiscount: number;
+  promoError: string;
+  rewardDiscount: number;
+  rewardError: string;
+  pointsUsed: number;
+  pointsDiscount: number;
+  pointsError: string;
+};
+
+function parseCartPreview(raw: unknown, fallbackTotal: number): CartPreview {
+  const d = (raw || {}) as Record<string, unknown>;
+  const n = (v: unknown) => Number(v || 0) || 0;
+  const t = (v: unknown) => (v == null ? "" : String(v));
+  return {
+    grandTotal: d.grand_total == null ? fallbackTotal : n(d.grand_total),
+    ruleDiscount: n(d.pricing_rule_discount),
+    rules: Array.isArray(d.applied_pricing_rules)
+      ? (d.applied_pricing_rules as Record<string, unknown>[]).map((r) => ({ name: t(r.name), delta: n(r.delta) }))
+      : [],
+    promoCode: t(d.promo_code),
+    promoName: t(d.promo_name),
+    promoDiscount: n(d.promo_discount),
+    promoError: t(d.promo_error),
+    rewardDiscount: n(d.reward_discount),
+    rewardError: t(d.reward_error),
+    pointsUsed: n(d.points_used),
+    pointsDiscount: n(d.points_discount),
+    pointsError: t(d.points_error),
+  };
+}
+
+// Total di server beda dgn yg tampil saat order dibuat → kasir konfirmasi ulang.
+class PriceChangedError extends Error {
+  constructor(total: number) {
+    super(`Harga berubah menjadi ${formatIDR(total)}. Periksa total lalu konfirmasi lagi.`);
+  }
+}
+
 /** Sheet pembayaran kasir - mirror `PosPaymentSheet` mobile. Selalu muncul saat
  *  tekan Bayar (walau cuma tunai): pilih metode, nominal cepat/custom + kembalian
  *  (tunai), catatan + bukti (manual), dan switch bon-tetap-buka (prabayar). */
 function PaymentSheet({
+  defaultKeepOpen = false,
   total,
   methods,
   saving,
   onClose,
   onConfirm,
 }: {
+  /** Pesanan pakai meja → bon tetap buka sampai "Sudah diantar" (paritas mobile). */
+  defaultKeepOpen?: boolean;
   total: number;
   methods: PaymentMethod[];
   saving: boolean;
@@ -1971,7 +2241,7 @@ function PaymentSheet({
   const [note, setNote] = useState("");
   const [proofUrl, setProofUrl] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
-  const [keepOpen, setKeepOpen] = useState(false);
+  const [keepOpen, setKeepOpen] = useState(defaultKeepOpen);
 
   const method = methods.find((m) => m.code === methodCode) || methods[0] || CASH_METHOD;
   const isCash = isCashMethod(method);
@@ -2172,10 +2442,12 @@ function PaymentSheet({
           <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900 dark:text-white">
-                Bon tetap terbuka setelah bayar
+                {keepOpen && defaultKeepOpen ? "Antar dulu, tutup nanti" : "Bon tetap terbuka setelah bayar"}
               </span>
               <span className="mt-0.5 block text-[11px] text-slate-400">
-                {keepOpen
+                {keepOpen && defaultKeepOpen
+                  ? 'Pesanan tetap terbuka sampai ditandai "Sudah diantar". Item masih bisa ditambah.'
+                  : keepOpen
                   ? "Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka."
                   : "Bayar & tutup transaksi sekarang."}
               </span>
