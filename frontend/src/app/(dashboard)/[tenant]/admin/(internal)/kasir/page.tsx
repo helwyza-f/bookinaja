@@ -23,7 +23,6 @@ import {
   Landmark,
   ReceiptText,
   Printer,
-  Check,
   Pencil,
   Armchair,
 } from "lucide-react";
@@ -1535,13 +1534,38 @@ export default function KasirPage() {
       />
       {lastSale ? (
         <Dialog open onOpenChange={(o) => !o && setLastSale(null)}>
+          {/* Paritas BkSuccess mobile: ring biru + centang tergambar, judul,
+              no. order, angka hero (total / kembalian), rincian, Selesai
+              utama + Cetak struk sekunder. */}
           <DialogContent className="sm:max-w-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/15">
-              <Check className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+            <div className="relative mx-auto flex h-28 w-28 items-center justify-center">
+              <span className="absolute inset-0 rounded-full bg-blue-600/10 animate-in zoom-in-50 duration-300 dark:bg-blue-400/10" />
+              <span className="absolute inset-[14px] rounded-full bg-blue-600/15 animate-in zoom-in-50 duration-300 dark:bg-blue-400/15" />
+              <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 shadow-lg shadow-blue-600/30 animate-in zoom-in-0 duration-500 dark:bg-blue-500">
+                <svg viewBox="0 0 24 24" className="h-9 w-9 text-white" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} className="bk-check-draw" />
+                </svg>
+              </span>
             </div>
-            <DialogTitle className="text-center text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
-              {lastSale.payment_status === "Lunas" ? "Pembayaran diterima" : "Pembayaran dicatat"}
-            </DialogTitle>
+            <style>{`.bk-check-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:bk-check .45s .15s ease-out forwards}@keyframes bk-check{to{stroke-dashoffset:0}}`}</style>
+            <div className="text-center animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both [animation-delay:250ms]">
+              <DialogTitle className="text-lg font-black tracking-tight text-slate-950 dark:text-white">
+                {lastSale.payment_status === "Lunas" ? "Pembayaran diterima" : "Pembayaran dicatat"}
+              </DialogTitle>
+              {lastSale.order_number ? (
+                <p className="mt-0.5 text-sm text-slate-500">Order {lastSale.order_number}</p>
+              ) : null}
+              <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                {successCash != null ? "Kembalian" : "Total dibayar"}
+              </p>
+              <p className="text-3xl font-black tabular-nums text-blue-600 dark:text-blue-400">
+                {formatIDR(
+                  successCash != null
+                    ? Math.max(successCash - (lastSale.grand_total ?? 0), 0)
+                    : (lastSale.grand_total ?? 0),
+                )}
+              </p>
+            </div>
 
             {/* Rincian: total + (tunai → uang diterima & kembalian) - mirror mobile. */}
             <div className="rounded-xl border border-slate-200 dark:border-white/10">
@@ -1557,7 +1581,7 @@ export default function KasirPage() {
                   </div>
                   <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 dark:border-white/10">
                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Kembalian</span>
-                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400">
+                    <span className="text-base font-black text-slate-900 dark:text-white">
                       {formatIDR(Math.max(successCash - (lastSale.grand_total ?? 0), 0))}
                     </span>
                   </div>
@@ -1565,18 +1589,13 @@ export default function KasirPage() {
               ) : null}
             </div>
 
-            {/* Kirim nota via WA pindah ke Detail Pesanan - success screen fokus
-                ke konfirmasi + cetak struk. */}
+            {/* Urutan = mobile: Selesai (utama) lalu Cetak struk (opsional). */}
+            <Button type="button" className="w-full" onClick={() => setLastSale(null)}>
+              Selesai
+            </Button>
             <Button type="button" variant="outline" className="w-full" onClick={printLastSale} disabled={printingReceipt}>
               {printingReceipt ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
               Cetak struk
-            </Button>
-            <Button
-              type="button"
-              className="w-full"
-              onClick={() => setLastSale(null)}
-            >
-              Selesai
             </Button>
           </DialogContent>
         </Dialog>
