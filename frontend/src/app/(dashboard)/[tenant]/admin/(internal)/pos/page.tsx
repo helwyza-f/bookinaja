@@ -210,7 +210,14 @@ function toneOf(item: POSFeedItem, now: Date): { label: string; tone: BookingTon
   if (isSalesOrderItem(item)) {
     const st = String(item.status || "").toLowerCase();
     if (st === "cancelled") return { label: "Dibatalkan", tone: "batal" };
-    if (settled || st === "paid" || st === "completed") return { label: "Lunas", tone: "lunas" };
+    if (st === "completed") return { label: "Lunas", tone: "lunas" };
+    // Lunas tapi bon belum ditutup (QRIS paid / bayar dgn bon tetap buka) -
+    // paritas _statusMeta mobile.
+    const due = Number(item.balance_due || 0);
+    if (st === "paid" || (st === "open" && Number(item.total || 0) > 0 && due <= 0 && settled)) {
+      return { label: item.table_label?.trim() || st === "paid" ? "Lunas · belum diantar" : "Lunas · terbuka", tone: "lunas" };
+    }
+    if (settled) return { label: "Lunas", tone: "lunas" };
     return { label: "Belum bayar", tone: "datang" };
   }
   if (isActiveBooking(item)) {

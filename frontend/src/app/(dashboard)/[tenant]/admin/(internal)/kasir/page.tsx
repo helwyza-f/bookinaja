@@ -938,7 +938,9 @@ export default function KasirPage() {
   const onAutoQrisPaid = async () => {
     const cur = autoQris;
     if (!cur) return;
-    await api.post(`/sales-orders/${cur.orderId}/close`).catch(() => {});
+    // Bon tetap buka (paritas mobile finishAutoQris keepOpen): lunas tapi
+    // dibiarkan terbuka sampai ditandai "Sudah diantar".
+    if (!cur.keepOpen) await api.post(`/sales-orders/${cur.orderId}/close`).catch(() => {});
     finishSale(cur.orderId, AUTO_QRIS_CODE, false, 0, "Lunas");
     setAutoQris(null);
     afterCheckout();
@@ -2166,8 +2168,7 @@ function PaymentSheet({
             </div>
           ) : null}
 
-          {/* Bon tetap buka (prabayar) - tak berlaku utk QRIS otomatis. */}
-          {!autoQris ? (
+          {/* Bon tetap buka (prabayar) - juga utk QRIS otomatis (paritas mobile). */}
           <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900 dark:text-white">
@@ -2186,13 +2187,12 @@ function PaymentSheet({
               className="mt-0.5 h-4 w-4 shrink-0 accent-blue-500"
             />
           </label>
-          ) : null}
         </div>
 
         <div className="border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
           <button
             type="button"
-            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen: autoQris ? false : keepOpen, cashReceived: isCash ? cashReceived : 0 })}
+            onClick={() => onConfirm({ methodCode: method.code, isCash, note, proofUrl, keepOpen, cashReceived: isCash ? cashReceived : 0 })}
             disabled={!canConfirm || saving}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-500 text-[15px] font-bold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10"
           >

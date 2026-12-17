@@ -90,6 +90,7 @@ type Order = {
   loyalty_points_used?: number;
   channel: string;
   table_label?: string;
+  created_by_name?: string;
   customer_id?: string;
   customer_name?: string;
   customer_phone?: string;
@@ -109,6 +110,24 @@ const fmtDateTime = (iso?: string | null) => {
   const months = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   return `${d.getDate()} ${months[d.getMonth() + 1]}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+
+// Pelaku event riwayat - paritas _eventToTl mobile: "dibuat" tanpa pelaku
+// diturunkan dari pesanan (staf pembuat utk kasir, nama pemesan utk lainnya).
+function eventActor(
+  e: { event_type: string; actor_name?: string; actor_type?: string },
+  o: { channel: string; customer_name?: string; created_by_name?: string },
+): string {
+  const actor = (e.actor_name || "").trim();
+  if (actor) return actor;
+  const customer = (o.customer_name || "").trim();
+  if (e.actor_type === "customer") return customer || "Customer";
+  if (e.event_type === "created") {
+    if (o.channel === "kasir" && (o.created_by_name || "").trim()) return (o.created_by_name || "").trim();
+    if (customer) return customer;
+    if (o.channel !== "kasir") return "Customer";
+  }
+  return "";
+}
 
 const EVENT_LABEL: Record<string, string> = {
   created: "Pesanan dibuat",
@@ -611,7 +630,16 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                 : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
             )}
           >
-            {order.status === "completed" ? "Selesai" : unpaid ? "Belum dibayar" : "Lunas"}
+            {order.status === "completed"
+              ? "Selesai"
+              : unpaid
+                ? "Belum dibayar"
+                : order.status === "paid" || order.status === "open"
+                  ? // Lunas tapi bon belum ditutup - paritas mobile.
+                    order.table_label?.trim() || order.channel === "dinein"
+                    ? "Lunas · belum diantar"
+                    : "Lunas · terbuka"
+                  : "Lunas"}
           </span>
         </div>
         {order.customer_name || order.table_label ? (
@@ -899,7 +927,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
                   </div>
                   <div className="text-xs text-slate-400">
                     {fmtDateTime(e.created_at)}
-                    {e.actor_name || e.actor_type === "customer" ? ` · oleh ${e.actor_name || "Customer"}` : ""}
+                    {eventActor(e, order) ? ` · oleh ${eventActor(e, order)}` : ""}
                   </div>
                 </div>
                 {e.amount ? (
