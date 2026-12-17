@@ -173,7 +173,7 @@ class PushService {
     final alert = orderSoundForType('${m.data['type'] ?? ''}');
     if (alert != null) {
       BkSoundGate.playForEvent('${m.data['type']}',
-          entityId: '${m.data['order_id'] ?? m.data['booking_id'] ?? ''}');
+          entityId: '${m.data['order_id'] ?? m.data['booking_id'] ?? ''}', title: n.title, body: n.body);
     }
     _local.show(
       id: n.hashCode,

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/feedback_settings.dart';
+import 'incoming_order_popup.dart';
 
 /// Event SFX → file di `assets/sound/`.
 enum BkSoundEvent {
@@ -248,6 +249,7 @@ class BkSoundGate {
 
   static final Map<String, DateTime> _local = {};
   static final Map<String, DateTime> _played = {};
+  static final Map<String, DateTime> _incoming = {};
   static DateTime _staffMuteUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Tandai pesanan sedang diubah dari HP ini → event-nya tak berbunyi.
@@ -274,12 +276,29 @@ class BkSoundGate {
   }
 
   /// Satu-satunya pintu bunyi dari event. [entityId] = id pesanan/booking.
-  static void playForEvent(String type, {String? entityId}) {
+  static void playForEvent(String type, {String? entityId, String? title, String? body}) {
     final sound = orderSoundForType(type);
     if (sound == null) return;
     final id = (entityId ?? '').trim();
     final now = DateTime.now();
     if (id.isNotEmpty && _isLocal(id)) return;
+    // Pesanan pelanggan yg sudah berdering + dipopup: bunyi "pembayaran
+    // diterima" utk pesanan yg sama tak perlu berdering lagi.
+    if (sound == BkSoundEvent.paymentReceived && id.isNotEmpty) {
+      final rang = _incoming[id];
+      if (rang != null && now.difference(rang) < const Duration(minutes: 10)) return;
+    }
+    if (sound == BkSoundEvent.orderIncoming) {
+      // Realtime & push utk pesanan yg sama: popup cukup sekali. Yang kedua
+      // hanya melengkapi teks bila popup masih terbuka; bila sudah ditutup
+      // kasir, jangan muncul lagi.
+      final prior = id.isEmpty ? null : _incoming[id];
+      if (id.isNotEmpty) _incoming[id] = prior ?? now;
+      _incoming.removeWhere((_, t) => now.difference(t) > const Duration(minutes: 10));
+      if (prior == null || IncomingOrderPopup.isOpen) {
+        IncomingOrderPopup.show(type: type, entityId: id, title: title, body: body);
+      }
+    }
     final staffSound = sound == BkSoundEvent.orderChime || sound == BkSoundEvent.orderCancelled;
     if (staffSound && now.isBefore(_staffMuteUntil)) return;
     final key = '${id.isEmpty ? type : id}|${sound.name}';
