@@ -175,7 +175,31 @@ jobs:
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             docker compose -f docker-compose.staging.yml pull api_staging fe_staging admin_staging
             docker logout ghcr.io || true
-            docker compose -f docker-compose.staging.yml up -d
+            # Pengaman: container lama yg macet ("Dead"/"Created") menghalangi
+            # container baru dgn nama sama. Singkirkan dulu (rename bila remove
+            # macet), lalu up; ulangi sekali bila gagal.
+            clear_stuck() {
+              for c in bookinaja_api_staging bookinaja_fe_staging bookinaja_admin_staging; do
+                st=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || true)
+                case "$st" in
+                  dead|created|exited|removing)
+                    timeout 60 docker rm -f "$c" >/dev/null 2>&1 \
+                      || docker rename "$c" "${c}_stuck_$(date +%s)" >/dev/null 2>&1 || true ;;
+                esac
+              done
+              # Container sementara hasil recreate yg gagal (<hash>_<nama>).
+              docker ps -a --format '{{.Names}}' | grep -E '^[0-9a-f]{12}_bookinaja_(api|fe|admin)_staging$' \
+                | xargs -r docker rm -f >/dev/null 2>&1 || true
+            }
+            clear_stuck
+            if ! timeout 5m docker compose -f docker-compose.staging.yml up -d; then
+              echo "up gagal, bersihkan & ulangi sekali"
+              clear_stuck
+              sleep 10
+              timeout 5m docker compose -f docker-compose.staging.yml up -d
+            fi
+            # Bersihkan sisa container macet yg sudah bisa dihapus.
+            docker ps -a --format '{{.Names}}' | grep -E '_staging_(stuck_[0-9]+|dead_old)$' | xargs -r docker rm -f >/dev/null 2>&1 || true
             # Buang HANYA image staging GHCR versi lama (image prod tak disentuh).
             docker images --format '{{.Repository}}:{{.Tag}}' \
               | grep -E "/bookinaja-(backend|frontend|admin)-staging:" \
