@@ -638,9 +638,14 @@ function LeadsInner() {
                           />
                         </TableCell>
                         <TableCell>
-                          <div className="font-medium">
+                          <button
+                            type="button"
+                            onClick={() => setDetailTarget(l)}
+                            className="text-left font-medium hover:text-primary hover:underline"
+                            title="Lihat detail lead"
+                          >
                             {l.name || l.phone || "(tanpa nama)"}
-                          </div>
+                          </button>
                           <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                             {l.phone && <span>{l.phone}</span>}
                             {l.business_category && (
@@ -746,13 +751,13 @@ function LeadsInner() {
                               {l.contact_id ? "Chat" : "WA"}
                             </Button>
                             <Button
-                              size="icon"
+                              size="sm"
                               variant="ghost"
-                              className="h-8 w-8"
+                              className="h-8 gap-1"
                               onClick={() => setDetailTarget(l)}
-                              title="Catat hasil dan lihat detail"
+                              title="Lihat detail & catat hasil"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-3.5 w-3.5" /> Detail
                             </Button>
                             {l.converted_tenant_id ? (
                               <Badge
@@ -1803,7 +1808,7 @@ function TodaySection({
                   className="h-7 gap-1 px-2 text-xs"
                   onClick={() => onDetail(l)}
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Catat
+                  <Pencil className="h-3.5 w-3.5" /> Detail
                 </Button>
               </div>
             </li>
