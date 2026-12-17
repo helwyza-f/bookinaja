@@ -249,7 +249,7 @@ func (s *Service) GetCallPermission(ctx context.Context, contactID uuid.UUID) (*
 }
 
 // DefaultCallPermissionText = teks bawaan pesan minta izin telepon.
-const DefaultCallPermissionText = "Boleh tim Bookinaja menelepon kakak lewat WhatsApp untuk menjelaskan lebih lanjut? 📞"
+const DefaultCallPermissionText = "Terima kasih infonya kak 🙏 Boleh kami telepon sebentar untuk bantu jelaskan?"
 
 // SendCallPermissionRequest mengirim pesan interaktif minta izin telepon
 // (hanya dalam 24 jam window; Meta membatasi 1/24 jam & 2/7 hari).
@@ -451,4 +451,51 @@ func logCallErr(what string, err error) {
 	if err != nil {
 		log.Printf("[whatsapp] %s: %v", what, err)
 	}
+}
+
+// DefaultCallButtonText = kalimat bawaan pesan tombol "Telepon Bookinaja".
+const DefaultCallButtonText = "Terima kasih infonya kak 🙏 Biar lebih jelas, kakak bisa langsung ngobrol dengan tim kami lewat telepon WhatsApp. Tekan tombol di bawah ya 👇"
+
+// SendCallButton mengirim pesan dgn tombol "📞 Telepon Bookinaja": lead
+// menelepon kita (tanpa izin), dan setelah itu kita otomatis boleh menelepon
+// balik 7 hari (callback_permission_status ENABLED).
+func (s *Service) SendCallButton(ctx context.Context, contactID uuid.UUID, text, autoReply string) (*Message, error) {
+	contact, acc, token, err := s.accountForContact(ctx, contactID)
+	if err != nil {
+		return nil, err
+	}
+	if !contact.WindowOpen(time.Now()) {
+		return nil, ErrWindowClosed
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		text = DefaultCallButtonText
+	}
+	res, sendErr := postMessages(ctx, acc.PhoneNumberID, token, map[string]any{
+		"messaging_product": "whatsapp",
+		"recipient_type":    "individual",
+		"to":                contact.WAPhone,
+		"type":              "interactive",
+		"interactive": map[string]any{
+			"type": "voice_call",
+			"body": map[string]any{"text": text},
+			"action": map[string]any{
+				"name":       "voice_call",
+				"parameters": map[string]any{"display_text": "📞 Telepon Bookinaja", "ttl_minutes": 10080},
+			},
+		},
+	})
+	msg := &Message{
+		AccountID: acc.ID, ContactID: contact.ID, Direction: "out",
+		MsgType: "call_button", Body: text, Category: "service", Status: "sent", AutoReply: autoReply,
+	}
+	if sendErr != nil {
+		msg.Status, msg.Error = "failed", sendErr.Error()
+	} else if res != nil {
+		msg.WAMessageID = res.WAMessageID
+	}
+	if err := s.repo.InsertMessage(ctx, msg); err != nil {
+		return nil, err
+	}
+	return msg, sendErr
 }

@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/google/uuid"
 	"log"
 	"os"
 	"regexp"
@@ -41,10 +42,23 @@ type BotSettings struct {
 	// (kartu izin dirender WhatsApp, tak bisa diatur; dikirim manual dari inbox).
 	CallPermissionEnabled *bool  `json:"call_permission_enabled"`
 	CallPermissionText    string `json:"call_permission_text"`
+	CallPermissionMode    string `json:"call_permission_mode"`
 }
 
-func (b BotSettings) callPermissionOn() bool {
-	return b.CallPermissionEnabled != nil && *b.CallPermissionEnabled
+// Kapan tombol "📞 Telepon Bookinaja" dikirim otomatis:
+//
+//	after_reply (bawaan): saat lead membalas sapaan bot pertama kali
+//	greeting: langsung setelah sapaan
+//	off: tidak otomatis (tetap bisa manual lewat tombol Telepon di inbox)
+func (b BotSettings) callPermissionMode() string {
+	switch b.CallPermissionMode {
+	case "off", "greeting", "after_reply":
+		return b.CallPermissionMode
+	}
+	if b.CallPermissionEnabled != nil && !*b.CallPermissionEnabled {
+		return "off"
+	}
+	return "after_reply"
 }
 
 // DefaultGreeting = sapaan bawaan: menggali jenis bisnis, skala & kebutuhan.
@@ -70,10 +84,7 @@ func defaultBotSettings() BotSettings {
 func (b *BotSettings) normalize() {
 	b.GreetingDefault = strings.TrimSpace(b.GreetingDefault)
 	b.CallPermissionText = strings.TrimSpace(b.CallPermissionText)
-	if b.CallPermissionEnabled == nil {
-		off := false
-		b.CallPermissionEnabled = &off
-	}
+	b.CallPermissionMode = b.callPermissionMode()
 	if b.ReturningAfterDays < 0 {
 		b.ReturningAfterDays = 0
 	}
@@ -280,6 +291,12 @@ func (s *Service) autoReply(ctx context.Context, c *Contact, m *Message, isNew b
 		return
 	}
 	if !isNew {
+		if b.callPermissionMode() == "after_reply" {
+			if ok, err := s.repo.IsFirstReplyToGreeting(ctx, c.ID, m.WAMessageID); err == nil && ok {
+				s.sendCallPermission(ctx, c, b)
+				return
+			}
+		}
 		if b.ReturningAfterDays <= 0 {
 			return
 		}
@@ -289,9 +306,32 @@ func (s *Service) autoReply(ctx context.Context, c *Contact, m *Message, isNew b
 		}
 	}
 	s.sendAuto(ctx, c, "greeting", b.greetingFor(source, detail))
-	if b.callPermissionOn() {
-		if _, err := s.SendCallPermissionRequest(ctx, c.ID, b.CallPermissionText, "greeting"); err != nil {
-			log.Printf("[whatsapp] gagal kirim minta izin telepon ke %s: %v", c.WAPhone, err)
-		}
+	if b.callPermissionMode() == "greeting" {
+		s.sendCallPermission(ctx, c, b)
 	}
+}
+
+func (s *Service) sendCallPermission(ctx context.Context, c *Contact, b BotSettings) {
+	// Tombol "Telepon Bookinaja" (bahasa Indonesia, tanpa kartu izin WhatsApp).
+	if _, err := s.SendCallButton(ctx, c.ID, b.CallPermissionText, "callbtn"); err != nil {
+		log.Printf("[whatsapp] gagal kirim tombol telepon ke %s: %v", c.WAPhone, err)
+	}
+}
+
+// IsFirstReplyToGreeting: pesan ini balasan pertama lead setelah sapaan bot
+// (≤24 jam lalu) dan belum dikirimi tombol telepon / kartu izin dalam 7 hari.
+func (r *Repository) IsFirstReplyToGreeting(ctx context.Context, contactID uuid.UUID, curWAID string) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		WITH g AS (
+			SELECT max(created_at) AS at FROM whatsapp_messages
+			WHERE contact_id=$1 AND direction='out' AND auto_reply='greeting' AND msg_type='text'
+				AND created_at > now() - interval '24 hours')
+		SELECT g.at IS NOT NULL
+			AND NOT EXISTS (SELECT 1 FROM whatsapp_messages m WHERE m.contact_id=$1 AND m.direction='in'
+				AND m.wa_message_id <> $2 AND m.created_at > g.at)
+			AND NOT EXISTS (SELECT 1 FROM whatsapp_messages m WHERE m.contact_id=$1 AND m.msg_type IN ('call_permission','call_button')
+				AND m.created_at > now() - interval '7 days')
+		FROM g`, contactID, curWAID)
+	return ok, err
 }

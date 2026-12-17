@@ -179,21 +179,25 @@ export function WABotDialog() {
             </section>
 
             <section className="space-y-2 border-t pt-4">
-              <label className="flex items-center gap-2 font-medium">
-                <input
-                  type="checkbox"
-                  checked={s.call_permission_enabled ?? false}
-                  onChange={(e) => setS({ ...s, call_permission_enabled: e.target.checked })}
-                />
-                Setelah sapaan, minta izin menelepon (tombol WhatsApp “Izinkan ditelepon”)
-              </label>
+              <label className="block font-medium">Tombol “📞 Telepon Bookinaja” (lead menelepon kita)</label>
+              <select
+                value={s.call_permission_mode ?? "after_reply"}
+                onChange={(e) =>
+                  setS({ ...s, call_permission_mode: e.target.value as WABotSettings["call_permission_mode"] })
+                }
+                className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+              >
+                <option value="after_reply">Saat lead membalas pertanyaan bot (disarankan)</option>
+                <option value="greeting">Langsung setelah sapaan</option>
+                <option value="off">Tidak dikirim otomatis</option>
+              </select>
               <p className="text-xs text-muted-foreground">
-                Bawaan mati: kartu izin dibuat WhatsApp (tampilan & bahasanya tak bisa diatur) dan tetap bisa dikirim manual lewat tombol Telepon di inbox. Bila diizinkan, tim bisa menelepon selama 7 hari.
-                Meta membatasi 1 permintaan per hari dan 2 per minggu per pelanggan.
+                Lead cukup menekan tombol untuk menelepon; panggilan masuk ke inbox. Setelah lead menelepon sekali,
+                tim boleh menelepon balik selama 7 hari. Dikirim sekali per lead per 7 hari.
               </p>
               <textarea
                 value={s.call_permission_text ?? ""}
-                placeholder="Boleh tim Bookinaja menelepon kakak lewat WhatsApp untuk menjelaskan lebih lanjut? 📞"
+                placeholder="Terima kasih infonya kak 🙏 Biar lebih jelas, kakak bisa langsung ngobrol dengan tim kami lewat telepon WhatsApp. Tekan tombol di bawah ya 👇"
                 onChange={(e) => setS({ ...s, call_permission_text: e.target.value })}
                 className={textareaCls}
               />

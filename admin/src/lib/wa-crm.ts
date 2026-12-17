@@ -100,6 +100,7 @@ export type WABotSettings = {
   returning_after_days: number; // sapa ulang kontak lama (0 = tidak)
   call_permission_enabled?: boolean; // kirim tombol "izinkan ditelepon" setelah sapaan
   call_permission_text?: string;
+  call_permission_mode?: "after_reply" | "greeting" | "off";
 };
 
 export async function getWABotSettings(): Promise<WABotSettings> {
