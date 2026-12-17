@@ -4,6 +4,8 @@ import (
 	"context"
 	"github.com/helwiza/backend/internal/bookinajapay"
 	"log"
+
+	"github.com/google/uuid"
 	stdhttp "net/http"
 	"os"
 	"os/signal"
@@ -306,6 +308,12 @@ func main() {
 	waSvc.SetBotDB(db) // sapaan otomatis utk chat masuk (setelan di panel)
 	leadsRepo := leads.NewRepository(db)
 	waSvc.SetNewContactHook(leadsRepo.ContactHook())
+	// Jawaban lead atas pertanyaan sapaan bot → catatan lead.
+	waSvc.SetGreetingAnswerHook(func(ctx context.Context, contactID uuid.UUID, text string) {
+		if err := leadsRepo.AppendGreetingAnswer(ctx, contactID, text); err != nil {
+			log.Printf("[leads] gagal simpan jawaban sapaan: %v", err)
+		}
+	})
 	// Realtime: pesan WA masuk → broadcast ke platform admin (auto-refresh inbox
 	// + notif pesan baru). Klien admin berlangganan channel "platform:wa:inbox".
 	waSvc.SetInboundHook(func(ctx context.Context, c *whatsapp.Contact, m *whatsapp.Message) {

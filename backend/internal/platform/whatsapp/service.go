@@ -31,6 +31,13 @@ type Service struct {
 	greetingText string // sapaan otomatis untuk kontak baru (fallback tanpa DB)
 	bot          *botStore
 	onCall       CallHook
+	onGreetAns   func(ctx context.Context, contactID uuid.UUID, text string)
+}
+
+// SetGreetingAnswerHook: dipanggil dgn balasan pertama lead setelah sapaan bot
+// (jawaban jenis bisnis/cabang/kebutuhan) → disimpan ke catatan lead.
+func (s *Service) SetGreetingAnswerHook(h func(ctx context.Context, contactID uuid.UUID, text string)) {
+	s.onGreetAns = h
 }
 
 func NewService(repo *Repository) *Service {

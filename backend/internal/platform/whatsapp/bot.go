@@ -313,6 +313,11 @@ func (s *Service) autoReply(ctx context.Context, c *Contact, m *Message, isNew b
 	if m.MsgType == "call_permission_reply" {
 		return // jawaban izin telepon: bukan sapaan baru
 	}
+	if !isNew && s.onGreetAns != nil && strings.TrimSpace(m.Body) != "" {
+		if ok, err := s.repo.IsFirstAfterGreeting(ctx, c.ID, m.WAMessageID); err == nil && ok {
+			s.onGreetAns(ctx, c.ID, m.Body)
+		}
+	}
 	b, _ := s.botSettings(ctx)
 	if !b.GreetingEnabled {
 		return
@@ -343,6 +348,22 @@ func (s *Service) sendCallPermission(ctx context.Context, c *Contact, b BotSetti
 	if _, err := s.SendCallButton(ctx, c.ID, b.CallPermissionText, "callbtn"); err != nil {
 		log.Printf("[whatsapp] gagal kirim tombol telepon ke %s: %v", c.WAPhone, err)
 	}
+}
+
+// IsFirstAfterGreeting: pesan ini pesan masuk pertama setelah sapaan bot
+// (≤24 jam lalu).
+func (r *Repository) IsFirstAfterGreeting(ctx context.Context, contactID uuid.UUID, curWAID string) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		WITH g AS (
+			SELECT max(created_at) AS at FROM whatsapp_messages
+			WHERE contact_id=$1 AND direction='out' AND auto_reply='greeting' AND msg_type='text'
+				AND created_at > now() - interval '24 hours')
+		SELECT g.at IS NOT NULL
+			AND NOT EXISTS (SELECT 1 FROM whatsapp_messages m WHERE m.contact_id=$1 AND m.direction='in'
+				AND m.wa_message_id <> $2 AND m.created_at > g.at)
+		FROM g`, contactID, curWAID)
+	return ok, err
 }
 
 // IsFirstReplyToGreeting: pesan ini balasan pertama lead setelah sapaan bot

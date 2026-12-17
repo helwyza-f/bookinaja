@@ -190,6 +190,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				crmArea.GET("/crm/me", cfg.LeadsHandler.MeCRM)
 				crmArea.GET("/leads", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.List)
 				crmArea.GET("/leads/stats", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Stats)
+				crmArea.GET("/leads/today", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Today)
 				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Create)
 				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Import)
 				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Patch)

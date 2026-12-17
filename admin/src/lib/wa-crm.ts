@@ -177,9 +177,9 @@ export const LEAD_STAGES: { key: LeadStage; label: string }[] = [
 ];
 
 export const LEAD_FITS: { key: LeadFit; label: string }[] = [
-  { key: "high", label: "High" },
-  { key: "medium", label: "Medium" },
-  { key: "low", label: "Low" },
+  { key: "high", label: "🔥 Panas" },
+  { key: "medium", label: "Hangat" },
+  { key: "low", label: "Dingin" },
 ];
 
 export const LEAD_PRIORITIES: { key: LeadPriority; label: string }[] = [
@@ -494,6 +494,27 @@ export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
 export async function getLeadByContact(contactId: string): Promise<Lead | null> {
   const leads = await listLeads({ contact_id: contactId, limit: 1 });
   return leads[0] ?? null;
+}
+
+// --- Leads: daftar kerja "Hari ini" ---
+
+export type TodayLead = Lead & {
+  wa_source: string;
+  wa_source_detail: string;
+  unread_in: number;
+  last_inbound_at?: string;
+  last_inbound_text: string;
+};
+
+export type LeadsToday = {
+  unanswered: TodayLead[];
+  follow_ups: TodayLead[];
+  hot_idle: TodayLead[];
+};
+
+export async function getLeadsToday(): Promise<LeadsToday> {
+  const { data } = await api.get("/platform/leads/today");
+  return data;
 }
 
 export async function getLeadStats(): Promise<LeadStats> {
