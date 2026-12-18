@@ -106,8 +106,9 @@ export default function BookinajaPayAdminPage() {
         />
       </div>
 
-      <Tabs defaultValue="today">
-        <TabsList>
+      <Tabs defaultValue="today" className="min-w-0">
+        {/* 6 tab tak muat di layar sempit: geser horizontal di dalam bar, bukan melebarkan halaman. */}
+        <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]">
           <TabsTrigger value="today">Pencairan hari ini</TabsTrigger>
           <TabsTrigger value="accounts">
             Verifikasi{pos?.accounts_pending ? ` (${pos.accounts_pending})` : ""}
