@@ -396,7 +396,7 @@ function Conversation({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [data?.messages.length]);
+  }, [data?.messages?.length]);
 
   if (!thread) {
     return (
@@ -627,6 +627,10 @@ function Conversation({
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
         {isLoading ? (
           <div className="text-sm text-muted-foreground">Memuat…</div>
+        ) : timeline.length === 0 ? (
+          <div className="text-center text-sm text-muted-foreground">
+            Belum ada pesan. Mulai dengan template lewat ikon dokumen di samping tombol kirim.
+          </div>
         ) : (
           timeline.map((it) =>
             it.kind === "call" ? ((c) => (

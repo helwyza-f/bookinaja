@@ -192,7 +192,7 @@ func (r *Repository) AddNote(ctx context.Context, contactID uuid.UUID, author, b
 
 // ListNotes mengembalikan catatan kontak (terbaru dulu).
 func (r *Repository) ListNotes(ctx context.Context, contactID uuid.UUID) ([]Note, error) {
-	var out []Note
+	out := []Note{} // [] bukan null di JSON
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT * FROM whatsapp_notes WHERE contact_id = $1 ORDER BY created_at DESC`, contactID)
 	return out, err
@@ -298,7 +298,7 @@ func (r *Repository) MessagesByContact(ctx context.Context, contactID uuid.UUID,
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	var out []Message
+	out := []Message{} // [] bukan null di JSON
 	err := r.db.SelectContext(ctx, &out, `
 		SELECT * FROM whatsapp_messages WHERE contact_id = $1
 		ORDER BY created_at ASC LIMIT $2
