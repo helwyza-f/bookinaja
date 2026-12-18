@@ -78,6 +78,7 @@ type CustomerOrderDetail = {
   pricing_rule_discount?: number;
   pricing_rule_snapshot?: { name?: string; delta?: number }[] | null;
   paid_amount?: number;
+  refunded_amount?: number;
   balance_due?: number;
   self_order_payment_timing?: string; // pay_first | pay_later
   items?: OrderItem[];
@@ -240,6 +241,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
   }
 
   const o = order;
+  const refunded = Number(o.refunded_amount || 0);
   const items = o.items || [];
   const attempts = o.payment_attempts || [];
 
@@ -259,7 +261,7 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
           <StatusPill label={meta.status.label} tone={meta.status.tone} dot={meta.status.tone === "live"} />
         </div>
         <div className={`mt-2 text-[11px] ${ink3}`}>
-          {refreshing ? "Memuat ulang…" : "Auto update aktif"}
+          {refreshing ? "Memuat ulang…" : meta.isFinal ? null : "Auto update aktif"}
         </div>
       </BkCard>
 
@@ -420,10 +422,23 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
       ) : null}
 
       {/* RIWAYAT PEMBAYARAN */}
-      {attempts.length ? (
+      {attempts.length || refunded > 0 ? (
         <BkCard>
           <SectionTitle icon={History}>Riwayat pembayaran</SectionTitle>
           <div className="mt-1.5">
+            {refunded > 0 ? (
+              <div className="flex items-start justify-between gap-2 py-1.5">
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-extrabold text-[#0D1526] dark:text-white">
+                    {rupiah(refunded)}
+                  </div>
+                  <div className="mt-0.5 text-[12px] text-[#475069] dark:text-slate-400">
+                    Dana dikembalikan
+                  </div>
+                </div>
+                <StatusPill label="Dikembalikan" tone="pend" />
+              </div>
+            ) : null}
             {attempts.map((a) => (
               <div key={a.id} className="flex items-start justify-between gap-2 py-1.5">
                 <div className="min-w-0">
@@ -433,8 +448,11 @@ export default function CustomerOrderDetail({ guest = false }: { guest?: boolean
                   <div className="mt-0.5 text-[12px] text-[#475069] dark:text-slate-400">
                     {a.method_label || "Pembayaran"}
                   </div>
-                  {a.admin_note ? (
-                    <div className="mt-0.5 text-[11px] text-[#e23b30]">Catatan: {a.admin_note}</div>
+                  {/* admin_note = catatan internal kasir, tidak ditampilkan ke pelanggan. */}
+                  {String(a.status || "").toLowerCase() === "rejected" ? (
+                    <div className="mt-0.5 text-[11px] text-[#e23b30]">
+                      Pembayaran tidak ditemukan. Hubungi kasir atau bayar ulang.
+                    </div>
                   ) : null}
                 </div>
                 <AttemptPill status={a.status} />
@@ -515,7 +533,7 @@ function deriveMeta(o: CustomerOrderDetail | null) {
     .join(" · ");
 
   const statusPill: { label: string; tone: "live" | "pend" | "crit" | "acc" | "mut" } = isCancelled
-    ? { label: "Dibatalkan", tone: "crit" }
+    ? { label: Number(o?.refunded_amount || 0) > 0 ? "Dibatalkan · dikembalikan" : "Dibatalkan", tone: "crit" }
     : isCompleted
       ? { label: "Selesai", tone: "acc" }
       : isSettled
@@ -551,9 +569,11 @@ function deriveMeta(o: CustomerOrderDetail | null) {
     expired: "Belum dibayar",
     failed: "Belum dibayar",
   };
-  const paymentLabel = isCancelled ? "Dibatalkan" : !payment ? "Belum dibayar" : PAYMENT_LABELS[payment] ?? payment;
+  const refundedAmt = Number(o?.refunded_amount || 0);
+  const paymentLabel = isCancelled && refundedAmt > 0 ? "Dikembalikan" : isCancelled ? "Dibatalkan" : !payment ? "Belum dibayar" : PAYMENT_LABELS[payment] ?? payment;
 
   return {
+    isFinal: isCancelled || isCompleted,
     isSettled,
     hasPending,
     canPay,

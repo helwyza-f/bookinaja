@@ -86,17 +86,25 @@ export function getOrderStatusMeta(status?: string, paymentStatus?: string, bala
       hint: "Bukti bayar sedang diperiksa admin.",
     };
   }
+  // Batal dicek dulu: pesanan batal yg sempat lunas bisa masih "settled".
+  if (flow === "cancelled") {
+    if (payment === "refunded" || payment === "partial_refunded") {
+      return {
+        label: "Dibatalkan · dana dikembalikan",
+        className: "rounded-full border-none bg-rose-500 text-white",
+        hint: "Pesanan dibatalkan dan dana sudah dikembalikan.",
+      };
+    }
+    return {
+      label: "Dibatalkan",
+      className: "rounded-full border-none bg-rose-500 text-white",
+    };
+  }
   if (payment === "settled" || payment === "paid" || (flow === "completed" && due <= 0)) {
     return {
       label: "Lunas",
       className: "rounded-full border-none bg-emerald-600 text-white",
-      hint: "Pembayaran sudah masuk.",
-    };
-  }
-  if (flow === "cancelled") {
-    return {
-      label: "Dibatalkan",
-      className: "rounded-full border-none bg-rose-500 text-white",
+      hint: flow === "completed" ? "Pembayaran sudah masuk." : "Sudah dibayar, pesanan sedang diproses.",
     };
   }
   if (payment === "failed" || payment === "denied") {

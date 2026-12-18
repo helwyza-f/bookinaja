@@ -599,9 +599,10 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
 					return err
 				}
-			} else if attempt != nil && attempt.Status != "paid" && !claimed && (newStatus == "expired" || newStatus == "cancelled" || newStatus == "denied") {
+			} else if attempt != nil && attempt.Status != "paid" && attempt.Status != "rejected" && !claimed && (newStatus == "expired" || newStatus == "cancelled" || newStatus == "denied") {
 				// QR kedaluwarsa/batal: cukup tandai attempt. Pesanan TIDAK
-				// disentuh - masih bisa dibayar QR baru / metode lain.
+				// disentuh - masih bisa dibayar QR baru / metode lain. Attempt yg
+				// sudah ditolak kasir (klaim QRIS manual) jangan ditimpa "expired".
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, newStatus, txIDPtr); err != nil {
 					return err
 				}
