@@ -209,6 +209,9 @@ type CreateWorkspaceReq struct {
 	BusinessCategory string `json:"business_category"`
 	AppMode          string `json:"app_mode"` // booking_pos | booking_only | pos_only
 	ReferralCode     string `json:"referral_code"`
+	// WhatsappNumber = nomor yang dihubungi pelanggan (admin/toko). Kosong =
+	// sama dengan No. WA owner (accounts.phone), termasuk klien versi lama.
+	WhatsappNumber string `json:"whatsapp_number"`
 }
 
 type OnboardingStepUpdateReq struct {

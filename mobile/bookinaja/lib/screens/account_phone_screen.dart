@@ -122,7 +122,7 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
                       textAlign: TextAlign.center, style: BKText.h1.copyWith(fontSize: 22)),
                   const SizedBox(height: 8),
                   const Text(
-                    'Isi No. WhatsApp kamu untuk notifikasi & bantuan akun. Cukup sekali.',
+                    'Isi nomor kamu sendiri sebagai owner, bukan nomor admin/toko. Untuk info akun & bantuan, tidak ditampilkan ke pelanggan.',
                     textAlign: TextAlign.center,
                     style: BKText.bodySmN,
                   ),
@@ -135,7 +135,7 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
                       border: Border.all(color: BK.line),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('No. WhatsApp', style: BKText.bodyMd),
+                      const Text('No. WhatsApp pribadi kamu (owner)', style: BKText.bodyMd),
                       const SizedBox(height: 8),
                       Container(
                         decoration: BoxDecoration(

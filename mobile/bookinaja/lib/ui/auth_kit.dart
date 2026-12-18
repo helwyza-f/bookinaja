@@ -252,6 +252,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
       decoration: InputDecoration(
         labelText: widget.label,
         helperText: widget.helperText,
+        helperMaxLines: 3,
         floatingLabelBehavior: FloatingLabelBehavior.auto,
         floatingLabelStyle: BKText.bodySm.copyWith(
           fontWeight: FontWeight.w700,

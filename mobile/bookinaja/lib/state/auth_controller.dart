@@ -107,6 +107,16 @@ class AuthController extends ChangeNotifier {
 
   Future<void> saveAccountPhone(String phone) async {
     await _repo.updateAccountPhone(phone);
+    final a = _account;
+    if (a != null) {
+      _account = Account(
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        phone: phone,
+        passwordSetupRequired: a.passwordSetupRequired,
+      );
+    }
     _needsPhone = false;
     usedPhoneStep = true;
     notifyListeners();
@@ -586,6 +596,7 @@ class AuthController extends ChangeNotifier {
     String? slug,
     String? businessCategory,
     String? referralCode,
+    String? whatsappNumber,
   }) async {
     final createdSlug = await _repo.createWorkspace(
       name,
@@ -593,6 +604,7 @@ class AuthController extends ChangeNotifier {
       slug: slug,
       businessCategory: businessCategory,
       referralCode: referralCode,
+      whatsappNumber: whatsappNumber,
     );
     final list = await _repo.workspaces();
     _workspaces = AsyncValue.data(list);

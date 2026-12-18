@@ -39,7 +39,9 @@ import {
   readSignupIntentFromParams,
   saveSignupIntent,
 } from "@/lib/signup-intent";
+import { WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
 import api from "@/lib/api";
+import { getAccountMe } from "@/lib/auth-client";
 import { trackSignupStep } from "@/lib/tracking";
 import { createWorkspace } from "@/lib/workspace-client";
 import { getTenantAdminEntryUrl } from "@/lib/workspace-entry";
@@ -78,6 +80,19 @@ function slugFromName(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+// 0812… / 812… / +62812… → 62812… (selaras normalizeAccountPhone di backend).
+function normalizeWa(value: string) {
+  const d = value.replace(/\D/g, "");
+  if (d.startsWith("0")) return `62${d.slice(1)}`;
+  return d.startsWith("8") ? `62${d}` : d;
+}
+
+// 6281234567890 → 0812••••890, cukup untuk dikenali pemiliknya.
+function maskWa(value: string) {
+  const d = normalizeWa(value).replace(/^62/, "0");
+  return d.length < 9 ? d : `${d.slice(0, 4)}••••${d.slice(-3)}`;
 }
 
 type SignupIntent = ReturnType<typeof readSignupIntentFromParams>;
@@ -132,7 +147,25 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
   const [referralCode, setReferralCode] = useState(init.referralCode);
   const [referralOpen, setReferralOpen] = useState(Boolean(init.referralCode));
   const referral = useReferralLookup(referralCode);
+  // Nomor yang dihubungi pelanggan. Sengaja tanpa pilihan awal: nomor pribadi
+  // owner tak boleh jadi kontak publik tanpa ia sadari.
+  const [ownerPhone, setOwnerPhone] = useState("");
+  const [waChoice, setWaChoice] = useState<"" | "owner" | "other">("");
+  const [businessPhone, setBusinessPhone] = useState("");
+  const [businessPhoneStatus, setBusinessPhoneStatus] = useState<PhoneStatus>("idle");
+  const businessWa = normalizeWa(businessPhone);
+  const waOk = waChoice === "owner" || (waChoice === "other" && businessWa.length >= 10 && businessWa.length <= 15);
   const resolvedSlug = slugFromName(slug || name);
+
+  useEffect(() => {
+    let alive = true;
+    getAccountMe()
+      .then((me) => alive && setOwnerPhone((me.account.phone || "").trim()))
+      .catch(() => undefined); // hanya untuk pratinjau nomor
+    return () => {
+      alive = false;
+    };
+  }, []);
   const finalCategory = category === "other" ? customCategory.trim() : category;
 
   function pickCategory(id: string) {
@@ -145,7 +178,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 0) {
-      if (name.trim()) setStep(1);
+      if (name.trim() && waOk) setStep(1);
       return;
     }
     if (!finalCategory) {
@@ -164,6 +197,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
         slug: resolvedSlug,
         business_category: finalCategory,
         app_mode: mode,
+        whatsapp_number: waChoice === "other" ? businessWa : undefined,
         referral_code: referralCode && referral.status !== "invalid" ? referralCode : undefined,
       });
       if (referralCode) window.localStorage.removeItem(REFERRAL_STORAGE_KEY);
@@ -239,6 +273,56 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
             <p className="text-xs text-slate-500">Tulis seperti di papan nama atau Instagram usahamu.</p>
           </div>
 
+          <div className="space-y-2">
+            <Label id="business-wa-label">Nomor WhatsApp yang dihubungi pelanggan</Label>
+            <div className="grid gap-2" role="radiogroup" aria-labelledby="business-wa-label">
+              {(
+                [
+                  ["owner", "Sama dengan nomor saya", ownerPhone ? `${maskWa(ownerPhone)}, akan terlihat pelanggan` : "Nomor pribadimu akan terlihat pelanggan"],
+                  ["other", "Pakai nomor lain", "Nomor admin, kasir, atau toko"],
+                ] as const
+              ).map(([id, title, desc]) => {
+                const active = waChoice === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setWaChoice(id)}
+                    className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                      active ? "border-[#174ea6] bg-[#edf4ff] ring-1 ring-[#174ea6]" : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900">{title}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{desc}</span>
+                    </span>
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        active ? "border-[#174ea6] bg-[#174ea6] text-white" : "border-slate-300"
+                      }`}
+                    >
+                      {active ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {waChoice === "other" ? (
+              <div className="pt-1">
+                <WhatsappField
+                  value={businessPhone}
+                  onChange={setBusinessPhone}
+                  status={businessPhoneStatus}
+                  onStatusChange={setBusinessPhoneStatus}
+                  label="No. WhatsApp bisnis"
+                  soft
+                />
+              </div>
+            ) : null}
+          </div>
+
           <div className="rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-200/70">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-500">Link booking pelangganmu</span>
@@ -281,7 +365,7 @@ export function BusinessForm({ submitLabel = "Buat bisnis & masuk dashboard", sh
             lookup={referral}
           />
 
-          <Button type="submit" disabled={!name.trim()} className="h-12 w-full text-base">
+          <Button type="submit" disabled={!name.trim() || !waOk} className="h-12 w-full text-base">
             Lanjut
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>

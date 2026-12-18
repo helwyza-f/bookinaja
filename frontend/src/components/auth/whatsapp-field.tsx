@@ -6,6 +6,11 @@ import api from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+// Teks nomor owner - dipakai di semua titik yang meminta No. WA akun.
+export const OWNER_PHONE_LABEL = "No. WhatsApp pribadi kamu (owner)";
+export const OWNER_PHONE_HINT =
+  "Untuk info akun dan bantuan setup, tidak ditampilkan ke pelanggan.";
+
 export type PhoneStatus = "idle" | "validating" | "valid" | "invalid";
 
 // Field No. WhatsApp dengan validasi keaktifan nomor (debounce 700ms) lewat
@@ -16,11 +21,19 @@ export function WhatsappField({
   onChange,
   status,
   onStatusChange,
+  label = "No. WhatsApp",
+  hint,
+  soft = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   status: PhoneStatus;
   onStatusChange: (s: PhoneStatus) => void;
+  label?: string;
+  /** Penjelasan di bawah field. */
+  hint?: string;
+  /** Nomor tak terdeteksi hanya jadi peringatan (pemanggil tak memblokir). */
+  soft?: boolean;
 }) {
   useEffect(() => {
     const digits = value.replace(/[^\d]/g, "");
@@ -43,7 +56,7 @@ export function WhatsappField({
 
   return (
     <label className="block space-y-2">
-      <Label>No. WhatsApp</Label>
+      <Label>{label}</Label>
       <div className="relative">
         <Input
           type="tel"
@@ -60,12 +73,15 @@ export function WhatsappField({
             <Loader2 className="h-[18px] w-[18px] animate-spin text-slate-400" />
           ) : status === "valid" ? (
             <CheckCircle2 className="h-[18px] w-[18px] text-emerald-500" />
-          ) : status === "invalid" ? (
+          ) : status === "invalid" && !soft ? (
             <XCircle className="h-[18px] w-[18px] text-rose-500" />
           ) : null}
         </span>
       </div>
-      {status === "invalid" ? (
+      {hint ? <p className="text-xs leading-relaxed text-slate-500">{hint}</p> : null}
+      {status === "invalid" && soft ? (
+        <p className="text-xs text-amber-700">Nomor ini belum terdeteksi di WhatsApp. Cek lagi, atau tetap lanjut.</p>
+      ) : status === "invalid" ? (
         <p className="text-xs text-rose-600">Nomor ini tidak aktif di WhatsApp. Cek kembali.</p>
       ) : status === "valid" ? (
         <p className="text-xs text-emerald-600">Nomor WhatsApp aktif.</p>

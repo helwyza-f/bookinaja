@@ -291,13 +291,15 @@ class AuthRepository {
   /// [appMode] = Mode Aplikasi awal (booking_pos | booking_only | pos_only).
   /// Ditulis ke booking_form_config tenant sejak dibuat, jadi setup & onboarding
   /// langsung menyesuaikan.
-  Future<String> createWorkspace(String name, {String appMode = 'booking_pos', String? slug, String? businessCategory, String? referralCode}) async {
+  Future<String> createWorkspace(String name, {String appMode = 'booking_pos', String? slug, String? businessCategory, String? referralCode, String? whatsappNumber}) async {
     final res = await _api.post('/app/workspaces', body: {
       'name': name.trim(),
       'app_mode': appMode,
       if (slug != null && slug.trim().isNotEmpty) 'slug': slug.trim(),
       if (businessCategory != null && businessCategory.trim().isNotEmpty) 'business_category': businessCategory.trim(),
       if (referralCode != null && referralCode.trim().isNotEmpty) 'referral_code': referralCode.trim(),
+      // Kosong = backend memakai No. WA owner.
+      if (whatsappNumber != null && whatsappNumber.trim().isNotEmpty) 'whatsapp_number': whatsappNumber.trim(),
     });
     final ws = (res is Map && res['workspace'] is Map) ? res['workspace'] as Map : const {};
     return '${ws['slug'] ?? ''}';

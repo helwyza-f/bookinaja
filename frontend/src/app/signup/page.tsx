@@ -10,7 +10,7 @@ import api from "@/lib/api";
 import { BookinajaAuthLogo } from "@/components/auth/bookinaja-auth-logo";
 import { CompactGoogleButton } from "@/components/auth/compact-google-button";
 import { PasswordInput } from "@/components/auth/password-input";
-import { WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
+import { OWNER_PHONE_HINT, OWNER_PHONE_LABEL, WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
 import { BusinessForm, REFERRAL_STORAGE_KEY, ReferralInviteBanner } from "@/components/onboarding/business-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -325,7 +325,14 @@ function AccountStep({
             required
           />
         </label>
-        <WhatsappField value={phone} onChange={setPhone} status={phoneStatus} onStatusChange={setPhoneStatus} />
+        <WhatsappField
+          value={phone}
+          onChange={setPhone}
+          status={phoneStatus}
+          onStatusChange={setPhoneStatus}
+          label={OWNER_PHONE_LABEL}
+          hint={`${OWNER_PHONE_HINT} Nomor admin/toko diisi di langkah berikutnya.`}
+        />
         <label className="block space-y-2">
           <Label>Password</Label>
           <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" minLength={6} required />
@@ -398,11 +405,20 @@ function WhatsappStep({
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           {needPhone
-            ? "Nomor untuk info akun, langganan, dan bantuan dari tim Bookinaja. Juga dipakai sebagai kontak bisnis awal (bisa diganti nanti)."
+            ? "Isi nomor kamu sendiri sebagai owner. Nomor admin/toko diisi di langkah berikutnya."
             : "Supaya kamu juga bisa masuk pakai email & password, misalnya dari aplikasi HP."}
         </p>
       </div>
-      {needPhone ? <WhatsappField value={phone} onChange={setPhone} status={status} onStatusChange={setStatus} /> : null}
+      {needPhone ? (
+        <WhatsappField
+          value={phone}
+          onChange={setPhone}
+          status={status}
+          onStatusChange={setStatus}
+          label={OWNER_PHONE_LABEL}
+          hint={OWNER_PHONE_HINT}
+        />
+      ) : null}
       {needPassword ? (
         <div className="space-y-1.5">
           <label className="text-sm font-medium text-slate-700">Password</label>

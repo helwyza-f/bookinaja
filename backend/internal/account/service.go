@@ -790,6 +790,11 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		slug = unique
 	}
 
+	whatsappNumber, err := normalizeBusinessWhatsapp(req.WhatsappNumber)
+	if err != nil {
+		return nil, err
+	}
+
 	// Kategori sengaja dibiarkan kosong bila owner belum memilih - supaya gerbang
 	// publikasi bisa mendeteksi "belum pilih kategori" sebagai langkah wajib.
 	// Downstream (discovery/feed) sudah aman: pakai COALESCE/'lainnya' sbagai
@@ -825,7 +830,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		Plan:               "pro",
 		SubscriptionStatus: "trial",
 		Timezone:           "Asia/Jakarta",
-		WhatsappNumber:     "",
+		WhatsappNumber:     whatsappNumber,
 		ReferredByTenantID: referredBy,
 	}
 
@@ -1106,6 +1111,20 @@ func (s *Service) UpdatePhone(ctx context.Context, accountID uuid.UUID, phone st
 		return errors.New("nomor ini tidak terdaftar di WhatsApp")
 	}
 	return s.repo.UpdateAccountPhone(ctx, accountID, phone)
+}
+
+// normalizeBusinessWhatsapp: No. WA bisnis opsional. Kosong dibiarkan kosong
+// (repo memakai nomor owner). Hanya format yang ditolak - status aktif di
+// WhatsApp cukup jadi peringatan di form, tak boleh menahan pendaftaran.
+func normalizeBusinessWhatsapp(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "", nil
+	}
+	phone := normalizeAccountPhone(raw)
+	if len(phone) < 10 || len(phone) > 15 {
+		return "", errors.New("nomor WhatsApp bisnis tidak valid")
+	}
+	return phone, nil
 }
 
 // normalizeAccountPhone: buang non-digit, 0xxx / 8xxx → 62xxx.

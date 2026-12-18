@@ -7,7 +7,7 @@ import api from "@/lib/api";
 import { getAccountMe } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { BookinajaAuthLogo } from "@/components/auth/bookinaja-auth-logo";
-import { WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
+import { OWNER_PHONE_HINT, OWNER_PHONE_LABEL, WhatsappField, type PhoneStatus } from "@/components/auth/whatsapp-field";
 
 // Gerbang area akun (/app/*): akun bisnis WAJIB punya No. WhatsApp. Jalur daftar
 // Google tak pernah menanyakannya (dan akun lama sebelum migrasi 149 kosong),
@@ -69,7 +69,7 @@ export function AccountPhoneGate({ children }: { children: ReactNode }) {
         <BookinajaAuthLogo />
         <h1 className="mt-5 text-xl font-semibold text-slate-950">Lengkapi No. WhatsApp</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Dipakai untuk menghubungimu soal akun, langganan, dan bantuan. Cukup sekali.
+          Isi nomor kamu sendiri sebagai owner, bukan nomor admin/toko. Cukup sekali.
         </p>
         <form
           className="mt-5 space-y-4"
@@ -78,7 +78,14 @@ export function AccountPhoneGate({ children }: { children: ReactNode }) {
             void save();
           }}
         >
-          <WhatsappField value={phone} onChange={setPhone} status={status} onStatusChange={setStatus} />
+          <WhatsappField
+            value={phone}
+            onChange={setPhone}
+            status={status}
+            onStatusChange={setStatus}
+            label={OWNER_PHONE_LABEL}
+            hint={OWNER_PHONE_HINT}
+          />
           <Button type="submit" className="h-11 w-full rounded-xl" disabled={status !== "valid" || saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan & lanjut"}
           </Button>

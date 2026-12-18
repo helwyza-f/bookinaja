@@ -290,7 +290,7 @@ class _SignupScreenState extends State<SignupScreen> {
           const SizedBox(height: 12),
           BkAuthField(
             controller: _phone,
-            label: 'No. WhatsApp',
+            label: 'No. WhatsApp pribadi kamu (owner)',
             icon: Icons.chat_outlined,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.next,
@@ -301,7 +301,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 ? 'Nomor ini tidak aktif di WhatsApp.'
                 : (_phoneStatus == 'valid'
                       ? 'Nomor WhatsApp aktif.'
-                      : 'Dipakai untuk notifikasi & bantuan.'),
+                      : 'Untuk info akun & bantuan, tidak ditampilkan ke pelanggan. Nomor admin/toko diisi nanti.'),
             validator: (v) {
               if (v == null || v.trim().isEmpty)
                 return 'No. WhatsApp wajib diisi';
