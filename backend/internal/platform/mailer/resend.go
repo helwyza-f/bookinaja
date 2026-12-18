@@ -39,6 +39,7 @@ type SendRequest struct {
 	Text    string            `json:"text,omitempty"`
 	ReplyTo []string          `json:"reply_to,omitempty"`
 	Tags    map[string]string `json:"tags,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 type SendResponse struct {
@@ -147,6 +148,9 @@ func (r *Resend) Send(ctx context.Context, req SendRequest) (*SendResponse, erro
 	}
 	if len(req.ReplyTo) > 0 {
 		payload["reply_to"] = req.ReplyTo
+	}
+	if len(req.Headers) > 0 {
+		payload["headers"] = req.Headers
 	}
 	if len(req.Tags) > 0 {
 		tags := make([]map[string]string, 0, len(req.Tags))

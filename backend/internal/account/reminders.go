@@ -135,7 +135,7 @@ func (s *Service) sendSubscriptionReminder(ctx context.Context, t reminderTenant
 	}
 	sent := 0
 	for _, o := range owners {
-		if !reminderRecipientAllowed(o.Email) {
+		if !ReminderRecipientAllowed(o.Email) {
 			continue
 		}
 		link, err := s.CreateLoginLink(ctx, o.ID, t.ID, loginLinkPurposeBill, billingPath)
@@ -272,9 +272,9 @@ func containsInt(xs []int, v int) bool {
 	return false
 }
 
-// reminderRecipientAllowed: di luar produksi (staging = salinan data owner
+// ReminderRecipientAllowed: di luar produksi (staging = salinan data owner
 // asli) email hanya dikirim ke alamat di REMINDER_TEST_EMAILS (pisah koma).
-func reminderRecipientAllowed(email string) bool {
+func ReminderRecipientAllowed(email string) bool {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") {
 		return true
 	}

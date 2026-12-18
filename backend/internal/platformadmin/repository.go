@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -258,9 +259,9 @@ func (r *Repository) UpdateEmailLogDispatch(ctx context.Context, id, providerMes
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE platform_email_logs
 		SET provider_message_id = COALESCE(NULLIF($2, ''), provider_message_id),
-			status = $3,
+			status = $3::varchar, -- tanpa cast, tipe $3 ambigu & query ditolak
 			error_message = $4,
-			sent_at = CASE WHEN $3 IN ('accepted', 'sent') THEN NOW() ELSE sent_at END,
+			sent_at = CASE WHEN $3::varchar IN ('accepted', 'sent') THEN NOW() ELSE sent_at END,
 			updated_at = NOW()
 		WHERE id::text = $1`,
 		strings.TrimSpace(id),
@@ -333,6 +334,18 @@ func (r *Repository) GetSupportWhatsApp(ctx context.Context) (string, error) {
 		return "", nil
 	}
 	return strings.TrimSpace(payload.WhatsApp), nil
+}
+
+// defaultSupportWhatsApp = nomor WABA Bookinaja (sama dengan website).
+const defaultSupportWhatsApp = "6282164630383"
+
+// SupportWALink = link wa.me ke nomor support dengan teks siap kirim.
+func (r *Repository) SupportWALink(ctx context.Context, text string) string {
+	number, _ := r.GetSupportWhatsApp(ctx)
+	if number == "" {
+		number = defaultSupportWhatsApp
+	}
+	return "https://wa.me/" + number + "?text=" + url.QueryEscape(text)
 }
 
 // UpdateSupportWhatsApp menyimpan nomor WhatsApp support (digit saja, tanpa +).

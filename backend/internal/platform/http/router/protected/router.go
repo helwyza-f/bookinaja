@@ -105,6 +105,11 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			platformProtected.GET("/revenue/export", cfg.PlatformHandler.RevenueCSV)
 			platformProtected.GET("/tenants", cfg.PlatformHandler.Tenants)
 			platformProtected.GET("/tenants/health", cfg.PlatformHandler.TenantHealth)
+			if cfg.ActivationHandler != nil {
+				platformProtected.GET("/activation", cfg.ActivationHandler.List)
+				platformProtected.GET("/activation/preview", cfg.ActivationHandler.Preview)
+				platformProtected.PUT("/activation/settings", cfg.ActivationHandler.SaveSettings)
+			}
 			platformProtected.PATCH("/tenants/:tenant_id/discovery", cfg.PlatformHandler.UpdateTenantDiscoveryEditorial)
 			platformProtected.GET("/tenants/:tenant_id", cfg.PlatformHandler.TenantDetail)
 			platformProtected.PATCH("/tenants/:tenant_id/subscription", cfg.PlatformHandler.SetTenantPlan)

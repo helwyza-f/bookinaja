@@ -2,6 +2,7 @@ package routecfg
 
 import (
 	"github.com/helwiza/backend/internal/account"
+	"github.com/helwiza/backend/internal/activation"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/bookinajapay"
@@ -74,4 +75,5 @@ type Config struct {
 	SiteAnalyticsHandler  *siteanalytics.Handler
 	ServerMonitorHandler  *servermon.Handler
 	ReferralHandler       *referral.Handler
+	ActivationHandler     *activation.Handler
 }

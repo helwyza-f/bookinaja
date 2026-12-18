@@ -133,6 +133,7 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 	emailSent := true
 	message := "Akun Bookinaja dibuat & aktif. Selamat bergabung!"
 	if err := s.sendWelcomeEmail(ctx, account); err != nil {
+		log.Printf("[account] email sambutan: %v", err)
 		emailSent = false
 	}
 
@@ -432,6 +433,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 				return nil, err
 			}
 			isNew = true
+			s.sendWelcomeEmailAsync(account)
 			// notif grup dikirim saat bisnis pertama dibuat (registrasi lengkap).
 		}
 	}
@@ -570,6 +572,21 @@ func (s *Service) sendVerificationEmail(ctx context.Context, account *Account) e
 	return s.sendAccountAuthEmail(ctx, email, "Verifikasi email Bookinaja", html, text, "account_verify_email", "account_verify_email")
 }
 
+// sendWelcomeEmailAsync untuk daftar lewat Google/Apple: tidak menahan login.
+func (s *Service) sendWelcomeEmailAsync(account *Account) {
+	if account == nil {
+		return
+	}
+	cp := *account
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := s.sendWelcomeEmail(ctx, &cp); err != nil {
+			log.Printf("[account] email sambutan: %v", err)
+		}
+	}()
+}
+
 // sendWelcomeEmail: email sambutan saat daftar. Akun langsung aktif (verifikasi
 // ditunda), jadi TIDAK memuat link verifikasi - hanya menyambut & mengarahkan
 // masuk aplikasi. Link verifikasi dikirim terpisah via [sendVerificationEmail].
@@ -581,13 +598,17 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 	if email == "" {
 		return fmt.Errorf("email akun belum tersedia")
 	}
+	help := "https://wa.me/"
+	if s.emailAudit != nil {
+		help = s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya baru daftar dan butuh bantuan.")
+	}
 	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p><b>Kelola bisnis dari HP</b>: notifikasi booking &amp; pembayaran masuk, kasir, dan cetak nota ke printer Bluetooth. Download aplikasi Bookinaja di <a href=\"https://play.google.com/store/apps/details?id=id.bookinaja.app\">Google Play</a>, lalu masuk pakai akun yang sama. Versi iPhone segera hadir.</p><p>Sampai jumpa di dashboard 👋</p>",
-		safeAccountHTML(account.Name),
+		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p><b>Kelola bisnis dari HP</b>: notifikasi booking &amp; pembayaran masuk, kasir, dan cetak nota ke printer Bluetooth. Download aplikasi Bookinaja di <a href=\"https://play.google.com/store/apps/details?id=id.bookinaja.app\">Google Play</a>, lalu masuk pakai akun yang sama. Versi iPhone segera hadir.</p><p><b>Bingung mulai dari mana?</b> <a href=\"%s\">Chat tim kami di WhatsApp</a>, nanti kami bantu siapkan. Gratis.</p><p>Sampai jumpa di dashboard 👋</p>",
+		safeAccountHTML(account.Name), safeAccountHTML(help),
 	)
 	text := fmt.Sprintf(
-		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n\nKelola bisnis dari HP (notifikasi booking, kasir, cetak nota): download aplikasi Bookinaja di Google Play https://play.google.com/store/apps/details?id=id.bookinaja.app lalu masuk pakai akun yang sama. Versi iPhone segera hadir.\n",
-		account.Name,
+		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n\nKelola bisnis dari HP (notifikasi booking, kasir, cetak nota): download aplikasi Bookinaja di Google Play https://play.google.com/store/apps/details?id=id.bookinaja.app lalu masuk pakai akun yang sama. Versi iPhone segera hadir.\n\nBingung mulai dari mana? Chat tim kami di WhatsApp, gratis: %s\n",
+		account.Name, help,
 	)
 	return s.sendAccountAuthEmail(ctx, email, "Selamat datang di Bookinaja 🎉", html, text, "account_welcome", "account_welcome")
 }
@@ -688,7 +709,9 @@ func (s *Service) sendAccountAuthEmail(ctx context.Context, to, subject, html, t
 		return fmt.Errorf("email verifikasi belum berhasil dikirim")
 	}
 	if s.emailAudit != nil && logID != "" {
-		_ = s.emailAudit.UpdateEmailLogDispatch(ctx, logID, resp.ID, "accepted", "")
+		if err := s.emailAudit.UpdateEmailLogDispatch(ctx, logID, resp.ID, "accepted", ""); err != nil {
+			log.Printf("[account] status log email: %v", err)
+		}
 	}
 	return nil
 }

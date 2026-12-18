@@ -281,6 +281,8 @@ func detectSource(ref *referral, body string) (source, detail string) {
 // sourcePhrases = kalimat pembuka link wa.me per halaman website (frontend
 // lib/brand.ts & pemanggilnya). Dicek berurutan: yang lebih spesifik di atas.
 var sourcePhrases = []struct{ phrase, ref string }{
+	{"butuh bantuan menyiapkan", "email-pengingat"},
+	{"baru daftar dan butuh bantuan", "email-sambutan"},
 	{"lifetime deal untuk bisnis saya", "dashboard-billing"},
 	{"daftar harga", "pricing"},
 	{"sebelum pilih paket", "pricing"},
