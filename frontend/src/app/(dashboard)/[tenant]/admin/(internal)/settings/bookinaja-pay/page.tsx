@@ -365,7 +365,7 @@ function Home({
   // pembatalan diurus di sana. Booking → rincian ringkas.
   const openTx = (l: BPayLedgerItem) => {
     if ((l.source_type === "bpay_order" || l.source_type === "bpay_refund") && l.source_id) {
-      router.push(`/admin/pos?active=${l.source_id}`);
+      router.push(`/admin/kasir/pesanan/${l.source_id}`);
       return;
     }
     setDetailOf(l);

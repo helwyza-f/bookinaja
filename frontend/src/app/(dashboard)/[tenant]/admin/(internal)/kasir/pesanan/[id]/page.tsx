@@ -21,6 +21,9 @@ import { optionLabelsFromMetadata, splitOptionLabels, parseOptionGroups, parseVa
 import { QrisClaimPanel } from "@/components/pos/qris-claim-panel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { OrderRefundDialog } from "@/components/pos/order-refund-dialog";
+import { hasPermission } from "@/lib/admin-access";
+import { Undo2 } from "lucide-react";
 
 // Id pilihan opsi tersimpan di metadata baris (utk buka ulang pemilih).
 const choiceIdsOf = (metadata: unknown): string[] => {
@@ -147,6 +150,8 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"pay" | "cancel" | null>(null);
+  // Refund: null = tertutup; "refund" sebagian/penuh; "cancel" = batalkan & refund penuh.
+  const [refundMode, setRefundMode] = useState<"refund" | "cancel" | null>(null);
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [methodCode, setMethodCode] = useState("cash");
   const [note, setNote] = useState("");
@@ -713,6 +718,38 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
             variant="filled"
             label="Kirim nota via WA"
             className="w-full justify-center"
+          />
+        </div>
+      ) : null}
+
+      {/* Refund (padanan menu titik-3 di app): pesanan yang sudah ada
+          pembayaran masuk. PIN manajer diminta otomatis. */}
+      {order.paid_amount > 0 && hasPermission(sessionUser, "orders.cancel") ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setRefundMode("refund")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            Refund
+          </button>
+          {order.status !== "cancelled" ? (
+            <button
+              type="button"
+              onClick={() => setRefundMode("cancel")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-500/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Batalkan & refund
+            </button>
+          ) : null}
+          <OrderRefundDialog
+            open={refundMode !== null}
+            onOpenChange={(v) => !v && setRefundMode(null)}
+            order={order}
+            cancel={refundMode === "cancel"}
+            onDone={() => void load()}
           />
         </div>
       ) : null}
