@@ -214,7 +214,7 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
         const list = raw
           .map((m) => ({
             code: String(m.code || ""),
-            label: String(m.label || m.name || m.code || ""),
+            label: String(m.display_name || m.label || m.name || m.code || ""),
             verification_type: String(m.verification_type || ""),
             channel: String(m.channel || ""),
             provider: String(m.provider || ""),
