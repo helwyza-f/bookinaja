@@ -4,6 +4,7 @@
 // bisa dibayar tunai atau dibatalkan di sini. GET/POST /sales-orders/:id/*.
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Loader2, Minus, Pencil, Plus, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -23,7 +24,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
 import { OrderRefundDialog } from "@/components/pos/order-refund-dialog";
 import { hasPermission } from "@/lib/admin-access";
-import { Undo2 } from "lucide-react";
+import { Ban, Undo2 } from "lucide-react";
 
 // Id pilihan opsi tersimpan di metadata baris (utk buka ulang pemilih).
 const choiceIdsOf = (metadata: unknown): string[] => {
@@ -85,6 +86,7 @@ type Order = {
   payment_status: string;
   grand_total: number;
   paid_amount: number;
+  refunded_amount?: number;
   balance_due: number;
   discount_amount?: number;
   promo_code?: string;
@@ -152,6 +154,10 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
   const [busy, setBusy] = useState<"pay" | "cancel" | null>(null);
   // Refund: null = tertutup; "refund" sebagian/penuh; "cancel" = batalkan & refund penuh.
   const [refundMode, setRefundMode] = useState<"refund" | "cancel" | null>(null);
+  const [refundPreset, setRefundPreset] = useState<{ amount?: number; reason?: string; onDone?: () => void }>({});
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [methodCode, setMethodCode] = useState("cash");
   const [note, setNote] = useState("");
@@ -405,7 +411,19 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
       }
       await load();
     } catch (e) {
-      toast.error(errMsg(e, "Gagal mengubah item"));
+      const msg = errMsg(e, "Gagal mengubah item");
+      // Mengurangi item pesanan yg sudah dibayar → kembalikan selisihnya dulu
+      // lewat refund, lalu ulangi perubahan item (sama dgn app).
+      if (msg.includes("kurangi lewat refund") && canRefund && qty < it.quantity) {
+        const unit = it.quantity > 0 ? Math.round(Number(it.subtotal || it.unit_price * it.quantity) / it.quantity) : it.unit_price;
+        const diff = Math.round(order.paid_amount - (order.grand_total - unit * (it.quantity - qty)));
+        if (diff > 0) {
+          setRefundPreset({ amount: diff, reason: `Item dikurangi: ${it.item_name}`, onDone: () => void putItem(it, qty, extra) });
+          setRefundMode("refund");
+          return;
+        }
+      }
+      toast.error(msg);
     } finally {
       setItemBusy(null);
     }
@@ -468,6 +486,31 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
 
   // Nota untuk cetak/kirim (mirror snapshot kasir). Bon = item kasir → orders.
   const { user: sessionUser } = useAdminSession();
+  const router = useRouter();
+  // Aturan refund/hapus - sama dgn app (PosOrder.canRefund, _canDeleteOrder).
+  const paidAmount = Number(order?.paid_amount || 0);
+  const canRefund = paidAmount > 0 && hasPermission(sessionUser, "orders.cancel");
+  const cancelledWithFunds = paidAmount > 0 && order?.status === "cancelled";
+  const overpaid = order && paidAmount > Number(order.grand_total || 0) ? paidAmount - Number(order.grand_total || 0) : 0;
+  const canDeleteOrder =
+    !!order && ["completed", "closed", "cancelled"].includes(order.status) && hasPermission(sessionUser, "orders.delete");
+  const openRefund = (mode: "refund" | "cancel", preset: { amount?: number; reason?: string; onDone?: () => void } = {}) => {
+    setRefundPreset(preset);
+    setRefundMode(mode);
+  };
+  const deleteOrder = async () => {
+    if (!order || !deleteReason.trim()) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/sales-orders/${order.id}`, { data: { reason: deleteReason.trim() } });
+      toast.success("Order dihapus dari laporan");
+      router.push("/admin/pos");
+    } catch (e) {
+      toast.error("Gagal menghapus", { description: errMsg(e, "") || undefined });
+    } finally {
+      setDeleting(false);
+    }
+  };
   // Pembayaran QRIS (webhook) / aksi dari perangkat lain → muat ulang otomatis
   // tanpa skeleton (data lama tetap tampil sampai yang baru datang).
   const refreshSilently = async () => {
@@ -722,37 +765,103 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
         </div>
       ) : null}
 
-      {/* Refund (padanan menu titik-3 di app): pesanan yang sudah ada
-          pembayaran masuk. PIN manajer diminta otomatis. */}
-      {order.paid_amount > 0 && hasPermission(sessionUser, "orders.cancel") ? (
+      {/* Aksi lanjutan (padanan menu titik-3 di app): refund, batalkan &
+          refund, hapus dari laporan. PIN manajer diminta otomatis. */}
+      {canRefund || canDeleteOrder ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setRefundMode("refund")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            Refund
-          </button>
-          {order.status !== "cancelled" ? (
+          {canRefund ? (
             <button
               type="button"
-              onClick={() => setRefundMode("cancel")}
+              onClick={() =>
+                openRefund(
+                  "refund",
+                  cancelledWithFunds
+                    ? { amount: paidAmount, reason: "Dibayar setelah pesanan dibatalkan" }
+                    : overpaid > 0
+                      ? { amount: overpaid, reason: "Kelebihan bayar" }
+                      : {},
+                )
+              }
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {cancelledWithFunds ? "Kembalikan dana" : overpaid > 0 ? "Kembalikan kelebihan bayar" : "Refund sebagian"}
+            </button>
+          ) : null}
+          {canRefund && !cancelledWithFunds ? (
+            <button
+              type="button"
+              onClick={() => openRefund("cancel")}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-500/10"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Ban className="h-3.5 w-3.5" />
               Batalkan & refund
             </button>
           ) : null}
-          <OrderRefundDialog
-            open={refundMode !== null}
-            onOpenChange={(v) => !v && setRefundMode(null)}
-            order={order}
-            cancel={refundMode === "cancel"}
-            onDone={() => void load()}
-          />
+          {canDeleteOrder ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteReason("");
+                setDeleteOpen(true);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-500/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Hapus dari laporan
+            </button>
+          ) : null}
         </div>
       ) : null}
+
+      <OrderRefundDialog
+        open={refundMode !== null}
+        onOpenChange={(v) => !v && setRefundMode(null)}
+        order={order}
+        cancel={refundMode === "cancel"}
+        initialAmount={refundPreset.amount}
+        initialReason={refundPreset.reason}
+        onDone={() => {
+          if (refundPreset.onDone) refundPreset.onDone();
+          else void load();
+        }}
+      />
+
+      <Dialog open={deleteOpen} onOpenChange={(v) => !deleting && setDeleteOpen(v)}>
+        <DialogContent className="max-w-sm">
+          <DialogTitle>Hapus order?</DialogTitle>
+          <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
+            Transaksi akan dihapus dari SEMUA laporan (omzet, transaksi, dll) secara permanen. Tindakan ini TIDAK BISA
+            dibalikkan.
+          </p>
+          <input
+            autoFocus
+            value={deleteReason}
+            onChange={(e) => setDeleteReason(e.target.value)}
+            placeholder="Alasan hapus (wajib)"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-transparent px-3 text-sm outline-none focus:border-rose-500 dark:border-white/10"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(false)}
+              disabled={deleting}
+              className="h-10 rounded-xl px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void deleteOrder()}
+              disabled={deleting || !deleteReason.trim()}
+              className="flex h-10 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Hapus permanen
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f0f17]">
         <div className="flex items-center border-b border-slate-100 px-4 py-2 dark:border-white/5">
@@ -849,6 +958,24 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <div className="flex items-center justify-between px-4 pb-3 text-xs text-slate-500 dark:text-slate-400">
             <span>Terbayar</span>
             <span className="tabular-nums">{formatIDR(order.paid_amount)}</span>
+          </div>
+        ) : null}
+        {Number(order.refunded_amount || 0) > 0 ? (
+          <div className="flex items-center justify-between px-4 pb-3 text-xs text-amber-600 dark:text-amber-400">
+            <span>Dikembalikan</span>
+            <span className="tabular-nums">{formatIDR(Number(order.refunded_amount))}</span>
+          </div>
+        ) : null}
+        {overpaid > 0 && order.status !== "cancelled" ? (
+          <div className="flex items-center justify-between px-4 pb-3 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <span>Kelebihan bayar</span>
+            <span className="tabular-nums">{formatIDR(overpaid)}</span>
+          </div>
+        ) : null}
+        {cancelledWithFunds ? (
+          <div className="flex items-center justify-between px-4 pb-3 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <span>Status</span>
+            <span>Dibatalkan · perlu refund</span>
           </div>
         ) : null}
         {unpaid ? (

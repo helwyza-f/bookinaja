@@ -20,12 +20,17 @@ export function OrderRefundDialog({
   onOpenChange,
   order,
   cancel = false,
+  initialAmount,
+  initialReason,
   onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: { id: string; order_number: string; paid_amount: number; payment_method?: string };
   cancel?: boolean;
+  /** Nominal & alasan awal (mis. kelebihan bayar, item dikurangi). */
+  initialAmount?: number;
+  initialReason?: string;
   onDone: () => void;
 }) {
   const max = Math.max(0, Math.round(Number(order.paid_amount || 0)));
@@ -38,9 +43,9 @@ export function OrderRefundDialog({
   useEffect(() => {
     if (!open) return;
     setMethod("cash");
-    setAmount(String(max));
-    setReason("");
-  }, [open, max]);
+    setAmount(String(cancel ? max : Math.min(max, Math.max(0, Math.round(initialAmount ?? max)))));
+    setReason(initialReason ?? "");
+  }, [open, max, cancel, initialAmount, initialReason]);
 
   const n = Number(amount.replace(/\D/g, "")) || 0;
   const valid = n > 0 && n <= max && reason.trim().length > 0;
