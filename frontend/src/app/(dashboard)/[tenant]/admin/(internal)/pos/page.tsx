@@ -7,7 +7,6 @@ import {
   MonitorPlay,
   Search,
   AlertTriangle,
-  ChevronLeft,
   ClipboardList,
   Plus,
   History,
@@ -32,20 +31,17 @@ import {
   BOOKING_EVENT_PREFIXES,
   matchesRealtimePrefix,
 } from "@/lib/realtime/event-types";
-import {
-  POSControlHub,
-  type POSControlAction,
-  type POSSalesOrderDetail,
-  type POSSessionDetail,
-} from "@/components/pos/pos-control-hub";
+import { KasirOrderDetail } from "@/components/pos/kasir-order-detail";
 import { BookingDetailView } from "@/components/booking/booking-detail-view";
-import type { FnBMenuItem } from "@/components/pos/fnb-catalog-dialog";
 import { format, differenceInMinutes } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
 import { BOOKING_TONE, bookingTone, type BookingRow, type BookingTone } from "../bookings/_views/booking-shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
+
+// Detail memuat datanya sendiri; halaman cukup tahu apa yang dibuka.
+type SelectedAction = { kind: "booking" | "sales_order"; id: string };
 
 type POSFeedItem = {
   kind: "booking" | "sales_order";
@@ -110,27 +106,6 @@ function historyPayBadge(r: HistoryRow): { label: string; cls: string } {
   if (s === "partial_paid")
     return { label: "DP", cls: "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300" };
   return { label: s ? r.payment_status : "Belum bayar", cls: "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300" };
-}
-
-function POSControlSkeleton() {
-  return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-white font-plus-jakarta dark:bg-slate-950">
-      <div className="shrink-0 space-y-4 border-b border-slate-200 px-4 py-4 dark:border-white/10">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-10 w-10 rounded-lg bg-slate-100 dark:bg-white/5" />
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-32 bg-slate-100 dark:bg-white/5" />
-            <Skeleton className="h-3 w-24 bg-slate-100 dark:bg-white/5" />
-          </div>
-        </div>
-      </div>
-      <div className="space-y-4 p-4">
-        <Skeleton className="h-28 w-full rounded-xl dark:bg-slate-900" />
-        <Skeleton className="h-28 w-full rounded-xl dark:bg-slate-900" />
-        <Skeleton className="h-28 w-full rounded-xl dark:bg-slate-900" />
-      </div>
-    </div>
-  );
 }
 
 function isBookingItem(item: POSFeedItem) {
@@ -429,11 +404,9 @@ export default function POSPage() {
   const isPosOnly = appMode === "pos_only";
 
   const [actions, setActions] = useState<POSFeedItem[]>([]);
-  const [menuItems, setMenuItems] = useState<FnBMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedAction, setSelectedAction] = useState<POSControlAction | null>(null);
+  const [selectedAction, setSelectedAction] = useState<SelectedAction | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [isSheetLoading, setIsSheetLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isDesktop, setIsDesktop] = useState(false);
   const [now, setNow] = useState(new Date());
@@ -461,39 +434,18 @@ export default function POSPage() {
   const historySentinelRef = useRef<HTMLDivElement>(null);
 
   const canReadPos = hasPermission(adminUser, "pos.read");
-  const canOperateSession = hasPermission(adminUser, [
-    "bookings.confirm",
-    "sessions.start",
-    "sessions.extend",
-    "sessions.complete",
-    "pos.order.add",
-    "pos.checkout",
-    "pos.cash.settle",
-  ]);
-  const canConfirmBookings = hasPermission(adminUser, "bookings.confirm");
-  const canStartSessions = hasPermission(adminUser, "sessions.start");
-  const canCompleteSessions = hasPermission(adminUser, "sessions.complete");
-  const canSettleCash = hasPermission(adminUser, "pos.cash.settle");
-  const canReadFnb = hasPermission(adminUser, "fnb.read");
-  const canManageFnb = hasPermission(adminUser, ["fnb.create", "fnb.update", "fnb.delete"]);
-
   const fetchData = useCallback(async () => {
     try {
-      const [actionsRes, menuRes] = await Promise.allSettled([
-        canReadPos ? api.get("/pos/action-feed", { params: { window_minutes: 360, limit: 80 } }) : Promise.resolve(null),
-        canReadFnb ? api.get("/fnb") : Promise.resolve(null),
-      ]);
-
-      setActions(
-        actionsRes.status === "fulfilled" ? actionsRes.value?.data?.items || [] : [],
-      );
-      setMenuItems(menuRes.status === "fulfilled" ? menuRes.value?.data || [] : []);
+      const res = canReadPos
+        ? await api.get("/pos/action-feed", { params: { window_minutes: 360, limit: 80 } }).catch(() => null)
+        : null;
+      setActions(res?.data?.items || []);
     } catch {
       toast.error("Gagal sinkronisasi daftar tindakan");
     } finally {
       setLoading(false);
     }
-  }, [canReadFnb, canReadPos]);
+  }, [canReadPos]);
 
   useEffect(() => {
     fetchData();
@@ -589,25 +541,10 @@ export default function POSPage() {
   }, [historyHasMore, historyLoadingMore, historyRows.length]);
 
   const openActionDetail = useCallback(
-    async (item: POSFeedItem) => {
+    (item: Pick<POSFeedItem, "kind" | "id">) => {
       if (!canReadPos) return;
       setSelectedKey(`${item.kind}:${item.id}`);
-      setSelectedAction(null);
-      setIsSheetLoading(true);
-      try {
-        if (item.kind === "sales_order") {
-          const res = await api.get(`/sales-orders/${item.id}`);
-          setSelectedAction({ kind: "sales_order", data: res.data as POSSalesOrderDetail });
-        } else {
-          const res = await api.get(`/bookings/${item.id}`);
-          setSelectedAction({ kind: "booking", data: res.data as POSSessionDetail });
-        }
-      } catch {
-        toast.error("Detail gagal dimuat");
-        setSelectedKey(null);
-      } finally {
-        setIsSheetLoading(false);
-      }
+      setSelectedAction({ kind: item.kind, id: item.id });
     },
     [canReadPos],
   );
@@ -616,7 +553,7 @@ export default function POSPage() {
     if (activeId && actions.length > 0 && !selectedKey) {
       const exists = actions.find((item) => item.id === activeId);
       if (exists) {
-        void openActionDetail(exists);
+        openActionDetail(exists);
         const params = new URLSearchParams(searchParams.toString());
         params.delete("active");
         router.replace(`/admin/pos?${params.toString()}`, { scroll: false });
@@ -624,44 +561,10 @@ export default function POSPage() {
     }
   }, [activeId, actions, openActionDetail, selectedKey, router, searchParams]);
 
-  const refreshSelectedAction = async (kind: "booking" | "sales_order", id: string) => {
-    if (kind === "sales_order") {
-      const res = await api.get(`/sales-orders/${id}`);
-      setSelectedAction({ kind: "sales_order", data: res.data as POSSalesOrderDetail });
-      setActions((prev) =>
-        prev.map((item) =>
-          item.kind === kind && item.id === id
-            ? {
-                ...item,
-                status: res.data.status,
-                payment_status: res.data.payment_status,
-                balance_due: res.data.balance_due,
-                total: res.data.grand_total,
-              }
-            : item,
-        ),
-      );
-      return;
-    }
-
-    const res = await api.get(`/bookings/${id}`);
-    setSelectedAction({ kind: "booking", data: res.data as POSSessionDetail });
-    setActions((prev) =>
-      prev.map((item) =>
-        item.kind === kind && item.id === id
-          ? {
-              ...item,
-              status: res.data.status,
-              payment_status: res.data.payment_status,
-              // Sisa nyata = total − dibayar (balance_due booking memakai max(paid, DP)).
-              balance_due: ["settled", "paid"].includes(String(res.data.payment_status || "").toLowerCase())
-                ? 0
-                : Math.max(Number(res.data.grand_total || 0) - Number(res.data.paid_amount || 0), 0),
-              total: res.data.grand_total,
-            }
-          : item,
-      ),
-    );
+  // Aksi di detail → segarkan papan aktif & riwayat.
+  const handleDetailChanged = () => {
+    void fetchData();
+    if (board === "history") void loadHistoryRef.current(false);
   };
 
   const { connected: realtimeConnected, status: realtimeStatus } = useRealtime({
@@ -726,13 +629,10 @@ export default function POSPage() {
         );
       }
       fetchData();
-      if (selectedAction) {
-        void refreshSelectedAction(selectedAction.kind, selectedAction.data.id);
-      }
       if (
         selectedAction?.kind === "sales_order" &&
         orderId &&
-        orderId === selectedAction.data.id
+        orderId === selectedAction.id
       ) {
         const eventKey = `${event.type}:${orderId}:${event.occurred_at || ""}`;
         if (lastRealtimeToastRef.current !== eventKey) {
@@ -753,7 +653,7 @@ export default function POSPage() {
         }
         return;
       }
-      if (!selectedAction || selectedAction.kind !== "booking" || bookingId !== selectedAction.data.id) {
+      if (!selectedAction || selectedAction.kind !== "booking" || bookingId !== selectedAction.id) {
         return;
       }
       const eventKey = `${event.type}:${bookingId}:${event.occurred_at || ""}`;
@@ -890,7 +790,7 @@ export default function POSPage() {
           amountCls: paid || cancelled ? undefined : "text-amber-600",
           paid,
           kind: "sales",
-          open: () => void openActionDetail({ kind: "sales_order", id: r.id } as POSFeedItem),
+          open: () => openActionDetail({ kind: "sales_order", id: r.id }),
         });
       }
     }
@@ -917,7 +817,7 @@ export default function POSPage() {
           amountCls: due > 0 ? "text-red-600" : undefined,
           paid: tone === "lunas",
           kind: "booking",
-          open: () => void openActionDetail({ kind: "booking", id: b.id } as POSFeedItem),
+          open: () => openActionDetail({ kind: "booking", id: b.id }),
         });
       }
     }
@@ -931,68 +831,31 @@ export default function POSPage() {
     setSelectedKey(null);
   };
 
+  // Tampilan SAMA dengan halaman detail booking / detail pesanan kasir.
+  const detailNode =
+    selectedAction?.kind === "booking" ? (
+      <BookingDetailView
+        key={selectedAction.id}
+        bookingId={selectedAction.id}
+        embedded
+        onClose={closeDetail}
+        onChanged={handleDetailChanged}
+      />
+    ) : selectedAction ? (
+      <KasirOrderDetail
+        key={selectedAction.id}
+        orderId={selectedAction.id}
+        embedded
+        onClose={closeDetail}
+        onChanged={handleDetailChanged}
+      />
+    ) : null;
+
   if (!isDesktop && selectedKey) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-white font-plus-jakarta dark:bg-[#0f0f17]">
-        {/* Booking pakai BookingDetailView yang punya tombol kembali sendiri. */}
-        {selectedAction?.kind === "booking" && !isSheetLoading ? null : (
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 dark:border-white/15 dark:bg-[#0f0f17]">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={closeDetail}
-            className="h-10 w-10 rounded-lg"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bookinaja-600)] dark:text-[var(--bookinaja-200)]">
-              Tindakan pesanan
-            </p>
-            <h1 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
-              {isSheetLoading
-                ? "Memuat transaksi..."
-                : selectedAction?.kind === "sales_order"
-                  ? selectedAction.data.order_number ||
-                    selectedAction.data.resource_name ||
-                    "Transaksi kasir"
-                  : selectedAction?.data.resource_name ||
-                    selectedAction?.data.customer_name ||
-                    "Transaksi"}
-            </h1>
-          </div>
-        </div>
-        )}
-
-        <div className="min-h-0 flex-1 overflow-hidden">
-          {isSheetLoading ? (
-            <POSControlSkeleton />
-          ) : selectedAction?.kind === "booking" ? (
-            <div className="h-full overflow-y-auto">
-              <BookingDetailView
-                key={selectedAction.data.id}
-                bookingId={selectedAction.data.id}
-                embedded
-                onClose={closeDetail}
-                onChanged={() => void fetchData()}
-              />
-            </div>
-          ) : selectedAction ? (
-            <POSControlHub
-              action={selectedAction}
-              menuItems={menuItems}
-                onRefresh={refreshSelectedAction}
-              canWriteBookings={canOperateSession}
-              canConfirmBookings={canConfirmBookings}
-              canStartSessions={canStartSessions}
-              canCompleteSessions={canCompleteSessions}
-              canSettleCash={canSettleCash}
-              canManageFnb={canManageFnb}
-            />
-          ) : (
-            <POSControlSkeleton />
-          )}
-        </div>
+        {/* Booking & pesanan kasir membawa tombol kembali/tutup sendiri. */}
+        <div className="min-h-0 flex-1 overflow-y-auto">{detailNode}</div>
       </div>
     );
   }
@@ -1276,7 +1139,7 @@ export default function POSPage() {
                   item={item}
                   now={now}
                   isSelected={selectedKey === `${item.kind}:${item.id}`}
-                  onOpen={() => void openActionDetail(item)}
+                  onOpen={() => openActionDetail(item)}
                 />
               ))}
             </div>
@@ -1287,37 +1150,7 @@ export default function POSPage() {
       )}
 
       <DrawerShell open={Boolean(selectedKey)} onClose={closeDetail}>
-        {isSheetLoading ? (
-          <POSControlSkeleton />
-        ) : selectedAction?.kind === "booking" ? (
-          // Booking: tampilan SAMA dengan halaman detail booking.
-          <div className="h-full overflow-y-auto">
-            <BookingDetailView
-              key={selectedAction.data.id}
-              bookingId={selectedAction.data.id}
-              embedded
-              onClose={closeDetail}
-              onChanged={() => void fetchData()}
-            />
-          </div>
-        ) : selectedAction ? (
-          <POSControlHub
-            action={selectedAction}
-            menuItems={menuItems}
-            onRefresh={refreshSelectedAction}
-            canWriteBookings={canOperateSession}
-            canConfirmBookings={canConfirmBookings}
-            canStartSessions={canStartSessions}
-            canCompleteSessions={canCompleteSessions}
-            canSettleCash={canSettleCash}
-            canManageFnb={canManageFnb}
-            onClose={closeDetail}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center p-6">
-            <div className="text-sm text-slate-500">Pilih transaksi untuk melihat tindakan.</div>
-          </div>
-        )}
+        <div className="h-full overflow-y-auto">{isDesktop ? detailNode : null}</div>
       </DrawerShell>
 
     </div>
