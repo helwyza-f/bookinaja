@@ -18,6 +18,8 @@ import (
 	"github.com/helwiza/backend/internal/customer"
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/platform/access"
+	"github.com/helwiza/backend/internal/platform/bpay"
+	"github.com/helwiza/backend/internal/platform/cashdrawer"
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
@@ -2804,7 +2806,7 @@ func validateBookingTransition(currentStatus, nextStatus, paymentStatus string, 
 
 // MarkRefunded menandai dana booking "perlu refund" sudah dikembalikan admin
 // (refund dilakukan manual di luar sistem) → hilang dari "perlu aksi".
-func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, actor ActorContext) error {
+func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note, method string, actor ActorContext) error {
 	bID, err := uuid.Parse(id)
 	if err != nil {
 		return errors.New("ID BOOKING TIDAK VALID")
@@ -2813,16 +2815,56 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 	if err != nil {
 		return errors.New("ID TENANT TIDAK VALID")
 	}
-	// Dana sudah kembali ke pelanggan → bukan uang bisnis lagi: paid_amount 0 &
-	// status bayar 'refunded' (laporan tak menghitungnya sebagai pendapatan).
-	res, err := s.repo.db.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE,
-			paid_amount = 0, balance_due = 0, payment_status = 'refunded', updated_at = NOW()
-		WHERE id = $1 AND tenant_id = $2 AND needs_refund = TRUE`, bID, tID)
+	// Cara pengembalian: tunai (dari laci shift) | transfer (rekening tenant).
+	// Kosong = transfer (klien lama) → tak menyentuh laci.
+	method = strings.ToLower(strings.TrimSpace(method))
+	if method == "" {
+		method = "transfer"
+	}
+	if method != "cash" && method != "transfer" {
+		return errors.New("CARA PENGEMBALIAN TIDAK VALID (TUNAI/TRANSFER)")
+	}
+	note = strings.TrimSpace(note)
+	tx, err := s.repo.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return errors.New("BOOKING INI TIDAK MEMERLUKAN REFUND")
+	defer tx.Rollback()
+	var paid float64
+	if err := tx.GetContext(ctx, &paid, `SELECT COALESCE(paid_amount, 0) FROM bookings
+		WHERE id = $1 AND tenant_id = $2 AND needs_refund = TRUE FOR UPDATE`, bID, tID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("BOOKING INI TIDAK MEMERLUKAN REFUND")
+		}
+		return err
+	}
+	// Dana sudah kembali ke pelanggan → bukan uang bisnis lagi: paid_amount 0 &
+	// status bayar 'refunded' (laporan tak menghitungnya sebagai pendapatan).
+	if _, err := tx.ExecContext(ctx, `UPDATE bookings SET needs_refund = FALSE,
+			paid_amount = 0, balance_due = 0, payment_status = 'refunded', updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2`, bID, tID); err != nil {
+		return err
+	}
+	reason := "Refund booking"
+	if note != "" {
+		reason += " · " + note
+	}
+	if method == "cash" {
+		if err := cashdrawer.RecordRefundTx(ctx, tx, tID, actor.UserID, int64(math.Round(paid)), &bID, reason); err != nil {
+			return err
+		}
+	}
+	// Dibayar QRIS otomatis: jejak di ledger (saldo tetap milik tenant & dicairkan).
+	if err := bpay.RecordTenantRefundTx(ctx, tx, tID, bID, bpay.LedgerSourceBooking, paid, method, note, "booking_id"); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	how := map[string]string{"cash": "tunai", "transfer": "transfer"}[method]
+	desc := fmt.Sprintf("Rp%s dikembalikan (%s)", formatReceiptIDR(paid), how)
+	if note != "" {
+		desc += " · " + note
 	}
 	_ = s.repo.LogBookingEvent(ctx, BookingEventInput{
 		BookingID:   bID,
@@ -2833,7 +2875,7 @@ func (s *Service) MarkRefunded(ctx context.Context, id, tenantID, note string, a
 		ActorRole:   actor.Role,
 		EventType:   "booking_refunded",
 		Title:       "Dana dikembalikan ke pelanggan",
-		Description: strings.TrimSpace(note),
+		Description: desc,
 	})
 	s.auditBooking(ctx, tID, bID, actor, "booking_refunded")
 	if d, derr := s.repo.FindByID(ctx, bID, tID); derr == nil {

@@ -1,16 +1,15 @@
-# SFX Bookinaja
+# SFX Bookinaja (ElevenLabs Sound Effects, dinormalisasi ffmpeg loudnorm)
 
-File audio pendek & lembut, format mp3 (mono, ~44.1kHz). Sudah terisi:
+Alert (selalu bunyi bila "Bunyi pesanan masuk" ON, merebut audio focus → musik dijeda):
+- order_incoming.wav   - pesanan/booking baru, loop 4 dtk, berulang s/d disentuh (maks 30 dtk). WAV agar loop mulus.
+- payment_received.mp3 - pembayaran diterima (~1.5 dtk)
+- payment_review.mp3   - bukti transfer perlu dicek (~1.6 dtk)
 
-- success.mp3 - pembayaran/simpan sukses (~1.0 dtk, boleh sedikit "megah")
-- error.mp3   - gagal (~0.5 dtk, halus & singkat)
-- notify.mp3  - order/pesanan masuk (~1.0 dtk)
+SFX biasa (ikut tombol "Suara efek", bercampur musik):
+- success.mp3, error.mp3, order_done.mp3, scan.mp3
 
-Panduan durasi: notify/error 0.4–0.7 dtk; success boleh 1.0–1.5 dtk (momen
-"menang"). Branding: timbre bulat (marimba/bell) + sentuhan bubbly/air, pitch
-naik = sukses/notify, turun = error.
-
-Suara default OFF (bisa dinyalakan di Pengaturan > Umpan balik & suara).
-Best-effort: file tak ada = diam (tak error).
-
-WAV master + variasi audisi disimpan di `_src/` (gitignore, tak dibundel).
+Notifikasi push (app di background) memakai salinan:
+- Android: android/app/src/main/res/raw/<name>.mp3 (channel bk_alert_*_v1)
+- iOS: assets/sound/ios/<name>.caf → disalin ke Library/Sounds saat start
+Nama & channel harus sama dgn backend/internal/push/sender.go.
+Ganti suara notifikasi Android = naikkan versi id channel (suara channel tetap).

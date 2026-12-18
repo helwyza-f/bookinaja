@@ -158,6 +158,7 @@ func (s *Service) GetPublicProfile(ctx context.Context, slug string) (*PublicTen
 		return profile, err
 	}
 	s.applyBuilderDefaultsToPublicProfile(profile)
+	profile.OnlinePayReady = s.repo.OnlinePayReady(ctx, profile.ID)
 	return profile, nil
 }
 
@@ -3302,6 +3303,14 @@ func (s *Service) SetDiscoverListed(ctx context.Context, tenantID uuid.UUID, lis
 
 func (s *Service) SetMenuPublic(ctx context.Context, tenantID uuid.UUID, public bool) error {
 	return s.repo.SetMenuPublic(ctx, tenantID, public)
+}
+
+func (s *Service) TakeawayEnabled(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	return s.repo.TakeawayEnabled(ctx, tenantID)
+}
+
+func (s *Service) SetTakeawayEnabled(ctx context.Context, tenantID uuid.UUID, enabled bool) error {
+	return s.repo.SetTakeawayEnabled(ctx, tenantID, enabled)
 }
 
 // GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant.

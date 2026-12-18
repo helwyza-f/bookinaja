@@ -11,6 +11,8 @@ export type BPayConfig = {
   fee_bps: number;
   settle_days: number;
   min_withdraw: number;
+  /** Nama rekening penampung dana QRIS (label saja), default "Livin". */
+  account_label?: string;
 };
 
 export type BPaySummary = {
@@ -23,6 +25,8 @@ export type BPaySummary = {
   pending_withdrawal: number;
   pending_count: number;
   accounts_to_verify: number;
+  open_qr?: number;
+  active_tenants?: number;
 };
 
 export type BPayBalance = {
@@ -48,6 +52,9 @@ export type BPayAccountView = {
   bank_name: string;
   bank_account_number: string;
   bank_account_name: string;
+  payout_type?: "bank" | "ewallet";
+  masked_name?: string;
+  pending_change?: { payout_type: string; bank_name: string; account_number: string; submitted_at?: string };
   terms_version: string;
   terms_accepted_at?: string;
   submitted_at?: string;
@@ -80,6 +87,8 @@ export type BPayWithdrawal = {
   transfer_ref?: string;
   proof_url?: string;
   reason?: string;
+  kind?: "scheduled" | "manual" | "request";
+  period_end?: string;
 };
 
 export type BPayAudit = {
@@ -99,8 +108,12 @@ export const listBPayAccounts = async (status = "") =>
   ((await api.get("/platform/bookinaja-pay/accounts", { params: { status } })).data?.items ?? []) as BPayAdminAccount[];
 export const getBPayAccount = async (tenantId: string) =>
   (await api.get(`/platform/bookinaja-pay/accounts/${tenantId}`)).data as BPayAdminAccount;
-export const bpayAccountAction = async (tenantId: string, action: "verify" | "reject" | "suspend", reason = "") =>
-  api.post(`/platform/bookinaja-pay/accounts/${tenantId}/${action}`, { reason });
+export const bpayAccountAction = async (
+  tenantId: string,
+  action: "verify" | "reject" | "suspend",
+  reason = "",
+  accountName = "",
+) => api.post(`/platform/bookinaja-pay/accounts/${tenantId}/${action}`, { reason, account_name: accountName });
 export const getBPayAudit = async (tenantId: string) =>
   ((await api.get(`/platform/bookinaja-pay/accounts/${tenantId}/audit`)).data?.items ?? []) as BPayAudit[];
 
@@ -166,3 +179,93 @@ export const RECONCILE_RESULT_LABEL: Record<string, string> = {
   unpaid: "Belum dibayar",
   not_found: "Tak ada di Midtrans",
 };
+
+// ---- Pencairan harian (QiosPay, manual H+1 ≤ 12.00) ----
+
+export type MoneyPosition = {
+  in_account: number;
+  owed_to_tenants: number;
+  platform_revenue: number;
+  qios_fee_total: number;
+  due_today: number;
+  due_tenants: number;
+  accounts_pending: number;
+  qios_balance: number | null;
+  qios_days_left: number | null;
+  deadline: string;
+};
+
+export type PayoutDue = {
+  tenant_id: string;
+  tenant_name: string;
+  tenant_slug: string;
+  payout_type: "bank" | "ewallet";
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  due: number;
+  processing: number;
+  due_tx_count: number;
+  hold: boolean;
+  hold_reason?: string;
+};
+
+export type CashbookDay = {
+  date: string;
+  qris_in: number;
+  tx_count: number;
+  paid_out: number;
+  revenue: number;
+  qios_fee: number;
+  net_revenue: number;
+};
+
+export const getMoneyPosition = async () => (await api.get("/platform/bookinaja-pay/position")).data as MoneyPosition;
+export const listPayoutsDue = async () =>
+  ((await api.get("/platform/bookinaja-pay/payouts/due")).data?.items ?? []) as PayoutDue[];
+export const markPayoutPaid = async (
+  tenantId: string,
+  body: { kind: "scheduled" | "manual"; transfer_ref?: string; proof_url?: string },
+) => (await api.post(`/platform/bookinaja-pay/payouts/${tenantId}/paid`, body)).data as BPayWithdrawal;
+export const undoPayout = async (tenantId: string, id: string) =>
+  api.post(`/platform/bookinaja-pay/payouts/${tenantId}/undo/${id}`);
+export const getCashbook = async (month: string) =>
+  ((await api.get("/platform/bookinaja-pay/cashbook", { params: { month } })).data?.items ?? []) as CashbookDay[];
+export async function downloadCashbookCSV(month: string) {
+  const res = await api.get("/platform/bookinaja-pay/cashbook", { params: { month, format: "csv" }, responseType: "blob" });
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `buku-kas-bookinaja-pay-${month}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Klaim QRIS manual (QRIS dibayar tapi tak terdeteksi QiosPay) - dicocokkan
+// admin dgn mutasi Livin lalu disetujui/ditolak.
+export type QrisClaim = {
+  id: string;
+  kind: "order" | "booking";
+  booking_id: string;
+  payment_scope: string;
+  created_by_customer: boolean;
+  tenant_id: string;
+  tenant_name: string;
+  sales_order_id: string;
+  order_number: string;
+  gateway_order_id: string;
+  amount: number;
+  pay_amount: number;
+  proof_url: string;
+  note: string;
+  status: "pending" | "approving" | "approved" | "rejected";
+  created_by_name: string;
+  reviewed_by: string;
+  reviewed_at?: string | null;
+  reject_reason: string;
+  created_at: string;
+};
+export const listQrisClaims = async (status = "") =>
+  ((await api.get("/platform/bookinaja-pay/qris-claims", { params: { status } })).data?.items ?? []) as QrisClaim[];
+export const reviewQrisClaim = async (id: string, action: "approve" | "reject", reason = "") =>
+  (await api.post(`/platform/bookinaja-pay/qris-claims/${id}/${action}`, { reason })).data as QrisClaim;

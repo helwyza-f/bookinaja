@@ -19,7 +19,8 @@ func NewRepository(db *sqlx.DB) *Repository { return &Repository{db: db} }
 
 const accountCols = `tenant_id::text AS tenant_id, status, owner_name, owner_nik_enc, owner_nik_last4,
 	owner_phone, business_name, business_nib, business_address, bank_name,
-	bank_account_number, bank_account_name, terms_version, terms_accepted_at,
+	bank_account_number, bank_account_name, payout_type, pending_payout_type,
+	pending_bank_name, pending_account_number, pending_submitted_at, terms_version, terms_accepted_at,
 	submitted_at, verified_at, verified_by, rejection_reason, updated_at`
 
 func (r *Repository) getAccount(ctx context.Context, tenantID uuid.UUID) (*accountRow, error) {
@@ -40,8 +41,8 @@ func (r *Repository) upsertAccount(ctx context.Context, tenantID uuid.UUID, row 
 			tenant_id, status, owner_name, owner_nik_enc, owner_nik_last4, owner_phone,
 			business_name, business_nib, business_address, bank_name, bank_account_number,
 			bank_account_name, terms_version, terms_accepted_at, terms_accepted_by,
-			submitted_at, rejection_reason, updated_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
+			submitted_at, rejection_reason, payout_type, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,NOW())
 		ON CONFLICT (tenant_id) DO UPDATE SET
 			status = EXCLUDED.status, owner_name = EXCLUDED.owner_name,
 			owner_nik_enc = EXCLUDED.owner_nik_enc, owner_nik_last4 = EXCLUDED.owner_nik_last4,
@@ -52,13 +53,14 @@ func (r *Repository) upsertAccount(ctx context.Context, tenantID uuid.UUID, row 
 			terms_accepted_at = EXCLUDED.terms_accepted_at,
 			terms_accepted_by = COALESCE(EXCLUDED.terms_accepted_by, tenant_bpay_accounts.terms_accepted_by),
 			submitted_at = EXCLUDED.submitted_at, rejection_reason = EXCLUDED.rejection_reason,
+			payout_type = EXCLUDED.payout_type,
 			verified_at = CASE WHEN EXCLUDED.status = 'verified' THEN tenant_bpay_accounts.verified_at ELSE NULL END,
 			verified_by = CASE WHEN EXCLUDED.status = 'verified' THEN tenant_bpay_accounts.verified_by ELSE '' END,
 			updated_at = NOW()`,
 		tenantID, row.Status, row.OwnerName, row.OwnerNIKEnc, row.OwnerNIKLast4, row.OwnerPhone,
 		row.BusinessName, row.BusinessNIB, row.BusinessAddress, row.BankName, row.BankAccountNumber,
 		row.BankAccountName, row.TermsVersion, row.TermsAcceptedAt, actor,
-		row.SubmittedAt, row.RejectionReason)
+		row.SubmittedAt, row.RejectionReason, payoutTypeOr(row.PayoutType))
 	return err
 }
 
@@ -76,21 +78,21 @@ func (r *Repository) setStatus(ctx context.Context, tenantID uuid.UUID, status, 
 	return n > 0, nil
 }
 
-// balance menghitung saldo dari ledger bpay_* (kredit net − debit), memisahkan
-// yang masih dalam masa settlement (H+settleDays).
-func (r *Repository) balance(ctx context.Context, tenantID uuid.UUID, settleDays int) (Balance, error) {
-	return balanceWith(ctx, r.db, tenantID, settleDays)
+// balance menghitung saldo dari ledger bpay_* (kredit net − debit). "Siap
+// cair" = kredit sebelum cutoff (00.00 WIB hari ini) − yang sudah dicairkan;
+// sisanya "diproses" (transaksi hari ini, cair besok).
+func (r *Repository) balance(ctx context.Context, tenantID uuid.UUID, cfg bpay.Config) (Balance, error) {
+	return balanceWith(ctx, r.db, tenantID, cfg.SettleCutoff(time.Now()))
 }
 
-// balanceWith bisa dipanggil dalam tx (penarikan mengunci per tenant dulu).
-func balanceWith(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID, settleDays int) (Balance, error) {
+// balanceWith bisa dipanggil dalam tx (pencairan mengunci per tenant dulu).
+func balanceWith(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID, cutoff time.Time) (Balance, error) {
 	var b Balance
-	cutoff := time.Now().Add(-time.Duration(settleDays) * 24 * time.Hour)
 	err := sqlx.GetContext(ctx, q, &b, `
 		SELECT
-			COALESCE(SUM(net_amount) FILTER (WHERE direction = 'credit' AND created_at <= $3), 0)
+			COALESCE(SUM(net_amount) FILTER (WHERE direction = 'credit' AND created_at < $3), 0)
 			  - COALESCE(SUM(net_amount) FILTER (WHERE direction = 'debit'), 0)           AS available,
-			COALESCE(SUM(net_amount) FILTER (WHERE direction = 'credit' AND created_at > $3), 0) AS pending,
+			COALESCE(SUM(net_amount) FILTER (WHERE direction = 'credit' AND created_at >= $3), 0) AS pending,
 			COALESCE(SUM(gross_amount) FILTER (WHERE direction = 'credit'), 0)            AS total_gross,
 			COALESCE(SUM(provider_fee) FILTER (WHERE direction = 'credit'), 0)            AS total_mdr,
 			COALESCE(SUM(platform_fee) FILTER (WHERE direction = 'credit'), 0)            AS total_fee,
@@ -103,13 +105,22 @@ func balanceWith(ctx context.Context, q sqlx.QueryerContext, tenantID uuid.UUID,
 	if err != nil {
 		return b, err
 	}
-	// Penarikan yg masih diproses mencadangkan saldo (belum jadi debit ledger).
+	// Penarikan lama (API tenant) yg masih diproses mencadangkan saldo.
 	if err := sqlx.GetContext(ctx, q, &b.Reserved, `
 		SELECT COALESCE(SUM(amount), 0) FROM tenant_bpay_withdrawals
 		WHERE tenant_id = $1 AND status IN ('requested','approved')`, tenantID); err != nil {
 		return b, err
 	}
 	b.Available -= b.Reserved
+	// Pencairan di luar jadwal bisa mencakup transaksi hari ini → "siap cair"
+	// negatif; geser kelebihannya ke "diproses".
+	if b.Available < 0 {
+		b.Pending += b.Available
+		b.Available = 0
+		if b.Pending < 0 {
+			b.Pending = 0
+		}
+	}
 	return b, nil
 }
 
@@ -123,13 +134,12 @@ func (r *Repository) ledger(ctx context.Context, tenantID uuid.UUID, limit, offs
 			CASE WHEN l.direction = 'credit' THEN COALESCE((SELECT SUM(r.gross_amount) FROM tenant_ledger_entries r
 				WHERE r.tenant_id = l.tenant_id AND r.source_type = 'bpay_refund' AND r.source_ref = l.source_ref), 0)
 			ELSE 0 END AS refunded,
-			COALESCE(
-				CASE l.source_type
-					WHEN $2 THEN (SELECT 'Booking · ' || COALESCE(c.name, '') FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id WHERE b.id = l.source_id)
-					WHEN $3 THEN (SELECT 'Pesanan · ' || COALESCE(so.order_number, '') FROM sales_orders so WHERE so.id = l.source_id)
-				END, CASE WHEN l.source_type = 'bpay_refund' THEN 'Refund ke pelanggan · ' || l.source_ref WHEN l.direction = 'debit' THEN 'Penarikan' ELSE 'Pembayaran' END) AS label
+			CASE WHEN l.source_type = 'bpay_refund' AND l.raw_payload->>'mode' = 'tenant_paid'
+					THEN 'Refund dicatat (dibayar kasir) · ' || l.source_ref
+				WHEN l.source_type = 'bpay_refund' THEN 'Refund ke pelanggan · ' || l.source_ref
+				WHEN l.direction = 'debit' THEN 'Pencairan' ELSE `+ledgerLabelSQL+` END AS label
 		FROM tenant_ledger_entries l
-		WHERE l.tenant_id = $1 AND l.source_type LIKE 'bpay_%'
+		WHERE l.tenant_id = $1 AND l.source_type LIKE 'bpay_%' AND l.status = 'settled'
 		ORDER BY l.created_at DESC
 		LIMIT $4 OFFSET $5`,
 		tenantID, bpay.LedgerSourceBooking, bpay.LedgerSourceOrder, limit, offset)
@@ -146,7 +156,8 @@ func (r *Repository) listAccounts(ctx context.Context, status string) ([]adminLi
 	rows := []adminListRow{}
 	q := `SELECT t.name AS tenant_name, t.slug AS tenant_slug, a.tenant_id::text AS tenant_id, a.status,
 		a.owner_name, a.owner_nik_enc, a.owner_nik_last4, a.owner_phone, a.business_name, a.business_nib,
-		a.business_address, a.bank_name, a.bank_account_number, a.bank_account_name, a.terms_version,
+		a.business_address, a.bank_name, a.bank_account_number, a.bank_account_name, a.payout_type,
+		a.pending_payout_type, a.pending_bank_name, a.pending_account_number, a.pending_submitted_at, a.terms_version,
 		a.terms_accepted_at, a.submitted_at, a.verified_at, a.verified_by, a.rejection_reason, a.updated_at
 		FROM tenant_bpay_accounts a JOIN tenants t ON t.id = a.tenant_id`
 	args := []any{}

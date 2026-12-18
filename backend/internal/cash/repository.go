@@ -222,6 +222,7 @@ func (r *Repository) SessionTotals(ctx context.Context, sessionID uuid.UUID) (To
 			COALESCE(SUM(amount) FILTER (WHERE kind = 'sale'), 0)      AS sales,
 			COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_in'), 0)   AS cash_in,
 			COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0)  AS cash_out,
+			COALESCE(SUM(amount) FILTER (WHERE kind = 'refund'), 0)    AS refund,
 			COALESCE(COUNT(*) FILTER (WHERE kind = 'drawer_open'), 0)  AS drawer_open
 		FROM cash_movements WHERE session_id = $1`, sessionID)
 	return t, err
@@ -416,10 +417,10 @@ func (r *Repository) ListSessions(ctx context.Context, tenantID uuid.UUID, start
 			s.opening_float,
 			-- expected/variance otoritatif (recompute dari penjualan tunai order
 			-- hidup); fallback ke nilai tersimpan bila belum ada hitung fisik.
-			(s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0)) AS expected_amount,
+			(s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0) - COALESCE(m.refund, 0)) AS expected_amount,
 			s.counted_amount,
 			CASE WHEN s.counted_amount IS NOT NULL
-				THEN s.counted_amount - (s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0))
+				THEN s.counted_amount - (s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0) - COALESCE(m.refund, 0))
 				ELSE s.variance END                         AS variance,
 			s.status,
 			s.opened_at,
@@ -430,17 +431,19 @@ func (r *Repository) ListSessions(ctx context.Context, tenantID uuid.UUID, start
 			COALESCE(cs.sales, 0)                           AS sales,
 			COALESCE(m.cash_in, 0)                          AS cash_in,
 			COALESCE(m.cash_out, 0)                         AS cash_out,
+			COALESCE(m.refund, 0)                           AS refund,
 			COALESCE(cs.txn, 0)                             AS txn_count,
 			-- expected/variance TAMPILAN pakai penjualan tunai otoritatif (order
 			-- hidup) → sesi lama yg menghitung order terhapus ikut terkoreksi.
-			(s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0)) AS expected_live
+			(s.opening_float + COALESCE(cs.sales, 0) + COALESCE(m.cash_in, 0) - COALESCE(m.cash_out, 0) - COALESCE(m.refund, 0)) AS expected_live
 		FROM cash_sessions s
 		LEFT JOIN users ou ON ou.id = s.opened_by
 		LEFT JOIN users cu ON cu.id = s.closed_by
 		LEFT JOIN (
 			SELECT session_id,
 				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_in'), 0) AS cash_in,
-				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0) AS cash_out
+				COALESCE(SUM(amount) FILTER (WHERE kind = 'cash_out'), 0) AS cash_out,
+				COALESCE(SUM(amount) FILTER (WHERE kind = 'refund'), 0) AS refund
 			FROM cash_movements GROUP BY session_id
 		) m ON m.session_id = s.id
 		-- Penjualan tunai otoritatif per sesi: penerimaan tunai order HIDUP pada

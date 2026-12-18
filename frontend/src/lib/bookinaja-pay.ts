@@ -1,7 +1,7 @@
 import api from "@/lib/api";
 
-// Bookinaja Pay - QRIS dinamis akun platform (pelanggan bayar, lunas otomatis),
-// dana dicatat sebagai saldo tenant lalu disalurkan. Paritas mobile
+// Bookinaja Pay - QRIS dinamis akun platform (QiosPay; pelanggan bayar, lunas
+// otomatis), dana dicatat sbg saldo tenant lalu dicairkan H+1 ≤ 12.00 WIB. Paritas mobile
 // lib/repositories/bookinaja_pay_repository.dart.
 
 export type BPayStatus = "none" | "draft" | "submitted" | "verified" | "rejected" | "suspended";
@@ -17,6 +17,11 @@ export type BPayAccount = {
   bank_name: string;
   bank_account_number: string;
   bank_account_name: string;
+  payout_type: "bank" | "ewallet";
+  /** Nama penerima tersamar (diisi admin saat verifikasi), mis. "B*** W***". */
+  masked_name?: string;
+  /** Ganti nomor yang menunggu dicek; pencairan ditahan sampai disetujui. */
+  pending_change?: { payout_type: "bank" | "ewallet"; bank_name: string; account_number: string; submitted_at?: string };
   terms_version: string;
   terms_accepted_at?: string;
   terms_current: boolean;
@@ -49,6 +54,9 @@ export type BPayWithdrawal = {
   transfer_ref?: string;
   proof_url?: string;
   reason?: string;
+  kind?: "scheduled" | "manual" | "request";
+  payout_type?: "bank" | "ewallet";
+  period_end?: string;
 };
 
 export const WITHDRAWAL_STATUS: Record<BPayWithdrawal["status"], { label: string; tone: "info" | "ok" | "bad" | "muted" }> = {
@@ -111,19 +119,18 @@ export async function refundBPay(input: { ledger_id: string; amount: number; rea
   return data as { order_id: string; refund_key: string; amount: number; status: string };
 }
 
+// Tenant cukup isi tujuan cair - tanpa nama/NIK (data pribadi).
 export type BPaySaveInput = {
-  owner_name: string;
-  owner_nik?: string;
-  owner_phone: string;
-  business_name: string;
-  business_nib: string;
-  business_address: string;
+  payout_type: "bank" | "ewallet";
   bank_name: string;
   bank_account_number: string;
-  bank_account_name: string;
   accept_terms: boolean;
-  submit: boolean;
 };
+
+export async function listBPayPayoutTransactions(id: string): Promise<BPayLedgerItem[]> {
+  const { data } = await api.get(`/admin/bookinaja-pay/payouts/${id}/transactions`);
+  return Array.isArray(data?.items) ? (data.items as BPayLedgerItem[]) : [];
+}
 
 export async function getBPayOverview(): Promise<BPayOverview> {
   const { data } = await api.get("/admin/bookinaja-pay");
@@ -163,6 +170,11 @@ export const BANKS = [
   "BCA", "BRI", "BNI", "Mandiri", "BSI", "CIMB Niaga", "Permata", "Danamon",
   "BTN", "OCBC", "Maybank", "Bank Jago", "SeaBank", "Blu (BCA Digital)", "Lainnya",
 ];
+
+export const EWALLETS = ["DANA", "GoPay", "OVO", "ShopeePay", "LinkAja"];
+
+/** "BCA •••7890" */
+export const maskedDest = (bank: string, number: string) => `${bank} •••${String(number || "").slice(-4)}`;
 
 export const pct = (bps: number) => `${(bps / 100).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`;
 

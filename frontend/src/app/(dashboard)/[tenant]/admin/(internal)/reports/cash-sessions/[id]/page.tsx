@@ -25,7 +25,7 @@ type SessionView = {
   status: "open" | "closed";
   opened_at?: string | null;
   closed_at?: string | null;
-  totals: { sales: number; cash_in: number; cash_out: number; drawer_open: number };
+  totals: { sales: number; cash_in: number; cash_out: number; refund?: number; drawer_open: number };
   payments: PaymentLine[];
   sales: SaleLine[];
   unrecorded_cash_sales: number;
@@ -93,7 +93,7 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
   const t = session.totals;
   const expected = session.expected;
   const variance = session.variance || 0;
-  const manualMoves = movements.filter((m) => m.kind === "cash_in" || m.kind === "cash_out");
+  const manualMoves = movements.filter((m) => m.kind === "cash_in" || m.kind === "cash_out" || m.kind === "refund");
   const drawerOpens = movements.filter((m) => m.kind === "drawer_open");
   const totalPayments = session.payments.reduce((s, p) => s + p.amount, 0);
   const totalSaleQty = session.sales.reduce((s, l) => s + l.qty, 0);
@@ -133,6 +133,7 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
         ) : null}
         <Row label="Kas masuk" value={formatIDR(t.cash_in)} />
         <Row label="Kas keluar" value={`-${formatIDR(t.cash_out)}`} />
+        {(t.refund || 0) > 0 ? <Row label="Refund tunai" value={`-${formatIDR(t.refund || 0)}`} /> : null}
         <div className="my-1 border-t border-slate-200 dark:border-white/10" />
         <Row label="Kas seharusnya" value={formatIDR(expected)} bold />
         {!open ? (
@@ -252,17 +253,17 @@ export default function CashSessionDetailPage({ params }: { params: Promise<{ id
               <div key={m.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                 <div className="min-w-0">
                   <div className="truncate text-sm text-slate-900 dark:text-white">
-                    {m.reason || (m.kind === "cash_in" ? "Kas masuk" : "Kas keluar")}
+                    {m.reason || (m.kind === "cash_in" ? "Kas masuk" : m.kind === "refund" ? "Refund tunai" : "Kas keluar")}
                   </div>
                   {m.created_at ? <div className="text-xs text-slate-400">{fmtDateTime(m.created_at)}</div> : null}
                 </div>
                 <span
                   className={cn(
                     "shrink-0 text-sm font-bold tabular-nums",
-                    m.kind === "cash_out" ? "text-rose-600 dark:text-rose-300" : "text-slate-900 dark:text-white",
+                    m.kind !== "cash_in" ? "text-rose-600 dark:text-rose-300" : "text-slate-900 dark:text-white",
                   )}
                 >
-                  {m.kind === "cash_out" ? "-" : ""}
+                  {m.kind !== "cash_in" ? "-" : ""}
                   {formatIDR(m.amount)}
                 </span>
               </div>

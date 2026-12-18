@@ -6,6 +6,9 @@ import { Toaster } from "@/components/ui/sonner";
 export const metadata: Metadata = {
   title: "Bookinaja Admin",
   description: "Platform admin console for Bookinaja",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/favicon-32x32.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Bookinaja Admin", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({

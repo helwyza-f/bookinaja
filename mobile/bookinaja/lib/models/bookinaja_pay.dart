@@ -10,7 +10,13 @@ class BPayAccount {
   final String ownerName, ownerNikLast4, ownerPhone;
   final String businessName, businessNib, businessAddress;
   final String bankName, bankAccountNumber, bankAccountName;
+  /// bank | ewallet; nama penerima tersamar (diisi admin saat verifikasi).
+  final String payoutType, maskedName;
+  /// Ganti nomor yg menunggu dicek (pencairan ditahan): kosong = tak ada.
+  final String pendingType, pendingBank, pendingNumber;
   final bool termsCurrent;
+  final DateTime? termsAcceptedAt;
+  final String termsVersion;
   final DateTime? submittedAt, verifiedAt;
   final String rejectionReason;
 
@@ -25,7 +31,14 @@ class BPayAccount {
     this.bankName = '',
     this.bankAccountNumber = '',
     this.bankAccountName = '',
+    this.payoutType = 'bank',
+    this.maskedName = '',
+    this.pendingType = '',
+    this.pendingBank = '',
+    this.pendingNumber = '',
     this.termsCurrent = false,
+    this.termsAcceptedAt,
+    this.termsVersion = '',
     this.submittedAt,
     this.verifiedAt,
     this.rejectionReason = '',
@@ -42,7 +55,14 @@ class BPayAccount {
         bankName: _s(j['bank_name']),
         bankAccountNumber: _s(j['bank_account_number']),
         bankAccountName: _s(j['bank_account_name']),
+        payoutType: _s(j['payout_type']) == 'ewallet' ? 'ewallet' : 'bank',
+        maskedName: _s(j['masked_name']),
+        pendingType: j['pending_change'] is Map ? _s(j['pending_change']['payout_type']) : '',
+        pendingBank: j['pending_change'] is Map ? _s(j['pending_change']['bank_name']) : '',
+        pendingNumber: j['pending_change'] is Map ? _s(j['pending_change']['account_number']) : '',
         termsCurrent: j['terms_current'] == true,
+        termsAcceptedAt: _dt(j['terms_accepted_at']),
+        termsVersion: _s(j['terms_version']),
         submittedAt: _dt(j['submitted_at']),
         verifiedAt: _dt(j['verified_at']),
         rejectionReason: _s(j['rejection_reason']),
@@ -113,12 +133,16 @@ class BPayOverview {
 
 class BPayLedgerItem {
   final String id, direction, label, reference;
+  /// Asal transaksi: bpay_order (pesanan) / bpay_booking / bpay_refund, & id-nya.
+  final String sourceType, sourceId;
   final int gross, mdr, fee, net, refunded;
   final DateTime? createdAt, availableAt;
   const BPayLedgerItem({
     this.refunded = 0,
     required this.id,
     this.direction = 'credit',
+    this.sourceType = '',
+    this.sourceId = '',
     this.label = '',
     this.reference = '',
     this.gross = 0,
@@ -131,6 +155,8 @@ class BPayLedgerItem {
   bool get isCredit => direction == 'credit';
   int get refundable => isCredit ? gross - refunded : 0;
   factory BPayLedgerItem.fromJson(Map<String, dynamic> j) => BPayLedgerItem(
+        sourceType: _s(j['source_type']),
+        sourceId: _s(j['source_id']),
         id: _s(j['id']),
         direction: _s(j['direction']),
         label: _s(j['label']),
@@ -150,6 +176,12 @@ const bpayBanks = [
   'BTN', 'OCBC', 'Maybank', 'Bank Jago', 'SeaBank', 'Blu (BCA Digital)', 'Lainnya',
 ];
 
+const bpayEwallets = ['DANA', 'GoPay', 'OVO', 'ShopeePay', 'LinkAja'];
+
+/// "BCA •••7890"
+String bpayDest(String bank, String number) =>
+    '$bank •••${number.length > 4 ? number.substring(number.length - 4) : number}';
+
 String bpayPct(int bps) {
   final v = bps / 100;
   final s = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
@@ -157,9 +189,9 @@ String bpayPct(int bps) {
 }
 
 class BPayWithdrawal {
-  final String id, status, bankName, bankAccountNumber, bankAccountName, transferRef, proofUrl, reason;
+  final String id, status, bankName, bankAccountNumber, bankAccountName, transferRef, proofUrl, reason, kind;
   final int amount;
-  final DateTime? requestedAt;
+  final DateTime? requestedAt, processedAt;
   const BPayWithdrawal({
     required this.id,
     this.status = 'requested',
@@ -169,8 +201,10 @@ class BPayWithdrawal {
     this.transferRef = '',
     this.proofUrl = '',
     this.reason = '',
+    this.kind = '',
     this.amount = 0,
     this.requestedAt,
+    this.processedAt,
   });
   factory BPayWithdrawal.fromJson(Map<String, dynamic> j) => BPayWithdrawal(
         id: _s(j['id']),
@@ -181,8 +215,10 @@ class BPayWithdrawal {
         transferRef: _s(j['transfer_ref']),
         proofUrl: _s(j['proof_url']),
         reason: _s(j['reason']),
+        kind: _s(j['kind']),
         amount: _int(j['amount']),
         requestedAt: _dt(j['requested_at']),
+        processedAt: _dt(j['processed_at']),
       );
 
   String get statusLabel => switch (status) {

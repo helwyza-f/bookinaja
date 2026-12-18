@@ -17,6 +17,7 @@ import {
   X,
   Plus,
   ArrowLeft,
+  Phone,
 } from "lucide-react";
 import {
   listWAThreads,
@@ -34,6 +35,7 @@ import {
   addWANote,
   fetchWAMediaObjectURL,
   CONTACT_STATUSES,
+  waSourceLabel,
   type WAThread,
   type WATemplate,
   type WAContactStatus,
@@ -43,6 +45,8 @@ import {
 } from "@/lib/wa-crm";
 import { useWAInboxRealtime } from "@/lib/wa-realtime";
 import { listPICMembers, type PICMember } from "@/lib/crm-team";
+import { WABotDialog } from "@/components/wa-bot-dialog";
+import { useWACall } from "@/components/wa-call";
 import {
   Card,
   CardContent,
@@ -102,7 +106,12 @@ function WAInboxInner() {
   const hasAccount = (accounts?.length ?? 0) > 0;
 
   // Realtime: pesan masuk → refresh daftar + toast bila bukan thread yang dibuka.
+  // Event panggilan (wa.call.*) ditangani WACallProvider di layout.
   useWAInboxRealtime((e) => {
+    if (e.type.startsWith("wa.call.")) {
+      if (e.type === "wa.call.ended") mutateThreads();
+      return;
+    }
     mutateThreads();
     const s = e.summary;
     if (s && s.contact_id !== selected?.contact.id) {
@@ -136,16 +145,18 @@ function WAInboxInner() {
   }, [deepContact, threads, deepDone]);
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">WhatsApp Inbox</h1>
-          <p className="text-sm text-muted-foreground">
-            Percakapan masuk ke nomor WA Bookinaja. Balas dalam 24 jam; di luar
-            itu wajib pakai template.
+    <div className="-m-4 flex h-[calc(100dvh-4rem)] flex-col gap-3 p-2 md:m-0 md:h-[calc(100dvh-7rem)] md:p-0">
+      <div className={`flex items-center justify-between gap-2 ${selected ? "hidden md:flex" : "flex"}`}>
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold">WhatsApp Inbox</h1>
+          <p className="hidden text-xs text-muted-foreground lg:block">
+            Balas dalam 24 jam sejak pesan terakhir pelanggan; di luar itu wajib template.
           </p>
         </div>
-        <AccountDialog configured={hasAccount} account={accounts?.[0]} />
+        <div className="flex shrink-0 items-center gap-2">
+          <WABotDialog />
+          <AccountDialog configured={hasAccount} account={accounts?.[0]} />
+        </div>
       </div>
 
       {!hasAccount ? (
@@ -159,7 +170,7 @@ function WAInboxInner() {
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-4 overflow-hidden md:grid-cols-[340px_1fr]">
+        <div className="grid min-h-0 flex-1 gap-3 overflow-hidden md:grid-cols-[300px_1fr] xl:grid-cols-[340px_1fr]">
           {/* Mobile: tampilkan daftar ATAU percakapan (toggle by selected). Desktop: keduanya. */}
           <div className={`min-h-0 ${selected ? "hidden md:flex" : "flex"}`}>
             <ThreadList
@@ -231,7 +242,7 @@ function ThreadList({
   ];
 
   return (
-    <Card className="flex h-full w-full flex-col overflow-hidden">
+    <Card className="flex h-full w-full flex-col gap-0 overflow-hidden py-0">
       <div className="space-y-2 border-b p-3">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -309,6 +320,9 @@ function ThreadList({
                   {t.last_direction === "out" ? "Anda: " : ""}
                   {t.last_message || "-"}
                 </span>
+                <span className="truncate text-[11px] text-muted-foreground/80">
+                  {waSourceLabel(t.contact)}
+                </span>
                 {(t.contact.assignee || t.contact.tags?.length > 0) && (
                   <span className="mt-0.5 flex flex-wrap items-center gap-1">
                     {t.contact.assignee && (
@@ -360,6 +374,8 @@ function Conversation({
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [showTools, setShowTools] = useState(false); // toolbar CRM di HP
+  const waCall = useWACall();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -378,6 +394,14 @@ function Conversation({
   }
 
   const windowOpen = data?.window_open ?? false;
+  // Pesan + riwayat panggilan, urut waktu.
+  type TimelineItem =
+    | { kind: "msg"; at: string; msg: NonNullable<typeof data>["messages"][number] }
+    | { kind: "call"; at: string; call: NonNullable<NonNullable<typeof data>["calls"]>[number] };
+  const timeline: TimelineItem[] = [
+    ...(data?.messages ?? []).map((m) => ({ kind: "msg" as const, at: m.created_at, msg: m })),
+    ...(data?.calls ?? []).map((c) => ({ kind: "call" as const, at: c.created_at, call: c })),
+  ].sort((x, y) => x.at.localeCompare(y.at));
   const contact = data?.contact ?? thread.contact;
 
   async function patch(payload: {
@@ -419,8 +443,8 @@ function Conversation({
   }
 
   return (
-    <Card className="flex h-full w-full flex-col overflow-hidden">
-      <CardHeader className="flex-row items-center justify-between border-b py-3">
+    <Card className="flex h-full w-full flex-col gap-0 overflow-hidden py-0">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b px-4 py-2.5 [.border-b]:pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
           {onBack && (
             <Button
@@ -437,16 +461,42 @@ function Conversation({
           <CardTitle className="truncate text-base">
             {contact.profile_name || contact.wa_phone}
           </CardTitle>
-          <CardDescription>{contact.wa_phone}</CardDescription>
+          <CardDescription className="truncate text-xs">
+            {contact.wa_phone}
+            {waSourceLabel(contact) ? ` · ${waSourceLabel(contact)}` : ""}
+          </CardDescription>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Badge variant={windowOpen ? "default" : "secondary"}>
-            {windowOpen ? "Window terbuka" : "Window tertutup"}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Badge
+            variant={windowOpen ? "default" : "secondary"}
+            title={windowOpen ? "Window 24 jam terbuka" : "Window 24 jam tertutup"}
+          >
+            <span className="md:hidden">{windowOpen ? "24j ✓" : "24j ✕"}</span>
+            <span className="hidden md:inline">{windowOpen ? "Window terbuka" : "Window tertutup"}</span>
           </Badge>
+          <Button
+            size="icon"
+            className="h-8 w-8 bg-emerald-600 text-white hover:bg-emerald-700"
+            title="Telepon via WhatsApp"
+            disabled={waCall.busy}
+            onClick={() => contactId && waCall.callContact(contactId, contact.profile_name || contact.wa_phone)}
+          >
+            <Phone className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={showTools ? "default" : "outline"}
+            size="icon"
+            className="h-8 w-8 md:hidden"
+            title="Status, PIC & tag"
+            onClick={() => setShowTools((v) => !v)}
+          >
+            <Settings2 className="h-4 w-4" />
+          </Button>
           <Button
             variant={showNotes ? "default" : "outline"}
             size="icon"
+            className="h-8 w-8"
             title="Catatan internal"
             onClick={() => setShowNotes((v) => !v)}
           >
@@ -456,7 +506,7 @@ function Conversation({
       </CardHeader>
 
       {/* Toolbar CRM: status, assignee, tags */}
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+      <div className={`flex-wrap items-center gap-1.5 border-b px-4 py-1.5 ${showTools ? "flex" : "hidden md:flex"}`}>
         {linkedLead && (
           <Link
             href={`/leads?contact=${contactId}`}
@@ -516,11 +566,28 @@ function Conversation({
         </button>
       </div>
 
-      <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
         {isLoading ? (
           <div className="text-sm text-muted-foreground">Memuat…</div>
         ) : (
-          data?.messages.map((m) => (
+          timeline.map((it) =>
+            it.kind === "call" ? ((c) => (
+            <div
+              key={c.id}
+              className="flex justify-center"
+            >
+              <div className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+                <Phone className="h-3 w-3" />
+                {c.direction === "in" ? "Panggilan masuk" : "Panggilan keluar"}
+                {" · "}
+                {c.status === "completed" && c.duration > 0
+                  ? `${Math.floor(c.duration / 60)}:${String(c.duration % 60).padStart(2, "0")}`
+                  : ({ missed: "tidak dijawab", rejected: "ditolak", failed: "gagal", ringing: "berdering", accepted: "berlangsung" } as Record<string, string>)[c.status] ?? c.status}
+                {" · "}
+                {fmtTime(c.created_at)}
+              </div>
+            </div>
+            ))(it.call) : ((m) => (
             <div
               key={m.id}
               className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}
@@ -564,11 +631,13 @@ function Conversation({
                 )}
                 <div className="mt-1 text-right text-[10px] opacity-60">
                   {fmtTime(m.created_at)}
+                  {m.auto_reply ? " · 🤖 bot" : ""}
                   {m.direction === "out" && m.status ? ` · ${m.status}` : ""}
                 </div>
               </div>
             </div>
-          ))
+          ))(it.msg),
+          )
         )}
       </div>
 
@@ -580,7 +649,7 @@ function Conversation({
         />
       )}
 
-      <div className="border-t p-3">
+      <div className="shrink-0 border-t p-3">
         {!windowOpen && (
           <p className="mb-2 text-xs text-amber-600">
             Di luar 24 jam window, kirim teks bebas akan ditolak. Gunakan
@@ -1203,9 +1272,9 @@ function AccountDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={configured ? "outline" : "default"}>
-          <Settings2 className="mr-2 h-4 w-4" />
-          Pengaturan WABA
+        <Button variant={configured ? "outline" : "default"} title="Pengaturan WABA">
+          <Settings2 className="h-4 w-4 sm:mr-2" />
+          <span className="hidden sm:inline">Pengaturan WABA</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">

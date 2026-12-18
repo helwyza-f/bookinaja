@@ -133,6 +133,9 @@ class GatewayCheckout {
   final String qrUrl;
   final String expiryTime;
   final int amount;
+  /// QiosPay: nominal di QR = tagihan + kode verifikasi unik (0 = tak ada).
+  final int payAmount;
+  final int uniqueCode;
 
   const GatewayCheckout({
     this.orderId = '',
@@ -141,6 +144,8 @@ class GatewayCheckout {
     this.qrUrl = '',
     this.expiryTime = '',
     this.amount = 0,
+    this.payAmount = 0,
+    this.uniqueCode = 0,
   });
 
   bool get isQris => qrString.isNotEmpty;
@@ -148,6 +153,7 @@ class GatewayCheckout {
   factory GatewayCheckout.fromJson(dynamic res) {
     final j = res is Map ? Map<String, dynamic>.from(res) : const <String, dynamic>{};
     final a = j['amount'];
+    int n(dynamic v) => v is num ? v.round() : int.tryParse('${v ?? ''}') ?? 0;
     return GatewayCheckout(
       orderId: '${j['order_id'] ?? ''}',
       redirectUrl: '${j['redirect_url'] ?? ''}',
@@ -155,6 +161,8 @@ class GatewayCheckout {
       qrUrl: '${j['qr_url'] ?? ''}',
       expiryTime: '${j['expiry_time'] ?? ''}',
       amount: a is num ? a.round() : int.tryParse('$a') ?? 0,
+      payAmount: n(j['pay_amount']),
+      uniqueCode: n(j['unique_code']),
     );
   }
 }

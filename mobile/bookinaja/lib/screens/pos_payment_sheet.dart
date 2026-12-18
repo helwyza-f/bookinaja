@@ -13,6 +13,7 @@ import '../ui/responsive.dart';
 import '../ui/toast.dart';
 import '../ui/image_source_sheet.dart';
 import '../utils/money_input.dart';
+import '../widgets/qris_claim_sheet.dart';
 
 /// Hasil dari [PosPaymentSheet] saat pembayaran berhasil.
 class PosPaymentOutcome {
@@ -38,7 +39,10 @@ class PosPaymentSheet extends StatefulWidget {
   final int total;
   final List<PosPaymentMethod> methods;
   final String? orderId;
-  const PosPaymentSheet({super.key, required this.total, required this.methods, this.orderId});
+  /// Pesanan pakai meja → default bon tetap terbuka setelah bayar (dilacak
+  /// sampai "Sudah diantar"). null = baca dari keranjang kasir.
+  final bool? hasTable;
+  const PosPaymentSheet({super.key, required this.total, required this.methods, this.orderId, this.hasTable});
 
   @override
   State<PosPaymentSheet> createState() => _PosPaymentSheetState();
@@ -48,6 +52,9 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   PosPaymentMethod? _method;
   bool _keepOpen = false;
   bool _busy = false;
+  /// Pesanan yg sempat dibuatkan QR otomatis di sheet ini (bisa lunas belakangan).
+  String? _qrOrderId;
+  DateTime? _qrExpiresAt;
   bool _showNote = false; // catatan manual dikolaps sampai diminta
   final _cashCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
@@ -59,6 +66,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
   void initState() {
     super.initState();
     _method = _methods.isNotEmpty ? _methods.first : null;
+    _keepOpen = widget.hasTable ?? context.read<PosController>().hasTable;
   }
 
   @override
@@ -97,6 +105,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final ctrl = context.read<PosController>();
     final cash = context.read<CashController>();
     final m = _method!;
+
+    // QR tadi ternyata sudah dibayar pelanggan → selesaikan sbg QRIS, jangan
+    // tagih ulang dgn metode lain (cegah bayar dobel / error "sudah lunas").
+    if (await _qrAlreadyPaid(ctrl)) return;
+    if (!mounted) return;
 
     // Konfirmasi lembut (bukan blokir): settle TUNAI tapi sesi kas belum dibuka
     // → penjualan tak masuk rekonsiliasi laci & tutup buku. Tawarkan buka kas
@@ -166,7 +179,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     String id;
     GatewayCheckout co;
     try {
-      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId);
+      (id, co) = await ctrl.startAutoQris(orderId: widget.orderId ?? _qrOrderId, closeOnPaid: !_keepOpen);
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -175,14 +188,20 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
       return;
     }
     if (!mounted) return;
+    _qrOrderId = id;
+    _qrExpiresAt = DateTime.tryParse(co.expiryTime)?.toLocal();
     // Tampil di atas kasir (dialog di tablet, sheet di HP) - paritas web.
     final qr = DynamicQrisScreen(
       initial: co,
       amount: co.amount > 0 ? co.amount : widget.total,
       title: 'QRIS otomatis',
       statusProbe: () => ctrl.autoQrisProbe(id),
-      regenerate: () async => (await ctrl.startAutoQris(orderId: id)).$2,
+      regenerate: () async => (await ctrl.startAutoQris(orderId: id, closeOnPaid: !_keepOpen)).$2,
       kasirMode: true,
+      onClaim: (ctx, pay) => showQrisClaimSheet(ctx,
+          payAmount: pay,
+          billAmount: co.amount > 0 ? co.amount : widget.total,
+          submit: (path, note) => ctrl.claimQris(id, path, note)),
     );
     final paid = isTabletDevice(context)
         ? await showDialog<bool>(
@@ -204,14 +223,44 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
           );
     if (!mounted) return;
     if (paid != true) {
+      // Batal ditekan - pembayaran bisa saja baru masuk. Cek dulu.
       setState(() => _busy = false);
+      if (await _qrAlreadyPaid(ctrl)) return;
+      if (mounted) _warnOldQr();
       return;
     }
-    final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null);
+    await _finishQris(ctrl, id);
+  }
+
+  /// Cek pesanan QR sebelumnya; bila sudah lunas → tutup sebagai lunas QRIS.
+  Future<bool> _qrAlreadyPaid(PosController ctrl) async {
+    final id = _qrOrderId;
+    if (id == null) return false;
+    try {
+      if (await ctrl.autoQrisProbe(id) != 'paid') return false;
+    } catch (_) {
+      return false;
+    }
+    if (!mounted) return true;
+    BkToast.success(context, 'Pembayaran QRIS sudah diterima');
+    await _finishQris(ctrl, id);
+    return true;
+  }
+
+  void _warnOldQr() {
+    final exp = _qrExpiresAt;
+    final until = exp != null ? ' hingga ${exp.hour.toString().padLeft(2, '0')}:${exp.minute.toString().padLeft(2, '0')}' : '';
+    BkToast.info(context, 'QR sebelumnya masih bisa dibayar$until',
+        subtitle: 'Pastikan pelanggan tidak men-scan QR itu bila bayar dengan cara lain.');
+  }
+
+  Future<void> _finishQris(PosController ctrl, String id) async {
+    setState(() => _busy = true);
+    final ok = await ctrl.finishAutoQris(id, fromCart: widget.orderId == null, keepOpen: _keepOpen);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      Navigator.of(context).pop(const PosPaymentOutcome(keptOpen: false, methodLabel: 'QRIS'));
+      Navigator.of(context).pop(PosPaymentOutcome(keptOpen: _keepOpen, methodLabel: 'QRIS'));
     } else {
       BkToast.error(context, ctrl.checkoutError ?? 'Pembayaran tercatat, tapi bon gagal ditutup');
     }
@@ -314,7 +363,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
                 if (m != null && m.isCash && !_keepOpen) ...[const SizedBox(height: 16), ..._cashFields()],
                 if (m != null && m.isManual) ...[const SizedBox(height: 16), ..._manualFields()],
                 const SizedBox(height: 12),
-                if (m == null || !m.isAutoQris) _keepOpenSwitch(),
+                _keepOpenSwitch(),
               ]),
             ),
           ),
@@ -425,11 +474,11 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
         activeThumbColor: BK.accent,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         onChanged: (v) => setState(() => _keepOpen = v),
-        title: Text('Bon tetap terbuka setelah bayar',
+        title: Text(_keepOpen ? 'Antar dulu, tutup nanti' : 'Bon tetap terbuka setelah bayar',
             style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
         subtitle: Text(
           _keepOpen
-              ? 'Prabayar: item masih bisa ditambah, tutup menyusul di Pesanan terbuka.'
+              ? 'Pesanan tetap terbuka sampai ditandai "Sudah diantar". Item masih bisa ditambah.'
               : 'Bayar & tutup transaksi sekarang.',
           style: BKText.hintN,
         ),

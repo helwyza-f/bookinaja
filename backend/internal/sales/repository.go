@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/platform/bpay"
+	"math"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/access"
 	"github.com/helwiza/backend/internal/platform/audit"
+	"github.com/helwiza/backend/internal/platform/cashdrawer"
 	"github.com/helwiza/backend/internal/pricing"
 )
 
@@ -528,7 +530,7 @@ func (r *Repository) ListHistory(ctx context.Context, tenantID uuid.UUID, kinds 
 		N   int     `db:"n"`
 		Amt float64 `db:"amt"`
 	}
-	if err := r.db.GetContext(ctx, &sum, `SELECT COUNT(*) AS n, COALESCE(SUM(so.grand_total), 0)::float8 AS amt`+where, args...); err != nil {
+	if err := r.db.GetContext(ctx, &sum, `SELECT COUNT(*) AS n, COALESCE(SUM(so.grand_total) FILTER (WHERE so.status <> 'cancelled'), 0)::float8 AS amt`+where, args...); err != nil {
 		return page, err
 	}
 	page.Total, page.TotalAmount = sum.N, sum.Amt
@@ -940,7 +942,11 @@ func (r *Repository) CreatePaymentAttemptTx(ctx context.Context, exec sqlx.ExtCo
 func (r *Repository) ListPaymentAttempts(ctx context.Context, orderID, tenantID uuid.UUID) ([]OrderPaymentAttempt, error) {
 	var items []OrderPaymentAttempt
 	query := `
-		SELECT id, method_code, method_label, verification_type, verification_owner, settlement_status, payment_scope, amount, status, reference_code, payer_note, admin_note, proof_url, created_at, submitted_at, verified_at, rejected_at
+		SELECT id, method_code, method_label, verification_type, verification_owner, settlement_status, payment_scope, amount, status, reference_code, payer_note, admin_note, proof_url, created_at, submitted_at, verified_at, rejected_at,
+			NULLIF(metadata->>'reported_at', '')::timestamptz AS reported_at,
+			COALESCE(metadata->>'report_proof_url', '') AS report_proof_url,
+			COALESCE(metadata->>'report_note', '') AS report_note,
+			COALESCE(NULLIF(metadata->>'pay_amount', '')::bigint, amount) AS pay_amount
 		FROM sales_order_payment_attempts
 		WHERE sales_order_id = $1`
 	args := []any{orderID}
@@ -1734,6 +1740,23 @@ func (r *Repository) ApplyPoints(ctx context.Context, tenantID, orderID, custome
 	return used, disc, nil
 }
 
+// PreviewReward / PreviewPoints = hitung diskon reward / tukar poin utk
+// keranjang kasir TANPA order (read-only; credit & poin belum disentuh).
+func (r *Repository) PreviewReward(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal int64) (int64, error) {
+	if r.membership == nil {
+		return 0, errors.New("fitur reward tidak aktif")
+	}
+	amount, _, err := r.membership.PrepareRewardForOrder(ctx, tenantID, customerID, effectiveSubtotal)
+	return amount, err
+}
+
+func (r *Repository) PreviewPoints(ctx context.Context, tenantID, customerID uuid.UUID, effectiveSubtotal, requestedPoints int64) (int64, int64, error) {
+	if r.points == nil {
+		return 0, 0, errors.New("fitur tukar poin tidak aktif")
+	}
+	return r.points.PreparePointsRedeem(ctx, tenantID, customerID, effectiveSubtotal, requestedPoints)
+}
+
 // ApplyReward memvalidasi kelayakan reward (lewat hook membership), menghitung
 // nilai diskon, lalu menerapkannya + reserve credit dalam satu tx.
 func (r *Repository) ApplyReward(ctx context.Context, tenantID, orderID, customerID uuid.UUID, effectiveSubtotal int64) error {
@@ -1916,4 +1939,87 @@ func (r *Repository) actorName(ctx context.Context, tenantID uuid.UUID, userID, 
 			FROM customers c WHERE c.id = $1`, *customerID, tenantID)
 	}
 	return name
+}
+
+// RefundInput = refund pesanan oleh tenant (tunai/transfer manual).
+type RefundInput struct {
+	Amount float64
+	Method string // cash | transfer
+	Reason string
+	Cancel bool
+	Actor  *uuid.UUID // staf pelaku (wajib utk tunai: mutasi laci)
+}
+
+// Refund mengurangi paid_amount (pendapatan bersih) & menambah refunded_amount,
+// opsional membatalkan pesanan. Bila pesanan dibayar QRIS otomatis (Bookinaja
+// Pay), refund ikut DICATAT di ledger (net 0: uang dikembalikan tenant sendiri,
+// saldo tak berubah) agar halaman saldo QRIS konsisten.
+func (r *Repository) Refund(ctx context.Context, tenantID, orderID uuid.UUID, in RefundInput) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var o struct {
+		Status string  `db:"status"`
+		Paid   float64 `db:"paid_amount"`
+		Total  float64 `db:"grand_total"`
+	}
+	if err := tx.GetContext(ctx, &o, `SELECT status, COALESCE(paid_amount,0) AS paid_amount, COALESCE(grand_total,0) AS grand_total
+		FROM sales_orders WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE`, orderID, tenantID); err != nil {
+		return errors.New("pesanan tidak ditemukan")
+	}
+	// Pesanan batal yg masih menyimpan dana (mis. QRIS lama tetap dibayar
+	// setelah batal) → refund wajib penuh; status tetap batal.
+	wasCancelled := o.Status == "cancelled"
+	if wasCancelled {
+		if o.Paid <= 0.5 {
+			return errors.New("pesanan sudah dibatalkan")
+		}
+		in.Cancel = true
+	}
+	if in.Amount <= 0 || in.Amount > o.Paid+0.5 {
+		return fmt.Errorf("nominal refund maksimal Rp%s", formatThousands(o.Paid))
+	}
+	if in.Cancel && in.Amount < o.Paid-0.5 {
+		return errors.New("batalkan pesanan wajib mengembalikan seluruh pembayaran")
+	}
+	newPaid := o.Paid - in.Amount
+	if newPaid < 0 {
+		newPaid = 0
+	}
+	if in.Cancel {
+		_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET
+			paid_amount = 0, refunded_amount = COALESCE(refunded_amount,0) + $3,
+			status = 'cancelled', payment_status = 'refunded', balance_due = 0, updated_at = NOW()
+			WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, in.Amount)
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `DELETE FROM tenant_promo_redemptions WHERE sales_order_id = $1`, orderID)
+		}
+	} else {
+		_, err = tx.ExecContext(ctx, `UPDATE sales_orders SET
+			paid_amount = $3, refunded_amount = COALESCE(refunded_amount,0) + $4,
+			balance_due = GREATEST(COALESCE(grand_total,0) - $3, 0),
+			payment_status = CASE
+				WHEN $3 >= COALESCE(grand_total,0) AND COALESCE(grand_total,0) > 0 THEN payment_status
+				WHEN $3 > 0 THEN 'partial_paid'
+				ELSE 'unpaid' END,
+			updated_at = NOW()
+			WHERE id = $1 AND tenant_id = $2`, orderID, tenantID, newPaid, in.Amount)
+	}
+	if err != nil {
+		return err
+	}
+	// Tunai: uang keluar dari laci shift yg sedang buka (pengurang kas Z-Report).
+	if in.Method == "cash" {
+		if err := cashdrawer.RecordRefundTx(ctx, tx, tenantID, in.Actor, int64(math.Round(in.Amount)), nil,
+			"Refund pesanan · "+in.Reason); err != nil {
+			return err
+		}
+	}
+	// Pembayaran QRIS otomatis: jejak di ledger (saldo tetap milik tenant).
+	if err := bpay.RecordTenantRefundTx(ctx, tx, tenantID, orderID, bpay.LedgerSourceOrder, in.Amount, in.Method, in.Reason, "sales_order_id"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

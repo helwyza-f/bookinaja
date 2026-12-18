@@ -21,11 +21,13 @@ import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import '../ui/receipt_actions.dart';
 import '../ui/responsive.dart';
-import '../widgets/fulfillment_stepper.dart';
 import '../widgets/pos_promo_picker.dart';
+import '../widgets/order_refund_sheet.dart';
 import '../ui/detail_kit.dart';
 import 'pos_payment_sheet.dart';
 import '../ui/mascot.dart';
+import '../widgets/catalog_tile.dart';
+import '../widgets/qris_claim_sheet.dart';
 
 /// Satu entri pada timeline riwayat transaksi.
 class _TlEvent {
@@ -78,11 +80,58 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
 
   Future<void> _silentReload() async {
     try {
-      final o = await context.read<PosController>().fetchOrderDetail(widget.orderId);
-      if (mounted) setState(() { _order = o; _error = null; });
+      final o = await context.read<PosController>().fetchOrderDetail(
+        widget.orderId,
+      );
+      if (mounted)
+        setState(() {
+          _order = o;
+          _error = null;
+        });
     } catch (_) {
       // Abaikan error saat silent reload, biarkan pengguna melihat state terakhir
     }
+  }
+
+  // Pelanggan lapor sudah bayar QRIS tapi belum terdeteksi → kasir cek bukti /
+  // mutasi lalu catat klaim (pesanan belum lunas sebelum itu).
+  Widget _qrisReportBanner(PosOrder order, PosPaymentAttempt a) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFCD9A0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Pelanggan lapor sudah bayar QRIS',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 4),
+          Text(
+            'Belum terdeteksi otomatis. Tagihan Rp${rupiah(a.amount)}'
+            '${a.payAmount > 0 && a.payAmount != a.amount ? ' · di HP pelanggan Rp${rupiah(a.payAmount)} (termasuk kode unik)' : ''}'
+            '. Cek bukti di HP pelanggan, lalu catat bila benar berhasil.',
+            style: const TextStyle(fontSize: 12.5, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
+            onPressed: () async {
+              final ok = await showQrisClaimSheet(context,
+                  payAmount: a.payAmount > 0 ? a.payAmount : a.amount,
+                  billAmount: a.amount,
+                  submit: (path, note) => context
+                      .read<PosController>()
+                      .claimQris(order.id, path, note));
+              if (ok && mounted) await _load();
+            },
+            child: const Text('Catat sudah bayar'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -91,17 +140,28 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       _error = null;
     });
     try {
-      final o = await context.read<PosController>().fetchOrderDetail(widget.orderId);
-      if (mounted) setState(() { _order = o; _loading = false; });
+      final o = await context.read<PosController>().fetchOrderDetail(
+        widget.orderId,
+      );
+      if (mounted)
+        setState(() {
+          _order = o;
+          _loading = false;
+        });
     } catch (e) {
-      if (mounted) setState(() { _error = e; _loading = false; });
+      if (mounted)
+        setState(() {
+          _error = e;
+          _loading = false;
+        });
     }
   }
 
   /// Order masih terbuka (bon berjalan) → boleh tambah item / bayar-tutup.
+  /// 'paid' = lunas lewat QRIS/webhook tapi belum ditutup (belum diantar).
   bool get _isOpen {
     final s = _order?.status.toLowerCase() ?? '';
-    return s == 'open' || s == 'pending_payment';
+    return s == 'open' || s == 'pending_payment' || s == 'paid';
   }
 
   @override
@@ -125,7 +185,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         // Selaras dgn detail booking: judul = kode transaksi, gaya titleSm.
         backgroundColor: BK.bg,
         elevation: 0,
-        title: Text(order?.orderNumber ?? 'Detail transaksi', style: BKText.titleSm),
+        title: Text(
+          order?.orderNumber ?? 'Detail transaksi',
+          style: BKText.titleSm,
+        ),
         actions: [
           // Bon terbuka: cetak / kirim TAGIHAN (status "Belum dibayar"/"Belum
           // lunas") - mis. diminta pelanggan sebelum bayar.
@@ -143,108 +206,181 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ],
           // Aksi destruktif (hapus dari laporan) disembunyikan di menu titik-3 -
           // jarang dipakai & tak perlu dominan. Hanya order terminal + izin.
-          if (order != null && _canDeleteOrder(order))
+          if (order != null && (_canDeleteOrder(order) || _canRefund(order)))
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded),
               onSelected: (v) {
                 if (v == 'delete') _confirmDeleteOrder(order);
+                if (v == 'refund') {
+                  _refund(
+                    order,
+                    amount: order.cancelledWithFunds ? order.paidAmount : null,
+                    reason: order.cancelledWithFunds
+                        ? 'Dibayar setelah pesanan dibatalkan'
+                        : null,
+                  );
+                }
+                if (v == 'refund_cancel') _refund(order, cancel: true);
               },
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'delete',
-                  enabled: !_acting,
-                  child: Row(children: const [
-                    Icon(Icons.delete_outline, size: 18, color: BK.crit),
-                    SizedBox(width: 10),
-                    Text('Hapus dari laporan', style: TextStyle(color: BK.crit)),
-                  ]),
-                ),
+                if (_canRefund(order)) ...[
+                  PopupMenuItem(
+                    value: 'refund',
+                    enabled: !_acting,
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.undo_rounded,
+                          size: 18,
+                          color: BK.ink2,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          order.cancelledWithFunds
+                              ? 'Kembalikan dana'
+                              : order.overpaid > 0
+                              ? 'Kembalikan kelebihan bayar'
+                              : 'Refund sebagian',
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!order.cancelledWithFunds)
+                    PopupMenuItem(
+                      value: 'refund_cancel',
+                      enabled: !_acting,
+                      child: Row(
+                        children: const [
+                          Icon(Icons.block_rounded, size: 18, color: BK.crit),
+                          SizedBox(width: 10),
+                          Text(
+                            'Batalkan & refund',
+                            style: TextStyle(color: BK.crit),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                if (_canDeleteOrder(order))
+                  PopupMenuItem(
+                    value: 'delete',
+                    enabled: !_acting,
+                    child: Row(
+                      children: const [
+                        Icon(Icons.delete_outline, size: 18, color: BK.crit),
+                        SizedBox(width: 10),
+                        Text(
+                          'Hapus dari laporan',
+                          style: TextStyle(color: BK.crit),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
         ],
       ),
-      body: _tabletCenter(context, _loading
-          ? const LoadingList(count: 3)
-          : _error != null
-              ? StateView(
-                  mascot: MascotPose.error,
-                  icon: Icons.wifi_off_rounded,
-                  color: BK.crit,
-                  title: 'Gagal memuat detail',
-                  hint: '$_error',
-                  action: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: BK.accent),
-                    onPressed: _load,
-                    child: const Text('Coba lagi'),
-                  ),
-                )
-              : order == null
-                  ? const StateView(
-                      mascot: MascotPose.noResult,
-                      icon: Icons.receipt_long_rounded,
-                      color: BK.ink3,
-                      title: 'Data tidak ditemukan',
-                    )
-                  : _content(order)),
+      body: _tabletCenter(
+        context,
+        _loading
+            ? const LoadingList(count: 3)
+            : _error != null
+            ? StateView(
+                mascot: MascotPose.error,
+                icon: Icons.wifi_off_rounded,
+                color: BK.crit,
+                title: 'Gagal memuat detail',
+                hint: '$_error',
+                action: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: BK.accent),
+                  onPressed: _load,
+                  child: const Text('Coba lagi'),
+                ),
+              )
+            : order == null
+            ? const StateView(
+                mascot: MascotPose.noResult,
+                icon: Icons.receipt_long_rounded,
+                color: BK.ink3,
+                title: 'Data tidak ditemukan',
+              )
+            : _content(order),
+      ),
       bottomNavigationBar: order == null
           ? null
           : _isOpen
-              ? _tabletBottomCenter(context, _actionsBar(order))
-              : _tabletBottomCenter(context, _printCta(order)),
+          ? _tabletBottomCenter(context, _actionsBar(order))
+          : _tabletBottomCenter(context, _printCta(order)),
     );
   }
 
   /// CTA cetak nota di bawah untuk order yang sudah ditutup/terminal - reprint
   /// bila auto-print gagal. Order terbuka memakai _actionsBar (bayar/tambah).
   Widget _printCta(PosOrder order) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          // Dua tombol Expanded berbagi lebar rata + label satu baris (ellipsis)
-          // & padding dalam kecil → tak meluber di HP sempit (dulu Row(center)
-          // dgn lebar intrinsik + padding 28/22 overflow ~9px). Tablet di-cap
-          // 720 oleh _tabletBottomCenter di pemanggil.
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: BK.accent,
-                    backgroundColor: BK.card,
-                    side: const BorderSide(color: BK.accent, width: 1.3),
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
-                  ),
-                  onPressed: _acting ? null : () => _reprint(order),
-                  icon: const Icon(Icons.print_outlined, size: 18),
-                  label: Text('Cetak nota',
-                      maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
-                      style: BKText.titleSm.copyWith(color: BK.accent)),
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      // Dua tombol Expanded berbagi lebar rata + label satu baris (ellipsis)
+      // & padding dalam kecil → tak meluber di HP sempit (dulu Row(center)
+      // dgn lebar intrinsik + padding 28/22 overflow ~9px). Tablet di-cap
+      // 720 oleh _tabletBottomCenter di pemanggil.
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: BK.accent,
+                backgroundColor: BK.card,
+                side: const BorderSide(color: BK.accent, width: 1.3),
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BK.rSm),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: BK.live,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.rSm)),
-                  ),
-                  onPressed: _acting ? null : () => _shareWa(order),
-                  icon: const Icon(Icons.chat_rounded, size: 18, color: Colors.white),
-                  label: Text('Kirim WA',
-                      maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis,
-                      style: BKText.titleSm.copyWith(color: Colors.white)),
-                ),
+              onPressed: _acting ? null : () => _reprint(order),
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: Text(
+                'Cetak nota',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.titleSm.copyWith(color: BK.accent),
               ),
-            ],
+            ),
           ),
-        ),
-      );
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: BK.live,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(BK.rSm),
+                ),
+              ),
+              onPressed: _acting ? null : () => _shareWa(order),
+              icon: const Icon(
+                Icons.chat_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
+              label: Text(
+                'Kirim WA',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: BKText.titleSm.copyWith(color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   bool _canDeleteOrder(PosOrder order) {
     final s = order.status.toLowerCase();
@@ -271,10 +407,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   // Center(heightFactor: 1) menyusut ke tinggi bar, hanya batasi lebar 720.
   Widget _tabletBottomCenter(BuildContext context, Widget child) {
     if (!context.isTablet) return child;
-    return Center(
-      heightFactor: 1,
-      child: SizedBox(width: 720, child: child),
-    );
+    return Center(heightFactor: 1, child: SizedBox(width: 720, child: child));
   }
 
   Widget _content(PosOrder order) {
@@ -289,38 +422,95 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           title: order.orderNumber,
           subtitle: _time(order.createdAt),
           chips: [
-            DetailHeroChip(_statusLabel(order.status), dot: _statusColor(order.status)),
-            DetailHeroChip(_payLabel(order.paymentStatus), dot: _paymentColor(order.paymentStatus)),
-            DetailHeroChip(_methodLabel(order.paymentMethod, order.paymentMethodLabel), icon: Icons.payments_rounded),
+            DetailHeroChip(
+              _statusLabel(order.status),
+              dot: _statusColor(order.status),
+            ),
+            // Pesanan batal tak punya tagihan → chip bayar & metode disembunyikan.
+            if (order.status.toLowerCase() != 'cancelled') ...[
+              // Status order "paid" berlabel sama dgn status bayar → jangan tampil dobel.
+              if (_payLabel(order.paymentStatus) != _statusLabel(order.status))
+                DetailHeroChip(
+                  _payLabel(order.paymentStatus),
+                  dot: _paymentColor(order.paymentStatus),
+                ),
+              DetailHeroChip(
+                _methodLabel(order.paymentMethod, order.paymentMethodLabel),
+                icon: Icons.payments_rounded,
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 14),
         StatListCard([
           StatRow('Total', 'Rp${rupiah(order.grandTotal)}'),
-          StatRow('Dibayar', 'Rp${rupiah(order.paidAmount)}', valueColor: order.paidAmount > 0 ? BK.live : null),
-          hasBalance
-              ? StatRow('Sisa', 'Rp${rupiah(order.balanceDue)}', valueColor: BK.pend)
+          StatRow(
+            'Dibayar',
+            'Rp${rupiah(order.paidAmount)}',
+            valueColor: order.paidAmount > 0 ? BK.live : null,
+          ),
+          if (order.refundedAmount > 0)
+            StatRow(
+              'Dikembalikan',
+              'Rp${rupiah(order.refundedAmount)}',
+              valueColor: BK.pend,
+            ),
+          if (order.overpaid > 0 && order.status.toLowerCase() != 'cancelled')
+            StatRow(
+              'Kelebihan bayar',
+              'Rp${rupiah(order.overpaid)}',
+              valueColor: BK.crit,
+            ),
+          order.status.toLowerCase() == 'cancelled'
+              ? StatRow(
+                  'Status',
+                  order.paidAmount > 0
+                      ? 'Dibatalkan · perlu refund'
+                      : 'Dibatalkan',
+                  valueColor: BK.crit,
+                )
+              : hasBalance
+              ? StatRow(
+                  'Sisa',
+                  'Rp${rupiah(order.balanceDue)}',
+                  valueColor: BK.pend,
+                )
               : const StatRow('Status', 'Lunas', valueColor: BK.live),
         ]),
         // Subtotal sebelum potongan - tanpa baris ini Total tampak tak cocok
         // dengan jumlah harga item saat ada promo/aturan harga.
         if (order.items.isNotEmpty &&
-            (order.discountAmount > 0 || order.ruleDiscount != 0 || order.loyaltyPointsUsed > 0)) ...[
+            (order.discountAmount > 0 ||
+                order.ruleDiscount != 0 ||
+                order.loyaltyPointsUsed > 0)) ...[
           const SizedBox(height: 10),
-          BKCard(child: Row(children: [
-            const Expanded(child: Text('Subtotal', style: BKText.bodyMdN)),
-            Text('Rp${rupiah(order.items.fold<int>(0, (a, l) => a + l.subtotal))}', style: BKText.bodyMd),
-          ])),
+          BKCard(
+            child: Row(
+              children: [
+                const Expanded(child: Text('Subtotal', style: BKText.bodyMdN)),
+                Text(
+                  'Rp${rupiah(order.items.fold<int>(0, (a, l) => a + l.subtotal))}',
+                  style: BKText.bodyMd,
+                ),
+              ],
+            ),
+          ),
         ],
         if (order.ruleDiscount != 0 && order.ruleNames.isNotEmpty) ...[
           const SizedBox(height: 10),
-          BKCard(child: Row(children: [
-            Expanded(child: Text(order.ruleNames, style: BKText.bodyMdN)),
-            Text(
-              '${order.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(order.ruleDiscount.abs())}',
-              style: BKText.bodyMd.copyWith(color: order.ruleDiscount < 0 ? BK.live : BK.ink),
+          BKCard(
+            child: Row(
+              children: [
+                Expanded(child: Text(order.ruleNames, style: BKText.bodyMdN)),
+                Text(
+                  '${order.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(order.ruleDiscount.abs())}',
+                  style: BKText.bodyMd.copyWith(
+                    color: order.ruleDiscount < 0 ? BK.live : BK.ink,
+                  ),
+                ),
+              ],
             ),
-          ])),
+          ),
         ],
         ..._promoSection(order),
         const SizedBox(height: 14),
@@ -344,7 +534,11 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                 const Expanded(
                   child: Text(
                     'Pembayaran sudah masuk, tapi bon masih terbuka untuk tambah item. Tutup bon setelah selesai.',
-                    style: TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700, color: BK.ink2),
+                    style: TextStyle(
+                      fontSize: 12.8,
+                      fontWeight: FontWeight.w700,
+                      color: BK.ink2,
+                    ),
                   ),
                 ),
               ],
@@ -352,17 +546,29 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
           const SizedBox(height: 14),
         ],
+        if (order.paymentStatus != 'paid' &&
+            order.attempts.any((a) => a.needsReportCheck)) ...[
+          _qrisReportBanner(order,
+              order.attempts.firstWhere((a) => a.needsReportCheck)),
+          const SizedBox(height: 10),
+        ],
         if (order.attempts.any((a) => a.hasProof || a.isPending)) ...[
           ..._proofSection(order),
           const SizedBox(height: 10),
         ],
         _sectionHeader(
           'Item transaksi',
-          subtitle: items.isEmpty ? 'Belum ada item yang bisa ditampilkan' : '${items.length} item unik',
+          subtitle: items.isEmpty
+              ? 'Belum ada item yang bisa ditampilkan'
+              : '${items.length} item unik',
           trailing: items.any(_canEditItem)
               ? TextButton.icon(
-                  onPressed: () => setState(() => _editingItems = !_editingItems),
-                  icon: Icon(_editingItems ? Icons.check_rounded : Icons.edit_outlined, size: 16),
+                  onPressed: () =>
+                      setState(() => _editingItems = !_editingItems),
+                  icon: Icon(
+                    _editingItems ? Icons.check_rounded : Icons.edit_outlined,
+                    size: 16,
+                  ),
                   label: Text(_editingItems ? 'Selesai' : 'Ubah'),
                 )
               : null,
@@ -404,23 +610,36 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     if (order.promoCode.isNotEmpty) {
       return [
         const SizedBox(height: 10),
-        BKCard(child: Row(children: [
-          const Icon(Icons.local_offer_rounded, size: 18, color: BK.live),
-          const SizedBox(width: 8),
-          Expanded(child: Text(order.promoName.isNotEmpty ? order.promoName : 'Promo ${order.promoCode}', style: BKText.bodyMd)),
-          Text('− Rp${rupiah(order.discountAmount)}',
-              style: BKText.bodyMd.copyWith(color: BK.live)),
-          if (_isOpen && !settled) ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: _acting ? null : () => _removePromo(order),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+        BKCard(
+          child: Row(
+            children: [
+              const Icon(Icons.local_offer_rounded, size: 18, color: BK.live),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  order.promoName.isNotEmpty
+                      ? order.promoName
+                      : 'Promo ${order.promoCode}',
+                  style: BKText.bodyMd,
+                ),
               ),
-            ),
-          ],
-        ])),
+              Text(
+                '− Rp${rupiah(order.discountAmount)}',
+                style: BKText.bodyMd.copyWith(color: BK.live),
+              ),
+              if (_isOpen && !settled) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: _acting ? null : () => _removePromo(order),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.close_rounded, size: 18, color: BK.ink3),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ];
     }
     if (_isOpen && !settled) {
@@ -428,12 +647,16 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         const SizedBox(height: 10),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: BK.accent, side: const BorderSide(color: BK.line),
+            foregroundColor: BK.accent,
+            side: const BorderSide(color: BK.line),
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
           onPressed: _acting ? null : () => _openPromoSheet(order),
           icon: const Icon(Icons.local_offer_outlined, size: 17),
-          label: const Text('Pakai promo', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: const Text(
+            'Pakai promo',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
       ];
     }
@@ -446,11 +669,14 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         ? 'Tukar poin sedang dipakai, lepas poin dulu untuk memakai promo.'
         : null;
     final applied = await showAdaptiveSheet<bool>(
-      context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (sheetCtx) => PosPromoPicker(
         blockedReason: blocked,
         // Belum ada promo terpasang di sini → total tagihan ≈ subtotal efektif.
-        load: () => pos.availablePromos(order.grandTotal + order.discountAmount),
+        load: () =>
+            pos.availablePromos(order.grandTotal + order.discountAmount),
         onApply: (code) async {
           try {
             await pos.applyPromo(order.id, code);
@@ -473,7 +699,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       if (mounted) BkToast.info(context, 'Promo dilepas');
       await _load();
     } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal melepas promo', subtitle: '$e');
+      if (mounted)
+        BkToast.error(context, 'Gagal melepas promo', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _acting = false);
     }
@@ -549,7 +776,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         collapseAfter: _timelineCollapseAfter,
         entries: [
           for (final e in events)
-            DetailTimelineEntry(icon: e.icon, color: e.color, title: e.title, subtitle: e.subtitle, time: _clock(e.time)),
+            DetailTimelineEntry(
+              icon: e.icon,
+              color: e.color,
+              title: e.title,
+              subtitle: e.subtitle,
+              time: _clock(e.time),
+            ),
         ],
       ),
     ];
@@ -563,7 +796,7 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       final ev = <_TlEvent>[];
       for (final e in o.events) {
         if (e.createdAt == null) continue;
-        ev.add(_eventToTl(e));
+        ev.add(_eventToTl(e, o));
       }
       ev.sort((a, b) => a.time.compareTo(b.time));
       return ev;
@@ -572,15 +805,31 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Event + pelaku ("oleh nama staf/customer") di subjudul.
-  _TlEvent _eventToTl(PosOrderEvent e) {
+  _TlEvent _eventToTl(PosOrderEvent e, PosOrder o) {
     final base = _eventToTlBase(e);
-    final who = e.actorName.trim().isNotEmpty
+    var who = e.actorName.trim().isNotEmpty
         ? e.actorName.trim()
         : e.actorType == 'customer'
-            ? 'Customer'
-            : '';
+        ? (o.customerName.trim().isNotEmpty
+              ? o.customerName.trim()
+              : 'Customer')
+        : '';
+    // Event "dibuat" sering tanpa pelaku (pesan sendiri / data lama) →
+    // turunkan dari pesanan: staf pembuat (kasir) atau nama pemesan.
+    if (who.isEmpty && e.type == 'created') {
+      if (o.channel == 'kasir' && o.createdByName.trim().isNotEmpty) {
+        who = o.createdByName.trim();
+      } else if (o.customerName.trim().isNotEmpty) {
+        who = o.customerName.trim();
+      } else if (o.channel != 'kasir') {
+        who = 'Customer';
+      }
+    }
     if (who.isEmpty) return base;
-    final sub = [base.subtitle, 'oleh $who'].where((x) => x != null && x.isNotEmpty).join(' · ');
+    final sub = [
+      base.subtitle,
+      'oleh $who',
+    ].where((x) => x != null && x.isNotEmpty).join(' · ');
     return _TlEvent(base.time, base.icon, base.color, base.title, sub);
   }
 
@@ -589,33 +838,103 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final method = _methodLabel(e.methodCode);
     switch (e.type) {
       case 'created':
-        return _TlEvent(e.createdAt!, Icons.receipt_long_rounded, BK.ink3, 'Pesanan dibuat', null);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.receipt_long_rounded,
+          BK.ink3,
+          'Pesanan dibuat',
+          null,
+        );
       case 'item_added':
-        return _TlEvent(e.createdAt!, Icons.add_shopping_cart_rounded, BK.accent, 'Item ditambahkan',
-            e.description.isEmpty ? null : e.description);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.add_shopping_cart_rounded,
+          BK.accent,
+          'Item ditambahkan',
+          e.description.isEmpty ? null : e.description,
+        );
       case 'item_updated':
-        return _TlEvent(e.createdAt!, Icons.edit_note_rounded, BK.pend, 'Item diubah',
-            e.description.isEmpty ? null : e.description);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.edit_note_rounded,
+          BK.pend,
+          'Item diubah',
+          e.description.isEmpty ? null : e.description,
+        );
       case 'item_removed':
-        return _TlEvent(e.createdAt!, Icons.remove_shopping_cart_rounded, BK.crit, 'Item dihapus',
-            e.description.isEmpty ? null : e.description);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.remove_shopping_cart_rounded,
+          BK.crit,
+          'Item dihapus',
+          e.description.isEmpty ? null : e.description,
+        );
       case 'payment':
-        final sub = [amount, method == '-' ? null : method].where((x) => x != null).join(' · ');
-        return _TlEvent(e.createdAt!, Icons.account_balance_wallet_rounded, BK.live,
-            e.description.isEmpty ? 'Pembayaran diterima' : e.description, sub.isEmpty ? null : sub);
+        final sub = [
+          amount,
+          method == '-' ? null : method,
+        ].where((x) => x != null).join(' · ');
+        return _TlEvent(
+          e.createdAt!,
+          Icons.account_balance_wallet_rounded,
+          BK.live,
+          e.description.isEmpty ? 'Pembayaran diterima' : e.description,
+          sub.isEmpty ? null : sub,
+        );
       case 'payment_submitted':
-        final sub = [amount, method == '-' ? null : method].where((x) => x != null).join(' · ');
-        return _TlEvent(e.createdAt!, Icons.hourglass_bottom_rounded, BK.pend,
-            'Pembayaran diajukan', sub.isEmpty ? null : sub);
+        final sub = [
+          amount,
+          method == '-' ? null : method,
+        ].where((x) => x != null).join(' · ');
+        return _TlEvent(
+          e.createdAt!,
+          Icons.hourglass_bottom_rounded,
+          BK.pend,
+          'Pembayaran diajukan',
+          sub.isEmpty ? null : sub,
+        );
       case 'payment_rejected':
-        return _TlEvent(e.createdAt!, Icons.cancel_rounded, BK.crit, 'Pembayaran ditolak', amount);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.cancel_rounded,
+          BK.crit,
+          'Pembayaran ditolak',
+          amount,
+        );
       case 'closed':
-        return _TlEvent(e.createdAt!, Icons.check_circle_rounded, BK.live, 'Bon ditutup', null);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.check_circle_rounded,
+          BK.live,
+          'Bon ditutup',
+          null,
+        );
       case 'cancelled':
-        return _TlEvent(e.createdAt!, Icons.block_rounded, BK.crit, 'Pesanan dibatalkan', null);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.block_rounded,
+          BK.crit,
+          'Pesanan dibatalkan',
+          null,
+        );
+      case 'refunded':
+        return _TlEvent(
+          e.createdAt!,
+          Icons.undo_rounded,
+          BK.pend,
+          'Refund ${amount ?? ''}'.trim(),
+          e.description.isEmpty
+              ? null
+              : e.description.replaceFirst(RegExp(r'^Refund Rp[\d.]+ '), ''),
+        );
       default:
-        return _TlEvent(e.createdAt!, Icons.circle, BK.ink3,
-            e.description.isEmpty ? e.type : e.description, amount);
+        return _TlEvent(
+          e.createdAt!,
+          Icons.circle,
+          BK.ink3,
+          e.description.isEmpty ? e.type : e.description,
+          amount,
+        );
     }
   }
 
@@ -624,7 +943,15 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final ev = <_TlEvent>[];
     final created = o.createdAt;
     if (created != null) {
-      ev.add(_TlEvent(created, Icons.receipt_long_rounded, BK.ink3, 'Pesanan dibuat', o.orderNumber));
+      ev.add(
+        _TlEvent(
+          created,
+          Icons.receipt_long_rounded,
+          BK.ink3,
+          'Pesanan dibuat',
+          o.orderNumber,
+        ),
+      );
       // Item yang ditambahkan setelah pesanan dibuat, dikelompokkan per menit.
       final groups = <String, List<PosOrderLine>>{};
       for (final it in o.items) {
@@ -635,20 +962,44 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       }
       for (final list in groups.values) {
         final t = list.first.createdAt!;
-        final label = list.map((e) => e.quantity > 1 ? '${e.name} ×${e.quantity}' : e.name).join(', ');
-        ev.add(_TlEvent(t, Icons.add_shopping_cart_rounded, BK.accent, 'Item ditambahkan', label));
+        final label = list
+            .map((e) => e.quantity > 1 ? '${e.name} ×${e.quantity}' : e.name)
+            .join(', ');
+        ev.add(
+          _TlEvent(
+            t,
+            Icons.add_shopping_cart_rounded,
+            BK.accent,
+            'Item ditambahkan',
+            label,
+          ),
+        );
       }
     }
     for (final a in o.attempts) {
       final t = a.createdAt;
       if (t == null) continue;
-      ev.add(_TlEvent(t, Icons.account_balance_wallet_rounded, _attemptColor(a.status),
-          'Pembayaran ${a.methodLabel}', 'Rp${rupiah(a.amount)} · ${_attemptText(a.status)}'));
+      ev.add(
+        _TlEvent(
+          t,
+          Icons.account_balance_wallet_rounded,
+          _attemptColor(a.status),
+          'Pembayaran ${a.methodLabel}',
+          'Rp${rupiah(a.amount)} · ${_attemptText(a.status)}',
+        ),
+      );
     }
     if (o.completedAt != null) {
       final method = _methodLabel(o.paymentMethod, o.paymentMethodLabel);
-      ev.add(_TlEvent(o.completedAt!, Icons.check_circle_rounded, BK.live, 'Bon ditutup',
-          method == '-' ? null : 'Pembayaran $method'));
+      ev.add(
+        _TlEvent(
+          o.completedAt!,
+          Icons.check_circle_rounded,
+          BK.live,
+          'Bon ditutup',
+          method == '-' ? null : 'Pembayaran $method',
+        ),
+      );
     }
     ev.sort((a, b) => a.time.compareTo(b.time));
     return ev;
@@ -693,74 +1044,104 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // menutup bon (/close), bukan membayar lagi - settle manual akan ditolak
     // karena balance sudah 0.
     final prepaid = order.isPrepaidSettled;
-    final canCancel = order.canCancel;
+    // Sudah ada pembayaran → batal wajib lewat refund (uang dikembalikan tercatat).
+    final paidCancel =
+        !order.canCancel && _canRefund(order) && !order.cancelledWithFunds;
+    final canCancel = order.canCancel || paidCancel;
     return StickyActionBar(
       children: [
-          if (canCancel) ...[
-            _SquareAction(
-              icon: Icons.delete_outline_rounded,
-              tooltip: 'Batalkan',
-              danger: true,
-              onTap: _acting ? null : () => _cancelOrder(order),
-            ),
-            const SizedBox(width: 10),
-          ],
-          // Tablet: tombol lebar berlabel (banyak ruang). HP: ikon saja agar
-          // "Bayar & tutup" tak terpotong.
-          if (context.isTablet)
-            Expanded(
-              child: SizedBox(
-                height: 52,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: BK.accent,
-                    side: BorderSide(color: BK.accent.withValues(alpha: .35)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-                  ),
-                  onPressed: _acting ? null : () => _addItems(order),
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: Text(
-                    'Tambah item',
-                    maxLines: 1,
-                    style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-            )
-          else
-            _SquareAction(
-              icon: Icons.add_rounded,
-              tooltip: 'Tambah item',
-              accent: true,
-              onTap: _acting ? null : () => _addItems(order),
-            ),
+        if (canCancel) ...[
+          _SquareAction(
+            icon: Icons.delete_outline_rounded,
+            tooltip: paidCancel ? 'Batalkan & refund' : 'Batalkan',
+            danger: true,
+            onTap: _acting
+                ? null
+                : () => paidCancel
+                      ? _refund(order, cancel: true)
+                      : _cancelOrder(order),
+          ),
           const SizedBox(width: 10),
+        ],
+        // Tablet: tombol lebar berlabel (banyak ruang). HP: ikon saja agar
+        // "Bayar & tutup" tak terpotong.
+        if (context.isTablet)
           Expanded(
             child: SizedBox(
               height: 52,
-              child: prepaid
-                  ? FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BK.live,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-                      ),
-                      onPressed: _acting ? null : () => _closeBon(order),
-                      icon: const Icon(Icons.check_circle_rounded, size: 20),
-                      label: Text('Tutup bon',
-                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
-                    )
-                  : FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BK.accent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r16)),
-                      ),
-                      onPressed: _acting ? null : () => _payAndClose(order),
-                      icon: const Icon(Icons.point_of_sale_rounded, size: 20),
-                      label: Text('Bayar & tutup',
-                          maxLines: 1, style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
-                    ),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BK.accent,
+                  side: BorderSide(color: BK.accent.withValues(alpha: .35)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(BK.r16),
+                  ),
+                ),
+                onPressed: _acting ? null : () => _addItems(order),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: Text(
+                  'Tambah item',
+                  maxLines: 1,
+                  style: BKText.titleSm.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
             ),
+          )
+        else
+          _SquareAction(
+            icon: Icons.add_rounded,
+            tooltip: 'Tambah item',
+            accent: true,
+            onTap: _acting ? null : () => _addItems(order),
           ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SizedBox(
+            height: 52,
+            child: prepaid
+                ? FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.live,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(BK.r16),
+                      ),
+                    ),
+                    onPressed: _acting ? null : () => _closeBon(order),
+                    icon: const Icon(Icons.check_circle_rounded, size: 20),
+                    label: Text(
+                      // Self-order lunas: tutup bon = pesanan diserahkan.
+                      order.isSelfOrder
+                          ? (order.tableLabel.trim().isNotEmpty
+                                ? 'Sudah diantar'
+                                : 'Sudah diambil')
+                          : 'Tutup bon',
+                      maxLines: 1,
+                      style: BKText.titleSm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  )
+                : FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(BK.r16),
+                      ),
+                    ),
+                    onPressed: _acting ? null : () => _payAndClose(order),
+                    icon: const Icon(Icons.point_of_sale_rounded, size: 20),
+                    label: Text(
+                      'Bayar & tutup',
+                      maxLines: 1,
+                      style: BKText.titleSm.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+          ),
+        ),
       ],
     );
   }
@@ -769,13 +1150,19 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   /// sudah termuat (pola sama dgn _closeBon) lalu pakai jalur cetak manual yang
   /// memberi umpan balik jelas bila printer belum terhubung.
   Future<void> _reprint(PosOrder order) async {
-    final r = PosResult.fromOrder(order, paymentMethod: order.paymentMethodDisplay);
+    final r = PosResult.fromOrder(
+      order,
+      paymentMethod: order.paymentMethodDisplay,
+    );
     await printReceiptManual(context, r);
   }
 
   /// Bagikan nota transaksi via WhatsApp (pilih kontak sendiri; teks/gambar).
   Future<void> _shareWa(PosOrder order) async {
-    final r = PosResult.fromOrder(order, paymentMethod: order.paymentMethodDisplay);
+    final r = PosResult.fromOrder(
+      order,
+      paymentMethod: order.paymentMethodDisplay,
+    );
     await sharePosReceiptWa(context, r);
   }
 
@@ -785,10 +1172,17 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       await context.read<PosController>().closeOpenOrder(order.id);
       if (!mounted) return;
       // Bon prabayar (sudah lunas) ditutup → tawarkan cetak struk final.
-      final r = PosResult.fromOrder(order, paymentMethod: order.paymentMethodDisplay);
-      presentPosSuccess(context, r, onDone: () {
-        if (mounted) Navigator.of(context).pop();
-      });
+      final r = PosResult.fromOrder(
+        order,
+        paymentMethod: order.paymentMethodDisplay,
+      );
+      presentPosSuccess(
+        context,
+        r,
+        onDone: () {
+          if (mounted) Navigator.of(context).pop();
+        },
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _acting = false);
@@ -815,7 +1209,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       BkToast.success(context, 'Item ditambahkan');
       await _load();
     } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal menambah item', subtitle: '$e');
+      if (mounted)
+        BkToast.error(context, 'Gagal menambah item', subtitle: '$e');
     } finally {
       if (mounted) setState(() => _acting = false);
     }
@@ -835,16 +1230,27 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(BK.r20)),
+      ),
       builder: (_) => ChangeNotifierProvider<PosController>.value(
         value: ctrl,
-        child: PosPaymentSheet(total: billed, methods: ctrl.paymentMethods, orderId: order.id),
+        child: PosPaymentSheet(
+          total: billed,
+          methods: ctrl.paymentMethods,
+          orderId: order.id,
+          hasTable: order.tableLabel.trim().isNotEmpty,
+        ),
       ),
     );
     if (outcome == null || !mounted) return;
     if (outcome.keptOpen) {
       // Prabayar: bon tetap terbuka → tetap di layar, segarkan status.
-      BkToast.success(context, 'Pembayaran tercatat', subtitle: 'Bon tetap terbuka, item bisa ditambah.');
+      BkToast.success(
+        context,
+        'Pembayaran tercatat',
+        subtitle: 'Bon tetap terbuka, item bisa ditambah.',
+      );
       await _load();
     } else {
       // Bayar & tutup → momen menang + opsi cetak nota (sama seperti kasir).
@@ -855,11 +1261,41 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       final r = PosResult.fromOrder(
         fresh,
         cashReceived: outcome.cashReceived,
-        paymentMethod: outcome.methodLabel.isEmpty ? order.paymentMethodDisplay : outcome.methodLabel,
+        paymentMethod: outcome.methodLabel.isEmpty
+            ? order.paymentMethodDisplay
+            : outcome.methodLabel,
       );
-      presentPosSuccess(context, r, onDone: () {
-        if (mounted) Navigator.of(context).pop();
-      });
+      presentPosSuccess(
+        context,
+        r,
+        onDone: () {
+          if (mounted) Navigator.of(context).pop();
+        },
+      );
+    }
+  }
+
+  bool _canRefund(PosOrder order) =>
+      order.canRefund && context.read<AuthController>().can(Perm.ordersCancel);
+
+  Future<void> _refund(
+    PosOrder order, {
+    bool cancel = false,
+    int? amount,
+    String? reason,
+  }) async {
+    final ok = await showOrderRefundSheet(
+      context,
+      order,
+      cancel: cancel,
+      amount: amount,
+      reason: reason,
+    );
+    if (!ok || !mounted) return;
+    if (cancel) {
+      Navigator.of(context).pop();
+    } else {
+      await _load();
     }
   }
 
@@ -869,9 +1305,15 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
         title: const Text('Batalkan pesanan?', style: BKText.title),
-        content: const Text('Pesanan terbuka ini akan dibatalkan.', style: BKText.bodyN),
+        content: const Text(
+          'Pesanan terbuka ini akan dibatalkan.',
+          style: BKText.bodyN,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Tidak')),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: const Text('Tidak'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: BK.crit),
             onPressed: () => Navigator.pop(dctx, true),
@@ -902,7 +1344,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     // Lama & berbukti = riwayat → baris ringkas (thumbnail kecil) agar tak makan
     // banyak ruang saat siklus kirim–tolak berulang.
     final pending = order.attempts.where((a) => a.isPending).toList();
-    final resolved = order.attempts.where((a) => !a.isPending && a.hasProof).toList();
+    final resolved = order.attempts
+        .where((a) => !a.isPending && a.hasProof)
+        .toList();
     if (pending.isEmpty && resolved.isEmpty) return const [];
     final anyPending = pending.isNotEmpty;
     return [
@@ -913,13 +1357,23 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             : 'Lampiran bukti transaksi',
       ),
       const SizedBox(height: 10),
-      for (final a in pending) Padding(padding: const EdgeInsets.only(bottom: 10), child: _proofCard(a)),
+      for (final a in pending)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _proofCard(a),
+        ),
       if (resolved.isNotEmpty) ...[
         if (anyPending) const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.only(bottom: 8, top: 2),
-          child: Text('Bukti sebelumnya (${resolved.length})',
-              style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
+          child: Text(
+            'Bukti sebelumnya (${resolved.length})',
+            style: BKText.small.copyWith(
+              fontWeight: FontWeight.w800,
+              color: BK.ink3,
+              letterSpacing: 0.3,
+            ),
+          ),
         ),
         Container(
           decoration: BoxDecoration(
@@ -929,7 +1383,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           ),
           child: Column(
             children: [
-              for (int i = 0; i < resolved.length; i++) _proofRowCompact(resolved[i], last: i == resolved.length - 1),
+              for (int i = 0; i < resolved.length; i++)
+                _proofRowCompact(resolved[i], last: i == resolved.length - 1),
             ],
           ),
         ),
@@ -945,36 +1400,60 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          border: last ? null : const Border(bottom: BorderSide(color: BK.line)),
+          border: last
+              ? null
+              : const Border(bottom: BorderSide(color: BK.line)),
         ),
-        child: Row(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(BK.r8),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Image.network(a.proofUrl, fit: BoxFit.cover,
-                  loadingBuilder: (ctx, child, p) => p == null ? child : const BKSkeleton(width: 44, height: 44, radius: 8),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(BK.r8),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Image.network(
+                  a.proofUrl,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (ctx, child, p) => p == null
+                      ? child
+                      : const BKSkeleton(width: 44, height: 44, radius: 8),
                   errorBuilder: (ctx, _, _) => Container(
-                        color: BK.card2,
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 18),
-                      )),
+                    color: BK.card2,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.broken_image_outlined,
+                      color: BK.ink3,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(a.methodLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: BKText.captionN.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text('${a.amount > 0 ? 'Rp${rupiah(a.amount)} · ' : ''}${_time(a.createdAt)}',
-                  style: BKText.hintN),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          _statusPill(a.status),
-        ]),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    a.methodLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BKText.captionN.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${a.amount > 0 ? 'Rp${rupiah(a.amount)} · ' : ''}${_time(a.createdAt)}',
+                    style: BKText.hintN,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _statusPill(a.status),
+          ],
+        ),
       ),
     );
   }
@@ -997,7 +1476,9 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   a.methodLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800),
+                  style: BKText.bodyStrong.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1025,49 +1506,77 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   child: Image.network(
                     a.proofUrl,
                     fit: BoxFit.cover,
-                    loadingBuilder: (ctx, child, progress) =>
-                        progress == null ? child : const BKSkeleton(width: double.infinity, height: 170, radius: 12),
+                    loadingBuilder: (ctx, child, progress) => progress == null
+                        ? child
+                        : const BKSkeleton(
+                            width: double.infinity,
+                            height: 170,
+                            radius: 12,
+                          ),
                     errorBuilder: (ctx, _, _) => Container(
                       color: BK.card2,
                       alignment: Alignment.center,
-                      child: const Icon(Icons.broken_image_outlined, color: BK.ink3, size: 28),
+                      child: const Icon(
+                        Icons.broken_image_outlined,
+                        color: BK.ink3,
+                        size: 28,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
-            Row(children: [
-              const Icon(Icons.zoom_in_rounded, size: 15, color: BK.ink3),
-              const SizedBox(width: 5),
-              const Text('Ketuk untuk perbesar', style: BKText.hintN),
-            ]),
+            Row(
+              children: [
+                const Icon(Icons.zoom_in_rounded, size: 15, color: BK.ink3),
+                const SizedBox(width: 5),
+                const Text('Ketuk untuk perbesar', style: BKText.hintN),
+              ],
+            ),
           ] else ...[
             // Metode tanpa lampiran (cash / transfer tanpa upload) - tetap bisa
             // diverifikasi manual oleh kasir.
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(color: BK.card2, borderRadius: BorderRadius.circular(BK.rSm)),
-              child: Row(children: [
-                const Icon(Icons.info_outline_rounded, size: 16, color: BK.ink3),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Diajukan tanpa lampiran bukti. Konfirmasi pembayaran diterima sebelum menerima.',
-                      style: BKText.captionN.copyWith(color: BK.ink2)),
-                ),
-              ]),
+              decoration: BoxDecoration(
+                color: BK.card2,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: BK.ink3,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Diajukan tanpa lampiran bukti. Konfirmasi pembayaran diterima sebelum menerima.',
+                      style: BKText.captionN.copyWith(color: BK.ink2),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
           if (a.payerNote.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Catatan: ${a.payerNote}', style: BKText.captionN.copyWith(color: BK.ink2)),
+            Text(
+              'Catatan: ${a.payerNote}',
+              style: BKText.captionN.copyWith(color: BK.ink2),
+            ),
           ],
           // QRIS Bookinaja diverifikasi tim Bookinaja - tenant tak bisa verifikasi manual.
           if (a.isPending && a.isBookinajaManaged) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(color: BK.accentSoft, borderRadius: BorderRadius.circular(BK.rSm)),
+              decoration: BoxDecoration(
+                color: BK.accentSoft,
+                borderRadius: BorderRadius.circular(BK.rSm),
+              ),
               child: Text(
                 'Diverifikasi oleh tim Bookinaja, verifikasi manual tidak tersedia untuk QRIS Bookinaja.',
                 style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
@@ -1077,33 +1586,45 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
           // CTA verifikasi - muncul untuk attempt yang masih menunggu keputusan.
           else if (a.isPending && a.id.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: BK.crit,
-                    side: const BorderSide(color: BK.crit),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: BK.crit,
+                      side: const BorderSide(color: BK.crit),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    onPressed: _verifyBusy
+                        ? null
+                        : () => _decidePayment(a, approve: false),
+                    icon: const Icon(Icons.close_rounded, size: 17),
+                    label: const Text(
+                      'Tolak',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
-                  onPressed: _verifyBusy ? null : () => _decidePayment(a, approve: false),
-                  icon: const Icon(Icons.close_rounded, size: 17),
-                  label: const Text('Tolak', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: BK.live,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.live,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    onPressed: _verifyBusy
+                        ? null
+                        : () => _decidePayment(a, approve: true),
+                    icon: const Icon(Icons.verified_rounded, size: 18),
+                    label: const Text(
+                      'Terima pembayaran',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
-                  onPressed: _verifyBusy ? null : () => _decidePayment(a, approve: true),
-                  icon: const Icon(Icons.verified_rounded, size: 18),
-                  label: const Text('Terima pembayaran', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ],
         ],
       ),
@@ -1111,19 +1632,29 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   /// Verifikasi (approve) atau tolak (reject) pembayaran manual customer.
-  Future<void> _decidePayment(PosPaymentAttempt a, {required bool approve}) async {
+  Future<void> _decidePayment(
+    PosPaymentAttempt a, {
+    required bool approve,
+  }) async {
     if (_verifyBusy) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(approve ? 'Terima pembayaran?' : 'Tolak pembayaran?'),
-        content: Text(approve
-            ? 'Bukti dianggap valid. Order akan ditandai lunas sesuai nominal Rp${rupiah(a.amount)}.'
-            : 'Bukti dianggap tidak valid. Customer bisa mengajukan ulang atau bayar di kasir.'),
+        content: Text(
+          approve
+              ? 'Bukti dianggap valid. Order akan ditandai lunas sesuai nominal Rp${rupiah(a.amount)}.'
+              : 'Bukti dianggap tidak valid. Customer bisa mengajukan ulang atau bayar di kasir.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: approve ? BK.live : BK.crit),
+            style: FilledButton.styleFrom(
+              backgroundColor: approve ? BK.live : BK.crit,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(approve ? 'Ya, terima' : 'Ya, tolak'),
           ),
@@ -1140,7 +1671,10 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         await ctrl.rejectPaymentAttempt(a.id);
       }
       if (!mounted) return;
-      BkToast.success(context, approve ? 'Pembayaran diverifikasi' : 'Pembayaran ditolak');
+      BkToast.success(
+        context,
+        approve ? 'Pembayaran diverifikasi' : 'Pembayaran ditolak',
+      );
       await _silentReload();
     } catch (e) {
       if (mounted) BkToast.error(context, 'Gagal memproses', subtitle: '$e');
@@ -1176,14 +1710,26 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
               minScale: 0.8,
               maxScale: 4,
               child: Center(
-                child: Image.network(url, fit: BoxFit.contain,
-                    errorBuilder: (ctx, _, _) => const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 40)),
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (ctx, _, _) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white70,
+                    size: 40,
+                  ),
+                ),
               ),
             ),
             Positioned(
-              top: 40, right: 16,
+              top: 40,
+              right: 16,
               child: IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
                 onPressed: () => Navigator.of(dctx).pop(),
               ),
             ),
@@ -1242,7 +1788,8 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     if (k.isEmpty) return '-';
     if (k == 'cash') return 'Tunai';
     if (k.contains('qris') || k.contains('qr')) return 'QRIS';
-    if (k.contains('transfer') || k.contains('bank') || k.contains('va')) return 'Transfer bank';
+    if (k.contains('transfer') || k.contains('bank') || k.contains('va'))
+      return 'Transfer bank';
     // Metode custom tenant: pakai display_name (mis. "custom_xxxx" → "QRIS Toko").
     final l = label.trim();
     if (l.isNotEmpty && l.toLowerCase() != k) return l;
@@ -1262,74 +1809,145 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final hasNotes = order.notes.trim().isNotEmpty;
     final hasTable = order.tableLabel.trim().isNotEmpty;
     final createdBy = order.createdByName.trim();
-    if (!order.isSelfOrder && !order.byStaff && !hasCustomer && !hasNotes && !hasTable) return const [];
+    if (!order.isSelfOrder &&
+        !order.byStaff &&
+        !hasCustomer &&
+        !hasNotes &&
+        !hasTable)
+      return const [];
 
-    // Sumber order (dari mana / di mana).
-    final table = hasTable ? ' · Meja ${order.tableLabel}' : '';
-    final String srcLabel = order.byStaff
-        ? 'Kasir$table'
+    // Meja: label bisa "Table 6"/"Meja 6"/"6" → tampilkan "Meja 6".
+    final tableNo = order.tableLabel.trim().replaceFirst(
+      RegExp(r'^(meja|table)\s*', caseSensitive: false),
+      '',
+    );
+    final String source = order.byStaff
+        ? (createdBy.isNotEmpty ? 'Kasir · $createdBy' : 'Kasir')
         : order.isDineIn
-            ? 'Pesan di Meja$table'
-            : order.isTakeaway
-                ? 'App · Bawa pulang'
-                : 'Kasir$table';
+        ? 'Pesan sendiri di meja'
+        : order.isTakeaway
+        ? 'Pesan sendiri · bawa pulang'
+        : (createdBy.isNotEmpty ? 'Kasir · $createdBy' : 'Kasir');
+    final IconData sourceIcon = order.byStaff
+        ? Icons.point_of_sale_rounded
+        : order.isTakeaway
+        ? Icons.shopping_bag_outlined
+        : Icons.qr_code_2_rounded;
 
-    final displayName = name.isNotEmpty ? name : (hasCustomer ? 'Pelanggan' : 'Pelanggan umum');
+    final displayName = name.isNotEmpty ? name : 'Pelanggan umum';
     final initials = name.isEmpty
         ? ''
-        : name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
-
-    Widget info(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            Text(label, style: BKText.bodySm.copyWith(color: BK.ink3)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: BKText.bodySm.copyWith(color: BK.ink, fontWeight: FontWeight.w600)),
-            ),
-          ]),
-        );
+        : name
+              .split(RegExp(r'\s+'))
+              .where((w) => w.isNotEmpty)
+              .take(2)
+              .map((w) => w[0].toUpperCase())
+              .join();
 
     return [
       Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: BK.card,
           borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: order.isSelfOrder ? BK.accent.withValues(alpha: 0.3) : BK.line),
+          border: Border.all(color: BK.line),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
+        child: Row(
+          children: [
             CircleAvatar(
-              radius: 20,
-              backgroundColor: hasCustomer ? BK.accent.withValues(alpha: 0.12) : BK.line,
+              radius: 22,
+              backgroundColor: hasCustomer
+                  ? BK.accent.withValues(alpha: 0.12)
+                  : BK.bg,
               child: initials.isNotEmpty
-                  ? Text(initials, style: BKText.bodySm.copyWith(color: BK.accent, fontWeight: FontWeight.w800))
-                  : const Icon(Icons.person_outline_rounded, size: 20, color: BK.ink3),
+                  ? Text(
+                      initials,
+                      style: BKText.bodyMd.copyWith(
+                        color: BK.accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.person_outline_rounded,
+                      size: 22,
+                      color: BK.ink3,
+                    ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(displayName,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700, color: hasCustomer ? BK.ink : BK.ink3)),
-                const SizedBox(height: 2),
-                Text(phone.isNotEmpty ? '$phone · Pelanggan' : 'Pelanggan',
-                    style: BKText.small.copyWith(color: BK.ink3)),
-              ]),
+                    style: BKText.bodyMd.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: BK.ink,
+                    ),
+                  ),
+                  if (phone.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(phone, style: BKText.small.copyWith(color: BK.ink3)),
+                  ],
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(sourceIcon, size: 14, color: BK.ink3),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          source,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BKText.small.copyWith(
+                            color: BK.ink3,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ]),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: BK.line),
-          const SizedBox(height: 4),
-          info('Sumber', srcLabel),
-          if (createdBy.isNotEmpty) info('Dibuat oleh', createdBy),
-        ]),
+            if (hasTable) ...[
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: BK.accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(BK.r16),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'MEJA',
+                      style: BKText.small.copyWith(
+                        color: BK.accent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10,
+                        letterSpacing: .6,
+                      ),
+                    ),
+                    Text(
+                      tableNo,
+                      style: BKText.titleSm.copyWith(
+                        color: BK.accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
       if (hasNotes) ...[
         const SizedBox(height: 10),
@@ -1341,182 +1959,118 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
             borderRadius: BorderRadius.circular(BK.r16),
             border: Border.all(color: BK.pend.withValues(alpha: 0.35)),
           ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.sticky_note_2_outlined, size: 17, color: BK.pend),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Catatan pemesan',
-                    style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.pend, letterSpacing: 0.3)),
-                const SizedBox(height: 3),
-                Text(order.notes.trim(),
-                    style: BKText.bodyMdN.copyWith(color: BK.ink, height: 1.4)),
-              ]),
-            ),
-          ]),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.sticky_note_2_outlined,
+                size: 17,
+                color: BK.pend,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Catatan pemesan',
+                      style: BKText.small.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: BK.pend,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      order.notes.trim(),
+                      style: BKText.bodyMdN.copyWith(
+                        color: BK.ink,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
-      // Kontrol penyiapan (dapur/kasir) - hanya self-order yang masih berjalan.
-      if (order.isSelfOrder && order.status != 'completed' && order.status != 'cancelled') ...[
-        const SizedBox(height: 10),
-        _fulfillmentControl(order),
       ],
       const SizedBox(height: 14),
     ];
   }
 
-  static const _fulfillSteps = [
-    ('placed', 'Diterima'),
-    ('preparing', 'Disiapkan'),
-    ('ready', 'Siap'),
-  ];
-
-  Widget _fulfillmentControl(PosOrder order) {
-    final current = order.fulfillmentStatus;
-    // "Bayar di depan" belum lunas: dapur ditahan (proyeksi backend
-    // 'awaiting_payment'). Tampilkan terkunci - guard final tetap di server.
-    if (current == 'awaiting_payment') {
-      // Customer sudah mengirim pembayaran (menunggu verifikasi)? Ubah pesan agar
-      // kasir tahu bola ada di dia (tinjau bukti di atas), bukan menunggu customer.
-      final hasPendingProof = order.attempts.any((a) => a.isPending);
-      final (IconData icon, Color tone, String title, String body) = hasPendingProof
-          ? (
-              Icons.fact_check_outlined,
-              BK.pend,
-              'Menunggu verifikasi',
-              'Customer sudah mengirim pembayaran. Tinjau bukti di atas lalu verifikasi sebelum pesanan disiapkan.',
-            )
-          : (
-              Icons.lock_clock_rounded,
-              BK.crit,
-              'Menunggu pembayaran',
-              'Kebijakan bayar di depan, selesaikan pembayaran dulu sebelum menyiapkan pesanan.',
-            );
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.radius),
-          border: Border.all(color: BK.line),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 18, color: tone),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text(body, style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4)),
-            ]),
-          ),
-        ]),
-      );
-    }
-    final idx = _fulfillSteps.indexWhere((s) => s.$1 == current).clamp(0, 2);
-    final next = idx < 2 ? _fulfillSteps[idx + 1] : null;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: BK.card,
-        borderRadius: BorderRadius.circular(BK.radius),
-        border: Border.all(color: BK.line),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Penyiapan pesanan',
-            style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 0.3)),
-        const SizedBox(height: 10),
-        FulfillmentStepperRow(status: current, accent: BK.accent),
-        const SizedBox(height: 12),
-        if (next != null)
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 12)),
-              onPressed: _acting ? null : () => _advanceFulfillment(order, next.$1),
-              child: Text(
-                // "Tandai siap" tetap mengirim notif "pesanan siap" ke customer
-                // (push + inbox) di backend - tak perlu diembel-embelkan di label.
-                next.$1 == 'preparing' ? 'Mulai siapkan' : 'Tandai siap',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          )
-        else
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.check_circle_rounded, size: 18, color: BK.live),
-              const SizedBox(width: 8),
-              Text('Siap diambil/diantar', style: BKText.bodyMd.copyWith(color: BK.live)),
-            ]),
-            const SizedBox(height: 6),
-            Text(
-              order.balanceDue <= 0
-                  ? (order.tableLabel.trim().isNotEmpty
-                      ? 'Antar pesanan ke meja, lalu tandai telah diantar.'
-                      : 'Serahkan pesanan, lalu tandai telah diambil.')
-                  : 'Terima pembayaran di kasir, lalu tutup bon lewat tombol di bawah.',
-              style: BKText.captionN.copyWith(color: BK.ink2, height: 1.4),
-            ),
-            // Sudah lunas → aksi eksplisit menyelesaikan pesanan (tutup bon). Bila
-            // belum lunas, penyelesaian lewat "Bayar & tutup" di bawah (bayar dulu).
-            if (order.balanceDue <= 0) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: BK.live, padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: _acting ? null : () => _closeBon(order),
-                  icon: const Icon(Icons.done_all_rounded, size: 18),
-                  label: Text(
-                    order.tableLabel.trim().isNotEmpty ? 'Tandai telah diantar' : 'Tandai telah diambil',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-            ],
-          ]),
-      ]),
-    );
-  }
-
-  Future<void> _advanceFulfillment(PosOrder order, String status) async {
-    setState(() => _acting = true);
-    try {
-      final updated = await context.read<PosController>().setFulfillment(order.id, status);
-      if (mounted) setState(() => _order = updated);
-    } catch (e) {
-      if (mounted) BkToast.error(context, 'Gagal memperbarui', subtitle: '$e');
-    } finally {
-      if (mounted) setState(() => _acting = false);
-    }
-  }
-
-  Widget _timelineCount(PosOrder order) => DetailCountBadge(_buildTimeline(order).length);
+  Widget _timelineCount(PosOrder order) =>
+      DetailCountBadge(_buildTimeline(order).length);
 
   bool _canEditItem(PosOrderLine item) =>
-      _isOpen && item.ids.isNotEmpty && context.read<AuthController>().can(Perm.ordersEdit);
+      _isOpen &&
+      item.ids.isNotEmpty &&
+      context.read<AuthController>().can(Perm.ordersEdit);
 
   MenuItem? _menuParent(PosOrderLine item) {
     final menu = context.read<PosController>().menu.data ?? const <MenuItem>[];
     for (final m in menu) {
-      if (m.id == item.fnbItemId || m.variants.any((v) => v.id == item.fnbItemId)) return m;
+      if (m.id == item.fnbItemId ||
+          m.variants.any((v) => v.id == item.fnbItemId))
+        return m;
     }
     return null;
   }
 
-  Future<void> _applyEdit(PosOrder order, PosOrderLine item,
-      {required int qty, List<String>? choiceIds, String? variantId}) async {
+  Future<void> _applyEdit(
+    PosOrder order,
+    PosOrderLine item, {
+    required int qty,
+    List<String>? choiceIds,
+    String? variantId,
+  }) async {
     if (_acting) return;
     setState(() => _acting = true);
     try {
-      await context.read<PosController>().editOrderLine(order.id, item,
-          qty: qty, choiceIds: choiceIds, fnbItemId: variantId);
+      await context.read<PosController>().editOrderLine(
+        order.id,
+        item,
+        qty: qty,
+        choiceIds: choiceIds,
+        fnbItemId: variantId,
+      );
       if (!mounted) return;
       if (qty == 0) BkToast.success(context, '${item.name} dihapus');
       await _load();
     } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (mounted &&
+          msg.contains('kurangi lewat refund') &&
+          _canRefund(order)) {
+        // Mengurangi item pesanan yg sudah dibayar → kembalikan selisihnya
+        // dulu, lalu ulangi perubahan item.
+        setState(() => _acting = false);
+        final unit = item.quantity > 0
+            ? (item.subtotal / item.quantity).round()
+            : item.unitPrice;
+        final newTotal = order.grandTotal - unit * (item.quantity - qty);
+        final diff = order.paidAmount - newTotal;
+        final ok =
+            diff > 0 &&
+            await showOrderRefundSheet(
+              context,
+              order,
+              amount: diff,
+              reason: 'Item dikurangi: ${item.name}',
+            );
+        if (ok && mounted)
+          return _applyEdit(
+            order,
+            item,
+            qty: qty,
+            choiceIds: choiceIds,
+            variantId: variantId,
+          );
+        if (mounted) await _load();
+        return;
+      }
       if (mounted) {
-        BkToast.error(context, 'Gagal mengubah item', subtitle: e.toString().replaceFirst('Exception: ', ''));
+        BkToast.error(context, 'Gagal mengubah item', subtitle: msg);
         await _load();
       }
     } finally {
@@ -1528,41 +2082,59 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => BkDialog(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(color: BK.critSoft, shape: BoxShape.circle),
-            child: const Icon(Icons.delete_outline_rounded, color: BK.crit),
-          ),
-          const SizedBox(height: 12),
-          Text('Hapus ${item.name}?', style: BKText.bodyStrong),
-          const SizedBox(height: 4),
-          Text(
-            '${item.quantity} item · Rp${rupiah(item.subtotal)} dikeluarkan dari pesanan ini.',
-            style: BKText.captionN,
-          ),
-          const SizedBox(height: 18),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal'))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: BK.crit),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Hapus'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: BK.critSoft,
+                shape: BoxShape.circle,
               ),
+              child: const Icon(Icons.delete_outline_rounded, color: BK.crit),
             ),
-          ]),
-        ]),
+            const SizedBox(height: 12),
+            Text('Hapus ${item.name}?', style: BKText.bodyStrong),
+            const SizedBox(height: 4),
+            Text(
+              '${item.quantity} item · Rp${rupiah(item.subtotal)} dikeluarkan dari pesanan ini.',
+              style: BKText.captionN,
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: BK.crit),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Hapus'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
     if (ok == true && mounted) await _applyEdit(order, item, qty: 0);
   }
 
   Future<void> _editItemQty(PosOrder order, PosOrderLine item) async {
-    final qty = await showQtyInput(context, name: item.name, current: item.quantity);
+    final qty = await showQtyInput(
+      context,
+      name: item.name,
+      current: item.quantity,
+    );
     if (qty == null || qty == item.quantity || !mounted) return;
     if (qty == 0) return _confirmRemove(order, item);
     await _applyEdit(order, item, qty: qty);
@@ -1589,11 +2161,20 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
       initialVariantId: item.fnbItemId,
     );
     if (pick == null || !mounted) return;
-    await _applyEdit(order, item,
-        qty: pick.qty, choiceIds: pick.choiceIds, variantId: pick.variantId ?? parent.id);
+    await _applyEdit(
+      order,
+      item,
+      qty: pick.qty,
+      choiceIds: pick.choiceIds,
+      variantId: pick.variantId ?? parent.id,
+    );
   }
 
-  Widget _itemRow(PosOrderLine item, {required bool last, required PosOrder order}) {
+  Widget _itemRow(
+    PosOrderLine item, {
+    required bool last,
+    required PosOrder order,
+  }) {
     final editing = _editingItems && _canEditItem(item);
     final sp = splitOptionLabels(item.options);
     final hasOptions = item.options.isNotEmpty || item.choiceIds.isNotEmpty;
@@ -1615,8 +2196,13 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                   if (!editing) ...[
                     SizedBox(
                       width: 28,
-                      child: Text('${item.quantity}×',
-                          style: BKText.bodyStrong.copyWith(color: BK.accent, fontWeight: FontWeight.w800)),
+                      child: Text(
+                        '${item.quantity}×',
+                        style: BKText.bodyStrong.copyWith(
+                          color: BK.accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 6),
                   ],
@@ -1631,13 +2217,21 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                         ],
                         if (item.quantity > 1 && !editing) ...[
                           const SizedBox(height: 2),
-                          Text('@ Rp${rupiah(item.unitPrice)}', style: BKText.captionN),
+                          Text(
+                            '@ Rp${rupiah(item.unitPrice)}',
+                            style: BKText.captionN,
+                          ),
                         ],
                       ],
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text('Rp${rupiah(item.subtotal)}', style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w900)),
+                  Text(
+                    'Rp${rupiah(item.subtotal)}',
+                    style: BKText.bodyStrong.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ],
               ),
               if (editing) ...[
@@ -1645,10 +2239,16 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                 Row(
                   children: [
                     if (hasOptions)
-                      _pillButton(Icons.tune_rounded, 'Opsi', () => _editItemOptions(order, item)),
+                      _pillButton(
+                        Icons.tune_rounded,
+                        'Opsi',
+                        () => _editItemOptions(order, item),
+                      ),
                     const Spacer(),
                     _stepBtn(
-                      item.quantity <= 1 ? Icons.delete_outline_rounded : Icons.remove_rounded,
+                      item.quantity <= 1
+                          ? Icons.delete_outline_rounded
+                          : Icons.remove_rounded,
                       item.quantity <= 1 ? BK.crit : BK.ink,
                       () => item.quantity <= 1
                           ? _confirmRemove(order, item)
@@ -1660,10 +2260,19 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
                       child: SizedBox(
                         width: 40,
                         height: 36,
-                        child: Center(child: Text('${item.quantity}', style: BKText.bodyStrong)),
+                        child: Center(
+                          child: Text(
+                            '${item.quantity}',
+                            style: BKText.bodyStrong,
+                          ),
+                        ),
                       ),
                     ),
-                    _stepBtn(Icons.add_rounded, BK.ink, () => _applyEdit(order, item, qty: item.quantity + 1)),
+                    _stepBtn(
+                      Icons.add_rounded,
+                      BK.ink,
+                      () => _applyEdit(order, item, qty: item.quantity + 1),
+                    ),
                   ],
                 ),
               ],
@@ -1676,28 +2285,41 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
   }
 
   Widget _stepBtn(IconData icon, Color color, VoidCallback onTap) => Material(
-        color: BK.card2,
-        borderRadius: BorderRadius.circular(BK.rSm),
-        child: InkWell(
-          onTap: _acting ? null : onTap,
-          borderRadius: BorderRadius.circular(BK.rSm),
-          child: SizedBox(width: 36, height: 36, child: Icon(icon, size: 18, color: color)),
-        ),
-      );
+    color: BK.card2,
+    borderRadius: BorderRadius.circular(BK.rSm),
+    child: InkWell(
+      onTap: _acting ? null : onTap,
+      borderRadius: BorderRadius.circular(BK.rSm),
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Icon(icon, size: 18, color: color),
+      ),
+    ),
+  );
 
-  Widget _pillButton(IconData icon, String label, VoidCallback onTap) => InkWell(
+  Widget _pillButton(IconData icon, String label, VoidCallback onTap) =>
+      InkWell(
         onTap: _acting ? null : onTap,
         borderRadius: BorderRadius.circular(BK.rSm),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 15, color: BK.accent),
-            const SizedBox(width: 5),
-            Text(label, style: BKText.captionN.copyWith(color: BK.accent, fontWeight: FontWeight.w700)),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: BK.accent),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: BKText.captionN.copyWith(
+                  color: BK.accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       );
-
 
   Color _statusColor(String s) {
     switch (s.toLowerCase()) {
@@ -1728,7 +2350,6 @@ class _KasirOrderDetailScreenState extends State<KasirOrderDetailScreen> {
         return BK.ink3;
     }
   }
-
 }
 
 /// Tombol aksi sekunder berbentuk kotak (ikon-only) untuk action bar detail.
@@ -1738,20 +2359,26 @@ class _SquareAction extends StatelessWidget {
   final VoidCallback? onTap;
   final bool danger;
   final bool accent;
-  const _SquareAction({required this.icon, required this.tooltip, this.onTap, this.danger = false, this.accent = false});
+  const _SquareAction({
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+    this.danger = false,
+    this.accent = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final color = danger
         ? BK.crit
         : accent
-            ? BK.accent
-            : BK.ink;
+        ? BK.accent
+        : BK.ink;
     final borderColor = danger
         ? BK.crit.withValues(alpha: .4)
         : accent
-            ? BK.accent.withValues(alpha: .35)
-            : BK.line;
+        ? BK.accent.withValues(alpha: .35)
+        : BK.line;
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -1825,14 +2452,21 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
   }
 
   void _inc(MenuItem m) => setState(() {
-        _picked.update(m.id, (l) { l.qty++; return l; }, ifAbsent: () => CartLine(m));
-      });
+    _picked.update(m.id, (l) {
+      l.qty++;
+      return l;
+    }, ifAbsent: () => CartLine(m));
+  });
 
   // Menu ber-opsi: pilih opsi dulu; tiap kombinasi jadi baris sendiri.
   Future<void> _addWithOptions(MenuItem m) async {
     final pick = await showOptionPicker(context, m);
     if (pick == null || !mounted) return;
-    final line = CartLine.withOptions(m.asVariant(pick.variantId ?? m.id), pick.choiceIds, pick.qty);
+    final line = CartLine.withOptions(
+      m.asVariant(pick.variantId ?? m.id),
+      pick.choiceIds,
+      pick.qty,
+    );
     setState(() {
       _picked.update(line.key, (l) {
         l.qty += line.qty;
@@ -1841,33 +2475,32 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
     });
   }
 
-  int _qtyOfItem(String id) =>
-      _picked.values.fold(0, (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a);
-
-  void _clearItem(String id) =>
-      setState(() => _picked.removeWhere((_, l) => l.item.id == id || l.item.parentId == id));
+  int _qtyOfItem(String id) => _picked.values.fold(
+    0,
+    (a, l) => (l.item.id == id || l.item.parentId == id) ? a + l.qty : a,
+  );
 
   void _dec(MenuItem m) => setState(() {
-        final l = _picked[m.id];
-        if (l == null) return;
-        if (l.qty <= 1) {
-          _picked.remove(m.id);
-        } else {
-          l.qty--;
-        }
-      });
+    final l = _picked[m.id];
+    if (l == null) return;
+    if (l.qty <= 1) {
+      _picked.remove(m.id);
+    } else {
+      l.qty--;
+    }
+  });
 
   // Set kuantitas absolut dari dialog input qty (0 = hapus pilihan).
   void _setQty(MenuItem m, int qty) => setState(() {
-        if (qty <= 0) {
-          _picked.remove(m.id);
-          return;
-        }
-        _picked.update(m.id, (l) {
-          l.qty = qty;
-          return l;
-        }, ifAbsent: () => CartLine(m, qty));
-      });
+    if (qty <= 0) {
+      _picked.remove(m.id);
+      return;
+    }
+    _picked.update(m.id, (l) {
+      l.qty = qty;
+      return l;
+    }, ifAbsent: () => CartLine(m, qty));
+  });
 
   Future<void> _editQty(MenuItem m, int current) async {
     final qty = await showQtyInput(context, name: m.name, current: current);
@@ -1879,7 +2512,12 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
     final ctrl = context.watch<PosController>();
     final q = _query.trim().toLowerCase();
     final menu = (ctrl.menu.data ?? const <MenuItem>[])
-        .where((m) => q.isEmpty || m.name.toLowerCase().contains(q) || m.category.toLowerCase().contains(q))
+        .where(
+          (m) =>
+              q.isEmpty ||
+              m.name.toLowerCase().contains(q) ||
+              m.category.toLowerCase().contains(q),
+        )
         .toList();
     final viewInsets = MediaQuery.of(context).viewInsets.bottom;
 
@@ -1897,14 +2535,21 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(BK.r2)),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: BK.line,
+                borderRadius: BorderRadius.circular(BK.r2),
+              ),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Tambah item', style: BKText.title.copyWith(fontWeight: FontWeight.w900)),
+                child: Text(
+                  'Tambah item',
+                  style: BKText.title.copyWith(fontWeight: FontWeight.w900),
+                ),
               ),
             ),
             Padding(
@@ -1913,11 +2558,18 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   hintText: 'Cari menu…',
-                  prefixIcon: const Icon(Icons.search_rounded, color: BK.ink3, size: 20),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: BK.ink3,
+                    size: 20,
+                  ),
                   filled: true,
                   fillColor: BK.card2,
                   contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(BK.r14), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BK.r14),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
@@ -1925,28 +2577,32 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
               child: _loadingMenu
                   ? const LoadingList()
                   : _menuError != null
-                      ? StateView(
-                          mascot: MascotPose.error,
-                          icon: Icons.wifi_off_rounded,
-                          color: BK.crit,
-                          title: 'Gagal memuat menu',
-                          hint: '$_menuError',
-                        )
-                      : menu.isEmpty
-                          ? const StateView(
-                              mascot: MascotPose.noResult,
-                              icon: Icons.restaurant_menu_rounded,
-                              color: BK.ink3,
-                              title: 'Tidak ada menu',
-                              hint: 'Coba kata kunci lain.',
-                            )
-                          : ListView.separated(
-                              controller: scrollCtrl,
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                              itemCount: menu.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 8),
-                              itemBuilder: (_, i) => _row(menu[i]),
-                            ),
+                  ? StateView(
+                      mascot: MascotPose.error,
+                      icon: Icons.wifi_off_rounded,
+                      color: BK.crit,
+                      title: 'Gagal memuat menu',
+                      hint: '$_menuError',
+                    )
+                  : menu.isEmpty
+                  ? const StateView(
+                      mascot: MascotPose.noResult,
+                      icon: Icons.restaurant_menu_rounded,
+                      color: BK.ink3,
+                      title: 'Tidak ada menu',
+                      hint: 'Coba kata kunci lain.',
+                    )
+                  : GridView.builder(
+                      controller: scrollCtrl,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      // Grid & kartu sama dgn katalog kasir (konsisten).
+                      gridDelegate: catalogGridDelegate(
+                        context.isTablet,
+                        sheet: true,
+                      ),
+                      itemCount: menu.length,
+                      itemBuilder: (_, i) => _tile(menu[i]),
+                    ),
             ),
             SafeArea(
               top: false,
@@ -1955,10 +2611,19 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: BK.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
-                    onPressed: _count == 0 ? null : () => Navigator.of(context).pop(_picked.values.toList()),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BK.accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: _count == 0
+                        ? null
+                        : () => Navigator.of(
+                            context,
+                          ).pop(_picked.values.toList()),
                     child: Text(
-                      _count == 0 ? 'Pilih item' : 'Tambahkan $_count item · Rp${rupiah(_total)}',
+                      _count == 0
+                          ? 'Pilih item'
+                          : 'Tambahkan $_count item · Rp${rupiah(_total)}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -1971,84 +2636,15 @@ class _AddItemsSheetState extends State<_AddItemsSheet> {
     );
   }
 
-  Widget _row(MenuItem m) {
+  Widget _tile(MenuItem m) {
     final ber = m.hasOptions || m.hasVariants;
     final qty = ber ? _qtyOfItem(m.id) : (_picked[m.id]?.qty ?? 0);
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: BK.card2,
-        borderRadius: BorderRadius.circular(BK.r14),
-        border: Border.all(color: BK.line),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: BKText.bodyStrong.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            Text(priceRangeLabel(m.price, m.variants, rupiah), style: BKText.captionN),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        if (ber) ...[
-          if (qty > 0) ...[
-            Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
-            IconButton(
-              tooltip: 'Hapus pilihan',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _clearItem(m.id),
-              icon: const Icon(Icons.close_rounded, size: 18, color: BK.ink3),
-            ),
-          ],
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: BK.accentSoft,
-              foregroundColor: BK.accent,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            ),
-            onPressed: () => _addWithOptions(m),
-            child: Text('Tambah', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
-          ),
-        ] else if (qty == 0)
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: BK.accentSoft,
-              foregroundColor: BK.accent,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            ),
-            onPressed: () => _inc(m),
-            child: Text('Tambah', style: BKText.bodySm.copyWith(fontWeight: FontWeight.w800)),
-          )
-        else
-          Row(children: [
-            _qtyBtn(Icons.remove, () => _dec(m)),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _editQty(m, qty),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text('$qty', style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w900)),
-              ),
-            ),
-            _qtyBtn(Icons.add, () => _inc(m)),
-          ]),
-      ]),
+    return CatalogTile(
+      m: m,
+      qty: qty,
+      onAdd: () => ber ? _addWithOptions(m) : _inc(m),
+      onRemove: ber ? null : () => _dec(m),
+      onEditQty: () => _editQty(m, qty),
     );
   }
-
-  Widget _qtyBtn(IconData i, VoidCallback onTap) => Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(BK.r8),
-          child: Container(
-            width: 30, height: 30,
-            decoration: BoxDecoration(color: BK.accent, borderRadius: BorderRadius.circular(BK.r8)),
-            child: Icon(i, color: Colors.white, size: 16),
-          ),
-        ),
-      );
 }

@@ -3,14 +3,7 @@ import { redirect } from "next/navigation";
 
 import TableQrClientFallback from "./table-qr-client";
 
-/// QR "Pesan di Meja" (apex): `bookinaja.com/table/<token>`.
-/// App terpasang + App/Universal Links → OS buka app. Tanpa app → browser
-/// mendarat di sini. Resolve token di SERVER (tanpa layar spinner) → redirect
-/// ke landing tenant `<slug>.<host>/?table=<token>&t_label=<label>` (self-order
-/// web, Fase 2). `t_label` dioper agar landing tak perlu resolve token lagi.
-///
-/// Bila resolve server gagal (mis. Next server tak menjangkau API saat SSR),
-/// jatuh ke <TableQrClientFallback> yang resolve di browser - tanpa regresi.
+// URL cetak QR meja. Pelanggan melanjutkan pemesanan di website tenant.
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
 
@@ -34,7 +27,6 @@ export default async function TableQrApexLanding({
       if (res.ok) {
         const data = (await res.json()) as {
           tenant_slug?: string;
-          table_label?: string;
         };
         const slug = String(data?.tenant_slug || "").trim();
         if (slug) {
@@ -44,8 +36,6 @@ export default async function TableQrApexLanding({
             h.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
           if (host) {
             const qs = new URLSearchParams({ table: t });
-            const label = String(data?.table_label || "").trim();
-            if (label) qs.set("t_label", label);
             target = `${proto}://${slug}.${host}/?${qs.toString()}`;
           }
         }

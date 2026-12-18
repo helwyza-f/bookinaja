@@ -47,6 +47,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		platformProtected.Use(middleware.PlatformOnly())
 		{
 			platformProtected.GET("/me", cfg.PlatformHandler.Me)
+			platformProtected.POST("/devices", cfg.PushHandler.RegisterPlatform)
+			platformProtected.DELETE("/devices", cfg.PushHandler.Unregister)
+			platformProtected.GET("/devices/web-config", cfg.PushHandler.WebConfig)
 			platformProtected.GET("/summary", cfg.PlatformHandler.Summary)
 			platformProtected.POST("/emails/send", cfg.PlatformHandler.SendEmail)
 			platformProtected.GET("/emails/logs", cfg.PlatformHandler.ListEmailLogs)
@@ -72,6 +75,16 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.POST("/bookinaja-pay/reconcile", h.AdminReconcile)
 				platformProtected.GET("/bookinaja-pay/withdrawals", h.AdminListWithdrawals)
 				platformProtected.POST("/bookinaja-pay/withdrawals/:id/:action", h.AdminProcessWithdrawal)
+				platformProtected.GET("/bookinaja-pay/position", h.AdminPosition)
+				platformProtected.GET("/bookinaja-pay/payouts/due", h.AdminPayoutsDue)
+				platformProtected.POST("/bookinaja-pay/payouts/:tenant_id/paid", h.AdminMarkPayout)
+				platformProtected.POST("/bookinaja-pay/payouts/:tenant_id/undo/:id", h.AdminUndoPayout)
+				platformProtected.GET("/bookinaja-pay/payout-items/:id", h.AdminPayoutTransactions)
+				platformProtected.GET("/bookinaja-pay/cashbook", h.AdminCashbook)
+				if mh := cfg.MidtransHandler; mh != nil {
+					platformProtected.GET("/bookinaja-pay/qris-claims", mh.AdminListQrisClaims)
+					platformProtected.POST("/bookinaja-pay/qris-claims/:id/:action", mh.AdminReviewQrisClaim)
+				}
 			}
 			platformProtected.GET("/payment-gateway/midtrans", cfg.PlatformHandler.GetPlatformMidtrans)
 			platformProtected.PUT("/payment-gateway/midtrans", cfg.PlatformHandler.UpdatePlatformMidtrans)
@@ -142,6 +155,12 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.WhatsAppAdminHandler != nil {
 				platformProtected.GET("/wa/accounts", cfg.WhatsAppAdminHandler.ListAccounts)
 				platformProtected.POST("/wa/accounts", cfg.WhatsAppAdminHandler.SaveAccount)
+				platformProtected.GET("/wa/threads/:contactId/call-permission", cfg.WhatsAppAdminHandler.GetCallPermission)
+				platformProtected.POST("/wa/threads/:contactId/call-permission", cfg.WhatsAppAdminHandler.RequestCallPermission)
+				platformProtected.POST("/wa/threads/:contactId/calls", cfg.WhatsAppAdminHandler.StartCall)
+				platformProtected.POST("/wa/calls/:callId/action", cfg.WhatsAppAdminHandler.CallAction)
+				platformProtected.GET("/wa/bot-settings", cfg.WhatsAppAdminHandler.GetBotSettings)
+				platformProtected.PUT("/wa/bot-settings", cfg.WhatsAppAdminHandler.SaveBotSettings)
 				platformProtected.GET("/wa/templates", cfg.WhatsAppAdminHandler.ListTemplates)
 				platformProtected.POST("/wa/templates", cfg.WhatsAppAdminHandler.CreateTemplate)
 				platformProtected.GET("/wa/threads", cfg.WhatsAppAdminHandler.ListThreads)
@@ -171,6 +190,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				crmArea.GET("/crm/me", cfg.LeadsHandler.MeCRM)
 				crmArea.GET("/leads", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.List)
 				crmArea.GET("/leads/stats", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Stats)
+				crmArea.GET("/leads/today", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Today)
 				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Create)
 				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Import)
 				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Patch)
@@ -223,6 +243,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
 			user.POST("/me/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)
+			if mh := cfg.MidtransHandler; mh != nil {
+				user.POST("/me/bookings/:id/qris-claim", mh.CustomerClaimBookingQris)
+			}
 			user.POST("/me/orders/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
@@ -230,6 +253,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			user.POST("/me/orders/:id/payment-checkout", cfg.SalesHandler.CustomerCheckoutPayment)
 			user.POST("/me/orders/:id/manual-payment", cfg.SalesHandler.CustomerSubmitManualPayment)
 			user.POST("/me/orders/:id/cancel-payment", cfg.SalesHandler.CustomerWithdrawManualPayment)
+			if mh := cfg.MidtransHandler; mh != nil {
+				user.POST("/me/orders/:id/qris-report", mh.CustomerReportQris)
+			}
 			user.POST("/me/bookings/:id/extend", cfg.ReservationHandler.CustomerExtendSession)
 			user.POST("/me/bookings/:id/orders", cfg.ReservationHandler.CustomerAddOrder)
 			user.POST("/me/bookings/:id/addons", cfg.ReservationHandler.CustomerAddAddonItem)
@@ -297,6 +323,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
 			customerArea.POST("/bookings/:id/manual-payment", cfg.BillingHandler.SubmitManualBookingPayment)
+			if mh := cfg.MidtransHandler; mh != nil {
+				customerArea.POST("/bookings/:id/qris-claim", mh.CustomerClaimBookingQris)
+			}
 			customerArea.POST("/orders/:id/upload-proof", func(c *gin.Context) {
 				upload.HandleSingleUpload(c, "payments/proofs")
 			})
@@ -365,6 +394,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						delegAdmin.GET("/bookinaja-pay/ledger", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.Ledger)
 						delegAdmin.GET("/bookinaja-pay/ledger.csv", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.LedgerCSV)
 						delegAdmin.GET("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.ListWithdrawals)
+						delegAdmin.GET("/bookinaja-pay/payouts/:id/transactions", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.PayoutTransactions)
 						delegAdmin.POST("/bookinaja-pay/withdrawals", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.CashHandler.RequireManagerPin(cash.ManagerActionBpayPayout, nil), h.RequestWithdrawal)
 						delegAdmin.POST("/bookinaja-pay/withdrawals/:id/cancel", middleware.RequirePermission(tenant.PermissionSettingsPayments), h.CancelWithdrawal)
 						delegAdmin.POST("/bookinaja-pay/refunds", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.CashHandler.RequireManagerPin(cash.ManagerActionBpayPayout, nil), h.Refund)
@@ -453,6 +483,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.POST("/tenant/publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.PublishTenant)
 					delegAdmin.POST("/tenant/unpublish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.UnpublishTenant)
 					delegAdmin.POST("/tenant/fnb-publish", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetFnbPublished)
+					delegAdmin.PUT("/tenant/takeaway-enabled", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetTakeawayEnabled)
 					delegAdmin.POST("/tenant/menu-public", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetMenuPublic)
 					delegAdmin.POST("/tenant/discover-listed", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetDiscoverListed)
 					delegAdmin.PUT("/tenant/self-order", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.TenantHandler.SetSelfOrderEnabled)
@@ -638,6 +669,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.POST("/:id/checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Checkout)
 				salesOrders.POST("/:id/payment-checkout", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.CheckoutPayment)
 				salesOrders.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SubmitManualPayment)
+				if mh := cfg.MidtransHandler; mh != nil {
+					salesOrders.POST("/:id/qris-claim", middleware.RequirePermission(tenant.PermissionPosCheckout), mh.ClaimQris)
+				}
 				salesOrders.POST("/payment-attempts/:attempt_id/verify", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.CashHandler.RequireManagerPin(cash.ManagerActionPayVerify, nil), cfg.SalesHandler.VerifyManualPayment)
 				salesOrders.POST("/payment-attempts/:attempt_id/reject", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.RejectManualPayment)
 				// Apply promo di kasir = paritas dgn promo Create (butuh langganan aktif).
@@ -653,6 +687,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				salesOrders.DELETE("/:id/points", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.RemovePoints)
 				salesOrders.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.SalesHandler.SettleCash)
 				salesOrders.POST("/:id/close", middleware.RequirePermission(tenant.PermissionPosCheckout), cfg.SalesHandler.Close)
+				salesOrders.POST("/:id/refund", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderRefund, nil), cfg.SalesHandler.Refund)
 				salesOrders.POST("/:id/cancel", middleware.RequirePermission(tenant.PermissionOrdersCancel), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderCancel, cfg.SalesHandler.CancelNeedsManagerPin), cfg.SalesHandler.Cancel)
 				// Hapus (soft-delete) order dari laporan/daftar - owner-only default.
 				salesOrders.DELETE("/:id", middleware.RequirePermission(tenant.PermissionOrdersDelete), cfg.CashHandler.RequireManagerPin(cash.ManagerActionOrderDelete, nil), cfg.SalesHandler.SoftDelete)
@@ -875,6 +910,9 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				bookings.POST("/:id/settle-cash", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.SettleCash)
 				bookings.POST("/:id/refunded", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.ReservationHandler.MarkRefunded)
 				bookings.POST("/:id/manual-payment", middleware.RequirePermission(tenant.PermissionPosCashSettle), cfg.BillingHandler.SubmitManualBookingPayment)
+				if mh := cfg.MidtransHandler; mh != nil {
+					bookings.POST("/:id/qris-claim", middleware.RequirePermission(tenant.PermissionPosCashSettle), mh.ClaimBookingQris)
+				}
 				bookings.POST("/:id/upload-proof", middleware.RequirePermission(tenant.PermissionPosCashSettle), func(c *gin.Context) {
 					upload.HandleSingleUpload(c, "payments/proofs")
 				})

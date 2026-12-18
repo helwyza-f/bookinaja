@@ -188,7 +188,7 @@ func (s *Service) Login(ctx context.Context, req LoginReq) (*AuthResponse, error
 	// Verifikasi email DITUNDA (bukan syarat login): owner boleh masuk & menyiapkan
 	// bisnis walau belum verified. Gerbang verifikasi ada di readiness Terbitkan.
 
-	token, err := s.authSvc.GenerateAccountToken(account.ID)
+	token, err := s.issueAccountLogin(ctx, account)
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +436,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 		}
 	}
 
-	token, err := s.authSvc.GenerateAccountToken(account.ID)
+	token, err := s.issueAccountLogin(ctx, account)
 	if err != nil {
 		return nil, err
 	}

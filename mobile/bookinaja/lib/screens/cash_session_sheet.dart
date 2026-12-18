@@ -195,6 +195,7 @@ class _CashBody extends StatelessWidget {
           _row('Penjualan tunai', s.totals.sales),
           _row('Kas masuk', s.totals.cashIn),
           _row('Kas keluar', -s.totals.cashOut),
+          if (s.totals.refund > 0) _row('Refund tunai', -s.totals.refund),
           const Divider(height: 18, color: BK.line),
           _row('Kas seharusnya', s.expected, bold: true),
         ]),
@@ -555,6 +556,7 @@ class _CashScreenState extends State<CashScreen> {
       'sale' => ('Penjualan', BK.live, '+'),
       'cash_in' => ('Kas masuk', BK.live, '+'),
       'cash_out' => ('Kas keluar', BK.crit, '−'),
+      'refund' => ('Refund tunai', BK.crit, '−'),
       'drawer_open' => ('Laci dibuka', BK.ink3, ''),
       _ => (m.kind, BK.ink3, ''),
     };

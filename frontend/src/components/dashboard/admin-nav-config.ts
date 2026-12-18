@@ -108,6 +108,8 @@ export const operationalNavItems: AdminNavItem[] = [
   { label: "Pesanan", icon: MonitorPlay, href: "/admin/pos", group: "sell", modes: ["pos_only", "booking_pos"] },
   { label: "Kasir", icon: CreditCard, href: "/admin/kasir", group: "sell", modes: ["pos_only", "booking_pos"], requiresKasir: true },
   { label: "Laporan", icon: ReceiptText, href: "/admin/reports", group: "finance" },
+  // Bookinaja Pay (QRIS otomatis): saldo, transaksi & pencairan - akses cepat.
+  { label: "Saldo QRIS", icon: Wallet, href: "/admin/settings/bookinaja-pay", group: "finance" },
   // --- "Lainnya" (collapsible) - dipakai sesekali, bukan tiap menit ---
   { label: "Resources", icon: Grid2x2, href: "/admin/resources", group: "manage", modes: ["booking_only", "booking_pos"], secondary: true, hint: "Unit yang bisa dibooking" },
   { label: "Menu", icon: Utensils, href: "/admin/fnb", group: "manage", modes: ["pos_only", "booking_pos"], secondary: true, hint: "Kelola item & harga jual" },

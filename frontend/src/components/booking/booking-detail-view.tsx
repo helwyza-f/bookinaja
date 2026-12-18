@@ -65,6 +65,8 @@ import {
 import { toast } from "sonner";
 import { GoogleReviewRequest } from "@/components/admin/google-review-request";
 import { NoteDialog } from "@/components/booking/note-dialog";
+import { BookingRefundDialog, type BookingRefundMethod } from "@/components/booking/booking-refund-dialog";
+import { QrisClaimPanel } from "@/components/pos/qris-claim-panel";
 import { cn } from "@/lib/utils";
 import { BookingDetailSkeleton } from "@/components/dashboard/booking-detail-skeleton";
 import { hasPermission } from "@/lib/admin-access";
@@ -744,15 +746,18 @@ export function BookingDetailView({
     await handleUpdateStatus("completed");
   };
 
-  const handleMarkRefunded = async () => {
-    if (!window.confirm("Pastikan dana sudah dikembalikan ke pelanggan. Tandai refund selesai?")) return;
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [qrisClaimOpen, setQrisClaimOpen] = useState(false);
+  const handleMarkRefunded = async (method: BookingRefundMethod, note: string) => {
     setUpdating(true);
     try {
-      await api.post(`/bookings/${params.id}/refunded`, {});
+      await api.post(`/bookings/${params.id}/refunded`, { method, note });
       toast.success("Refund ditandai selesai");
+      setRefundOpen(false);
       fetchDetail();
-    } catch {
-      toast.error("Gagal menandai refund");
+    } catch (error) {
+      const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(message || "Gagal menandai refund");
     } finally {
       setUpdating(false);
     }
@@ -1121,6 +1126,21 @@ export function BookingDetailView({
       onClick: () => openSettleSheet(),
       disabled: updating || !canSettleCash,
       tone: "dark",
+    });
+  }
+  // QRIS Bookinaja Pay sudah dibayar pelanggan tapi tak terdeteksi (HP server
+  // offline) → staf klaim + bukti; server memvalidasi QR ≤ 24 jam.
+  const claimableQris = (booking?.payment_attempts || []).find(
+    (a) => a.method_code === "bookinaja_qris" && (a.status === "pending" || a.status === "expired"),
+  );
+  if (claimableQris && booking?.id) {
+    adminActions.push({
+      key: "qris-claim",
+      title: "QRIS sudah dibayar, belum terdeteksi",
+      description: "Catat dengan bukti bayar pelanggan.",
+      icon: QrCode,
+      onClick: () => setQrisClaimOpen(true),
+      disabled: updating,
     });
   }
   // Aksi koreksi - ditampilkan langsung (paritas mobile), bukan dibungkus menu.
@@ -1929,7 +1949,7 @@ export function BookingDetailView({
                       variant="outline"
                       className="mt-2 rounded-lg border-rose-300 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:text-rose-300"
                       disabled={updating}
-                      onClick={handleMarkRefunded}
+                      onClick={() => setRefundOpen(true)}
                     >
                       Tandai sudah direfund
                     </Button>
@@ -2060,7 +2080,7 @@ export function BookingDetailView({
                   disabledReason: packageRuleReason(p, booking.end_time, 1, bookingTz),
                 }))}
                 addons={enableAddons ? controllerAddonItems : []}
-                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0) })) : []}
+                menu={enableFnb ? fnbCatalog.map((m) => ({ id: m.id, name: m.name, price: Number(m.price ?? m.unit_price ?? 0), raw: m as unknown as Record<string, unknown> })) : []}
                 onChanged={() => fetchDetail("background")}
               />
         ) : null}
@@ -2749,6 +2769,28 @@ export function BookingDetailView({
               </div>
             </DialogContent>
           </Dialog>
+          <Dialog open={qrisClaimOpen} onOpenChange={setQrisClaimOpen}>
+            <DialogContent className="sm:max-w-md">
+              {qrisClaimOpen && booking?.id ? (
+                <QrisClaimPanel
+                  claimEndpoint={`/bookings/${booking.id}/qris-claim`}
+                  payAmount={Number(claimableQris?.amount || 0)}
+                  onClose={() => setQrisClaimOpen(false)}
+                  onClaimed={() => {
+                    setQrisClaimOpen(false);
+                    void fetchDetail("background");
+                  }}
+                />
+              ) : null}
+            </DialogContent>
+          </Dialog>
+          <BookingRefundDialog
+            open={refundOpen}
+            onOpenChange={setRefundOpen}
+            paidAmount={Number(booking?.paid_amount || 0)}
+            saving={updating}
+            onSubmit={handleMarkRefunded}
+          />
           <NoteDialog
             open={noteDialogOpen}
             onOpenChange={setNoteDialogOpen}

@@ -87,13 +87,15 @@ class CashTotals {
   final int sales;
   final int cashIn;
   final int cashOut;
+  final int refund; // refund tunai ke pelanggan (keluar laci)
   final int drawerOpen;
-  const CashTotals({this.sales = 0, this.cashIn = 0, this.cashOut = 0, this.drawerOpen = 0});
+  const CashTotals({this.sales = 0, this.cashIn = 0, this.cashOut = 0, this.refund = 0, this.drawerOpen = 0});
 
   factory CashTotals.fromJson(Map<String, dynamic> j) => CashTotals(
         sales: _int(j['sales']),
         cashIn: _int(j['cash_in']),
         cashOut: _int(j['cash_out']),
+        refund: _int(j['refund']),
         drawerOpen: _int(j['drawer_open']),
       );
 }

@@ -792,7 +792,8 @@ type Tenant struct {
 	// Discoverability "Makan di tempat" (migration 000085). WAJIB dipetakan:
 	// GetByID memakai `SELECT * FROM tenants` + sqlx mode aman - kolom tanpa field
 	// tujuan menggagalkan seluruh scan.
-	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
+	FnbPublished    bool `db:"fnb_published" json:"fnb_published"`
+	TakeawayEnabled bool `db:"takeaway_enabled" json:"-"`
 	// MenuPublic = tampilkan section menu/produk di halaman publik. Terpisah dari
 	// fnb_published (terima self-order) & is_published (tayang seluruh halaman).
 	MenuPublic bool `db:"menu_public" json:"menu_public"`
@@ -853,7 +854,13 @@ type PublicTenantProfile struct {
 	OwnerEmail  string    `db:"owner_email" json:"owner_email"`
 	// FnbPublished = opt-in tayang "Makan di tempat". Jadi gate landing pos_only
 	// (spec landing-menu-section §6): pos_only & !fnb_published → landing diblok.
-	FnbPublished bool `db:"fnb_published" json:"fnb_published"`
+	FnbPublished           bool   `db:"fnb_published" json:"fnb_published"`
+	TakeawayEnabled        bool   `db:"takeaway_enabled" json:"takeaway_enabled"`
+	SelfOrderPaymentTiming string `db:"self_order_payment_timing" json:"self_order_payment_timing"`
+	// OnlinePayReady = pelanggan bisa membayar dari HP (QRIS otomatis siap utk
+	// channel online, atau ada metode online aktif lain). Dihitung tiap
+	// request (tak ikut cache profil) agar ikut toggle program seketika.
+	OnlinePayReady bool `db:"-" json:"online_pay_ready"`
 	// MenuPublic = gate tampil section menu/produk di landing publik.
 	MenuPublic bool `db:"menu_public" json:"menu_public"`
 	// DiscoverListed false = unlisted → halaman publik diberi noindex.

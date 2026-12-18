@@ -29,6 +29,7 @@ const (
 	ManagerActionShiftAdjust  = "shift_adjust"   // koreksi hitung kas shift yang sudah ditutup
 	ManagerActionBpayPayout   = "bpay_payout"    // refund & tarik saldo Bookinaja Pay
 	ManagerActionMemberManage = "member_manage"  // tandai/cabut member & atur stempel manual
+	ManagerActionOrderRefund  = "order_refund"   // refund pesanan (uang dikembalikan ke pelanggan)
 )
 
 // ManagerPinHeader = header tempat klien mengirim PIN untuk aksi berpelindung.
@@ -37,7 +38,7 @@ const ManagerPinHeader = "X-Manager-Pin"
 var managerActions = []string{
 	ManagerActionDrawerOpen, ManagerActionOrderDelete, ManagerActionOrderCancel,
 	ManagerActionCashOut, ManagerActionPayVerify, ManagerActionShiftAdjust, ManagerActionBpayPayout,
-	ManagerActionMemberManage,
+	ManagerActionMemberManage, ManagerActionOrderRefund,
 }
 
 var ErrUnknownAction = errors.New("aksi PIN Manajer tidak dikenal")

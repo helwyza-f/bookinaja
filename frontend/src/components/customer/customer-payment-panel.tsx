@@ -48,6 +48,10 @@ export type PaymentPanelEndpoints = {
   checkout: string;
   /** Path detail untuk redirect balik setelah sukses. */
   detail: string;
+  /** POST { proof_url, note } - klaim QRIS otomatis yg tak terdeteksi (opsional). */
+  qrisClaim?: string;
+  /** Pesanan menu: pelanggan lapor ke kasir (bukan klaim langsung). */
+  qrisReport?: string;
 };
 
 export function PaymentPanel({
@@ -59,6 +63,7 @@ export function PaymentPanel({
   manualExtra,
   onCheckout,
   onPaid,
+  fullPayment = false,
 }: {
   amount: number;
   methods: PaymentMethod[];
@@ -72,6 +77,8 @@ export function PaymentPanel({
    *  dengan query mode & method). Bila diisi, dipakai ganti endpoints.checkout. */
   onCheckout?: (methodCode: string) => Promise<{ redirect_url?: string; snap_token?: string; qr_string?: string }>;
   onPaid: () => void;
+  /** Pesanan: QR dianggap lunas hanya bila sisa tagihan 0 (bukan DP). */
+  fullPayment?: boolean;
 }) {
   const [gatewayReady, setGatewayReady] = useState(false);
   const [selected, setSelected] = useState("");
@@ -231,6 +238,13 @@ export function PaymentPanel({
           qris={qris}
           amount={amount}
           detailEndpoint={endpoints.detail}
+          fullPayment={fullPayment}
+          claim={
+            endpoints.qrisClaim
+              ? { endpoint: endpoints.qrisClaim, uploadEndpoint: endpoints.uploadProof, customer: true }
+              : undefined
+          }
+          report={endpoints.qrisReport ? { endpoint: endpoints.qrisReport, uploadEndpoint: endpoints.uploadProof } : undefined}
           onPaid={onPaid}
           onRegenerate={async () => {
             try {

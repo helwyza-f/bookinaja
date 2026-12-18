@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/fnb"
 	"github.com/helwiza/backend/internal/platform/access"
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
@@ -36,7 +37,7 @@ func (r *Repository) getProfileCacheKey(slug string) string {
 }
 
 func (r *Repository) getPublicProfileCacheKey(slug string) string {
-	return fmt.Sprintf("tenant:public_profile:slug:%s", strings.ToLower(strings.TrimSpace(slug)))
+	return fmt.Sprintf("tenant:public_profile:v2:slug:%s", strings.ToLower(strings.TrimSpace(slug)))
 }
 
 func (r *Repository) getProfileByIDCacheKey(id string) string {
@@ -339,7 +340,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 		val, err := r.rdb.Get(ctx, cacheKey).Result()
 		if err == nil {
 			var profile PublicTenantProfile
-			if err := json.Unmarshal([]byte(val), &profile); err == nil {
+			if err := json.Unmarshal([]byte(val), &profile); err == nil && profile.SelfOrderPaymentTiming != "" {
 				return &profile, nil
 			}
 		}
@@ -354,6 +355,8 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.is_published, false) AS is_published,
 			COALESCE(owner.email, '') AS owner_email,
 			COALESCE(t.fnb_published, false) AS fnb_published,
+			t.takeaway_enabled,
+			COALESCE(NULLIF(BTRIM(t.self_order_payment_timing), ''), 'pay_first') AS self_order_payment_timing,
 			COALESCE(t.menu_public, true) AS menu_public,
 			COALESCE(t.discover_listed, true) AS discover_listed,
 			COALESCE(t.business_category, '') AS business_category,
@@ -1172,9 +1175,13 @@ func (r *Repository) UpdateLegal(ctx context.Context, tenantID uuid.UUID, terms,
 	}
 	if r.rdb != nil {
 		slug = strings.ToLower(strings.TrimSpace(slug))
+		// Admin membaca profil lewat cache per-ID (GetByID) - wajib ikut
+		// dibuang, kalau tidak isian lama yang tampil lagi seolah tak tersimpan.
 		_ = r.rdb.Del(ctx,
+			r.getProfileByIDCacheKey(tenantID.String()),
 			r.getProfileCacheKey(slug),
 			r.getPublicProfileCacheKey(slug),
+			r.getLandingCacheKey(slug),
 		).Err()
 	}
 	return nil
@@ -2392,6 +2399,25 @@ func (r *Repository) IsFnbPublished(ctx context.Context, tenantID uuid.UUID) (bo
 	return published, err
 }
 
+func (r *Repository) TakeawayEnabled(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var enabled bool
+	err := r.db.GetContext(ctx, &enabled, `SELECT takeaway_enabled FROM tenants WHERE id = $1`, tenantID)
+	return enabled, err
+}
+
+func (r *Repository) SetTakeawayEnabled(ctx context.Context, tenantID uuid.UUID, enabled bool) error {
+	var slug string
+	if err := r.db.GetContext(ctx, &slug, `
+		UPDATE tenants SET takeaway_enabled = $2, updated_at = NOW()
+		WHERE id = $1 RETURNING slug`, tenantID, enabled); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, r.getPublicProfileCacheKey(slug))
+	}
+	return nil
+}
+
 // GetSelfOrderPaymentTiming mengembalikan konfig alur bayar self-order tenant
 // ('pay_first' default | 'pay_later').
 func (r *Repository) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID) (string, error) {
@@ -2406,10 +2432,16 @@ func (r *Repository) GetSelfOrderPaymentTiming(ctx context.Context, tenantID uui
 
 // SetSelfOrderPaymentTiming menyetel konfig alur bayar self-order tenant.
 func (r *Repository) SetSelfOrderPaymentTiming(ctx context.Context, tenantID uuid.UUID, timing string) error {
-	_, err := r.db.ExecContext(ctx,
-		`UPDATE tenants SET self_order_payment_timing = $2, updated_at = NOW() WHERE id = $1`,
-		tenantID, timing)
-	return err
+	var slug string
+	if err := r.db.GetContext(ctx, &slug,
+		`UPDATE tenants SET self_order_payment_timing = $2, updated_at = NOW() WHERE id = $1 RETURNING slug`,
+		tenantID, timing); err != nil {
+		return err
+	}
+	if r.rdb != nil {
+		r.rdb.Del(ctx, r.getPublicProfileCacheKey(strings.ToLower(strings.TrimSpace(slug))))
+	}
+	return nil
 }
 
 // DineInDiscoverFeed mengembalikan tenant yang opt-in dine-in (fnb_published) &
@@ -3340,4 +3372,21 @@ func (r *Repository) GetDemoOwnerBySlug(ctx context.Context, slug string) (*User
 		return nil, nil
 	}
 	return &u, err
+}
+
+// OnlinePayReady true bila pelanggan bisa membayar pesanan dari HP: QRIS
+// otomatis (Bookinaja Pay) siap untuk channel online, atau tenant punya metode
+// pembayaran online aktif lain (transfer/QRIS static/gateway).
+func (r *Repository) OnlinePayReady(ctx context.Context, tenantID uuid.UUID) bool {
+	if bpay.ReadyFor(ctx, r.db, tenantID, bpay.ChannelOnline) {
+		return true
+	}
+	var ok bool
+	_ = r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM tenant_payment_methods
+			WHERE tenant_id = $1 AND is_active = true
+			  AND LOWER(COALESCE(channel, '')) <> 'offline'
+		)`, tenantID)
+	return ok
 }

@@ -13,6 +13,8 @@ type MenuSectionBodyProps = {
   orderHint: string; // "none" | "app" | "catalog" | "table_off"
   /** Label meja bila datang dari scan QR (untuk banner "table_off"). */
   tableLabel?: string | null;
+  /** Halaman tanpa navbar (QR meja): chip menempel di top-0 & gaya normal. */
+  standalone?: boolean;
   /** Teks notice katalog-saja (editable via Page Builder; default adaptif). */
   catalogNoticeText?: string;
   primaryColor: string;
@@ -39,6 +41,7 @@ export function MenuSectionBody({
   showPrices,
   orderHint,
   tableLabel,
+  standalone = false,
   catalogNoticeText,
   primaryColor,
   preset,
@@ -186,6 +189,7 @@ export function MenuSectionBody({
             onSelect={setActiveCategory}
             primaryColor={primaryColor}
             secondaryButtonClass={themeVisuals.secondaryButtonClass}
+            standalone={standalone}
           />
         ) : null}
         {categories.map((cat) => {
@@ -223,6 +227,7 @@ export function MenuSectionBody({
           onSelect={setActiveCategory}
           primaryColor={primaryColor}
           secondaryButtonClass={themeVisuals.secondaryButtonClass}
+          standalone={standalone}
         />
       ) : null}
       <div
@@ -230,7 +235,7 @@ export function MenuSectionBody({
         className={cn(
           showCategoryChips && "mt-4 md:mt-6",
           // Sisakan ruang utk navbar + chip sticky saat auto-scroll ke atas.
-          "scroll-mt-[140px] md:scroll-mt-0",
+          standalone ? "scroll-mt-[72px] md:scroll-mt-0" : "scroll-mt-[140px] md:scroll-mt-0",
         )}
       >
         {filtered.length ? renderItems(filtered) : (
@@ -249,7 +254,9 @@ function CategoryChips({
   onSelect,
   primaryColor,
   secondaryButtonClass,
+  standalone = false,
 }: {
+  standalone?: boolean;
   categories: string[];
   active: string | null;
   onSelect: (value: string | null) => void;
@@ -259,7 +266,7 @@ function CategoryChips({
   return (
     // Sticky kategori saat scroll di mobile - pola sama dgn katalog layanan
     // (resource). Nempel di bawah navbar (top-[82px]); desktop tetap wrap/center.
-    <div className="-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] max-md:sticky max-md:top-[82px] max-md:z-30 max-md:scroll-pl-6 max-md:border-b max-md:border-black/10 max-md:bg-white/80 max-md:py-3 max-md:pl-7 max-md:backdrop-blur-md max-md:dark:border-white/10 max-md:dark:bg-neutral-900/80 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+    <div className={cn("-mx-6 flex snap-x gap-2 overflow-x-auto px-6 [scrollbar-width:none] max-md:sticky max-md:z-30", standalone ? "max-md:top-0" : "max-md:top-[82px]", " max-md:scroll-pl-6 max-md:border-b max-md:border-black/10 max-md:bg-white/80 max-md:py-3 max-md:pl-7 max-md:backdrop-blur-md max-md:dark:border-white/10 max-md:dark:bg-neutral-900/80 md:mx-0 md:flex-wrap md:justify-center md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden")}>
       {[null, ...categories].map((cat) => {
         const isActive = (cat === null && active === null) || (cat !== null && active === cat);
         return (
@@ -268,7 +275,9 @@ function CategoryChips({
             type="button"
             onClick={() => onSelect(cat)}
             className={cn(
-              "shrink-0 snap-start whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold uppercase italic tracking-wide transition-colors",
+              "shrink-0 snap-start whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-colors",
+              // Landing ikut gaya tema; halaman QR meja pakai gaya normal (spt kasir).
+              standalone ? "text-sm font-semibold" : "uppercase italic tracking-wide",
               isActive ? "text-white" : secondaryButtonClass,
             )}
             style={isActive ? { backgroundColor: primaryColor } : undefined}

@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, Check, Lock, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { bookingEndDate, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
+import { bookingEndDateLabel, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
 
 export type ExtendPackageRule = {
   id: string;
@@ -123,13 +123,10 @@ export function ExtendPackagePanel({
   const addLabel = sel ? fmtPackageDuration(sel.p, qty) : "";
   // Inter-hari: tampilkan tanggal selesai baru (bulan kalender, sama dgn backend).
   const newEndLabel =
-    sel && isInterdayUnit(sel.p.price_unit) && endTime
-      ? bookingEndDate(new Date(endTime), sel.p.price_unit, sel.p.unit_duration, qty).toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          timeZone: timezone || "Asia/Jakarta",
-        })
+    sel && isInterdayUnit(sel.p.price_unit) && end && endTime
+      ? bookingEndDateLabel(
+          new Date(endTime), sel.p.price_unit, sel.p.unit_duration, qty, timezone || "Asia/Jakarta",
+        )
       : null;
   const total = sel ? qty * Number(sel.p.price || 0) : 0;
   const rp = (n: number) => `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;

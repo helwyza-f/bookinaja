@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suara notifikasi dipakai lewat nama (channel/FCM), jangan dibuang shrinker. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/order_incoming,@raw/payment_received,@raw/payment_review" />

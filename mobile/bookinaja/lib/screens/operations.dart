@@ -12,7 +12,6 @@ import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
 import 'kasir_history.dart';
-import 'kasir_scan_screen.dart';
 import '../ui/mascot.dart';
 
 /// POS "action desk" - daftar **transaksi** (booking + sales-order) yang perlu
@@ -123,10 +122,6 @@ class _OperationsScreenState extends State<OperationsScreen> {
                                   size: 48,
                                   onTap: () => _openFilter(lanes),
                                 ),
-                                if (_posOnly || auth.hasPosActivity) ...[
-                                  const SizedBox(width: 10),
-                                  _scanButton(context),
-                                ],
                               ],
                             ),
                             const SizedBox(height: 12),
@@ -244,27 +239,6 @@ class _OperationsScreenState extends State<OperationsScreen> {
     );
   }
 
-  // Tombol scan pesanan - disamakan tinggi & gaya dengan search bar agar rapi
-  // dalam satu row di paling atas.
-  Widget _scanButton(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(BK.r16),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const KasirScanScreen()),
-      ),
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: BK.card,
-          borderRadius: BorderRadius.circular(BK.r16),
-          border: Border.all(color: BK.line),
-        ),
-        child: const Icon(Icons.qr_code_scanner_rounded, color: BK.ink, size: 22),
-      ),
-    );
-  }
-
   Widget _searchBar() {
     return TextField(
       onChanged: (v) => setState(() => _query = v),
@@ -336,7 +310,14 @@ _StatusMeta _statusMeta(PosActionItem it, DateTime now) {
     if (it.requiresVerification) return const _StatusMeta('Verifikasi bukti', BK.pend);
     final s = it.status.toLowerCase();
     if (s == 'pending_payment') return const _StatusMeta('Belum bayar', BK.pend);
-    if (s == 'paid') return const _StatusMeta('Lunas', Color(0xFF1D4ED8)); // design-ok: aksen varian one-off
+    // Lunas tapi bon belum ditutup: QRIS/webhook (paid) atau bayar kasir
+    // dengan bon tetap terbuka (open, sisa 0).
+    final settledOpen = s == 'paid' || (s == 'open' && it.total > 0 && it.balanceDue <= 0);
+    if (settledOpen) {
+      return _StatusMeta(
+          it.tableLabel.trim().isNotEmpty || s == 'paid' ? 'Lunas · belum diantar' : 'Lunas · terbuka',
+          const Color(0xFF1D4ED8)); // design-ok: aksen varian one-off
+    } // design-ok: aksen varian one-off
     if (s == 'completed') return const _StatusMeta('Selesai', Color(0xFF0F9D58)); // design-ok: aksen varian one-off
     if (s == 'cancelled') return const _StatusMeta('Dibatalkan', BK.crit);
     return const _StatusMeta('Transaksi', BK.accent);
@@ -421,12 +402,13 @@ typedef _Lanes = ({
 bool _isPosOnlyPriority(PosActionItem it) {
   if (!it.isSalesOrder) return false;
   final s = it.status.toLowerCase();
-  return it.requiresVerification || s == 'open' || s == 'pending_payment';
+  // 'paid' = lunas tapi belum ditutup (belum diantar/diambil) → masih aktif.
+  return it.requiresVerification || s == 'open' || s == 'pending_payment' || s == 'paid';
 }
 
 bool _isPosOnlyFinal(PosActionItem it) {
   if (!it.isSalesOrder) return false;
-  return const {'paid', 'completed', 'cancelled'}.contains(it.status.toLowerCase());
+  return const {'completed', 'cancelled'}.contains(it.status.toLowerCase());
 }
 
 class _LaneTabs extends StatefulWidget {

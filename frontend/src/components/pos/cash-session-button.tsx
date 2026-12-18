@@ -53,7 +53,7 @@ type SessionView = {
   status: "open" | "closed";
   opened_at?: string | null;
   closed_at?: string | null;
-  totals: { sales: number; cash_in: number; cash_out: number; drawer_open: number };
+  totals: { sales: number; cash_in: number; cash_out: number; refund?: number; drawer_open: number };
   needs_daily_close: boolean;
   stale: boolean;
   payments: PaymentLine[];
@@ -377,6 +377,9 @@ export function CashSessionDialog({
                         <Row label="Penjualan tunai" value={formatIDR(session.totals.sales)} />
                         <Row label="Kas masuk" value={formatIDR(session.totals.cash_in)} />
                         <Row label="Kas keluar" value={`-${formatIDR(session.totals.cash_out)}`} />
+                        {(session.totals.refund || 0) > 0 ? (
+                          <Row label="Refund tunai" value={`-${formatIDR(session.totals.refund || 0)}`} />
+                        ) : null}
                         {/* Tunai sebelum shift dibuka ikut masuk "kas seharusnya" (paritas Z-report mobile). */}
                         {session.unrecorded_cash_sales > 0 ? (
                           <Row label="Tunai di luar sesi" value={formatIDR(session.unrecorded_cash_sales)} />
@@ -662,6 +665,9 @@ export function CashSessionDialog({
                   <Row label="Penjualan tunai" value={formatIDR(closedResult.totals.sales)} />
                   <Row label="Kas masuk" value={formatIDR(closedResult.totals.cash_in)} />
                   <Row label="Kas keluar" value={`-${formatIDR(closedResult.totals.cash_out)}`} />
+                  {(closedResult.totals.refund || 0) > 0 ? (
+                    <Row label="Refund tunai" value={`-${formatIDR(closedResult.totals.refund || 0)}`} />
+                  ) : null}
                   <div className="my-1 border-t border-slate-200 dark:border-white/10" />
                   <Row label="Kas seharusnya" value={formatIDR(closedResult.expected)} />
                   <Row label="Kas fisik" value={formatIDR(closedResult.counted_amount || 0)} />
@@ -745,6 +751,8 @@ function movementMeta(kind: string): { label: string; dot: string; sign: string;
       return { label: "Kas masuk", dot: "bg-emerald-500", sign: "+", tone: "text-emerald-600 dark:text-emerald-300" };
     case "cash_out":
       return { label: "Kas keluar", dot: "bg-rose-500", sign: "−", tone: "text-rose-600 dark:text-rose-300" };
+    case "refund":
+      return { label: "Refund tunai", dot: "bg-rose-500", sign: "−", tone: "text-rose-600 dark:text-rose-300" };
     case "drawer_open":
       return { label: "Laci dibuka", dot: "bg-slate-400", sign: "", tone: "text-slate-500" };
     default:

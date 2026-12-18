@@ -148,7 +148,16 @@ func (s *Service) ConnectWABA(ctx context.Context, tid uuid.UUID, code, wabaID, 
 	if err := whatsapp.SubscribeApp(ctx, wabaID, tok); err != nil {
 		return fmt.Errorf("gagal menautkan WABA: %w", err)
 	}
-	if !coexist {
+	if coexist {
+		// Nomor sudah terdaftar di WhatsApp Business app: JANGAN register.
+		// Sinkron kontak lalu riwayat chat (sekali, batas 24 jam). Gagal tidak
+		// membatalkan koneksi - pesan baru tetap mengalir lewat webhook.
+		for _, st := range []string{"smb_app_state_sync", "history"} {
+			if err := whatsapp.SyncSMBApp(ctx, pnid, tok, st); err != nil {
+				log.Printf("[wasender] sync %s tenant=%s gagal: %v", st, tid, err)
+			}
+		}
+	} else {
 		if err := whatsapp.RegisterPhone(ctx, pnid, tok, randomPin()); err != nil && !strings.Contains(strings.ToLower(err.Error()), "already") {
 			return fmt.Errorf("gagal mendaftarkan nomor: %w", err)
 		}

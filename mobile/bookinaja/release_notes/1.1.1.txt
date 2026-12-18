@@ -1,0 +1,5 @@
+• Terima pembayaran QRIS otomatis (Bookinaja Pay): pelanggan scan, pesanan langsung lunas tanpa dicek manual.
+• Halaman Saldo QRIS: lihat transaksi, biaya, dan jadwal pencairan harian ke rekeningmu.
+• Refund & batalkan pesanan langsung dari detail pesanan, lengkap dengan status yang jelas.
+• Beranda kasir otomatis menyegarkan data saat koneksi kembali, jadi daftar pesanan selalu terbaru.
+• Banyak perbaikan tampilan dan kelancaran lainnya.

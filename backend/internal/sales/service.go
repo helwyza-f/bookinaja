@@ -23,6 +23,7 @@ import (
 	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
+	"github.com/helwiza/backend/internal/tables"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -100,6 +101,15 @@ func (s *Service) ApplyPromo(ctx context.Context, tenantID, orderID uuid.UUID, c
 
 // RemovePromo melepas promo dari order kasir.
 func (s *Service) RemovePromo(ctx context.Context, tenantID, orderID uuid.UUID) (*Order, error) {
+	octx, err := s.repo.LoadPromoOrderContext(ctx, tenantID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	// Melepas promo menaikkan total → bon lunas jadi berpiutang. Tolak spt ApplyPromo.
+	if octx.PaymentStatus == "settled" || octx.Status == "completed" ||
+		octx.Status == "paid" || octx.Status == "cancelled" {
+		return nil, errors.New("order sudah lunas/selesai, promo tak bisa dilepas")
+	}
 	if err := s.repo.RemoveOrderPromo(ctx, tenantID, orderID); err != nil {
 		return nil, err
 	}
@@ -183,9 +193,10 @@ func (s *Service) RemovePoints(ctx context.Context, tenantID, orderID uuid.UUID)
 // label meja untuk snapshot order. Diimplementasi oleh tables.Service; di-set via
 // SetTableValidator (opsional - dipakai hanya oleh alur dine-in).
 type TableValidator interface {
+	Resolve(ctx context.Context, token string) (*tables.ResolvedTable, error)
 	ValidateTable(ctx context.Context, tenantID, tableID uuid.UUID) (string, error)
-	// ValidateTenantForDineIn mengizinkan order dine-in tanpa meja (takeaway).
-	ValidateTenantForDineIn(ctx context.Context, tenantID uuid.UUID) error
+	// ValidateTakeaway checks whether public ordering without a table is enabled.
+	ValidateTakeaway(ctx context.Context, tenantID uuid.UUID) error
 }
 
 // SetTableValidator menyuntik validator meja (best-effort; boleh nil).
@@ -251,6 +262,103 @@ type PricingPreview struct {
 	GrandTotal          float64           `json:"grand_total"`
 	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
 	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
+	// Promo keranjang (opsional): dihitung tanpa membuat order. GrandTotal sudah
+	// dikurangi PromoDiscount. PromoError terisi bila kode tak berlaku.
+	PromoCode     string  `json:"promo_code,omitempty"`
+	PromoName     string  `json:"promo_name,omitempty"`
+	PromoDiscount float64 `json:"promo_discount,omitempty"`
+	PromoError    string  `json:"promo_error,omitempty"`
+	// Reward membership & tukar poin keranjang (XOR dgn promo), juga tanpa order.
+	RewardDiscount float64 `json:"reward_discount,omitempty"`
+	RewardError    string  `json:"reward_error,omitempty"`
+	PointsUsed     int64   `json:"points_used,omitempty"`
+	PointsDiscount float64 `json:"points_discount,omitempty"`
+	PointsError    string  `json:"points_error,omitempty"`
+}
+
+// CartDiscountRequest = potongan yg diminta keranjang kasir (paling banyak satu:
+// promo XOR reward XOR poin, sama dgn aturan di order).
+type CartDiscountRequest struct {
+	PromoCode string
+	UseReward bool
+	Points    int64
+}
+
+// PreviewCartPromo = PreviewPricing + validasi kode promo pada keranjang kasir
+// TANPA membuat order (dulu promo butuh order pending → muncul sbg bon terbuka).
+// Basis promo sama dgn ApplyPromo: subtotal setelah aturan harga, tanpa opsi.
+func (s *Service) PreviewCartPromo(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64, code string, customerID *uuid.UUID) PricingPreview {
+	return s.PreviewCart(ctx, tenantID, subtotal, optionExtra, CartDiscountRequest{PromoCode: code}, customerID)
+}
+
+// PreviewCart = harga keranjang + satu potongan (promo/reward/poin) dihitung
+// TANPA membuat order; potongan baru dipasang saat order dibuat.
+func (s *Service) PreviewCart(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64, req CartDiscountRequest, customerID *uuid.UUID) PricingPreview {
+	p := s.PreviewPricing(ctx, tenantID, subtotal, optionExtra)
+	ruleEff := p.GrandTotal
+	if optionExtra > 0 && optionExtra <= subtotal {
+		ruleEff -= optionExtra
+	}
+	discount := func(d float64) {
+		p.GrandTotal -= d
+		if p.GrandTotal < 0 {
+			p.GrandTotal = 0
+		}
+	}
+	noCustomer := customerID == nil || *customerID == uuid.Nil
+	switch {
+	case req.UseReward:
+		if noCustomer {
+			p.RewardError = "pilih pelanggan dulu untuk memakai reward"
+			return p
+		}
+		amt, err := s.repo.PreviewReward(ctx, tenantID, *customerID, int64(ruleEff))
+		if err != nil {
+			p.RewardError = err.Error()
+			return p
+		}
+		p.RewardDiscount = float64(amt)
+		discount(float64(amt))
+		return p
+	case req.Points > 0:
+		if noCustomer {
+			p.PointsError = "pilih pelanggan dulu untuk menukar poin"
+			return p
+		}
+		used, disc, err := s.repo.PreviewPoints(ctx, tenantID, *customerID, int64(ruleEff), req.Points)
+		if err != nil {
+			p.PointsError = err.Error()
+			return p
+		}
+		p.PointsUsed = used
+		p.PointsDiscount = float64(disc)
+		discount(float64(disc))
+		return p
+	}
+	code := strings.TrimSpace(req.PromoCode)
+	if code == "" {
+		return p
+	}
+	if s.promoSvc == nil {
+		p.PromoError = "fitur promo tidak aktif"
+		return p
+	}
+	res, err := s.promoSvc.Apply(ctx, promo.ApplyInput{
+		TenantID:   tenantID,
+		StartTime:  time.Now(),
+		Subtotal:   ruleEff,
+		CustomerID: customerID,
+		Code:       code,
+	})
+	if err != nil {
+		p.PromoError = err.Error()
+		return p
+	}
+	p.PromoCode = res.Promo.Code
+	p.PromoName = res.Promo.Name
+	p.PromoDiscount = res.DiscountAmount
+	discount(res.DiscountAmount)
+	return p
 }
 
 // PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
@@ -414,6 +522,28 @@ func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, creat
 		}
 	}
 
+	// Promo dari keranjang kasir dipasang saat order benar-benar dibuat. Gagal
+	// (mis. kuota habis sejak preview) → order tetap tanpa promo; kasir melihat
+	// selisih harga lewat cek total di aplikasi.
+	// Sama utk reward & tukar poin (XOR; urutan = prioritas bila klien kirim >1).
+	var discErr error
+	discKind := ""
+	switch {
+	case input.UseReward:
+		discKind = "reward"
+		_, discErr = s.ApplyReward(ctx, tenantID, order.ID)
+	case input.Points > 0:
+		discKind = "points"
+		_, discErr = s.ApplyPoints(ctx, tenantID, order.ID, input.Points)
+	case strings.TrimSpace(input.PromoCode) != "":
+		discKind = "promo"
+		_, discErr = s.ApplyPromo(ctx, tenantID, order.ID, strings.TrimSpace(input.PromoCode))
+	}
+	if discErr != nil {
+		s.repo.LogAudit(ctx, tenantID, createdByUserID, "pos_order_discount_failed", "sales_order", &order.ID,
+			map[string]any{"kind": discKind, "error": discErr.Error()})
+	}
+
 	s.recordEvent(ctx, tenantID, order.ID, "created", "Pesanan dibuat", 0, "")
 	s.notifyOrderChange(ctx, tenantID, order.ID, "order.menu.created", nil, actorPushID)
 	// Pelanggan yang di-attach kini "milik" tenant (muncul di CRM POS). Refresh cache
@@ -472,7 +602,7 @@ func (s *Service) CreateDineInOrder(ctx context.Context, tenantID, customerID uu
 		}
 		tableLabel = lbl
 	} else {
-		if err := s.tables.ValidateTenantForDineIn(ctx, tenantID); err != nil {
+		if err := s.tables.ValidateTakeaway(ctx, tenantID); err != nil {
 			return nil, err
 		}
 		channel = "takeaway"
@@ -630,28 +760,30 @@ func (s *Service) GetByIDForCustomer(ctx context.Context, tenantID *uuid.UUID, o
 }
 
 // CreateGuestDineInOrder membuat self-order dine-in TANPA login/OTP: siapkan
-// customer 'provisioned' dari nama+nomor WA (silent registration), buat order
-// bayar-di-kasir, lalu terbitkan token sesi customer agar klien bisa langsung
-// melacak pesanannya. Menghapus friksi login di alur scan QR meja.
+// customer dari nama dan nomor WA, lalu berikan akses ke pesanan itu saja.
 func (s *Service) CreateGuestDineInOrder(ctx context.Context, tenantID uuid.UUID, name, phone string, tableID *uuid.UUID, items []MenuOrderItemInput, notes string) (*Order, string, error) {
 	if s.customerSvc == nil {
 		return nil, "", errors.New("layanan pelanggan tidak tersedia")
+	}
+	// Reject a closed takeaway channel before preparing a guest customer.
+	if tableID == nil && s.tables != nil {
+		if err := s.tables.ValidateTakeaway(ctx, tenantID); err != nil {
+			return nil, "", err
+		}
 	}
 	cust, err := s.customerSvc.EnsureGuest(ctx, name, phone)
 	if err != nil {
 		return nil, "", err
 	}
+	if cust == nil {
+		return nil, "", errors.New("data pelanggan berubah. Coba kirim pesanan lagi")
+	}
 	order, err := s.CreateDineInOrder(ctx, tenantID, cust.ID, tableID, items, notes)
 	if err != nil {
 		return nil, "", err
 	}
-	tenantSlug, _ := s.repo.GetTenantSlug(ctx, tenantID)
-	token, err := customer.GenerateAuthToken(cust.ID.String(), tenantID.String(), tenantSlug, time.Hour*72)
-	if err != nil {
-		// Order sudah dibuat; kembalikan tanpa token (klien fallback ke access link).
-		return order, "", nil
-	}
-	return order, token, nil
+	token, err := issueGuestOrderToken(order)
+	return order, token, err
 }
 
 func (s *Service) ExchangeAccessToken(ctx context.Context, accessToken string) (*Order, *customer.Customer, string, error) {
@@ -663,6 +795,10 @@ func (s *Service) ExchangeAccessToken(ctx context.Context, accessToken string) (
 	order, err := s.repo.GetByToken(ctx, tokenUUID)
 	if err != nil || order == nil || order.CustomerID == nil {
 		return nil, nil, "", errors.New("LINK SUDAH KADALUARSA ATAU TIDAK VALID")
+	}
+	if order.Channel == "dinein" || order.Channel == "dine_in" || order.Channel == "takeaway" {
+		token, err := issueGuestOrderToken(order)
+		return order, nil, token, err
 	}
 	if s.customerSvc == nil {
 		return nil, nil, "", errors.New("CUSTOMER SERVICE TIDAK TERSEDIA")
@@ -929,12 +1065,16 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 			QRString    string `json:"qr_string"`
 			QRURL       string `json:"qr_url"`
 			ExpiryTime  string `json:"expiry_time"`
+			PayAmount   int64  `json:"pay_amount"`
+			UniqueCode  int64  `json:"unique_code"`
 		}
 		if len(reuse.Metadata) > 0 {
 			_ = json.Unmarshal(reuse.Metadata, &meta)
 		}
 		if meta.SnapToken != "" || meta.RedirectURL != "" || meta.QRString != "" {
 			return PaymentCheckoutRes{
+				PayAmount:    meta.PayAmount,
+				UniqueCode:   meta.UniqueCode,
 				OrderID:      reuse.GatewayOrderID,
 				SnapToken:    meta.SnapToken,
 				RedirectURL:  meta.RedirectURL,
@@ -963,10 +1103,18 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 			return PaymentCheckoutRes{}, err
 		}
 		rawInit["qr_string"], rawInit["qr_url"], rawInit["expiry_time"] = qr.QRString, qr.QRURL, qr.ExpiryTime
+		rawInit["pay_amount"], rawInit["unique_code"] = qr.PayAmount, qr.UniqueCode
 		rawInit["bookinaja_pay"] = true
+		if input.CloseOnPaid {
+			rawInit["close_on_paid"] = true
+		}
 	} else {
 		var err error
-		snapToken, redirectURL, err = billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL("/user/me/orders/"+orderID.String()), orderRef, payAmount, "Pelunasan Direct Sale")
+		returnPath := "/user/me/orders/" + orderID.String()
+		if input.guestOrder {
+			returnPath = "/user/order/" + orderID.String()
+		}
+		snapToken, redirectURL, err = billing.CreateTenantCharge(ctx, s.db, s.http, tenantID, env.PlatformURL(returnPath), orderRef, payAmount, "Pelunasan Direct Sale")
 		if err != nil {
 			return PaymentCheckoutRes{}, err
 		}
@@ -1010,6 +1158,8 @@ func (s *Service) CheckoutPayment(ctx context.Context, tenantID, orderID uuid.UU
 		QRString:     qr.QRString,
 		QRURL:        qr.QRURL,
 		ExpiryTime:   qr.ExpiryTime,
+		PayAmount:    qr.PayAmount,
+		UniqueCode:   qr.UniqueCode,
 		Amount:       float64(payAmount),
 		Currency:     "IDR",
 		SalesOrderID: orderID.String(),
@@ -1411,10 +1561,23 @@ func (s *Service) Close(ctx context.Context, tenantID, orderID uuid.UUID) error 
 	if err := s.repo.Close(ctx, tenantID, orderID); err != nil {
 		return err
 	}
-	s.recordEvent(ctx, tenantID, orderID, "closed", "Bon ditutup", 0, "")
+	// Self-order: menutup bon = pesanan sudah diantar (meja) / diambil.
+	desc := "Bon ditutup"
+	switch order.Channel {
+	case "dinein":
+		desc = "Pesanan sudah diantar"
+	case "takeaway":
+		desc = "Pesanan sudah diambil"
+	}
+	s.recordEvent(ctx, tenantID, orderID, "closed", desc, 0, "")
 	s.notifyOrderChange(ctx, tenantID, orderID, "order.completed", map[string]any{
 		"flow": "direct_sale",
 	})
+	if desc != "Bon ditutup" && s.custNotifier != nil && order.CustomerID != nil {
+		go s.custNotifier.NotifyCustomer(context.Background(), *order.CustomerID,
+			"order_completed", desc, "Terima kasih sudah memesan. Selamat menikmati!",
+			map[string]string{"order_id": orderID.String(), "type": "order"})
+	}
 	s.syncCustomerVisit(ctx, order)
 	return nil
 }
@@ -1430,6 +1593,11 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	if order.Status != "open" && order.Status != "pending_payment" {
 		return errors.New("hanya order yang belum terbayar bisa dibatalkan")
 	}
+	// Sudah ada pembayaran (mis. bayar di muka, bon tetap terbuka) → wajib lewat
+	// "Batalkan & refund" agar uang yg dikembalikan tercatat.
+	if order.PaidAmount > 0.5 {
+		return errors.New("pesanan sudah dibayar Rp" + formatThousands(order.PaidAmount) + ", gunakan Batalkan & refund")
+	}
 	if err := s.repo.Cancel(ctx, tenantID, orderID); err != nil {
 		return err
 	}
@@ -1437,6 +1605,33 @@ func (s *Service) Cancel(ctx context.Context, tenantID, orderID uuid.UUID) error
 	s.notifyOrderChange(ctx, tenantID, orderID, "order.cancelled", map[string]any{
 		"flow": "direct_sale",
 	})
+	return nil
+}
+
+// Refund mencatat uang yg dikembalikan tenant ke pelanggan (tunai/transfer
+// manual - QiosPay tak punya API refund). Cancel=true → sekaligus batalkan
+// pesanan (wajib refund penuh). Berlaku juga utk pesanan lunas (paid/completed).
+func (s *Service) Refund(ctx context.Context, tenantID, orderID uuid.UUID, in RefundInput) error {
+	in.Method = strings.TrimSpace(strings.ToLower(in.Method))
+	if in.Method != "cash" && in.Method != "transfer" {
+		return errors.New("cara pengembalian tidak valid (tunai/transfer)")
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if in.Reason == "" {
+		return errors.New("alasan refund wajib diisi")
+	}
+	if err := s.repo.Refund(ctx, tenantID, orderID, in); err != nil {
+		return err
+	}
+	how := map[string]string{"cash": "tunai", "transfer": "transfer"}[in.Method]
+	desc := fmt.Sprintf("Refund Rp%s (%s) · %s", formatThousands(in.Amount), how, in.Reason)
+	s.recordEvent(ctx, tenantID, orderID, "refunded", desc, int64(in.Amount), in.Method)
+	if in.Cancel {
+		s.recordEvent(ctx, tenantID, orderID, "cancelled", "Pesanan dibatalkan", 0, "")
+		s.notifyOrderChange(ctx, tenantID, orderID, "order.cancelled", map[string]any{"flow": "direct_sale"})
+	} else {
+		s.notifyOrderChange(ctx, tenantID, orderID, "order.updated", map[string]any{"flow": "direct_sale"})
+	}
 	return nil
 }
 

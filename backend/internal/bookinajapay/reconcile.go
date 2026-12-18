@@ -3,6 +3,7 @@ package bookinajapay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/helwiza/backend/internal/platform/bpay"
 	"github.com/helwiza/backend/internal/platform/platformmidtrans"
+	"github.com/helwiza/backend/internal/platform/qiospay"
 )
 
 // Rekonsiliasi: cocokkan transaksi QRIS Bookinaja Pay kita dgn status di
@@ -25,6 +27,12 @@ import (
 type NotificationHandler func(ctx context.Context, payload map[string]any) error
 
 func (s *Service) SetNotificationHandler(fn NotificationHandler) { s.notify = fn }
+
+// QiosPayHandler = midtrans.Service.HandleQiosPayNotification (cek ulang status
+// ke API QiosPay lalu settle lewat pipeline yg sama, idempoten).
+type QiosPayHandler func(ctx context.Context, event string, payload map[string]any) error
+
+func (s *Service) SetQiosPayHandler(fn QiosPayHandler) { s.notifyQios = fn }
 
 type ReconcileItem struct {
 	OrderID        string `json:"order_id"`
@@ -90,8 +98,32 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 	creds := platformmidtrans.AllCreds(ctx, s.db)
 	for _, r := range rows {
 		item := ReconcileItem{OrderID: r.OrderID, Kind: r.Kind, OurStatus: r.Status, Amount: r.Amount, TenantName: r.TenantName}
-		status, payload, err := fetchStatus(ctx, creds, r.OrderID)
 		rep.Checked++
+		// QiosPay dulu (provider default); tak dikenal di sana → coba Midtrans
+		// (transaksi lama / provider midtrans).
+		if qiospay.Configured() {
+			inv, qerr := qiospay.GetInvoice(ctx, nil, r.OrderID)
+			// Gangguan sesaat (timeout/jaringan) → coba ulang sekali sebelum
+			// dianggap gagal.
+			if qerr != nil && !errors.Is(qerr, qiospay.ErrNotFound) && ctx.Err() == nil {
+				select {
+				case <-ctx.Done():
+				case <-time.After(3 * time.Second):
+					inv, qerr = qiospay.GetInvoice(ctx, nil, r.OrderID)
+				}
+			}
+			if qerr == nil {
+				s.reconcileQiosPay(ctx, &rep, item, inv)
+				continue
+			}
+			if !errors.Is(qerr, qiospay.ErrNotFound) {
+				item.Result, item.Note = "error", qerr.Error()
+				rep.Errors++
+				rep.Items = append(rep.Items, item)
+				continue
+			}
+		}
+		status, payload, err := fetchStatus(ctx, creds, r.OrderID)
 		if err != nil {
 			item.Result, item.Note = "error", err.Error()
 			rep.Errors++
@@ -106,7 +138,7 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 		item.MidtransStatus = status
 		item.MidtransAmount = parseAmount(payload["gross_amount"])
 		_ = s.db.GetContext(ctx, &item.LedgerGross, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
-			WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, r.OrderID)
+			WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit' AND status = 'settled'`, r.OrderID)
 
 		paidAtMidtrans := status == "settlement" || status == "capture"
 		switch {
@@ -124,7 +156,7 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 				item.Result = "recovered"
 				rep.Recovered++
 				_ = s.db.GetContext(ctx, &item.LedgerGross, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
-					WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit'`, r.OrderID)
+					WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit' AND status = 'settled'`, r.OrderID)
 			}
 		case item.LedgerGross != item.MidtransAmount:
 			item.Result = "mismatch"
@@ -142,6 +174,50 @@ func (s *Service) Reconcile(ctx context.Context, days int) (ReconcileReport, err
 	lastReport = &rep
 	lastReportMu.Unlock()
 	return rep, nil
+}
+
+func (s *Service) ledgerGross(ctx context.Context, orderID string) int64 {
+	var v int64
+	_ = s.db.GetContext(ctx, &v, `SELECT COALESCE(SUM(gross_amount),0) FROM tenant_ledger_entries
+		WHERE source_ref = $1 AND source_type LIKE 'bpay_%' AND direction = 'credit' AND status = 'settled'`, orderID)
+	return v
+}
+
+// reconcileQiosPay: ledger mencatat nominal tagihan (inv.Amount, tanpa kode
+// unik) → dibandingkan dgn Amount, bukan TotalAmount.
+func (s *Service) reconcileQiosPay(ctx context.Context, rep *ReconcileReport, item ReconcileItem, inv qiospay.Invoice) {
+	item.MidtransStatus = "qiospay:" + strings.ToLower(inv.Status)
+	item.MidtransAmount = inv.Amount
+	item.LedgerGross = s.ledgerGross(ctx, item.OrderID)
+	switch {
+	case !strings.EqualFold(inv.Status, "paid"):
+		return // unpaid: tak dilaporkan
+	case item.LedgerGross == 0:
+		payload := map[string]any{"event": "invoice.paid", "data": map[string]any{
+			"id": inv.ID, "ref_id": item.OrderID, "status": inv.Status, "amount": inv.Amount,
+			"unique_code": inv.UniqueCode, "total_amount": inv.TotalAmount, "paid_at": inv.PaidAt,
+			"source": "reconcile",
+		}}
+		if s.notifyQios == nil {
+			item.Result, item.Note = "error", "handler QiosPay belum terpasang"
+			rep.Errors++
+		} else if err := s.notifyQios(ctx, "invoice.paid", payload); err != nil {
+			item.Result, item.Note = "error", "gagal memproses ulang: "+err.Error()
+			rep.Errors++
+		} else {
+			item.Result = "recovered"
+			rep.Recovered++
+			item.LedgerGross = s.ledgerGross(ctx, item.OrderID)
+		}
+	case item.LedgerGross != inv.Amount:
+		item.Result = "mismatch"
+		item.Note = fmt.Sprintf("ledger %d vs QiosPay %d", item.LedgerGross, inv.Amount)
+		rep.Mismatch++
+	default:
+		item.Result = "ok"
+		rep.OK++
+	}
+	rep.Items = append(rep.Items, item)
 }
 
 // fetchStatus mencoba tiap akun platform (sandbox/production) sampai order
@@ -184,23 +260,85 @@ func parseAmount(v any) int64 {
 	return int64(f + 0.5)
 }
 
-// StartAutoReconcile menjalankan rekonsiliasi berkala (bila program menyala).
+// StartAutoReconcile menjalankan rekonsiliasi berkala. Tetap jalan walau
+// program dimatikan: QR yang terlanjur tampil masih bisa dibayar pelanggan,
+// dan pembayaran yang webhook-nya hilang harus tetap terpulihkan. Tanpa
+// attempt QRIS beberapa hari terakhir, putaran ini tak memanggil QiosPay.
 func (s *Service) StartAutoReconcile(every time.Duration) {
 	go func() {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for range t.C {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-			if bpay.Load(ctx, s.db).Enabled {
+			{
 				rep, err := s.Reconcile(ctx, 2)
 				if err != nil {
 					log.Printf("[BPAY RECONCILE] gagal: %v", err)
-				} else if rep.Recovered > 0 || rep.Mismatch > 0 || rep.Errors > 0 {
+				} else {
+					trackErrorStreak(rep)
+				}
+				if err == nil && (rep.Recovered > 0 || rep.Mismatch > 0 || rep.Errors > 0) {
 					log.Printf("[BPAY RECONCILE] checked=%d recovered=%d mismatch=%d errors=%d",
 						rep.Checked, rep.Recovered, rep.Mismatch, rep.Errors)
+					alertReconcile(rep)
 				}
 			}
 			cancel()
 		}
 	}()
+}
+
+// alertReconcile: kabari grup ops bila ada transaksi yg dipulihkan (webhook
+// terlewat), nominal tak cocok, atau gagal diproses - sekali per order.
+var alerted = map[string]time.Time{}
+
+// errorStreak = berapa putaran berturut-turut sebuah order gagal dicek
+// (koneksi ke provider). Gangguan sesaat tak perlu dikabarkan; baru alert
+// bila gagal ≥ errorAlertAfter putaran beruntun.
+var errorStreak = map[string]int{}
+
+const errorAlertAfter = 2
+
+// trackErrorStreak memperbarui hitungan: order yg kali ini gagal +1, yang
+// lain (berhasil dicek / tak lagi masuk jendela) direset.
+func trackErrorStreak(rep ReconcileReport) {
+	next := map[string]int{}
+	for _, it := range rep.Items {
+		if it.Result == "error" {
+			next[it.OrderID] = errorStreak[it.OrderID] + 1
+		}
+	}
+	errorStreak = next
+}
+
+func alertReconcile(rep ReconcileReport) {
+	var b strings.Builder
+	now := time.Now()
+	for k, t := range alerted {
+		if now.Sub(t) > 72*time.Hour {
+			delete(alerted, k)
+		}
+	}
+	for _, it := range rep.Items {
+		if it.Result != "recovered" && it.Result != "mismatch" && it.Result != "error" {
+			continue
+		}
+		if it.Result == "error" && errorStreak[it.OrderID] < errorAlertAfter {
+			continue
+		}
+		key := it.OrderID + ":" + it.Result
+		if _, ok := alerted[key]; ok {
+			continue
+		}
+		alerted[key] = now
+		label := map[string]string{"recovered": "✅ dipulihkan", "mismatch": "⚠️ nominal beda", "error": "❌ gagal"}[it.Result]
+		fmt.Fprintf(&b, "\n• %s · %s · Rp%s %s", label, it.TenantName, rupiah(it.Amount), it.OrderID)
+		if it.Note != "" {
+			fmt.Fprintf(&b, " (%s)", it.Note)
+		}
+	}
+	if b.Len() == 0 {
+		return
+	}
+	notifyOps("🔎 *Rekonsiliasi QRIS*" + b.String())
 }

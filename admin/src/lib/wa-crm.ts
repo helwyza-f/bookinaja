@@ -33,6 +33,8 @@ export type WAContact = {
   tags: string[];
   unread_in: number;
   marketing_opt_out: boolean;
+  source?: string; // website|ads|post|direct (chat pertama)
+  source_detail?: string; // halaman (ref) / judul iklan
   last_read_at?: string;
   last_inbound_at?: string;
 };
@@ -66,8 +68,52 @@ export type WAMessage = {
   media_mime: string;
   media_filename: string;
   media_url: string;
+  auto_reply?: string; // ''|greeting = dikirim bot
   created_at: string;
 };
+
+// Label sumber chat untuk ditampilkan di inbox.
+export function waSourceLabel(c: Pick<WAContact, "source" | "source_detail">): string {
+  const d = c.source_detail ? ` · ${c.source_detail}` : "";
+  switch (c.source) {
+    case "website":
+      return `Website${d}`;
+    case "ads":
+      return `Iklan${d}`;
+    case "post":
+      return `Postingan${d}`;
+    case "direct":
+      return "Chat langsung";
+    default:
+      return "";
+  }
+}
+
+// --- Bot balasan otomatis ---
+
+export type WABotRule = { key: string; text: string };
+
+export type WABotSettings = {
+  greeting_enabled: boolean;
+  greeting_default: string;
+  greeting_by_source: WABotRule[];
+  returning_after_days: number; // sapa ulang kontak lama (0 = tidak)
+  call_permission_enabled?: boolean; // kirim tombol "izinkan ditelepon" setelah sapaan
+  call_permission_text?: string;
+  call_permission_mode?: "after_reply" | "greeting" | "off";
+  missed_call_enabled?: boolean; // balas otomatis telepon yg tak terangkat
+  missed_call_text?: string;
+};
+
+export async function getWABotSettings(): Promise<WABotSettings> {
+  const { data } = await api.get("/platform/wa/bot-settings");
+  return data.settings;
+}
+
+export async function saveWABotSettings(s: WABotSettings): Promise<WABotSettings> {
+  const { data } = await api.put("/platform/wa/bot-settings", s);
+  return data.settings;
+}
 
 export type WAThreadFilter = {
   status?: WAContactStatus;
@@ -117,6 +163,11 @@ export type Lead = {
   last_contact_outcome?: string;
   next_follow_up_at?: string;
   created_at: string;
+  province?: string;
+  rating?: number;
+  review_count?: number;
+  maps_url?: string;
+  website?: string;
 };
 
 export type LeadStage = "new" | "contacted" | "demo" | "trial" | "won" | "lost";
@@ -131,9 +182,9 @@ export const LEAD_STAGES: { key: LeadStage; label: string }[] = [
 ];
 
 export const LEAD_FITS: { key: LeadFit; label: string }[] = [
-  { key: "high", label: "High" },
-  { key: "medium", label: "Medium" },
-  { key: "low", label: "Low" },
+  { key: "high", label: "🔥 Panas" },
+  { key: "medium", label: "Hangat" },
+  { key: "low", label: "Dingin" },
 ];
 
 export const LEAD_PRIORITIES: { key: LeadPriority; label: string }[] = [
@@ -156,6 +207,8 @@ export type LeadFilter = {
   app_mode?: LeadAppMode;
   owner?: string;
   contact_id?: string;
+  province?: string;
+  batch_id?: string;
   q?: string;
   stale_days?: number;
   follow_up?: "due";
@@ -166,6 +219,8 @@ export type LeadFilter = {
 export type LeadStats = {
   by_stage: Record<string, number>;
   by_city: Record<string, number>;
+  by_province?: Record<string, number>;
+  batches?: { id: string; created_at: string; total: number; cities: string }[];
   total: number;
   stale: number;
   follow_up_due: number;
@@ -182,6 +237,11 @@ export type LeadImportRow = {
   priority?: string;
   use_case?: string;
   source_url?: string;
+  province?: string;
+  rating?: string;
+  review_count?: string;
+  maps_url?: string;
+  website?: string;
 };
 
 export type LeadImportResult = {
@@ -192,6 +252,53 @@ export type LeadImportResult = {
   skipped: number;
   messages?: string[];
 };
+
+// --- Telepon WhatsApp ---
+
+export type WACall = {
+  id: string;
+  contact_id: string;
+  wa_call_id: string;
+  direction: "in" | "out";
+  status: string; // ringing|accepted|rejected|completed|failed|missed
+  started_by: string;
+  duration: number;
+  error: string;
+  started_at?: string;
+  ended_at?: string;
+  created_at: string;
+};
+
+export type WACallPermission = {
+  status: "no_permission" | "temporary" | "permanent" | string;
+  expires_at?: number;
+  can_call: boolean;
+  can_request: boolean;
+  window_open: boolean;
+  request_blocked?: "window_closed" | "limit";
+};
+
+export async function getWACallPermission(contactId: string): Promise<WACallPermission> {
+  const { data } = await api.get(`/platform/wa/threads/${contactId}/call-permission`);
+  return data.permission;
+}
+
+export async function requestWACallPermission(contactId: string, text?: string): Promise<void> {
+  await api.post(`/platform/wa/threads/${contactId}/call-permission`, { text });
+}
+
+export async function startWACall(contactId: string, sdp: string): Promise<WACall> {
+  const { data } = await api.post(`/platform/wa/threads/${contactId}/calls`, { sdp });
+  return data.call;
+}
+
+export async function waCallAction(
+  waCallId: string,
+  action: "pre_accept" | "accept" | "reject" | "terminate",
+  sdp?: string,
+): Promise<void> {
+  await api.post(`/platform/wa/calls/${encodeURIComponent(waCallId)}/action`, { action, sdp });
+}
 
 // --- WhatsApp accounts ---
 
@@ -228,6 +335,7 @@ export async function listWAThreads(
 }
 
 export async function getWAThread(contactId: string): Promise<{
+  calls?: WACall[];
   contact: WAContact;
   messages: WAMessage[];
   notes: WANote[];
@@ -388,18 +496,46 @@ export async function cancelWABroadcast(id: string): Promise<void> {
 
 // --- Leads ---
 
-export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
+export async function listLeadsPage(filter: LeadFilter = {}): Promise<{ leads: Lead[]; total: number }> {
   const params: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(filter)) {
     if (v !== undefined && v !== null && v !== "") params[k] = v as string | number;
   }
   const { data } = await api.get("/platform/leads", { params });
-  return data.leads ?? [];
+  return { leads: data.leads ?? [], total: data.total ?? 0 };
+}
+
+export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
+  return (await listLeadsPage(filter)).leads;
 }
 
 export async function getLeadByContact(contactId: string): Promise<Lead | null> {
   const leads = await listLeads({ contact_id: contactId, limit: 1 });
   return leads[0] ?? null;
+}
+
+// --- Leads: daftar kerja "Hari ini" ---
+
+export type TodayLead = Lead & {
+  wa_source: string;
+  wa_source_detail: string;
+  unread_in: number;
+  last_inbound_at?: string;
+  last_inbound_text: string;
+};
+
+export type LeadsToday = {
+  unanswered: TodayLead[];
+  follow_ups: TodayLead[];
+  hot_idle: TodayLead[];
+  prospects: TodayLead[];
+  prospect_quota: number;
+  prospects_done: number;
+};
+
+export async function getLeadsToday(): Promise<LeadsToday> {
+  const { data } = await api.get("/platform/leads/today");
+  return data;
 }
 
 export async function getLeadStats(): Promise<LeadStats> {
@@ -433,8 +569,9 @@ export async function listLeadActivities(
 
 export async function importLeads(
   rows: LeadImportRow[],
+  batchId?: string,
 ): Promise<LeadImportResult> {
-  const { data } = await api.post("/platform/leads/import", { rows });
+  const { data } = await api.post("/platform/leads/import", { rows, batch_id: batchId });
   return data;
 }
 

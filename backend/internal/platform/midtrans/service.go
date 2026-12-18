@@ -260,6 +260,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 	var notify *BookingNotificationContext
 	var notifyMode string
 	var salesOrderNotify *SalesOrderRealtimeContext
+	var gatewayNotice *gatewayPayNotice
 	var accrualBookingID uuid.UUID // booking yang pembayarannya diproses → picu accrual poin
 	var accrualOrderID uuid.UUID   // order POS yang pembayarannya lunas → picu accrual poin
 	isFinalStatus := transactionStatus == "settlement" || transactionStatus == "capture"
@@ -366,6 +367,13 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				bookingMethodPtr = &bookingMethod
 			}
 			isSettlement := paymentKind == "due"
+			// QR sudah lunas/diklaim lalu QiosPay kirim expired/cancel → abaikan
+			// (jangan timpa status bayar booking).
+			if !isFinalStatus && attempt != nil && (attempt.Status == "paid" || attempt.Status == attemptStatusClaimed) {
+				logCommon.BookingID = &bookingID
+				logCommon.ProcessingStatus = "ignored"
+				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+			}
 			bookingInfo, err := s.repo.GetBookingNotificationContext(ctx, tx, bookingID)
 			if err != nil {
 				logCommon.ProcessingStatus = "failed"
@@ -413,10 +421,16 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if !isFinalStatus {
 					return nil
 				}
-				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
+				if done, err := settleHeldCredit(ctx, tx, orderID); err != nil || done {
+					return err
+				}
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.GrandTotal))
 				split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
-				nextBalance := currentBalance + split.Net
+				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID, split.Source)
+				nextBalance := currentBalance
+				if ledgerStatus(ctx) == "settled" { // kredit 'held' (klaim) belum menambah saldo
+					nextBalance += split.Net
+				}
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              bookingInfo.TenantID,
 					SourceType:            split.Source,
@@ -432,7 +446,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					PlatformFee:           split.Fee,
 					ProviderFee:           split.MDR,
 					BalanceAfter:          nextBalance,
-					Status:                "settled",
+					Status:                ledgerStatus(ctx),
 					DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 					RawPayload:            mustJSON(payload),
 					CreatedAt:             receivedAt,
@@ -485,10 +499,16 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if !isFinalStatus {
 				return nil
 			}
-			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID)
+			if done, err := settleHeldCredit(ctx, tx, orderID); err != nil || done {
+				return err
+			}
 			netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), int64(bookingInfo.DepositAmount))
 			split := s.ledgerSplit(ctx, bookingMethod, "booking_payment", netAmount)
-			nextBalance := currentBalance + split.Net
+			currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, bookingInfo.TenantID, split.Source)
+			nextBalance := currentBalance
+			if ledgerStatus(ctx) == "settled" { // kredit 'held' (klaim) belum menambah saldo
+				nextBalance += split.Net
+			}
 			if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 				TenantID:              bookingInfo.TenantID,
 				SourceType:            split.Source,
@@ -504,7 +524,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				PlatformFee:           split.Fee,
 				ProviderFee:           split.MDR,
 				BalanceAfter:          nextBalance,
-				Status:                "settled",
+				Status:                ledgerStatus(ctx),
 				DedupeKey:             buildLedgerDedupeKey(split.Source, orderID, transactionID, newStatus, paymentType),
 				RawPayload:            mustJSON(payload),
 				CreatedAt:             receivedAt,
@@ -546,10 +566,46 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 			if salesMethod != "" {
 				salesMethodPtr = &salesMethod
 			}
-			if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
-				logCommon.ProcessingStatus = "failed"
-				logCommon.ErrorMessage = err.Error()
-				return s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon)
+			// QRIS lunas → TAMBAHKAN nominal QR yg dibayar (lihat
+			// ApplySalesOrderGatewayPayment). Retry webhook (attempt sudah
+			// paid) tak menambah lagi.
+			paidInFull := isFinalStatus
+			// Klaim QRIS manual: nominal sudah ditambahkan saat kasir klaim →
+			// settlement (webhook menyusul / approve admin) cukup kredit ledger.
+			claimed := attempt != nil && attempt.Status == attemptStatusClaimed
+			if attempt != nil && isFinalStatus {
+				if claimed {
+					if err := markClaimApprovedTx(ctx, tx, attempt.ID); err != nil {
+						return err
+					}
+				} else if attempt.Status != "paid" {
+					res, err := s.repo.ApplySalesOrderGatewayPayment(ctx, tx, salesOrderID, attempt.Amount, salesMethodPtr)
+					if err != nil {
+						return err
+					}
+					paidInFull = res.Kind == midtransGatewayPaid || res.Kind == midtransGatewayDuplicate
+					if res.Kind == midtransGatewayPaid && attempt.CloseOnPaid {
+						if err := s.repo.CloseSalesOrderAfterGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID); err != nil {
+							return err
+						}
+					}
+					if res.Kind != midtransGatewayPaid {
+						gatewayNotice = &gatewayPayNotice{TenantID: attempt.TenantID, OrderID: salesOrderID,
+							Number: res.Number, Amount: attempt.Amount, Kind: res.Kind, Balance: res.Balance}
+					}
+				}
+			} else if isFinalStatus {
+				// Tanpa attempt (data lama): lunasi penuh seperti dulu.
+				if err := s.repo.UpdateSalesOrderSettlementFromMidtrans(ctx, tx, salesOrderID, newStatus, salesMethodPtr); err != nil {
+					return err
+				}
+			} else if attempt != nil && attempt.Status != "paid" && attempt.Status != "rejected" && !claimed && (newStatus == "expired" || newStatus == "cancelled" || newStatus == "denied") {
+				// QR kedaluwarsa/batal: cukup tandai attempt. Pesanan TIDAK
+				// disentuh - masih bisa dibayar QR baru / metode lain. Attempt yg
+				// sudah ditolak kasir (klaim QRIS manual) jangan ditimpa "expired".
+				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, newStatus, txIDPtr); err != nil {
+					return err
+				}
 			}
 			if isFinalStatus {
 				accrualOrderID = salesOrderID // lunas → picu accrual loyalti post-commit
@@ -558,16 +614,33 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				if err := s.repo.MarkSalesOrderPaymentAttemptStatus(ctx, tx, attempt.ID, "paid", txIDPtr); err != nil {
 					return err
 				}
+				if attempt.Status != "paid" && !claimed { // retry webhook / klaim → event sudah ada
+					if err := s.repo.RecordSalesOrderGatewayPaid(ctx, tx, salesOrderID, attempt.TenantID, attempt.Amount, attempt.MethodCode, orderID); err != nil {
+						return err
+					}
+				}
 			}
 			logCommon.ProcessingStatus = "processed"
 			if err := s.repo.CreateMidtransNotificationLog(ctx, tx, logCommon); err != nil {
 				return err
 			}
+			// Sudah ada kredit utk QR ini (mis. klaim disetujui lalu webhook
+			// asli menyusul dgn transaction id lain) → jangan kredit dobel.
+			var credited bool
 			if attempt != nil && isFinalStatus {
-				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID)
+				if err := tx.GetContext(ctx, &credited, `SELECT EXISTS (SELECT 1 FROM tenant_ledger_entries
+					WHERE source_ref = $1 AND direction = 'credit' AND source_type LIKE 'bpay_%')`, orderID); err != nil {
+					return err
+				}
+			}
+			if attempt != nil && isFinalStatus && !credited {
 				netAmount := amountFromPayloadOrFallback(parseMidtransAmount(grossAmount), attempt.Amount)
 				split := s.ledgerSplit(ctx, salesMethod, "sales_order_payment", netAmount)
-				nextBalance := currentBalance + split.Net
+				currentBalance, _ := s.repo.CurrentTenantBalance(ctx, tx, attempt.TenantID, split.Source)
+				nextBalance := currentBalance
+				if ledgerStatus(ctx) == "settled" { // kredit 'held' (klaim) belum menambah saldo
+					nextBalance += split.Net
+				}
 				if err := s.repo.CreateLedgerEntry(ctx, tx, TenantLedgerEntry{
 					TenantID:              attempt.TenantID,
 					SourceType:            split.Source,
@@ -598,7 +671,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					TenantID:      attempt.TenantID,
 					CustomerID:    attempt.CustomerID,
 					PaymentStatus: newStatus,
-					PaidInFull:    isFinalStatus,
+					PaidInFull:    paidInFull,
 					PaymentMethod: salesMethod,
 				}
 			}
@@ -639,7 +712,53 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 		}
 		s.emitSalesOrderRealtime(eventType, *salesOrderNotify)
 	}
+	if gatewayNotice != nil && s.notifier != nil {
+		d := *gatewayNotice
+		title, body := "", ""
+		switch d.Kind {
+		case midtransGatewayDuplicate:
+			title = "Pembayaran ganda terdeteksi"
+			body = fmt.Sprintf("Pesanan %s sudah lunas, tapi QRIS Rp%s ikut dibayar. Kembalikan kelebihan bayar dari detail pesanan.", d.Number, formatRupiahPlain(d.Amount))
+		case midtransGatewayCancelled:
+			title = "QRIS masuk di pesanan batal"
+			body = fmt.Sprintf("Pesanan %s sudah dibatalkan, tapi QRIS Rp%s dibayar. Kembalikan dana ke pelanggan dari detail pesanan.", d.Number, formatRupiahPlain(d.Amount))
+		case midtransGatewayPartial:
+			title = "Pembayaran QRIS belum penuh"
+			body = fmt.Sprintf("Pesanan %s dibayar Rp%s lewat QR lama, masih kurang Rp%s. Tagih sisanya.", d.Number, formatRupiahPlain(d.Amount), formatRupiahPlain(d.Balance))
+		}
+		data := map[string]string{"type": "payment.gateway." + d.Kind, "order_id": d.OrderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), d.TenantID.String(), "", title, body, data)
+	}
 	return nil
+}
+
+const (
+	midtransGatewayPaid      = GatewayPayPaid
+	midtransGatewayPartial   = GatewayPayPartial
+	midtransGatewayDuplicate = GatewayPayDuplicate
+	midtransGatewayCancelled = GatewayPayCancelled
+)
+
+// gatewayPayNotice = QRIS lunas yg perlu perhatian staf (dobel / batal / kurang).
+type gatewayPayNotice struct {
+	TenantID uuid.UUID
+	OrderID  uuid.UUID
+	Number   string
+	Amount   int64
+	Kind     string
+	Balance  int64
+}
+
+func formatRupiahPlain(v int64) string {
+	raw := fmt.Sprintf("%d", v)
+	out := make([]byte, 0, len(raw)+len(raw)/3)
+	for i := range raw {
+		if i > 0 && (len(raw)-i)%3 == 0 {
+			out = append(out, '.')
+		}
+		out = append(out, raw[i])
+	}
+	return string(out)
 }
 
 type SalesOrderRealtimeContext struct {
@@ -697,10 +816,7 @@ func (s *Service) emitBookingPaymentRealtime(eventType string, info BookingNotif
 }
 
 func (s *Service) emitSalesOrderRealtime(eventType string, info SalesOrderRealtimeContext) {
-	if info.CustomerID == nil {
-		return
-	}
-	if s.customerCache != nil {
+	if info.CustomerID != nil && s.customerCache != nil {
 		s.customerCache.InvalidatePortalCache(context.Background(), *info.CustomerID)
 	}
 	if s.realtime == nil {
@@ -720,13 +836,26 @@ func (s *Service) emitSalesOrderRealtime(eventType string, info SalesOrderRealti
 		event.Summary["balance_due"] = 0
 	}
 	event.Refs = map[string]any{
-		"order_id":    info.OrderID.String(),
-		"customer_id": info.CustomerID.String(),
+		"order_id": info.OrderID.String(),
 	}
 
-	customerID := info.CustomerID.String()
-	_ = s.realtime.Publish(platformrealtime.CustomerOrdersChannel(customerID), event)
-	_ = s.realtime.Publish(platformrealtime.CustomerOrderChannel(customerID, info.OrderID.String()), event)
+	// Staf (kasir web/mobile, dashboard) ikut ter-update saat pembayaran
+	// gateway masuk - sebelumnya hanya channel customer.
+	tenantID := info.TenantID.String()
+	_ = s.realtime.Publish(platformrealtime.TenantOrdersChannel(tenantID), event)
+	_ = s.realtime.Publish(platformrealtime.TenantDashboardChannel(tenantID), event)
+
+	if info.CustomerID != nil {
+		customerID := info.CustomerID.String()
+		event.Refs["customer_id"] = customerID
+		_ = s.realtime.Publish(platformrealtime.CustomerOrdersChannel(customerID), event)
+		_ = s.realtime.Publish(platformrealtime.CustomerOrderChannel(customerID, info.OrderID.String()), event)
+	}
+
+	if info.PaidInFull && s.notifier != nil {
+		data := map[string]string{"type": eventType, "order_id": info.OrderID.String()}
+		go s.notifier.NotifyTenantStaff(context.Background(), tenantID, "", "Pembayaran diterima", "Pembayaran QRIS pesanan sudah lunas.", data)
+	}
 }
 
 func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNotificationContext, mode string) error {

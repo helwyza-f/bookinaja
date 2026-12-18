@@ -1,13 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Card } from "@/components/ui/card";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { BLUR_DATA_URL } from "@/lib/blur-placeholder";
 import { cn } from "@/lib/utils";
 import { getLandingPresetTone } from "./theme-preset";
-import { MenuQtyStepper } from "./menu-order";
-import { priceRangeLabel } from "@/lib/menu-options";
+import { MenuQtyStepper, useMenuCart } from "./menu-order";
+import { priceRangeLabel, sellableVariants } from "@/lib/menu-options";
+import { OptionPickerDialog } from "@/components/pos/option-picker-dialog";
 
 type MenuItemCardProps = {
   item: BuilderMenuItem;
@@ -32,6 +34,39 @@ export function MenuItemCard({
 }: MenuItemCardProps) {
   const tone = getLandingPresetTone(preset);
   const soldOut = !item.is_available;
+  // Klik kartu → detail menu. Ordering aktif: lewat provider (bisa tambah ke
+  // keranjang). Katalog tanpa order online: dialog lihat-saja di kartu ini.
+  const cart = useMenuCart();
+  const [viewOnly, setViewOnly] = useState(false);
+  const openDetail = () => (cart?.active ? cart.openDetail(item) : setViewOnly(true));
+  const clickable = {
+    role: "button" as const,
+    tabIndex: 0,
+    onClick: openDetail,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openDetail();
+      }
+    },
+  };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const detailDialog = viewOnly ? (
+    <OptionPickerDialog
+      target={{
+        id: item.id,
+        name: item.name,
+        price: Number(item.price || 0),
+        groups: item.option_groups || [],
+        variants: sellableVariants(item.variants).map((v) => ({ id: v.id, name: v.name, price: v.price })),
+        imageUrl: item.image_url,
+        description: item.description,
+        readOnly: true,
+      }}
+      onClose={() => setViewOnly(false)}
+      onConfirm={() => setViewOnly(false)}
+    />
+  ) : null;
   const radiusClass =
     radiusStyle === "square" ? "rounded-[0.9rem]" : radiusStyle === "soft" ? "rounded-[1.4rem]" : "rounded-[1.2rem]";
 
@@ -52,7 +87,11 @@ export function MenuItemCard({
 
   if (dense) {
     return (
-      <Card className={cn("flex items-center gap-4 border p-3 backdrop-blur", tone.card, radiusClass, soldOut && "opacity-80")}>
+      <Card
+        {...clickable}
+        className={cn("flex cursor-pointer items-center gap-4 border p-3 backdrop-blur", tone.card, radiusClass, soldOut && "opacity-80")}
+      >
+        {detailDialog}
         <MenuThumb item={item} className="h-16 w-16 shrink-0" radiusClass={radiusClass} soldOut={soldOut} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -65,14 +104,20 @@ export function MenuItemCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5 pl-2">
           {price}
-          <MenuQtyStepper item={item} />
+          <div onClick={stop} onKeyDown={stop}>
+            <MenuQtyStepper item={item} />
+          </div>
         </div>
       </Card>
     );
   }
 
   return (
-    <Card className={cn("flex h-full flex-col overflow-hidden border p-0 backdrop-blur", tone.card, radiusClass, soldOut && "opacity-85")}>
+    <Card
+      {...clickable}
+      className={cn("flex h-full cursor-pointer flex-col overflow-hidden border p-0 backdrop-blur", tone.card, radiusClass, soldOut && "opacity-85")}
+    >
+      {detailDialog}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-white/5 sm:aspect-[4/3]">
         <MenuThumb item={item} fill radiusClass="" soldOut={soldOut} />
         {soldOut ? (
@@ -92,7 +137,9 @@ export function MenuItemCard({
             penuh di bawah agar tombol "Tambah"/stepper rapi & tak terpotong. */}
         <div className="mt-auto flex flex-col gap-2 pt-2.5 sm:gap-2.5 sm:pt-3">
           {price}
-          <MenuQtyStepper item={item} block />
+          <div onClick={stop} onKeyDown={stop}>
+            <MenuQtyStepper item={item} block />
+          </div>
         </div>
       </div>
     </Card>

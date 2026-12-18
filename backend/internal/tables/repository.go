@@ -123,14 +123,15 @@ func (r *Repository) ListActivePublic(ctx context.Context, tenantID uuid.UUID) (
 	return items, err
 }
 
-// TenantAllowsDineIn memastikan tenant opt-in "Makan di tempat" (fnb_published)
-// & bisa jual (app_mode ≠ booking_only). Guard alur takeaway (order tanpa meja).
-func (r *Repository) TenantAllowsDineIn(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+// allowsOnlineOrders checks the tenant-wide ordering switch and, for orders
+// without a table, the separate takeaway setting.
+func (r *Repository) allowsOnlineOrders(ctx context.Context, tenantID uuid.UUID, requireTakeaway bool) (bool, error) {
 	var ok bool
 	err := r.db.GetContext(ctx, &ok, `
 		SELECT COALESCE(fnb_published, false) = true
 		   AND COALESCE(booking_form_config->>'app_mode', '') <> 'booking_only'
-		FROM tenants WHERE id = $1 LIMIT 1`, tenantID)
+		   AND (NOT $2 OR takeaway_enabled)
+		FROM tenants WHERE id = $1 LIMIT 1`, tenantID, requireTakeaway)
 	if err == sql.ErrNoRows {
 		return false, nil
 	}

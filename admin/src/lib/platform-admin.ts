@@ -25,6 +25,11 @@ export type PlatformTenant = {
   owner_email?: string;
   status?: "active" | "inactive" | "trial" | "suspended";
   customers_count?: number;
+  bookings_count?: number;
+  bookings_30d?: number;
+  sales_count?: number;
+  sales_30d?: number;
+  resources_count?: number;
   transactions_count?: number;
   revenue?: number;
   last_activity?: string;

@@ -41,6 +41,9 @@ type Withdrawal struct {
 	TransferRef       string     `db:"transfer_ref" json:"transfer_ref,omitempty"`
 	ProofURL          string     `db:"proof_url" json:"proof_url,omitempty"`
 	Reason            string     `db:"reason" json:"reason,omitempty"`
+	Kind              string     `db:"kind" json:"kind"` // scheduled | manual | request
+	PayoutType        string     `db:"payout_type" json:"payout_type"`
+	PeriodEnd         *time.Time `db:"period_end" json:"period_end,omitempty"`
 }
 
 type AuditEvent struct {
@@ -53,7 +56,7 @@ type AuditEvent struct {
 
 const withdrawalCols = `w.id::text AS id, w.tenant_id::text AS tenant_id, t.name AS tenant_name, t.slug AS tenant_slug,
 	w.amount, w.status, w.bank_name, w.bank_account_number, w.bank_account_name, w.requested_at,
-	w.processed_by, w.processed_at, w.transfer_ref, w.proof_url, w.reason`
+	w.processed_by, w.processed_at, w.transfer_ref, w.proof_url, w.reason, w.kind, w.payout_type, w.period_end`
 
 // audit menulis jejak (best-effort: kegagalan audit tak membatalkan aksi utama
 // kecuali dipanggil di dalam tx, di mana error ikut dikembalikan).
@@ -93,7 +96,7 @@ func (s *Service) RequestWithdrawal(ctx context.Context, tenantID uuid.UUID, act
 	if amount < cfg.MinWithdraw {
 		return nil, invalid(fmt.Sprintf("Minimal penarikan Rp%s", rupiah(cfg.MinWithdraw)))
 	}
-	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleDays)
+	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleCutoff(time.Now()))
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +219,7 @@ func (s *Service) ProcessWithdrawal(ctx context.Context, id, action, by string, 
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO tenant_ledger_entries (tenant_id, source_type, source_id, source_ref, direction,
 				gross_amount, platform_fee, provider_fee, net_amount, balance_after, status, dedupe_key, raw_payload)
-			VALUES ($1, $2, $3, $4, 'debit', $5, 0, 0, $5, 0, 'settled', $6, $7::jsonb)
+			VALUES ($1, $2, $3, $4, 'debit', $5, 0, 0, $5, `+bpay.BalanceSQL("$1")+` - $5::bigint, 'settled', $6, $7::jsonb)
 			ON CONFLICT (dedupe_key) DO NOTHING`,
 			tenantID, LedgerSourcePayout, id, strings.TrimSpace(req.TransferRef), w.Amount,
 			"bpay-payout:"+id, fmt.Sprintf(`{"bank":%q,"account":%q}`, w.BankName, w.BankAccountNumber)); err != nil {
@@ -266,6 +269,9 @@ type PlatformSummary struct {
 	PendingWithdrawal int64 `db:"-" json:"pending_withdrawal"`
 	PendingCount      int64 `db:"-" json:"pending_count"`
 	AccountsToVerify  int64 `db:"-" json:"accounts_to_verify"`
+	// Dampak bila program dimatikan: QR yang masih bisa dibayar & tenant aktif.
+	OpenQR        int64 `db:"-" json:"open_qr"`
+	ActiveTenants int64 `db:"-" json:"active_tenants"`
 }
 
 func (s *Service) PlatformSummary(ctx context.Context) (PlatformSummary, error) {
@@ -284,6 +290,12 @@ func (s *Service) PlatformSummary(ctx context.Context) (PlatformSummary, error) 
 	_ = s.db.GetContext(ctx, &p.PendingWithdrawal, `SELECT COALESCE(SUM(amount),0) FROM tenant_bpay_withdrawals WHERE status IN ('requested','approved')`)
 	_ = s.db.GetContext(ctx, &p.PendingCount, `SELECT COUNT(*) FROM tenant_bpay_withdrawals WHERE status IN ('requested','approved')`)
 	_ = s.db.GetContext(ctx, &p.AccountsToVerify, `SELECT COUNT(*) FROM tenant_bpay_accounts WHERE status = 'submitted'`)
+	_ = s.db.GetContext(ctx, &p.OpenQR, `
+		SELECT (SELECT COUNT(*) FROM sales_order_payment_attempts
+		         WHERE method_code = $1 AND status = 'pending' AND expires_at > NOW())
+		     + (SELECT COUNT(*) FROM booking_payment_attempts
+		         WHERE method_code = $1 AND status = 'pending' AND expires_at > NOW())`, bpay.Method)
+	_ = s.db.GetContext(ctx, &p.ActiveTenants, `SELECT COUNT(*) FROM tenant_bpay_accounts WHERE status = 'verified'`)
 	return p, nil
 }
 

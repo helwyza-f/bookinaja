@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { bookinajaWaLink } from "@/lib/brand";
 
@@ -16,8 +17,12 @@ const SEEN_KEY = "bkj_wa_bubble_seen";
 
 export function WhatsAppFab({ hidden = false }: { hidden?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Kalimat pembuka beda di halaman harga → backend mencatat sumber "pricing".
+  const pathname = usePathname() || "/";
   const href = bookinajaWaLink(
-    "Halo Bookinaja, saya mau tanya soal aplikasi booking & kasir untuk bisnis saya.",
+    pathname.startsWith("/pricing")
+      ? "Halo Bookinaja, saya sudah lihat daftar harga dan mau tanya soal aplikasi booking & kasir untuk bisnis saya."
+      : "Halo Bookinaja, saya mau tanya soal aplikasi booking & kasir untuk bisnis saya.",
   );
 
   // Bubble muncul sekali per sesi setelah beberapa detik, tidak mengganggu.

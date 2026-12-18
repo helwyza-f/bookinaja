@@ -639,7 +639,7 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
               title: 'Bayar pesanan',
               statusProbe: () async {
                 final d = await repo.orderDetail(widget.orderId);
-                return '${d.paymentStatus}|${d.balanceDue}';
+                return d.balanceDue <= 0 ? 'paid' : 'pending';
               },
               regenerate: () => repo.orderPaymentCheckout(widget.orderId, method: 'bookinaja_qris'),
             ),

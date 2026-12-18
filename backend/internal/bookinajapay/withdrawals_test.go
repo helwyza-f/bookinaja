@@ -11,18 +11,11 @@ func TestRupiah(t *testing.T) {
 	}
 }
 
-func TestBankChangedRequiresReverify(t *testing.T) {
-	old := &accountRow{BankName: "BCA", BankAccountNumber: "123", BankAccountName: "Budi", OwnerName: "Budi", OwnerNIKLast4: "0001"}
-	same := *old
-	if bankChanged(old, same) {
-		t.Fatal("identical data must not require re-verify")
-	}
-	diff := *old
-	diff.BankAccountNumber = "999"
-	if !bankChanged(old, diff) {
-		t.Fatal("changed account number must require re-verify")
-	}
-	if !bankChanged(nil, same) {
-		t.Fatal("new account must require verify")
+func TestMaskName(t *testing.T) {
+	cases := map[string]string{"Budi Wicaksono": "B*** W***", "  siti  ": "s***", "": ""}
+	for in, want := range cases {
+		if got := MaskName(in); got != want {
+			t.Fatalf("MaskName(%q)=%q want %q", in, got, want)
+		}
 	}
 }

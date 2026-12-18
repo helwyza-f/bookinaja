@@ -38,14 +38,10 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 		return
 	}
 	// table_id opsional: kosong = takeaway/bawa pulang (order dine-in tanpa meja).
-	var tableID *uuid.UUID
-	if raw := strings.TrimSpace(req.TableID); raw != "" {
-		parsed, perr := uuid.Parse(raw)
-		if perr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
-			return
-		}
-		tableID = &parsed
+	tableID, err := h.service.selfOrderTable(reqCtx(c), tenantID, req.TableID, req.TableToken)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	order, err := h.service.CreateDineInOrder(reqCtx(c), tenantID, customerID, tableID, req.Items, req.Notes)
 	if err != nil {
@@ -57,8 +53,7 @@ func (h *Handler) CustomerCreateDineInOrder(c *gin.Context) {
 
 // PublicCreateGuestDineInOrder membuat self-order dine-in TANPA login/OTP dari
 // halaman publik (scan QR meja). Menyiapkan customer 'provisioned' dari
-// nama+nomor WA, membuat order bayar-di-kasir, lalu mengembalikan order + token
-// sesi customer agar klien langsung bisa melacak pesanan tanpa gesekan login.
+// nama+nomor WA, lalu mengembalikan akses ke pesanan yang baru dibuat.
 func (h *Handler) PublicCreateGuestDineInOrder(c *gin.Context) {
 	var req CreateGuestDineInOrderInput
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -74,21 +69,18 @@ func (h *Handler) PublicCreateGuestDineInOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "tenant_id tidak valid"})
 		return
 	}
-	var tableID *uuid.UUID
-	if raw := strings.TrimSpace(req.TableID); raw != "" {
-		parsed, perr := uuid.Parse(raw)
-		if perr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "table_id tidak valid"})
-			return
-		}
-		tableID = &parsed
+	tableID, err := h.service.selfOrderTable(reqCtx(c), tenantID, req.TableID, req.TableToken)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 	order, token, err := h.service.CreateGuestDineInOrder(reqCtx(c), tenantID, req.Name, req.Phone, tableID, req.Items, req.Notes)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"order": order, "token": token})
+	c.Header("Cache-Control", "private, no-store")
+	c.JSON(http.StatusCreated, gin.H{"order": gin.H{"id": order.ID}, "guest_order_token": token})
 }
 
 func tenantIDFromContext(c *gin.Context) (uuid.UUID, bool) {
@@ -206,12 +198,22 @@ func (h *Handler) PreviewPricingForStaff(c *gin.Context) {
 		Subtotal float64 `json:"subtotal"`
 		// Total tambahan opsi menu di subtotal (dikecualikan dari aturan harga).
 		OptionExtra float64 `json:"option_extra"`
+		// Promo keranjang (opsional) - dicek tanpa membuat order.
+		PromoCode  string `json:"promo_code"`
+		UseReward  bool   `json:"use_reward"`
+		Points     int64  `json:"points"`
+		CustomerID string `json:"customer_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload invalid"})
 		return
 	}
-	c.JSON(http.StatusOK, h.service.PreviewPricing(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra))
+	var customerID *uuid.UUID
+	if id, err := uuid.Parse(strings.TrimSpace(req.CustomerID)); err == nil {
+		customerID = &id
+	}
+	c.JSON(http.StatusOK, h.service.PreviewCart(reqCtx(c), tenantID, req.Subtotal, req.OptionExtra,
+		CartDiscountRequest{PromoCode: req.PromoCode, UseReward: req.UseReward, Points: req.Points}, customerID))
 }
 
 func (h *Handler) ExchangeAccessToken(c *gin.Context) {
@@ -229,6 +231,11 @@ func (h *Handler) ExchangeAccessToken(c *gin.Context) {
 		return
 	}
 
+	c.Header("Cache-Control", "private, no-store")
+	if cust == nil {
+		c.JSON(http.StatusOK, gin.H{"order_id": order.ID, "guest_order_token": sessionToken})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"message":        "AKSES ORDER BERHASIL DITUKAR",
 		"order_id":       order.ID,
@@ -273,6 +280,10 @@ func (h *Handler) GetMyDetail(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "sales order not found"})
 		return
+	}
+	if c.GetString("authType") == "guest_order" {
+		order.AccessToken = uuid.Nil
+		order.CustomerID = nil
 	}
 	c.JSON(http.StatusOK, order)
 }
@@ -588,6 +599,7 @@ func (h *Handler) CustomerCheckoutPayment(c *gin.Context) {
 	}
 	var req PaymentCheckoutInput
 	_ = c.ShouldBindJSON(&req)
+	req.guestOrder = c.GetString("authType") == "guest_order"
 	res, err := h.service.CheckoutPayment(reqCtx(c), order.TenantID, orderID, req)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -727,6 +739,39 @@ func (h *Handler) Cancel(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "sales order cancelled"})
+}
+
+// POST /sales-orders/:id/refund - catat uang dikembalikan ke pelanggan
+// (tunai/transfer manual), opsional sekaligus batalkan pesanan.
+func (h *Handler) Refund(c *gin.Context) {
+	tenantID, ok := tenantIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "tenantID invalid"})
+		return
+	}
+	orderID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "sales order id invalid"})
+		return
+	}
+	var req struct {
+		Amount float64 `json:"amount"`
+		Method string  `json:"method"`
+		Reason string  `json:"reason"`
+		Cancel bool    `json:"cancel"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if err := h.service.Refund(reqCtx(c), tenantID, orderID, RefundInput{
+		Amount: req.Amount, Method: req.Method, Reason: req.Reason, Cancel: req.Cancel,
+		Actor: userIDFromContext(c),
+	}); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "refund dicatat"})
 }
 
 // POST /sales-orders/:id/apply-promo - terapkan kode promo pada order kasir.

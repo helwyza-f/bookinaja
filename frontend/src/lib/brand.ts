@@ -13,6 +13,9 @@ export const BOOKINAJA_WA_NUMBER = "6282164630383";
 export const BOOKINAJA_WA_DISPLAY = "+62 821-6463-0383";
 
 // Link wa.me dengan pesan siap-kirim. Pesan bisa di-override per konteks.
+// Kalimat pembuka tiap halaman sengaja berbeda: backend WA mengenali sumber
+// chat dari kalimat ini (lihat sourcePhrases di backend whatsapp/bot.go) -
+// bila mengubah teksnya, sesuaikan juga daftar di sana.
 export function bookinajaWaLink(
   message = "Halo Bookinaja, saya mau jadwalkan demo untuk bisnis saya.",
 ): string {

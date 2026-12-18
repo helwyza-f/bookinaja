@@ -81,3 +81,33 @@ func (s *Service) NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerI
 		}
 	}
 }
+
+// PlatformOwnerID = pemilik token perangkat admin platform (satu kelompok:
+// semua perangkat admin platform menerima notifikasi yang sama).
+const PlatformOwnerID = "00000000-0000-0000-0000-000000000000"
+
+// PushToPlatform mengirim push ke semua perangkat admin platform (mis. telepon
+// WhatsApp masuk). Best-effort.
+func (s *Service) PushToPlatform(ctx context.Context, title, body string, data map[string]string) {
+	if s == nil || s.sender == nil {
+		return
+	}
+	toks, err := s.repo.TokensForOwner(ctx, "platform", PlatformOwnerID)
+	if err != nil || len(toks) == 0 {
+		return
+	}
+	list := make([]string, 0, len(toks))
+	for _, t := range toks {
+		list = append(list, t.FCMToken)
+	}
+	withAudience := make(map[string]string, len(data)+1)
+	for k, v := range data {
+		withAudience[k] = v
+	}
+	withAudience["audience"] = "platform"
+	if invalid := s.sender.Send(ctx, list, title, body, withAudience); len(invalid) > 0 {
+		if err := s.repo.DeleteTokens(ctx, invalid); err != nil {
+			log.Printf("fcm: gagal bersihkan token invalid: %v", err)
+		}
+	}
+}

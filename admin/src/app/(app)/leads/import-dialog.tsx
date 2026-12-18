@@ -4,7 +4,11 @@ import { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { Upload, Loader2, FileUp, CheckCircle2 } from "lucide-react";
-import { importLeads, type LeadImportRow, type LeadImportResult } from "@/lib/wa-crm";
+import {
+  importLeads,
+  type LeadImportRow,
+  type LeadImportResult,
+} from "@/lib/wa-crm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,31 +30,92 @@ import {
 } from "@/components/ui/select";
 
 // Field tujuan + kata kunci header untuk auto-map.
-const TARGETS: { key: keyof LeadImportRow; label: string; hints: string[] }[] = [
-  { key: "name", label: "Nama bisnis", hints: ["business", "nama", "name", "usaha"] },
-  { key: "phone", label: "Nomor telepon", hints: ["contact", "phone", "telepon", "nomor", "hp", "wa"] },
-  { key: "business_category", label: "Kategori", hints: ["category", "kategori"] },
-  { key: "app_mode", label: "Mode", hints: ["mode"] },
-  { key: "area", label: "Area", hints: ["area", "wilayah", "kecamatan"] },
-  { key: "city", label: "Kota (kolom)", hints: ["city", "kota"] },
-  { key: "fit", label: "Fit", hints: ["fit", "cocok"] },
-  { key: "priority", label: "Prioritas / Lead Status", hints: ["status", "priority", "prioritas"] },
-  { key: "use_case", label: "Use case", hints: ["use case", "usecase", "kebutuhan"] },
-  { key: "source_url", label: "Source URL", hints: ["url", "source", "link"] },
-];
+const TARGETS: { key: keyof LeadImportRow; label: string; hints: string[] }[] =
+  [
+    // Hint mencakup header ekspor Google Maps / Apify (title, categoryName,
+    // state, totalScore, reviewsCount, url, website).
+    {
+      key: "name",
+      label: "Nama bisnis",
+      hints: ["business", "nama", "name", "usaha", "title"],
+    },
+    {
+      key: "phone",
+      label: "Nomor telepon",
+      hints: ["contact", "phone", "telepon", "nomor", "hp", "wa"],
+    },
+    {
+      key: "business_category",
+      label: "Kategori",
+      hints: ["categoryname", "category", "kategori"],
+    },
+    {
+      key: "province",
+      label: "Provinsi",
+      hints: ["province", "provinsi", "state"],
+    },
+    {
+      key: "rating",
+      label: "Rating",
+      hints: ["totalscore", "rating", "bintang"],
+    },
+    {
+      key: "review_count",
+      label: "Jumlah ulasan",
+      hints: ["reviewscount", "reviews", "ulasan", "review"],
+    },
+    {
+      key: "maps_url",
+      label: "Link Google Maps",
+      hints: ["maps", "google", "url"],
+    },
+    { key: "website", label: "Website", hints: ["website", "web"] },
+    { key: "app_mode", label: "Mode", hints: ["mode"] },
+    { key: "area", label: "Area", hints: ["area", "wilayah", "kecamatan"] },
+    { key: "city", label: "Kota (kolom)", hints: ["city", "kota"] },
+    { key: "fit", label: "Fit", hints: ["fit", "cocok"] },
+    {
+      key: "priority",
+      label: "Prioritas / Lead Status",
+      hints: ["status", "priority", "prioritas"],
+    },
+    {
+      key: "use_case",
+      label: "Use case",
+      hints: ["use case", "usecase", "kebutuhan"],
+    },
+    {
+      key: "source_url",
+      label: "Source URL",
+      hints: ["url", "source", "link"],
+    },
+  ];
 
 const NONE = "__none__";
 
 type Parsed = { headers: string[]; rows: Record<string, string>[] };
 
 function autoMap(headers: string[]): Record<string, string> {
+  // Header yang sudah dipakai tak dipetakan dua kali; kecocokan persis
+  // (setelah buang spasi/_) diutamakan sebelum kecocokan sebagian.
   const map: Record<string, string> = {};
-  for (const t of TARGETS) {
-    const found = headers.find((h) => {
-      const low = h.toLowerCase();
-      return t.hints.some((hint) => low.includes(hint));
-    });
-    if (found) map[t.key] = found;
+  const used = new Set<string>();
+  const norm = (h: string) => h.toLowerCase().replace(/[\s_-]/g, "");
+  for (const exact of [true, false]) {
+    for (const t of TARGETS) {
+      if (map[t.key]) continue;
+      const found = headers.find((h) => {
+        if (used.has(h)) return false;
+        const low = norm(h);
+        return t.hints.some((hint) =>
+          exact ? low === norm(hint) : low.includes(norm(hint)),
+        );
+      });
+      if (found) {
+        map[t.key] = found;
+        used.add(found);
+      }
+    }
   }
   return map;
 }
@@ -122,11 +187,18 @@ export function ImportLeadsDialog({
       priority: get(row, "priority"),
       use_case: get(row, "use_case"),
       source_url: get(row, "source_url"),
+      province: get(row, "province"),
+      rating: get(row, "rating"),
+      review_count: get(row, "review_count"),
+      maps_url: get(row, "maps_url"),
+      website: get(row, "website"),
     }));
   }
 
   const preview = parsed ? buildRows().slice(0, 5) : [];
-  const mappedCount = parsed ? buildRows().filter((r) => r.name || r.phone).length : 0;
+  const mappedCount = parsed
+    ? buildRows().filter((r) => r.name || r.phone).length
+    : 0;
 
   async function commit() {
     const rows = buildRows().filter((r) => r.name || r.phone);
@@ -136,7 +208,27 @@ export function ImportLeadsDialog({
     }
     setBusy(true);
     try {
-      const res = await importLeads(rows);
+      // File besar dikirim bertahap 2.000 baris (satu batch yang sama).
+      const CHUNK = 2000;
+      let res: LeadImportResult | null = null;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const part = await importLeads(rows.slice(i, i + CHUNK), res?.batch_id);
+        res = res
+          ? {
+              ...part,
+              total: res.total + part.total,
+              created: res.created + part.created,
+              updated: res.updated + part.updated,
+              skipped: res.skipped + part.skipped,
+              messages: [...(res.messages ?? []), ...(part.messages ?? [])],
+            }
+          : part;
+        if (rows.length > CHUNK)
+          toast.message(
+            `Impor ${Math.min(i + CHUNK, rows.length)} / ${rows.length} baris…`,
+          );
+      }
+      if (!res) return;
       setResult(res);
       toast.success(
         `Impor selesai: ${res.created} baru, ${res.updated} diperbarui, ${res.skipped} dilewati`,
@@ -168,8 +260,9 @@ export function ImportLeadsDialog({
         <DialogHeader>
           <DialogTitle>Impor leads dari file</DialogTitle>
           <DialogDescription>
-            Unggah .xlsx / .csv daftar riset. Baris di-dedup per nomor; nomor yang
-            sudah ada hanya diperbarui field kosongnya (progres sales tak tertimpa).
+            Unggah .xlsx / .csv daftar riset atau hasil scraping Google Maps (mis. ekspor Apify: kolom title, phone, categoryName, city, state, totalScore, reviewsCount, url dikenali otomatis). Suhu dihitung otomatis bila file tak punya kolom fit. File besar dikirim bertahap. Baris di-dedup per nomor; nomor
+            yang sudah ada hanya diperbarui field kosongnya (progres sales tak
+            tertimpa).
           </DialogDescription>
         </DialogHeader>
 

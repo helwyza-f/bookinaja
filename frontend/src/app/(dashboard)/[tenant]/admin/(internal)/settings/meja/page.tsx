@@ -26,6 +26,8 @@ import {
   selfOrderSpotCap,
 } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
+import { getRootPortalUrl } from "@/lib/tenant";
+import { batchTableLabels, formatTableLabel, nextTableNumber, storeTableLabel } from "@/lib/table-label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,25 +60,8 @@ type TenantTable = {
 const errText = (e: unknown, fallback: string) =>
   (e as AxiosError<{ error?: string }>)?.response?.data?.error || fallback;
 
-// Buang prefix "Meja " agar tak jadi "Meja Meja 1" (UI selalu menambahkan "Meja").
-const normalizeLabel = (raw: string) =>
-  raw.trim().replace(/^meja\s+/i, "").trim();
-
-// URL apex untuk QR. Token me-resolve tenant di server, jadi cukup host apex.
-const apexTableUrl = (token: string): string => {
-  if (typeof window === "undefined") return "";
-  const { protocol, hostname, host } = window.location;
-  const isLocal =
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "127.0.0.1" ||
-    hostname === "lvh.me" ||
-    hostname.endsWith(".lvh.me");
-  if (isLocal) return `${protocol}//${host}/table/${token}`;
-  const parts = hostname.split(".").filter(Boolean);
-  const apex = parts.length >= 2 ? parts.slice(-2).join(".") : hostname;
-  return `${protocol}//${apex}/table/${token}`;
-};
+// Token resolves inside the same environment that generated the QR.
+const apexTableUrl = (token: string) => getRootPortalUrl(`/table/${encodeURIComponent(token)}`);
 
 // Wordmark kecil Bookinaja - sama spt baris "powered by" di nota (mirror kPoweredBy mobile).
 const POWERED_BY = "powered by Bookinaja";
@@ -160,7 +145,7 @@ function TablesAdminInner() {
     const added: TenantTable[] = [];
     let failed: string | null = null;
     for (const raw of labels) {
-      const label = normalizeLabel(raw);
+      const label = storeTableLabel(raw, spotCap);
       if (!label) continue;
       try {
         const res = await api.post("/tables", { label });
@@ -173,7 +158,7 @@ function TablesAdminInner() {
     }
     setTables((cur) => [...cur, ...added]);
     if (added.length) {
-      toast.success(added.length === 1 ? `${spotCap} ${added[0].label} ditambahkan` : `${added.length} ${spot} ditambahkan`);
+      toast.success(added.length === 1 ? `${formatTableLabel(added[0].label, spotCap)} ditambahkan` : `${added.length} ${spot} ditambahkan`);
     }
     if (failed) toast.error("Sebagian gagal ditambah", { description: failed });
   };
@@ -239,6 +224,10 @@ function TablesAdminInner() {
     setTimeout(() => w.print(), 300);
   };
 
+  const byLabel = new Intl.Collator("id", { numeric: true, sensitivity: "base" });
+  const sortedTables = [...tables].sort((a, b) =>
+    byLabel.compare(formatTableLabel(a.label, spotCap), formatTableLabel(b.label, spotCap)),
+  );
   const activeCount = tables.filter((t) => t.is_active).length;
   const step1 = tables.length > 0;
   const done = (step1 ? 2 : 0) + (fnbPublished ? 1 : 0);
@@ -335,7 +324,7 @@ function TablesAdminInner() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                {tables.map((t) => (
+                {sortedTables.map((t) => (
                   <div
                     key={t.id}
                     role="button"
@@ -345,12 +334,12 @@ function TablesAdminInner() {
                     className="flex cursor-pointer flex-col rounded-2xl border border-slate-200 bg-white p-3 pr-1 transition hover:border-[var(--bookinaja-300)] dark:border-white/10 dark:bg-[#0f0f17]"
                   >
                     <div className={cn("mr-2 flex justify-center rounded-xl bg-white p-1", !t.is_active && "opacity-30")}>
-                      <QRCodeSVG value={apexTableUrl(t.qr_token)} size={256} className="h-auto w-full" level="M" />
+                      <QRCodeSVG value={apexTableUrl(t.qr_token)} size={256} className="h-auto w-full" level="M" marginSize={4} />
                     </div>
                     <div className="mt-2 flex items-center">
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-bold text-slate-950 dark:text-white">
-                          {spotCap} {t.label}
+                          {formatTableLabel(t.label, spotCap)}
                         </div>
                         <div className={cn("text-xs font-semibold", t.is_active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")}>
                           {t.is_active ? "Aktif" : "Nonaktif"}
@@ -387,14 +376,14 @@ function TablesAdminInner() {
 
       {/* Sumber halaman cetak "Unduh semua QR" (tersembunyi). */}
       <div ref={printRef} className="hidden">
-        {tables.map((t) => (
+        {sortedTables.map((t) => (
           <div key={t.id} className="p">
             <div className="t">{tenantName}</div>
             <div className="l">
-              {spotCap} {t.label}
+              {formatTableLabel(t.label, spotCap)}
             </div>
             <div className="q">
-              <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="M" />
+              <QRCodeSVG value={apexTableUrl(t.qr_token)} size={260} level="M" marginSize={4} />
             </div>
             <div className="h">Scan untuk lihat menu &amp; pesan langsung dari {spot}, tanpa antre di kasir.</div>
             <div className="b">{POWERED_BY}</div>
@@ -478,32 +467,27 @@ function AddTablesDialog({
   existing: string[];
   onSubmit: (labels: string[]) => Promise<void>;
 }) {
-  // State awal dihitung sekali per pembukaan (parent me-remount via `key`):
-  // lanjutkan dari nomor terbesar yang sudah ada.
-  const [maxNum] = useState(() => {
-    const nums = existing.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    return nums.length ? Math.max(...nums) : 0;
-  });
   const [bulk, setBulk] = useState(existing.length === 0);
   const [single, setSingle] = useState("");
-  const [from, setFrom] = useState(String(maxNum + 1));
-  const [to, setTo] = useState(String(maxNum + 10));
+  const [prefixInput, setPrefixInput] = useState(spotCap);
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const bulkLabels = (() => {
-    const a = parseInt(from, 10);
-    const b = parseInt(to, 10);
-    if (!a || !b || a < 1 || b < a || b - a >= 100) return [];
-    const out: string[] = [];
-    for (let i = a; i <= b; i++) if (!existing.includes(String(i))) out.push(String(i));
-    return out;
-  })();
-  const canSubmit = bulk ? bulkLabels.length > 0 : single.trim().length > 0;
+  const prefix = prefixInput.trim() || spotCap;
+  const nextNumber = nextTableNumber(existing, prefix, spotCap);
+  const start = from ?? String(nextNumber);
+  const end = to ?? String(nextNumber + 9);
+  const bulkLabels = batchTableLabels(existing, prefix, spotCap, start, end);
+  const singleLabel = formatTableLabel(single, spotCap);
+  const duplicateSingle = existing.some((label) =>
+    formatTableLabel(label, spotCap).toLowerCase() === singleLabel.toLowerCase(),
+  );
+  const canSubmit = bulk ? bulkLabels.length > 0 : Boolean(singleLabel && !duplicateSingle);
 
   const submit = async () => {
     if (!canSubmit || busy) return;
     setBusy(true);
-    await onSubmit(bulk ? bulkLabels : [single.trim()]);
+    await onSubmit(bulk ? bulkLabels : [singleLabel]);
     setBusy(false);
     onOpenChange(false);
   };
@@ -530,13 +514,27 @@ function AddTablesDialog({
         </div>
         {bulk ? (
           <div className="space-y-2">
+            <label htmlFor="table-prefix" className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Awalan nama
+            </label>
+            <Input
+              id="table-prefix"
+              maxLength={40}
+              value={prefixInput}
+              onChange={(e) => {
+                setPrefixInput(e.target.value);
+                setFrom(null);
+                setTo(null);
+              }}
+              placeholder={spotCap}
+            />
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Nomor {spot}</div>
             <div className="flex items-center gap-3">
-              <Input inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} placeholder="Dari" />
+              <Input inputMode="numeric" value={start} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} placeholder="Dari" />
               <span className="text-sm text-slate-500">sampai</span>
               <Input
                 inputMode="numeric"
-                value={to}
+                value={end}
                 onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))}
                 onKeyDown={(e) => e.key === "Enter" && void submit()}
                 placeholder="Sampai"
@@ -544,8 +542,8 @@ function AddTablesDialog({
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {bulkLabels.length === 0
-                ? `Isi rentang yang valid (maks. 100 ${spot} sekali tambah).`
-                : `Akan dibuat ${bulkLabels.length} ${spot} + QR masing-masing. Nomor yang sudah ada dilewati.`}
+                ? "Periksa rentang (maks. 100) atau pilih nomor yang belum dipakai."
+                : `${bulkLabels.length} QR akan dibuat, mulai dari ${bulkLabels[0]} sampai ${bulkLabels.at(-1)}. Nama yang sudah ada dilewati.`}
             </p>
           </div>
         ) : (
@@ -556,10 +554,11 @@ function AddTablesDialog({
               value={single}
               onChange={(e) => setSingle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void submit()}
-              placeholder="mis. 1, A2, VIP"
+              maxLength={50}
+              placeholder={`mis. ${spotCap} 1, Teras 2, VIP`}
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ditampilkan sebagai &ldquo;{spotCap} 1&rdquo; ke pelanggan.
+              {duplicateSingle ? "Nama ini sudah dipakai." : `Pelanggan melihat “${singleLabel || `${spotCap} 1`}”.`}
             </p>
           </div>
         )}
@@ -633,7 +632,7 @@ function QrDialog({
     g.stroke();
     g.drawImage(qr, cardX + 40, cardY + 40, 720, 720);
     y = cardY + cardW + 56;
-    center(`${spotCap} ${table.label}`.trim(), y, 76, 900, "#0D1526");
+    center(formatTableLabel(table.label, spotCap), y, 76, 900, "#0D1526");
     y += 104;
     center(`Scan untuk lihat menu & pesan langsung dari ${spotCap.toLowerCase()}, tanpa antre di kasir.`, y, 28, 500, "#8A93A8");
     center(POWERED_BY, H - 80, 26, 600, "#8A93A8");
@@ -649,17 +648,16 @@ function QrDialog({
     <Dialog open={!!table} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{table ? `QR ${spotCap} ${table.label}` : `QR ${spotCap}`}</DialogTitle>
+          <DialogTitle>{table ? `QR ${formatTableLabel(table.label, spotCap)}` : `QR ${spotCap}`}</DialogTitle>
         </DialogHeader>
         {table && (
           <div className="flex flex-col items-center gap-4">
             <div ref={canvasWrapRef} className="rounded-2xl bg-white p-3">
-              <QRCodeCanvas value={url} size={720} level="M" marginSize={0} style={{ width: 220, height: 220 }} />
+              <QRCodeCanvas value={url} size={720} level="M" marginSize={4} style={{ width: 220, height: 220 }} />
               <div className="mt-2 text-center text-[11px] font-semibold text-slate-400">{POWERED_BY}</div>
             </div>
             <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Cetak &amp; tempel QR ini di {spotCap.toLowerCase()}. Customer scan → buka katalog (di app bila terpasang,
-              atau langsung di web) → pesan tanpa antre di kasir.
+              Tempel QR ini di {spotCap.toLowerCase()}. Pelanggan memindai dengan kamera HP untuk membuka menu di browser.
             </p>
             <div className="flex w-full items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 dark:bg-white/[0.06]">
               <span className="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-300">

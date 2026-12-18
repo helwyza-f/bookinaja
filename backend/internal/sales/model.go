@@ -63,9 +63,11 @@ type Order struct {
 	PricingRuleConfigSnapshot pricing.JSONB `db:"pricing_rule_config_snapshot" json:"-"`
 	PricingRuleTimezone       *string       `db:"pricing_rule_timezone" json:"-"`
 	PaidAmount                float64       `db:"paid_amount" json:"paid_amount"`
-	BalanceDue                float64       `db:"balance_due" json:"balance_due"`
-	PaymentStatus             string        `db:"payment_status" json:"payment_status"`
-	PaymentMethod             string        `db:"payment_method" json:"payment_method"`
+	// Total dikembalikan ke pelanggan (migrasi 000201; wajib dipetakan krn SELECT so.*).
+	RefundedAmount float64 `db:"refunded_amount" json:"refunded_amount"`
+	BalanceDue     float64 `db:"balance_due" json:"balance_due"`
+	PaymentStatus  string  `db:"payment_status" json:"payment_status"`
+	PaymentMethod  string  `db:"payment_method" json:"payment_method"`
 	// Nama tampil metode bayar (display_name tenant), diisi query detail via
 	// LEFT JOIN tenant_payment_methods - agar klien tak menampilkan kode mentah
 	// mis. "custom_xxxx". Fallback ke kode bila metode sudah dihapus.
@@ -160,27 +162,36 @@ type CreateMenuOrderInput struct {
 	TableID string               `json:"table_id"`
 	Notes   string               `json:"notes"`
 	Items   []MenuOrderItemInput `json:"items"`
+	// PromoCode opsional: promo yg sudah dicek di keranjang (pricing-preview)
+	// dipasang begitu order dibuat.
+	PromoCode string `json:"promo_code"`
+	// UseReward / Points: reward membership / tukar poin yg sudah dicek di
+	// keranjang, dipasang begitu order dibuat (XOR dgn promo).
+	UseReward bool  `json:"use_reward"`
+	Points    int64 `json:"points"`
 }
 
 // CreateDineInOrderInput membuat sales order self-order dine-in dari customer:
 // item F&B, terikat ke meja (channel=dinein). tenant_id & table_id di-resolve
 // dari QR; customer diambil dari sesi login.
 type CreateDineInOrderInput struct {
-	TenantID string               `json:"tenant_id"`
-	TableID  string               `json:"table_id"`
-	Notes    string               `json:"notes"`
-	Items    []MenuOrderItemInput `json:"items"`
+	TableToken string               `json:"table_token"`
+	TenantID   string               `json:"tenant_id"`
+	TableID    string               `json:"table_id"`
+	Notes      string               `json:"notes"`
+	Items      []MenuOrderItemInput `json:"items"`
 }
 
 // CreateGuestDineInOrderInput: self-order dine-in TANPA login. Customer disiapkan
 // dari nama+nomor WA (provisioned). Dipakai publik saat scan QR meja.
 type CreateGuestDineInOrderInput struct {
-	TenantID string               `json:"tenant_id"`
-	TableID  string               `json:"table_id"`
-	Name     string               `json:"name"`
-	Phone    string               `json:"phone"`
-	Notes    string               `json:"notes"`
-	Items    []MenuOrderItemInput `json:"items"`
+	TableToken string               `json:"table_token"`
+	TenantID   string               `json:"tenant_id"`
+	TableID    string               `json:"table_id"`
+	Name       string               `json:"name"`
+	Phone      string               `json:"phone"`
+	Notes      string               `json:"notes"`
+	Items      []MenuOrderItemInput `json:"items"`
 }
 
 type CheckoutInput struct {
@@ -198,7 +209,11 @@ type CashSettleInput struct {
 }
 
 type PaymentCheckoutInput struct {
-	Method string `json:"method"`
+	guestOrder bool
+	Method     string `json:"method"`
+	// CloseOnPaid (kasir): saat QR lunas, server langsung menutup bon - tetap
+	// beres walau HP kasir tertutup/mati sebelum layar QR tahu lunas.
+	CloseOnPaid bool `json:"close_on_paid"`
 }
 
 type ManualPaymentInput struct {
@@ -248,6 +263,12 @@ type OrderPaymentAttempt struct {
 	SubmittedAt       *time.Time `json:"submitted_at" db:"submitted_at"`
 	VerifiedAt        *time.Time `json:"verified_at" db:"verified_at"`
 	RejectedAt        *time.Time `json:"rejected_at" db:"rejected_at"`
+	// Laporan pelanggan "sudah bayar QRIS tapi belum terdeteksi" (lapor ke kasir).
+	ReportedAt     *time.Time `json:"reported_at,omitempty" db:"reported_at"`
+	ReportProofURL string     `json:"report_proof_url,omitempty" db:"report_proof_url"`
+	ReportNote     string     `json:"report_note,omitempty" db:"report_note"`
+	// Nominal persis yg dibayar (termasuk kode verifikasi QRIS) - dicari di mutasi.
+	PayAmount int64 `json:"pay_amount" db:"pay_amount"`
 }
 
 type paymentAttemptRecord struct {
@@ -299,6 +320,8 @@ type PaymentCheckoutRes struct {
 	QRString   string `json:"qr_string,omitempty"`
 	QRURL      string `json:"qr_url,omitempty"`
 	ExpiryTime string `json:"expiry_time,omitempty"`
+	PayAmount  int64  `json:"pay_amount,omitempty"` // QRIS: tagihan + kode unik
+	UniqueCode int64  `json:"unique_code,omitempty"`
 }
 
 type POSActionFeedItem struct {

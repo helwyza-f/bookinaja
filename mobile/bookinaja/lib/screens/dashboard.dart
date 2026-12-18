@@ -44,6 +44,7 @@ import '../ui/tour_targets.dart';
 import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
+import '../widgets/qris_balance_card.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -123,6 +124,7 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 KeyedSubtree(key: TourTargets.summaryKey, child: _Hero(dash: dash)),
                 const SizedBox(height: 16),
+                const QrisBalanceCard(),
                 lower,
               ],
             ),
@@ -1407,6 +1409,8 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
   Future<ReportBundle>? _yesterday;
   Future<List<PosOrder>>? _openOrders;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
+  StreamSubscription<RealtimeConnectionState>? _statusSub;
+  RealtimeConnectionState? _lastRtStatus;
   String? _boundSlug; // workspace yang datanya sedang dimuat
 
   @override
@@ -1444,11 +1448,26 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
         }
       }
     });
+    // Koneksi realtime pulih (mis. API di-deploy ulang / HP sempat offline) →
+    // event selama putus terlewat; muat ulang bon terbuka & ringkasan agar
+    // bon yg sudah batal/lunas tak tertinggal di "Butuh perhatian".
+    _statusSub ??= RealtimeBus.instance.status.listen((st) {
+      final recovered = st == RealtimeConnectionState.connected &&
+          _lastRtStatus != null && _lastRtStatus != RealtimeConnectionState.connected;
+      _lastRtStatus = st;
+      if (!recovered || !mounted) return;
+      if (context.read<AuthController>().can(Perm.posRead)) {
+        setState(() { _openOrders = _loadOpenOrders(); });
+      }
+      final reports = context.read<ReportsController>();
+      if (reports.canLoad) reports.refresh();
+    });
   }
 
   @override
   void dispose() {
     _realtimeSub?.cancel();
+    _statusSub?.cancel();
     super.dispose();
   }
 
@@ -1603,6 +1622,7 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
                 const SizedBox(height: 14),
                 _KasirHero(state: state, yesterday: _yesterday, locked: !canSummary),
                 const SizedBox(height: 16),
+                const QrisBalanceCard(),
                 lower,
               ],
             ),
@@ -1922,7 +1942,7 @@ class _AttentionOrderRow extends StatelessWidget {
     final (String stateLabel, Color stateColor) = needsVerify
         ? ('Perlu verifikasi', BK.pend)
         : order.isPrepaidSettled
-            ? ('Lunas · terbuka', BK.live)
+            ? (order.tableLabel.trim().isNotEmpty || order.isSelfOrder ? 'Lunas · belum diantar' : 'Lunas · terbuka', BK.live)
             : ('Bon terbuka', BK.crit);
     final meta = [
       if (order.items.isNotEmpty) '${order.items.fold<int>(0, (a, l) => a + l.quantity)} item',

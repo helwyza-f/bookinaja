@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +37,12 @@ func AuthMiddleware(db *sqlx.DB) gin.HandlerFunc {
 		claims, ok := token.Claims.(jwt.MapClaims)
 		if !ok || !token.Valid {
 			abortUnauthorized(c, "Kredensial tidak valid")
+			return
+		}
+
+		audiences, _ := claims.GetAudience()
+		if slices.Contains(audiences, security.GuestOrderAudience) {
+			abortUnauthorized(c, "Akses tamu hanya berlaku untuk pesanan")
 			return
 		}
 

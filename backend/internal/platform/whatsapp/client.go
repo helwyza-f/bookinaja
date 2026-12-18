@@ -12,7 +12,7 @@ import (
 )
 
 // graphVersion = versi Meta Graph API. Naikkan bila Meta men-deprecate.
-const graphVersion = "v21.0"
+const graphVersion = "v27.0"
 
 var httpClient = &http.Client{Timeout: 15 * time.Second}
 

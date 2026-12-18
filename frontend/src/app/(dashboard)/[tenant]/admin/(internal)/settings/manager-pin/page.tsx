@@ -55,6 +55,7 @@ const ICONS: Record<ManagerPinAction, typeof Trash2> = {
   shift_adjust: Calculator,
   bpay_payout: Undo2,
   member_manage: IdCard,
+  order_refund: Undo2,
 };
 
 type PinDialog = { mode: "verify" } | { mode: "create" } | null;

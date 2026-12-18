@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import api from "@/lib/api";
+import { formatTableLabel } from "@/lib/table-label";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -157,7 +158,7 @@ function PerluDitindak() {
 function OrderTile({ order: o }: { order: OpenOrder }) {
   const created = o.created_at ? new Date(o.created_at) : null;
   const valid = created && !Number.isNaN(created.getTime());
-  const title = o.customer_name?.trim() || (o.table_label ? `Meja ${o.table_label}` : `Order ${o.order_number || ""}`);
+  const title = o.customer_name?.trim() || (o.table_label ? formatTableLabel(o.table_label) : `Order ${o.order_number || ""}`);
   return (
     <Link
       href={`/admin/kasir/pesanan/${o.id}`}

@@ -1110,6 +1110,27 @@ func (h *Handler) SetSelfOrderPaymentTiming(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"self_order_payment_timing": strings.ToLower(strings.TrimSpace(req.Timing))})
 }
 
+// SetTakeawayEnabled controls public ordering without a table.
+func (h *Handler) SetTakeawayEnabled(c *gin.Context) {
+	tID, err := uuid.Parse(c.GetString("tenantID"))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Sesi tenant tidak valid"})
+		return
+	}
+	var req struct {
+		Enabled *bool `json:"enabled" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Status pesanan bawa pulang wajib diisi"})
+		return
+	}
+	if err := h.service.SetTakeawayEnabled(c.Request.Context(), tID, *req.Enabled); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal menyimpan pengaturan pesanan bawa pulang"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"takeaway_enabled": *req.Enabled})
+}
+
 // DineInReadiness melaporkan kesiapan tayang "Makan di tempat" untuk admin UI.
 func (h *Handler) DineInReadiness(c *gin.Context) {
 	tIDRaw, exists := c.Get("tenantID")
@@ -1128,7 +1149,15 @@ func (h *Handler) DineInReadiness(c *gin.Context) {
 		return
 	}
 	published, _ := h.service.IsFnbPublished(c.Request.Context(), tID)
-	c.JSON(http.StatusOK, gin.H{"published": published, "ready": ready, "blocking": blocking, "warnings": warnings})
+	takeawayEnabled, err := h.service.TakeawayEnabled(c.Request.Context(), tID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memuat pengaturan pesanan bawa pulang"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"published": published, "ready": ready, "blocking": blocking,
+		"warnings": warnings, "takeaway_enabled": takeawayEnabled,
+	})
 }
 
 // DineInDiscoverFeed mengembalikan tenant yang tayang "Makan di tempat" untuk

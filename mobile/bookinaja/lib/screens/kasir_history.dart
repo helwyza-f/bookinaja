@@ -168,6 +168,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   // seperti "unpaid").
   (String, Color) _payStatus(PosOrder o) {
     final s = o.paymentStatus.toLowerCase();
+    if (o.status.toLowerCase() == 'cancelled') return ('Dibatalkan', BK.crit);
     if ((s == 'settled' || s == 'paid') && o.balanceDue <= 0) return ('Lunas', BK.live);
     if (s.contains('await') || s.contains('verif')) return ('Verifikasi', BK.pend);
     if (s == 'rejected') return ('Ditolak', BK.crit);
@@ -260,7 +261,13 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
                 children: [
                   (_kind == 'all' && _pay == 'all')
                       ? _summary(c.historyTotal + bks.length, c.historyAmount + bkAmount)
-                      : _summary(rows.length, rows.fold<int>(0, (a, r) => a + (r.$2 is PosOrder ? (r.$2 as PosOrder).grandTotal : (r.$2 as Booking).total))),
+                      // Pesanan/booking batal tetap dihitung jumlahnya, tapi tak ikut total nominal.
+                      : _summary(rows.length, rows.fold<int>(0, (a, r) {
+                          final x = r.$2;
+                          if (x is PosOrder) return x.status.toLowerCase() == 'cancelled' ? a : a + x.grandTotal;
+                          final b = x as Booking;
+                          return (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) ? a : a + b.total;
+                        })),
                 ],
               ),
             ),
@@ -358,6 +365,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   Widget _row(BuildContext context, PosOrder o) {
     final st = _payStatus(o);
     final paid = _isPaid(o);
+    final cancelled = o.status.toLowerCase() == 'cancelled';
     final channel = o.isDineIn
         ? (o.tableLabel.trim().isNotEmpty ? 'Meja ${o.tableLabel.trim()}' : 'Pesan di Meja')
         : o.isTakeaway
@@ -397,8 +405,11 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
             Pill(st.$1, fg: st.$2, bg: soft),
             const SizedBox(height: 4),
             Text(
-              !paid && o.balanceDue > 0 ? 'sisa Rp${rupiah(o.balanceDue)}' : 'Rp${rupiah(o.grandTotal)}',
-              style: BKText.small.copyWith(color: paid ? BK.ink2 : BK.pend),
+              !paid && !cancelled && o.balanceDue > 0 ? 'sisa Rp${rupiah(o.balanceDue)}' : 'Rp${rupiah(o.grandTotal)}',
+              style: BKText.small.copyWith(
+                color: cancelled ? BK.ink3 : (paid ? BK.ink2 : BK.pend),
+                decoration: cancelled ? TextDecoration.lineThrough : null,
+              ),
             ),
           ]),
         ]),

@@ -5,13 +5,14 @@ import { getCookie } from "cookies-next";
 import { toast } from "sonner";
 import { Minus, Plus, ShoppingBag, Loader2 } from "lucide-react";
 import api from "@/lib/api";
+import { guestOrderPath, guestOrderToken as storedGuestToken, listGuestOrders, saveGuestOrderToken } from "@/lib/guest-order";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { getCentralCustomerAuthUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
-import { setCustomerAuthCookie } from "@/lib/tenant-session";
+import { getCentralCustomerAuthUrl, getRootPortalUrl, getTenantSlugFromBrowser } from "@/lib/tenant";
 import { type BuilderMenuItem } from "@/lib/page-builder";
 import { cn } from "@/lib/utils";
 import { OptionPickerDialog, type OptionPickerTarget } from "@/components/pos/option-picker-dialog";
+import { PaymentPanel, type PaymentMethod } from "@/components/customer/customer-payment-panel";
 import { cartKey, describeChoices, sellableVariants } from "@/lib/menu-options";
 
 // Konfigurasi order web (Fase 2). enabled hanya di landing publik nyata (bukan
@@ -23,6 +24,10 @@ export type MenuOrderingConfig = {
   tableToken?: string;
   /** Label meja hasil resolve QR (mis. "Meja 1") - konteks dine-in yang tampil. */
   tableLabel?: string;
+  paymentTiming?: string;
+  /** false = pelanggan tak bisa bayar dari HP (mis. QRIS otomatis dimatikan &
+   *  tak ada metode online lain) → bayar di kasir. Default true. */
+  onlinePayReady?: boolean;
 };
 
 type MenuCart = {
@@ -30,6 +35,8 @@ type MenuCart = {
   qtyOf: (id: string) => number;
   inc: (item: BuilderMenuItem) => void;
   dec: (id: string) => void;
+  /** Buka detail menu (foto besar, deskripsi, opsi, jumlah). */
+  openDetail: (item: BuilderMenuItem) => void;
   primaryColor: string;
 };
 
@@ -139,73 +146,53 @@ export function MenuOrderProvider({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Bayar di depan: setelah pesanan dibuat, pembayaran langsung di sheet yang
+  // sama (tanpa pindah halaman dulu). url = halaman status pesanan.
+  const [paying, setPaying] = useState<{
+    url: string;
+    endpoint: string;
+    amount: number;
+    methods: PaymentMethod[];
+    tenantId: string;
+  } | null>(null);
   // Identitas tamu (tanpa login/OTP): scan QR → pesan → bayar di kasir.
   const [loggedIn, setLoggedIn] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [nameError, setNameError] = useState("");
   const [phoneError, setPhoneError] = useState("");
-  // Hasil cek nomor: null = belum dicek, true/false = terdaftar/tidak.
-  const [phoneKnown, setPhoneKnown] = useState<boolean | null>(null);
-  // Nomor belum terdaftar & Fonnte bilang bukan WA aktif → blokir + pesan error.
-  const [waInactive, setWaInactive] = useState(false);
-  const [checkingPhone, setCheckingPhone] = useState(false);
   // Preview harga efektif (aturan fleksibel). pricingRuleSeen: pernah kena rule,
   // agar teks "memeriksa harga" hanya muncul bila memang relevan.
   const [pricePreview, setPricePreview] = useState<PricePreview | null>(null);
   const [priceChecking, setPriceChecking] = useState(false);
   const [priceCheckFailed, setPriceCheckFailed] = useState(false);
   const [pricingRuleSeen, setPricingRuleSeen] = useState(false);
-  const nameAutofilled = useRef(false);
+  // Pesanan tamu terakhir dari perangkat ini di tenant ini → pintasan "lihat
+  // pesanan" (sesi perangkat, tanpa login/OTP).
+  const [recentOrderUrl, setRecentOrderUrl] = useState("");
   useEffect(() => {
     setLoggedIn(Boolean(getCookie("customer_auth")));
-  }, []);
-
-  // Cek nomor WA ke server (debounce) → bila terdaftar, isi otomatis nama &
-  // tandai "nomor terdaftar atas nama X". Hanya saat belum login.
-  useEffect(() => {
-    if (loggedIn) return;
-    const digitsOnly = guestPhone.replace(/\D/g, "");
-    if (digitsOnly.length < 9) {
-      setPhoneKnown(null);
-      setWaInactive(false);
-      return;
-    }
+    const recent = listGuestOrders(config.tenantId).find((o) => Date.now() - o.createdAt < 24 * 60 * 60 * 1000);
+    const token = recent ? storedGuestToken(recent.id) : "";
+    if (!recent || !token) return;
+    const url = new URL(getRootPortalUrl(guestOrderPath(recent.id)), window.location.origin);
+    url.hash = new URLSearchParams({ access: token }).toString();
+    // Tampilkan hanya bila pesanan masih berjalan - pesanan selesai/batal tak
+    // perlu dipintas lagi (dulu tetap muncul 24 jam walau sudah lunas & ditutup).
     let alive = true;
-    setCheckingPhone(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await api.post("/public/customer/identify", { phone: digitsOnly });
-        if (!alive) return;
-        const exists = res.data?.exists === true;
-        const waActive = res.data?.wa_active !== false;
-        setPhoneKnown(exists);
-        const inactive = !exists && !waActive;
-        setWaInactive(inactive);
-        if (inactive) {
-          setPhoneError("Nomor WhatsApp ini sepertinya tidak aktif. Coba cek lagi.");
-        }
-        const name = String(res.data?.name || "").trim();
-        // Isi nama otomatis bila kosong / hasil autofill sebelumnya (jangan timpa
-        // ketikan manual user).
-        if (exists && name && (!guestName.trim() || nameAutofilled.current)) {
-          nameAutofilled.current = true;
-          setGuestName(name);
-          setNameError("");
-        }
-        if (!exists) nameAutofilled.current = false;
-      } catch {
-        if (alive) setPhoneKnown(null);
-      } finally {
-        if (alive) setCheckingPhone(false);
-      }
-    }, 500);
+    api
+      .get(`/public/guest-orders/${recent.id}`)
+      .then((res) => {
+        const st = String((res.data as { status?: string })?.status || "").toLowerCase();
+        if (alive && !["completed", "cancelled", "canceled"].includes(st)) setRecentOrderUrl(url.toString());
+      })
+      .catch(() => {
+        /* token kedaluwarsa / pesanan tak ditemukan → jangan tampilkan */
+      });
     return () => {
       alive = false;
-      clearTimeout(t);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guestPhone, loggedIn]);
+  }, [config.tenantId]);
 
   // Keranjang bertahan lintas redirect login. Order butuh login customer; saat
   // belum login kami arahkan ke halaman login lalu balik ke landing - tanpa
@@ -263,6 +250,20 @@ export function MenuOrderProvider({
         setLines((cur) => {
           const prev = cur[item.id]?.qty ?? 0;
           return { ...cur, [item.id]: { item, qty: prev + 1 } };
+        });
+      },
+      openDetail: (item) => {
+        const variants = sellableVariants(item.variants);
+        setOptionTarget({
+          id: item.id,
+          name: item.name,
+          price: Number(item.price || 0),
+          groups: item.option_groups || [],
+          variants: variants.map((v) => ({ id: v.id, name: v.name, price: v.price })),
+          imageUrl: item.image_url,
+          description: item.description,
+          soldOut: !item.is_available,
+          item,
         });
       },
       dec: (id) =>
@@ -355,6 +356,11 @@ export function MenuOrderProvider({
   const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
   const effectiveTotal = hasRuleEffect ? pricePreview!.grand_total : total;
 
+  const payFirst = config.paymentTiming !== "pay_later";
+  // Tak ada cara bayar dari HP → jangan arahkan ke layar bayar online.
+  const onlinePay = config.onlinePayReady !== false;
+  const payInApp = payFirst && onlinePay;
+
   const currentPath = () =>
     typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
 
@@ -369,9 +375,6 @@ export function MenuOrderProvider({
       if (cleanedPhone.length < 9) {
         setPhoneError("Masukkan nomor WhatsApp yang valid");
         bad = true;
-      } else if (waInactive) {
-        setPhoneError("Nomor WhatsApp ini sepertinya tidak aktif. Coba cek lagi.");
-        bad = true;
       } else {
         setPhoneError("");
       }
@@ -385,26 +388,17 @@ export function MenuOrderProvider({
     }
     setSubmitting(true);
     try {
-      // Resolve meja dari QR (opsional). Gagal resolve → lanjut takeaway (tanpa meja).
-      let tableId = "";
-      if (config.tableToken) {
-        try {
-          const res = await api.get(`/public/customer/tables/${config.tableToken}`);
-          if (res.data?.table_id) tableId = String(res.data.table_id);
-        } catch {
-          /* takeaway fallback */
-        }
-      }
       const items = cartLines.map((l) => ({
         fnb_item_id: l.item.id,
         quantity: l.qty,
         ...(l.choiceIds?.length ? { choice_ids: l.choiceIds } : {}),
       }));
       let orderId: string | undefined;
+      let guestOrderToken = "";
       if (token) {
         const orderRes = await api.post("/customer/orders", {
           tenant_id: config.tenantId,
-          table_id: tableId,
+          table_token: config.tableToken,
           notes: notes.trim(),
           items,
         });
@@ -413,25 +407,61 @@ export function MenuOrderProvider({
         // Jalur tamu (provisioned, tanpa OTP) → kembalikan order + token sesi.
         const orderRes = await api.post("/public/customer/self-order", {
           tenant_id: config.tenantId,
-          table_id: tableId,
+          table_token: config.tableToken,
           name: guestName.trim(),
           phone: guestPhone.replace(/\D/g, ""),
           notes: notes.trim(),
           items,
         });
         orderId = orderRes.data?.order?.id;
-        const sessionToken = String(orderRes.data?.token || "").trim();
-        if (sessionToken) setCustomerAuthCookie(sessionToken);
+        guestOrderToken = String(orderRes.data?.guest_order_token || "").trim();
       }
-      toast.success("Pesanan terkirim ke kasir");
       setLines({});
       setNotes("");
-      setSheetOpen(false);
       // Detail order ada di portal customer (apex). Dari subdomain tenant,
       // proxy me-redirect /user/* ke apex - jadi WAJIB hard-nav (seperti
       // goLogin): soft router.push memicu RSC fetch lintas-origin yg bisa
       // gagal (CORS) & user nyangkut di landing walau order sukses.
-      if (orderId) window.location.assign(`/user/me/orders/${orderId}`);
+      let orderUrl = "";
+      let endpoint = "";
+      if (orderId && guestOrderToken) {
+        const destination = new URL(getRootPortalUrl(guestOrderPath(orderId)), window.location.origin);
+        destination.hash = new URLSearchParams({ access: guestOrderToken }).toString();
+        orderUrl = destination.toString();
+        endpoint = `/public/guest-orders/${orderId}`;
+        // Sesi perangkat: akses pesanan disimpan di perangkat ini (dipakai
+        // interceptor api) → bisa bayar di sheet & dibuka lagi nanti.
+        saveGuestOrderToken(orderId, guestOrderToken, config.tenantId);
+        if (!storedGuestToken(orderId)) endpoint = "";
+      } else if (orderId && token) {
+        orderUrl = `/user/me/orders/${orderId}`;
+        endpoint = `/user/me/orders/${orderId}`;
+      }
+      if (payInApp && endpoint) {
+        try {
+          const detail = (await api.get(endpoint)).data as {
+            balance_due?: number;
+            payment_methods?: PaymentMethod[];
+            tenant_id?: string;
+          };
+          const amount = Number(detail?.balance_due || 0);
+          if (amount > 0 && (detail.payment_methods || []).length) {
+            setPaying({
+              url: orderUrl,
+              endpoint,
+              amount,
+              methods: detail.payment_methods || [],
+              tenantId: String(detail.tenant_id || config.tenantId),
+            });
+            return;
+          }
+        } catch {
+          /* gagal memuat metode → lanjut ke halaman pesanan */
+        }
+      }
+      toast.success("Pesanan terkirim ke kasir");
+      setSheetOpen(false);
+      if (orderUrl) window.location.assign(orderUrl);
     } catch (err) {
       const message =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
@@ -456,6 +486,14 @@ export function MenuOrderProvider({
   // dituju agar customer yakin pesanannya diantar ke meja yang benar.
   const dineIn = Boolean(config.tableToken);
   const tableName = config.tableLabel?.trim() || (dineIn ? "meja kamu" : "");
+  const paymentHint = !onlinePay
+    ? "Bayar langsung di kasir ya."
+    : !payFirst
+      ? "Bayar di kasir atau online."
+      : "Bayar dulu agar pesanan diproses.";
+  // Bawa pulang + bayar di depan + tak bisa bayar dari HP → pesanan akan
+  // tertahan tanpa bisa dibayar. Tutup pemesanan bawa pulang dari landing.
+  const takeawayClosed = !dineIn && payFirst && !onlinePay;
 
   return (
     <MenuCartContext.Provider value={cart}>
@@ -464,33 +502,45 @@ export function MenuOrderProvider({
         onClose={() => setOptionTarget(null)}
         onConfirm={(choiceIds, qty, variantId) => optionTarget && addWithOptions(optionTarget.item, choiceIds, qty, variantId)}
       />
-      {dineIn ? (
-        <div
-          className="mb-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5"
-          role="status"
+      <div
+        className="mb-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 dark:border-white/10 dark:bg-white/5"
+        role="status"
+      >
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base text-white"
+          style={{ backgroundColor: primaryColor }}
+          aria-hidden
         >
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base text-white"
-            style={{ backgroundColor: primaryColor }}
-            aria-hidden
-          >
-            🍽️
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-900 dark:text-white">
-              Pesan untuk {tableName}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Pesanan diantar ke meja • bayar di kasir
-            </p>
-          </div>
+          🍽️
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-slate-900 dark:text-white">
+            {dineIn ? `Pesan untuk ${tableName}` : "Pesan untuk dibawa pulang"}
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {dineIn
+              ? `Pesanan diantar ke meja. ${paymentHint}`
+              : takeawayClosed
+                ? "Pesan dari rumah belum tersedia. Datang langsung ke kasir, atau pindai QR di meja."
+                : "Makan di tempat? Pindai QR di meja untuk memesan."}
+          </p>
         </div>
+      </div>
+
+      {recentOrderUrl ? (
+        <a
+          href={recentOrderUrl}
+          className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white"
+        >
+          <span>Lihat pesanan kamu</span>
+          <span style={{ color: primaryColor }}>Buka →</span>
+        </a>
       ) : null}
 
       {children}
 
       {count > 0 ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[130] flex justify-center px-4 pb-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[110] flex justify-center px-4 pb-4">
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
@@ -512,9 +562,42 @@ export function MenuOrderProvider({
         <div className="fixed inset-0 z-[140] flex items-end justify-center sm:items-center">
           <div
             className="absolute inset-0 bg-black/50"
-            onClick={() => (!submitting ? setSheetOpen(false) : null)}
+            onClick={() => (paying ? window.location.assign(paying.url) : !submitting ? setSheetOpen(false) : null)}
           />
-          <div className="relative z-10 w-full max-w-[440px] rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+          <div className="relative z-10 max-h-[92dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[1.6rem] bg-white p-5 shadow-xl dark:bg-[#0f0f17] sm:rounded-[1.6rem]">
+            {paying ? (
+              <div>
+                <div className="mb-1 flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white">Bayar pesanan</h3>
+                  <a
+                    href={paying.url}
+                    className="shrink-0 text-sm font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    Nanti
+                  </a>
+                </div>
+                <p className="mb-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  Pesanan sudah tercatat{dineIn ? ` untuk ${tableName}` : ""}. Selesaikan pembayaran agar segera
+                  disiapkan.
+                </p>
+                <PaymentPanel
+                  amount={paying.amount}
+                  methods={paying.methods}
+                  tenantId={paying.tenantId}
+                  accent={primaryColor}
+                  endpoints={{
+                    uploadProof: `${paying.endpoint}/upload-proof`,
+                    qrisReport: `${paying.endpoint}/qris-report`,
+                    manualPay: `${paying.endpoint}/manual-payment`,
+                    checkout: `${paying.endpoint}/payment-checkout`,
+                    detail: paying.endpoint,
+                  }}
+                  fullPayment
+                  onPaid={() => window.location.assign(paying.url)}
+                />
+              </div>
+            ) : (
+            <>
             <div className="mb-3 flex items-start justify-between">
               <div className="min-w-0">
                 <h3 className="text-lg font-black text-slate-900 dark:text-white">Konfirmasi pesanan</h3>
@@ -619,7 +702,6 @@ export function MenuOrderProvider({
             </div>
             {!loggedIn ? (
               <div className="mb-3 space-y-3">
-                {/* Nomor WA dulu: kalau terdaftar, nama terisi otomatis. */}
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Nomor WhatsApp <span className="text-rose-500">*</span>
@@ -630,7 +712,6 @@ export function MenuOrderProvider({
                       onChange={(e) => {
                         setGuestPhone(e.target.value.replace(/[^\d]/g, ""));
                         setPhoneError("");
-                        setWaInactive(false);
                       }}
                       inputMode="numeric"
                       placeholder="0812xxxxxxxx"
@@ -641,16 +722,9 @@ export function MenuOrderProvider({
                           : "border-slate-300 focus:border-slate-400 focus:ring-slate-200 dark:border-white/15",
                       )}
                     />
-                    {checkingPhone ? (
-                      <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
-                    ) : null}
                   </div>
                   {phoneError ? (
                     <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{phoneError}</p>
-                  ) : phoneKnown === true ? (
-                    <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      Nomor terdaftar{guestName.trim() ? ` atas nama ${guestName.trim()}` : ""}: nama sudah kami isi.
-                    </p>
                   ) : null}
                 </div>
 
@@ -662,7 +736,6 @@ export function MenuOrderProvider({
                     value={guestName}
                     onChange={(e) => {
                       setGuestName(e.target.value);
-                      nameAutofilled.current = false;
                       setNameError("");
                     }}
                     placeholder="Nama untuk pesanan"
@@ -691,19 +764,21 @@ export function MenuOrderProvider({
             />
             <p className="mb-3 text-xs leading-5 text-slate-400">
               {dineIn
-                ? `Pesanan dikirim ke kasir dan diantar ke ${tableName}. Pembayaran di kasir.`
-                : "Pesanan bawa pulang akan disiapkan kasir. Pembayaran di kasir."}
+                ? `Pesanan akan diantar ke ${tableName}. ${paymentHint}`
+                : `Pesanan bawa pulang akan disiapkan kasir. ${paymentHint}`}
             </p>
             <Button
               className="h-12 w-full rounded-xl text-sm font-black text-white"
               style={{ backgroundColor: primaryColor }}
-              disabled={submitting}
+              disabled={submitting || takeawayClosed}
               onClick={() => void submit()}
             >
               {submitting ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
+              ) : takeawayClosed ? (
+                "Pesan dari rumah belum tersedia"
               ) : (
-                `Kirim pesanan • Rp${effectiveTotal.toLocaleString("id-ID")}`
+                `${payInApp ? "Pesan & bayar" : payFirst ? "Pesan" : "Kirim pesanan"} • Rp${effectiveTotal.toLocaleString("id-ID")}`
               )}
             </Button>
             {!loggedIn ? (
@@ -716,6 +791,8 @@ export function MenuOrderProvider({
                 Sudah punya akun? Masuk
               </button>
             ) : null}
+            </>
+            )}
           </div>
         </div>
       ) : null}

@@ -26,7 +26,6 @@ import {
   KeyRound,
   MessageCircle,
   UserPlus,
-  UserCog,
   Settings,
   UserRound,
   Server,
@@ -75,7 +74,6 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "Leads", url: "/leads", icon: UserPlus, crm: true, perm: "leads.read" },
       { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
-      { title: "Tim CRM", url: "/crm-team", icon: UserCog, crm: true, perm: "reports.read" },
     ],
   },
   {

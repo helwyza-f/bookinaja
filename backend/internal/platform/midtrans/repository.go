@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/helwiza/backend/internal/platform/bpay"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +24,7 @@ type Repository struct {
 type BookingPaymentAttempt struct {
 	ID         uuid.UUID `db:"id"`
 	MethodCode string    `db:"method_code"`
+	Status     string    `db:"status"`
 }
 
 type SalesOrderPaymentAttempt struct {
@@ -31,6 +34,8 @@ type SalesOrderPaymentAttempt struct {
 	TenantID     uuid.UUID  `db:"tenant_id"`
 	CustomerID   *uuid.UUID `db:"customer_id"`
 	Amount       int64      `db:"amount"`
+	Status       string     `db:"status"`
+	CloseOnPaid  bool       `db:"close_on_paid"`
 }
 
 func NewRepository(db *sqlx.DB, rdb ...*redis.Client) *Repository {
@@ -345,7 +350,7 @@ func (r *Repository) CreateMidtransNotificationLogDirect(ctx context.Context, lo
 func (r *Repository) GetBookingPaymentAttemptByGatewayOrderID(ctx context.Context, exec sqlx.ExtContext, orderID string) (*BookingPaymentAttempt, error) {
 	var item BookingPaymentAttempt
 	err := sqlx.GetContext(ctx, exec, &item, `
-		SELECT id, method_code
+		SELECT id, method_code, COALESCE(status, '') AS status
 		FROM booking_payment_attempts
 		WHERE gateway_order_id = $1
 		ORDER BY created_at DESC
@@ -364,7 +369,8 @@ func (r *Repository) GetBookingPaymentAttemptByGatewayOrderID(ctx context.Contex
 func (r *Repository) GetSalesOrderPaymentAttemptByGatewayOrderID(ctx context.Context, exec sqlx.ExtContext, orderID string) (*SalesOrderPaymentAttempt, error) {
 	var item SalesOrderPaymentAttempt
 	err := sqlx.GetContext(ctx, exec, &item, `
-		SELECT id, method_code, sales_order_id, tenant_id, customer_id, amount
+		SELECT id, method_code, sales_order_id, tenant_id, customer_id, amount, COALESCE(status, '') AS status,
+			COALESCE((metadata->>'close_on_paid')::boolean, false) AS close_on_paid
 		FROM sales_order_payment_attempts
 		WHERE gateway_order_id = $1
 		ORDER BY created_at DESC
@@ -378,6 +384,92 @@ func (r *Repository) GetSalesOrderPaymentAttemptByGatewayOrderID(ctx context.Con
 		return nil, err
 	}
 	return &item, nil
+}
+
+// Hasil penerapan pembayaran QRIS ke pesanan.
+const (
+	GatewayPayPaid      = "paid"      // lunas
+	GatewayPayPartial   = "partial"   // QR lama (nominal lebih kecil) dibayar → masih ada sisa
+	GatewayPayDuplicate = "duplicate" // pesanan sudah lunas sebelumnya → kelebihan bayar
+	GatewayPayCancelled = "cancelled" // pesanan sudah batal → dana perlu dikembalikan
+)
+
+// GatewayPayResult = ringkasan setelah pembayaran QRIS diterapkan.
+type GatewayPayResult struct {
+	Kind    string
+	Number  string
+	Balance int64
+}
+
+// ApplySalesOrderGatewayPayment menambahkan nominal QR YANG DIBAYAR ke
+// paid_amount (bukan menyetel = grand_total). Satu pesanan bisa punya
+// beberapa QR hidup (QR tak bisa dibatalkan; nominal berubah → QR baru),
+// jadi QR lama yg dibayar tak boleh dianggap melunasi total terbaru.
+// Pesanan batal tetap batal: dana tercatat & perlu dikembalikan.
+func (r *Repository) ApplySalesOrderGatewayPayment(ctx context.Context, exec sqlx.ExtContext, salesOrderID uuid.UUID, amount int64, method *string) (GatewayPayResult, error) {
+	var o struct {
+		Number  string  `db:"order_number"`
+		Total   float64 `db:"grand_total"`
+		Balance float64 `db:"balance_due"`
+		Paid    float64 `db:"paid_amount"`
+		Status  string  `db:"status"`
+	}
+	if err := sqlx.GetContext(ctx, exec, &o, `SELECT order_number, COALESCE(grand_total,0) AS grand_total,
+			COALESCE(balance_due,0) AS balance_due, COALESCE(paid_amount,0) AS paid_amount, status
+		FROM sales_orders WHERE id = $1 FOR UPDATE`, salesOrderID); err != nil {
+		return GatewayPayResult{}, err
+	}
+	res := GatewayPayResult{Number: o.Number}
+	if o.Status == "cancelled" {
+		res.Kind = GatewayPayCancelled
+		_, err := exec.ExecContext(ctx, `UPDATE sales_orders SET paid_amount = COALESCE(paid_amount,0) + $2,
+			updated_at = NOW() WHERE id = $1`, salesOrderID, amount)
+		return res, err
+	}
+	alreadyPaid := o.Paid > 0 && o.Balance <= 0
+	newPaid := o.Paid + float64(amount)
+	balance := o.Total - newPaid
+	if balance < 0 {
+		balance = 0
+	}
+	res.Balance = int64(balance + 0.5)
+	switch {
+	case alreadyPaid:
+		res.Kind = GatewayPayDuplicate
+	case balance > 0.5:
+		res.Kind = GatewayPayPartial
+	default:
+		res.Kind = GatewayPayPaid
+	}
+	_, err := exec.ExecContext(ctx, `UPDATE sales_orders SET
+			paid_amount = $2,
+			balance_due = $3::numeric,
+			payment_status = CASE WHEN $3::numeric <= 0 THEN 'settled' ELSE 'partial_paid' END,
+			status = CASE WHEN $3::numeric <= 0 AND status IN ('open', 'pending_payment') THEN 'paid'
+				WHEN $3::numeric > 0 AND status = 'open' THEN 'pending_payment' ELSE status END,
+			payment_method = COALESCE($4::text, payment_method),
+			updated_at = NOW()
+		WHERE id = $1`, salesOrderID, newPaid, balance, method)
+	return res, err
+}
+
+// CloseSalesOrderAfterGatewayPaid menutup bon kasir yg lunas lewat QR
+// (close_on_paid). No-op bila masih ada sisa / sudah ditutup.
+func (r *Repository) CloseSalesOrderAfterGatewayPaid(ctx context.Context, exec sqlx.ExtContext, salesOrderID, tenantID uuid.UUID) error {
+	res, err := exec.ExecContext(ctx, `UPDATE sales_orders SET status = 'completed',
+			completed_at = COALESCE(completed_at, NOW()), updated_at = NOW()
+		WHERE id = $1 AND COALESCE(balance_due, 0) <= 0 AND status NOT IN ('completed', 'cancelled')`, salesOrderID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	_, err = exec.ExecContext(ctx, `INSERT INTO sales_order_events
+			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, actor_type, actor_name, created_at)
+		VALUES ($1, $2, $3, 'closed', 'Bon ditutup', 0, '', 'system', 'Sistem', NOW())`,
+		uuid.New(), salesOrderID, tenantID)
+	return err
 }
 
 func (r *Repository) UpdateSalesOrderSettlementFromMidtrans(ctx context.Context, exec sqlx.ExtContext, salesOrderID uuid.UUID, status string, paymentType *string) error {
@@ -422,6 +514,27 @@ func (r *Repository) MarkSalesOrderPaymentAttemptStatus(ctx context.Context, exe
 	return err
 }
 
+// RecordSalesOrderGatewayPaid menambah entri timeline "Pembayaran QRIS lunas"
+// (sekali per order+metode; webhook bisa datang berulang).
+// Satu event per QR (gatewayRef) - pesanan bisa dibayar lebih dari satu QR.
+func (r *Repository) RecordSalesOrderGatewayPaid(ctx context.Context, exec sqlx.ExtContext, salesOrderID, tenantID uuid.UUID, amount int64, methodCode, gatewayRef string) error {
+	// Ref pendek (6 char terakhir) cukup utk dedupe per pesanan & enak dibaca di riwayat.
+	short := gatewayRef
+	if len(short) > 6 {
+		short = short[len(short)-6:]
+	}
+	desc := "Pembayaran QRIS · #" + strings.ToUpper(short)
+	_, err := exec.ExecContext(ctx, `
+		INSERT INTO sales_order_events
+			(id, sales_order_id, tenant_id, event_type, description, amount, method_code, actor_type, actor_name, created_at)
+		SELECT $1, $2, $3, 'payment', $6, $4, $5, 'system', 'Sistem', NOW()
+		WHERE NOT EXISTS (SELECT 1 FROM sales_order_events
+			WHERE sales_order_id = $2 AND event_type = 'payment' AND method_code = $5
+			  AND description = $6)`,
+		uuid.New(), salesOrderID, tenantID, amount, methodCode, desc)
+	return err
+}
+
 func (r *Repository) MarkBookingPaymentAttemptStatus(ctx context.Context, exec sqlx.ExtContext, attemptID uuid.UUID, status string, transactionID, adminNote *string) error {
 	_, err := exec.ExecContext(ctx, `
 		UPDATE booking_payment_attempts
@@ -455,8 +568,14 @@ func (r *Repository) CreateLedgerEntry(ctx context.Context, exec sqlx.ExtContext
 	return err
 }
 
-func (r *Repository) CurrentTenantBalance(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID) (int64, error) {
+// CurrentTenantBalance = saldo tenant sebelum entri baru. Dana Bookinaja Pay
+// (source bpay_*) punya saldo sendiri, terpisah dari saldo gateway lama.
+func (r *Repository) CurrentTenantBalance(ctx context.Context, exec sqlx.ExtContext, tenantID uuid.UUID, sourceType string) (int64, error) {
 	var balance int64
+	if strings.HasPrefix(sourceType, "bpay_") {
+		err := sqlx.GetContext(ctx, exec, &balance, `SELECT `+bpay.BalanceSQL("$1"), tenantID)
+		return balance, err
+	}
 	err := sqlx.GetContext(ctx, exec, &balance, `
 		SELECT COALESCE(SUM(CASE WHEN status = 'settled' AND direction = 'credit' THEN net_amount ELSE 0 END), 0)
 		     - COALESCE(SUM(CASE WHEN status = 'settled' AND direction = 'debit' THEN net_amount ELSE 0 END), 0) AS balance
@@ -483,4 +602,3 @@ func (r *Repository) ActivateSubscriptionExec(ctx context.Context, exec sqlx.Ext
 	}
 	return err
 }
-

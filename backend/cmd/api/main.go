@@ -4,6 +4,8 @@ import (
 	"context"
 	"github.com/helwiza/backend/internal/bookinajapay"
 	"log"
+
+	"github.com/google/uuid"
 	stdhttp "net/http"
 	"os"
 	"os/signal"
@@ -294,14 +296,24 @@ func main() {
 	paymentGatewayHdl := paymentgateway.NewHandler(paymentgateway.NewService(paymentgateway.NewRepository(db)))
 	bookinajaPaySvc := bookinajapay.NewService(db)
 	bookinajaPaySvc.SetNotificationHandler(midtransSvc.HandleNotification)
+	bookinajaPaySvc.SetQiosPayHandler(midtransSvc.HandleQiosPayNotification)
+	bookinajaPaySvc.SetStaffNotifier(notificationSvc)
+	bookinajaPaySvc.StartPayoutReminder()
 	bookinajaPayHdl := bookinajapay.NewHandler(bookinajaPaySvc)
 
 	// WhatsApp CRM + Leads: engine multi-tenant (Fase 1 Model A). Webhook inbound
 	// diproses ke DB via service; kontak baru auto-jadi lead.
 	waRepo := whatsapp.NewRepository(db)
 	waSvc := whatsapp.NewService(waRepo)
+	waSvc.SetBotDB(db) // sapaan otomatis utk chat masuk (setelan di panel)
 	leadsRepo := leads.NewRepository(db)
 	waSvc.SetNewContactHook(leadsRepo.ContactHook())
+	// Jawaban lead atas pertanyaan sapaan bot → catatan lead.
+	waSvc.SetGreetingAnswerHook(func(ctx context.Context, contactID uuid.UUID, text string) {
+		if err := leadsRepo.AppendGreetingAnswer(ctx, contactID, text); err != nil {
+			log.Printf("[leads] gagal simpan jawaban sapaan: %v", err)
+		}
+	})
 	// Realtime: pesan WA masuk → broadcast ke platform admin (auto-refresh inbox
 	// + notif pesan baru). Klien admin berlangganan channel "platform:wa:inbox".
 	waSvc.SetInboundHook(func(ctx context.Context, c *whatsapp.Contact, m *whatsapp.Message) {
@@ -322,6 +334,39 @@ func main() {
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
 		// Notif ke grup WA tim (Fonnte), dibatasi per kontak.
 		opsnotify.NotifyWABAInbound(c.ID.String(), c.ProfileName, c.WAPhone, preview)
+	})
+	// Telepon WhatsApp: event panggilan (SDP offer/answer, status) → admin.
+	waSvc.SetCallHook(func(ctx context.Context, e whatsapp.CallEvent) {
+		ev := platformrealtime.NewEvent(e.Type)
+		ev.EntityType = "wa_call"
+		ev.EntityID = e.CallID
+		sum := map[string]any{
+			"call_id":   e.CallID,
+			"direction": e.Direction,
+			"status":    e.Status,
+			"sdp":       e.SDP,
+			"duration":  e.Duration,
+		}
+		if e.Contact != nil {
+			sum["contact_id"] = e.Contact.ID.String()
+			sum["profile_name"] = e.Contact.ProfileName
+			sum["wa_phone"] = e.Contact.WAPhone
+		}
+		ev.Summary = sum
+		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
+		if e.Type == "wa.call.incoming" && e.Contact != nil {
+			opsnotify.NotifyWABAInbound(e.Contact.ID.String(), e.Contact.ProfileName, e.Contact.WAPhone, "📞 Panggilan WhatsApp masuk")
+			// Push ke perangkat admin (browser/PWA) walau panel tak terbuka.
+			name := e.Contact.ProfileName
+			if name == "" {
+				name = "+" + e.Contact.WAPhone
+			}
+			go pushSvc.PushToPlatform(context.Background(), "📞 Panggilan WhatsApp masuk", name+" menelepon - ketuk untuk mengangkat", map[string]string{
+				"type":       "wa_call",
+				"call_id":    e.CallID,
+				"contact_id": e.Contact.ID.String(),
+			})
+		}
 	})
 	waSvc.SeedFromEnv(context.Background()) // seed akun platform dari env bila ada
 	// OTP: WABA jadi jalur utama (kredibilitas), dibatasi cap harian; di atas cap

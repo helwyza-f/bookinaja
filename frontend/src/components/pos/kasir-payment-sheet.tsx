@@ -207,10 +207,13 @@ export function KasirPaymentSheet({
   };
 
   const createQris = async () => {
-    const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, { method: AUTO_QRIS_CODE });
+    const res = await api.post(`/sales-orders/${orderId}/payment-checkout`, {
+      method: AUTO_QRIS_CODE,
+      close_on_paid: !keepOpen,
+    });
     const d = res.data || {};
     if (!d.qr_string) throw new Error("QR tidak tersedia");
-    setQris({ qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id });
+    setQris({ qr_string: d.qr_string, qr_url: d.qr_url, expiry_time: d.expiry_time, order_id: d.order_id, pay_amount: d.pay_amount, unique_code: d.unique_code });
   };
 
   // QR lunas (webhook) → tutup bon, refresh, layar sukses.
@@ -303,6 +306,8 @@ export function KasirPaymentSheet({
             qris={qris}
             amount={total}
             detailEndpoint={`/sales-orders/${orderId}`}
+            fullPayment
+            claimOrderId={orderId ?? undefined}
             onPaid={() => void onQrisPaid()}
             onRegenerate={createQris}
             onCancel={() => setQris(null)}

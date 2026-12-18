@@ -18,6 +18,7 @@ import {
   Check,
 } from "lucide-react";
 import api from "@/lib/api";
+import { formatTableLabel } from "@/lib/table-label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { hasPermission } from "@/lib/admin-access";
@@ -65,8 +66,20 @@ type POSFeedItem = {
   total?: number;
   balance_due?: number;
   operating_mode?: string;
+  channel?: string;
+  table_label?: string;
   created_at?: string | null;
 };
+
+// Label kanal pesanan kasir: pesanan dari QR meja tampil "Meja N", bukan "Kasir".
+function salesChannelLabel(channel?: string, tableLabel?: string, fallback = "Kasir") {
+  const ch = String(channel || "kasir");
+  if (ch === "dinein") return tableLabel?.trim() ? formatTableLabel(tableLabel.trim()) : "Pesan di Meja";
+  if (ch === "takeaway") return "Bawa pulang";
+  // Pesanan kasir yg diikat ke meja → tampil nama meja (paritas mobile).
+  if (tableLabel?.trim()) return formatTableLabel(tableLabel.trim());
+  return fallback;
+}
 
 const POS_UPCOMING_WINDOW_MINUTES = 6 * 60;
 
@@ -199,7 +212,14 @@ function toneOf(item: POSFeedItem, now: Date): { label: string; tone: BookingTon
   if (isSalesOrderItem(item)) {
     const st = String(item.status || "").toLowerCase();
     if (st === "cancelled") return { label: "Dibatalkan", tone: "batal" };
-    if (settled || st === "paid" || st === "completed") return { label: "Lunas", tone: "lunas" };
+    if (st === "completed") return { label: "Lunas", tone: "lunas" };
+    // Lunas tapi bon belum ditutup (QRIS paid / bayar dgn bon tetap buka) -
+    // paritas _statusMeta mobile.
+    const due = Number(item.balance_due || 0);
+    if (st === "paid" || (st === "open" && Number(item.total || 0) > 0 && due <= 0 && settled)) {
+      return { label: item.table_label?.trim() || st === "paid" ? "Lunas · belum diantar" : "Lunas · terbuka", tone: "lunas" };
+    }
+    if (settled) return { label: "Lunas", tone: "lunas" };
     return { label: "Belum bayar", tone: "datang" };
   }
   if (isActiveBooking(item)) {
@@ -288,7 +308,7 @@ function OrderRow({
   const start = item.scheduled_at;
   const today = formatTenantTime(now.toISOString(), "Asia/Jakarta", "dd/MM");
   const where = isSales
-    ? item.resource_name || "Kasir"
+    ? salesChannelLabel(item.channel, item.table_label, item.resource_name || "Kasir")
     : [item.resource_name || "Unit", start && ddmm(start) !== today ? ddmm(start) : ""].filter(Boolean).join(" · ");
   const remaining = isActiveBooking(item) && item.end_time ? differenceInMinutes(new Date(item.end_time), now) : null;
   const sub = [
@@ -855,18 +875,19 @@ export default function POSPage() {
         const badge = historyPayBadge(r);
         const due = Math.round(Number(r.balance_due || 0));
         const paid = badge.label === "Lunas" && due <= 0;
-        const ch = String(r.channel || "kasir");
-        const channel = ch === "dinein" ? (r.table_label?.trim() ? `Meja ${r.table_label.trim()}` : "Pesan di Meja") : ch === "takeaway" ? "Bawa pulang" : "Kasir";
+        // Pesanan batal tak punya tagihan: tampil "Dibatalkan" tanpa "sisa" (paritas booking).
+        const cancelled = !paid && String(r.status || "").toLowerCase() === "cancelled";
+        const channel = salesChannelLabel(r.channel, r.table_label);
         out.push({
           key: `s:${r.id}`,
           at: r.created_at || "",
-          tone: paid ? "lunas" : String(r.status || "").toLowerCase() === "cancelled" ? "batal" : "datang",
-          pill: paid ? "Lunas" : badge.label === "Belum bayar" || badge.label === r.payment_status ? "Belum bayar" : badge.label,
+          tone: paid ? "lunas" : cancelled ? "batal" : "datang",
+          pill: paid ? "Lunas" : cancelled ? "Dibatalkan" : badge.label === "Belum bayar" || badge.label === r.payment_status ? "Belum bayar" : badge.label,
           title: r.order_number,
           sub: [channel, r.customer_name?.trim()].filter(Boolean).join(" · "),
-          amount: Number(r.grand_total || 0),
-          amountLabel: !paid && due > 0 ? `sisa Rp${idrFmt(due)}` : `Rp${idrFmt(Number(r.grand_total || 0))}`,
-          amountCls: paid ? undefined : "text-amber-600",
+          amount: cancelled ? 0 : Number(r.grand_total || 0), // batal tak ikut total riwayat
+          amountLabel: !paid && !cancelled && due > 0 ? `sisa Rp${idrFmt(due)}` : `Rp${idrFmt(Number(r.grand_total || 0))}`,
+          amountCls: paid || cancelled ? undefined : "text-amber-600",
           paid,
           kind: "sales",
           open: () => void openActionDetail({ kind: "sales_order", id: r.id } as POSFeedItem),

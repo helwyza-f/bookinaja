@@ -26,11 +26,12 @@ const settingKey = "ops_group_notify"
 
 // Jenis event.
 const (
-	EventRegister    = "register"     // akun owner baru daftar
-	EventTenant      = "tenant"       // tenant/workspace baru dibuat
-	EventWABAInbound = "waba_inbound" // chat masuk ke WABA platform
-	EventServer      = "server_alert" // ambang pemantauan VPS terlewati (servermon)
-	EventReferral    = "referral"     // referral berhasil (yang diajak bayar langganan pertama)
+	EventRegister     = "register"      // akun owner baru daftar
+	EventTenant       = "tenant"        // tenant/workspace baru dibuat
+	EventWABAInbound  = "waba_inbound"  // chat masuk ke WABA platform
+	EventServer       = "server_alert"  // ambang pemantauan VPS terlewati (servermon)
+	EventReferral     = "referral"      // referral berhasil (yang diajak bayar langganan pertama)
+	EventBookinajaPay = "bookinaja_pay" // verifikasi tujuan cair & pengingat pencairan harian
 )
 
 // Settings - disimpan sebagai JSON.
@@ -44,7 +45,7 @@ type Settings struct {
 
 func defaults() Settings {
 	return Settings{
-		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true, EventReferral: true},
+		Events:              map[string]bool{EventRegister: true, EventTenant: true, EventWABAInbound: true, EventServer: true, EventReferral: true, EventBookinajaPay: true},
 		WABACooldownMinutes: 30,
 	}
 }
@@ -184,6 +185,30 @@ func Notify(event, message string) {
 		}
 		if _, err := sender(s.GroupID, message+"\n"+stamp()); err != nil {
 			log.Printf("[opsnotify] kirim %s gagal: %v", event, err)
+		}
+	}()
+}
+
+// NotifyMany mengirim beberapa pesan berurutan (jeda 1,5 dtk) - utk data
+// yang harus terbaca runtut, mis. ringkasan lalu data transfer per tenant.
+func NotifyMany(event string, messages []string) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[opsnotify] panic: %v", r)
+			}
+		}()
+		s, ok := current()
+		if !ok || !s.Enabled || s.GroupID == "" || !s.Events[event] {
+			return
+		}
+		for i, m := range messages {
+			if i > 0 {
+				time.Sleep(1500 * time.Millisecond)
+			}
+			if _, err := sender(s.GroupID, m); err != nil {
+				log.Printf("[opsnotify] kirim %s gagal: %v", event, err)
+			}
 		}
 	}()
 }

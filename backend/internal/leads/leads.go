@@ -54,6 +54,11 @@ type Lead struct {
 	Priority           string     `db:"priority" json:"priority"`
 	UseCase            string     `db:"use_case" json:"use_case"`
 	SourceURL          string     `db:"source_url" json:"source_url"`
+	Province           string     `db:"province" json:"province"`
+	Rating             float64    `db:"rating" json:"rating"`
+	ReviewCount        int        `db:"review_count" json:"review_count"`
+	MapsURL            string     `db:"maps_url" json:"maps_url"`
+	Website            string     `db:"website" json:"website"`
 	ImportBatchID      *uuid.UUID `db:"import_batch_id" json:"import_batch_id,omitempty"`
 	LastActivityAt     *time.Time `db:"last_activity_at" json:"last_activity_at,omitempty"`
 	FirstContactedAt   *time.Time `db:"first_contacted_at" json:"first_contacted_at,omitempty"`
@@ -182,6 +187,8 @@ type Filter struct {
 	AppMode     string
 	Owner       string
 	ContactID   string // tautan ke whatsapp_contacts (cross-link WA)
+	Province    string
+	BatchID     string // import_batch_id
 	Q           string // cari di nama/telepon/kategori
 	StaleDays   int    // >0: hanya lead non-terminal yang mangkrak >= N hari
 	FollowUpDue bool   // jadwal follow-up sudah jatuh tempo
@@ -193,7 +200,7 @@ type Filter struct {
 const terminalStagesSQL = "('won','lost')"
 
 // List mengembalikan lead terfilter (worklist), fit tinggi & terbaru dulu.
-func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
+func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, int, error) {
 	var (
 		clauses []string
 		args    []any
@@ -225,6 +232,12 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 	if f.ContactID != "" {
 		add("contact_id = $%d", f.ContactID)
 	}
+	if f.Province != "" {
+		add("province = $%d", f.Province)
+	}
+	if f.BatchID != "" {
+		add("import_batch_id::text = $%d", f.BatchID)
+	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		// Satu argumen dipakai tiga placeholder (nama/telepon/kategori).
 		clauses = append(clauses, fmt.Sprintf(
@@ -248,9 +261,13 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 	if len(clauses) > 0 {
 		where = "WHERE " + strings.Join(clauses, " AND ")
 	}
+	var total int
+	if err := r.db.GetContext(ctx, &total, "SELECT count(*) FROM leads "+where, args...); err != nil {
+		return nil, 0, err
+	}
 	limit := f.Limit
 	if limit <= 0 || limit > 1000 {
-		limit = 500
+		limit = 100
 	}
 	query := fmt.Sprintf(`
 		SELECT * FROM leads %s
@@ -263,13 +280,15 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Lead, error) {
 
 	var out []Lead
 	err := r.db.SelectContext(ctx, &out, query, args...)
-	return out, err
+	return out, total, err
 }
 
 // StageCount = jumlah lead per stage untuk header funnel worklist.
 type Stats struct {
 	ByStage     map[string]int `json:"by_stage"`
 	ByCity      map[string]int `json:"by_city"`
+	ByProvince  map[string]int `json:"by_province"`
+	Batches     []ImportBatch  `json:"batches"`
 	Total       int            `json:"total"`
 	Stale       int            `json:"stale"`
 	FollowUpDue int            `json:"follow_up_due"`
@@ -277,7 +296,7 @@ type Stats struct {
 
 // Stats meringkas funnel + lead mangkrak (>7 hari, non-terminal).
 func (r *Repository) Stats(ctx context.Context) (*Stats, error) {
-	st := &Stats{ByStage: map[string]int{}, ByCity: map[string]int{}}
+	st := &Stats{ByStage: map[string]int{}, ByCity: map[string]int{}, ByProvince: map[string]int{}, Batches: []ImportBatch{}}
 
 	rows, err := r.db.QueryxContext(ctx, `SELECT stage, count(*) FROM leads GROUP BY stage`)
 	if err != nil {
@@ -311,6 +330,29 @@ func (r *Repository) Stats(ctx context.Context) (*Stats, error) {
 	}
 	cityRows.Close()
 
+	provRows, err := r.db.QueryxContext(ctx,
+		`SELECT province, count(*) FROM leads WHERE province <> '' GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	for provRows.Next() {
+		var p string
+		var n int
+		if err := provRows.Scan(&p, &n); err != nil {
+			provRows.Close()
+			return nil, err
+		}
+		st.ByProvince[p] = n
+	}
+	provRows.Close()
+	if err := r.db.SelectContext(ctx, &st.Batches, `
+		SELECT import_batch_id::text AS id, min(created_at) AS created_at, count(*) AS total,
+			COALESCE(string_agg(DISTINCT NULLIF(city,''), ', '), '') AS cities
+		FROM leads WHERE import_batch_id IS NOT NULL
+		GROUP BY import_batch_id ORDER BY min(created_at) DESC LIMIT 30`); err != nil {
+		return nil, err
+	}
+
 	if err := r.db.GetContext(ctx, &st.Stale, fmt.Sprintf(`
 		SELECT count(*) FROM leads
 		WHERE stage NOT IN %s
@@ -326,6 +368,14 @@ func (r *Repository) Stats(ctx context.Context) (*Stats, error) {
 	return st, nil
 }
 
+// ImportBatch = satu kali impor (utk filter per batch).
+type ImportBatch struct {
+	ID        string    `db:"id" json:"id"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	Total     int       `db:"total" json:"total"`
+	Cities    string    `db:"cities" json:"cities"`
+}
+
 // ImportRow = satu baris hasil parse file (sudah dipetakan kolomnya di frontend).
 type ImportRow struct {
 	Name             string `json:"name"`
@@ -338,6 +388,11 @@ type ImportRow struct {
 	Priority         string `json:"priority"`
 	UseCase          string `json:"use_case"`
 	SourceURL        string `json:"source_url"`
+	Province         string `json:"province"`
+	Rating           string `json:"rating"`       // "4,6" / "4.6"
+	ReviewCount      string `json:"review_count"` // "1.234" / "1234"
+	MapsURL          string `json:"maps_url"`
+	Website          string `json:"website"`
 }
 
 // ImportResult = ringkasan hasil bulk import.
@@ -371,8 +426,11 @@ func canonPriority(v string) string {
 // Baru = INSERT (stage 'new'); nomor sudah ada = UPDATE field non-kosong saja
 // (tak menimpa progres sales: stage/owner/note dibiarkan). Baris tanpa nomor
 // valid & tanpa nama dilewati.
-func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow) (*ImportResult, error) {
+func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *uuid.UUID) (*ImportResult, error) {
 	batch := uuid.New()
+	if batchID != nil {
+		batch = *batchID // lanjutan file besar yang dikirim bertahap
+	}
 	res := &ImportResult{BatchID: batch, Total: len(rows)}
 
 	tx, err := r.db.BeginTxx(ctx, nil)
@@ -402,17 +460,29 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow) (*ImportR
 		fit := canonFit(row.Fit)
 		prio := canonPriority(row.Priority)
 		mode := normalizeAppMode(row.AppMode)
+		rating := parseRating(row.Rating)
+		reviews := parseCount(row.ReviewCount)
+		// Suhu otomatis bila file tak menyertakan fit: hanya mengisi lead yang
+		// belum dinilai (tak menimpa penilaian manual).
+		explicitFit := fit != ""
+		if !explicitFit {
+			fit = AutoFit(row.BusinessCategory, rating, reviews)
+		}
+		province := strings.TrimSpace(row.Province)
+		mapsURL := strings.TrimSpace(row.MapsURL)
+		website := strings.TrimSpace(row.Website)
 
 		if norm == "" {
 			// Tanpa nomor: selalu insert (tak bisa dedup).
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO leads (name, phone, phone_norm, source, stage, business_category,
 					app_mode, city, area, fit, priority, use_case, source_url, import_batch_id,
-					last_activity_at)
-				VALUES ($1,$2,'','import','new',$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
+					province, rating, review_count, maps_url, website, last_activity_at)
+				VALUES ($1,$2,'','import','new',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, now())
 			`, name, phone, row.BusinessCategory, mode, strings.TrimSpace(row.City),
 				strings.TrimSpace(row.Area), fit, prio, strings.TrimSpace(row.UseCase),
-				strings.TrimSpace(row.SourceURL), batch); err != nil {
+				strings.TrimSpace(row.SourceURL), batch,
+				province, rating, reviews, mapsURL, website); err != nil {
 				res.Messages = append(res.Messages, fmt.Sprintf("baris %d gagal: %v", idx+1, err))
 				continue
 			}
@@ -425,15 +495,21 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow) (*ImportR
 		err := tx.QueryRowxContext(ctx, `
 			INSERT INTO leads (name, phone, phone_norm, source, stage, business_category,
 				app_mode, city, area, fit, priority, use_case, source_url, import_batch_id,
-				last_activity_at)
-			VALUES ($1,$2,$3,'import','new',$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
+				province, rating, review_count, maps_url, website, last_activity_at)
+			VALUES ($1,$2,$3,'import','new',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now())
 			ON CONFLICT (phone_norm) WHERE phone_norm <> '' DO UPDATE SET
 				name = COALESCE(NULLIF(EXCLUDED.name,''), leads.name),
 				business_category = COALESCE(NULLIF(EXCLUDED.business_category,''), leads.business_category),
 				app_mode = COALESCE(NULLIF(EXCLUDED.app_mode,''), leads.app_mode),
 				city = COALESCE(NULLIF(EXCLUDED.city,''), leads.city),
 				area = COALESCE(NULLIF(EXCLUDED.area,''), leads.area),
-				fit = COALESCE(NULLIF(EXCLUDED.fit,''), leads.fit),
+				fit = CASE WHEN $18 THEN COALESCE(NULLIF(EXCLUDED.fit,''), leads.fit)
+					WHEN leads.fit = '' THEN EXCLUDED.fit ELSE leads.fit END,
+				province = COALESCE(NULLIF(EXCLUDED.province,''), leads.province),
+				rating = CASE WHEN EXCLUDED.rating > 0 THEN EXCLUDED.rating ELSE leads.rating END,
+				review_count = CASE WHEN EXCLUDED.review_count > 0 THEN EXCLUDED.review_count ELSE leads.review_count END,
+				maps_url = COALESCE(NULLIF(EXCLUDED.maps_url,''), leads.maps_url),
+				website = COALESCE(NULLIF(EXCLUDED.website,''), leads.website),
 				priority = COALESCE(NULLIF(EXCLUDED.priority,''), leads.priority),
 				use_case = COALESCE(NULLIF(EXCLUDED.use_case,''), leads.use_case),
 				source_url = COALESCE(NULLIF(EXCLUDED.source_url,''), leads.source_url),
@@ -442,7 +518,8 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow) (*ImportR
 			RETURNING (xmax = 0) AS inserted
 		`, name, phone, norm, row.BusinessCategory, mode, strings.TrimSpace(row.City),
 			strings.TrimSpace(row.Area), fit, prio, strings.TrimSpace(row.UseCase),
-			strings.TrimSpace(row.SourceURL), batch).Scan(&inserted)
+			strings.TrimSpace(row.SourceURL), batch,
+			province, rating, reviews, mapsURL, website, explicitFit).Scan(&inserted)
 		if err != nil {
 			res.Messages = append(res.Messages, fmt.Sprintf("baris %d gagal: %v", idx+1, err))
 			continue
@@ -594,18 +671,20 @@ func (h *Handler) List(c *gin.Context) {
 		AppMode:     normalizeAppMode(c.Query("app_mode")),
 		Owner:       strings.TrimSpace(c.Query("owner")),
 		ContactID:   strings.TrimSpace(c.Query("contact_id")),
+		Province:    strings.TrimSpace(c.Query("province")),
+		BatchID:     strings.TrimSpace(c.Query("batch_id")),
 		Q:           c.Query("q"),
 		StaleDays:   staleDays,
 		FollowUpDue: c.Query("follow_up") == "due",
 		Limit:       limit,
 		Offset:      offset,
 	}
-	out, err := h.repo.List(c.Request.Context(), f)
+	out, total, err := h.repo.List(c.Request.Context(), f)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"leads": out})
+	c.JSON(http.StatusOK, gin.H{"leads": out, "total": total})
 }
 
 // Stats mengembalikan ringkasan funnel untuk header worklist.
@@ -621,7 +700,8 @@ func (h *Handler) Stats(c *gin.Context) {
 // Import menerima baris hasil parse file (frontend sudah memetakan kolom).
 func (h *Handler) Import(c *gin.Context) {
 	var req struct {
-		Rows []ImportRow `json:"rows"`
+		Rows    []ImportRow `json:"rows"`
+		BatchID string      `json:"batch_id"` // opsional: potongan lanjutan satu file
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
@@ -635,7 +715,11 @@ func (h *Handler) Import(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "maksimal 5000 baris per impor"})
 		return
 	}
-	res, err := h.repo.BulkImport(c.Request.Context(), req.Rows)
+	var batchID *uuid.UUID
+	if id, err := uuid.Parse(strings.TrimSpace(req.BatchID)); err == nil {
+		batchID = &id
+	}
+	res, err := h.repo.BulkImport(c.Request.Context(), req.Rows, batchID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

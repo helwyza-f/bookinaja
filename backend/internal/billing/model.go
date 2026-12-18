@@ -58,6 +58,9 @@ type BookingCheckoutRes struct {
 	QRString   string `json:"qr_string,omitempty"`
 	QRURL      string `json:"qr_url,omitempty"`
 	ExpiryTime string `json:"expiry_time,omitempty"`
+	// Nominal QRIS yg dibayar pelanggan (tagihan + kode unik verifikasi).
+	PayAmount  int64 `json:"pay_amount,omitempty"`
+	UniqueCode int64 `json:"unique_code,omitempty"`
 }
 
 type PaymentMethodOption struct {

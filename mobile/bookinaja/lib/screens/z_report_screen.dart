@@ -249,7 +249,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
   Widget _body(BuildContext context, CashSession s) {
     final open = s.isOpen;
     final t = s.totals;
-    final expected = open ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut + s.unrecordedCashSales);
+    final expected = open ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut - t.refund + s.unrecordedCashSales);
     final variance = s.variance ?? 0;
     final emoji = _emoji(s.openedAt);
     final label = _label(s.openedAt);
@@ -307,6 +307,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
               _row('Tunai di luar sesi', 'Rp ${rupiah(s.unrecordedCashSales)}'),
             _row('Kas masuk', 'Rp ${rupiah(t.cashIn)}'),
             _row('Kas keluar', '− Rp ${rupiah(t.cashOut)}'),
+            if (t.refund > 0) _row('Refund tunai', '− Rp ${rupiah(t.refund)}'),
             const Divider(height: 18, color: BK.line),
             _row('Kas seharusnya', 'Rp ${rupiah(expected)}', bold: true),
             if (!open) ...[
@@ -446,14 +447,14 @@ class _ZReportScreenState extends State<ZReportScreen> {
         ],
 
         // Mutasi kas manual
-        if (_moves.where((m) => m.kind == 'cash_in' || m.kind == 'cash_out').isNotEmpty) ...[
+        if (_moves.where((m) => m.kind == 'cash_in' || m.kind == 'cash_out' || m.kind == 'refund').isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('MUTASI KAS', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(height: 8),
           BKCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             child: Column(children: [
-              for (final m in _moves.where((m) => m.kind == 'cash_in' || m.kind == 'cash_out'))
+              for (final m in _moves.where((m) => m.kind == 'cash_in' || m.kind == 'cash_out' || m.kind == 'refund'))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(children: [
@@ -461,9 +462,9 @@ class _ZReportScreenState extends State<ZReportScreen> {
                       child: Text(m.reason.isEmpty ? (m.kind == 'cash_in' ? 'Kas masuk' : 'Kas keluar') : m.reason,
                           style: BKText.bodyMd),
                     ),
-                    Text('${m.kind == 'cash_out' ? '− ' : ''}Rp ${rupiah(m.amount)}',
+                    Text('${m.kind == 'cash_in' ? '' : '− '}Rp ${rupiah(m.amount)}',
                         style: BKText.bodyStrong.copyWith(
-                            fontWeight: FontWeight.w800, color: m.kind == 'cash_out' ? BK.crit : BK.ink)),
+                            fontWeight: FontWeight.w800, color: m.kind == 'cash_in' ? BK.ink : BK.crit)),
                   ]),
                 ),
             ]),

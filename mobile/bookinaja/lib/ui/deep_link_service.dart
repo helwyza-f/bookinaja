@@ -86,6 +86,20 @@ class DeepLinkService {
   }
 
   void handleUri(Uri uri) {
+    // App dibuka dari mati via notifikasi/tautan: sesi login belum selesai
+    // dimuat → staff terbaca "bukan staff" & mendarat di beranda. Tunda sampai
+    // auth siap (+ beri waktu root shell terpasang) baru arahkan.
+    final auth = _auth;
+    if (auth != null && auth.booting) {
+      void wait() {
+        if (auth.booting) return;
+        auth.removeListener(wait);
+        Future<void>.delayed(const Duration(milliseconds: 400), () => handleUri(uri));
+      }
+
+      auth.addListener(wait);
+      return;
+    }
     final nav = navigatorKey.currentState;
     if (nav == null) return;
 

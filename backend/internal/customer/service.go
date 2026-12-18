@@ -243,7 +243,7 @@ func (s *Service) RequestOTP(ctx context.Context, phone string) error {
 	if err != nil || cust == nil {
 		return fmt.Errorf("nomor WhatsApp ini belum terhubung ke akun Bookinaja. Silakan daftar dulu atau lanjut booking sebagai pelanggan baru")
 	}
-	if !cust.IsVerified() {
+	if !cust.IsVerified() && cust.AccountStage != "provisioned" {
 		return fmt.Errorf("akun ini belum aktif. Selesaikan verifikasi WhatsApp dari halaman daftar terlebih dahulu")
 	}
 

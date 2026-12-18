@@ -211,40 +211,77 @@ func (r *Repository) ContactByID(ctx context.Context, id uuid.UUID) (*Contact, e
 
 // InsertMessage menyimpan pesan. Idempotent terhadap wa_message_id (retry Meta).
 func (r *Repository) InsertMessage(ctx context.Context, m *Message) error {
+	_, err := r.InsertMessageNew(ctx, m)
+	return err
+}
+
+// InsertMessageNew = InsertMessage + melaporkan apakah baris benar-benar baru
+// (false = duplikat retry webhook → jangan picu balasan otomatis lagi).
+func (r *Repository) InsertMessageNew(ctx context.Context, m *Message) (bool, error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		INSERT INTO whatsapp_messages (
 			account_id, contact_id, direction, wa_message_id, msg_type, body,
 			template_name, category, status, error,
 			media_id, media_mime, media_filename, media_url,
-			billable, cost_micros)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+			billable, cost_micros, auto_reply)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
 		ON CONFLICT DO NOTHING
 	`, m.AccountID, m.ContactID, m.Direction, m.WAMessageID, m.MsgType, m.Body,
 		m.TemplateName, m.Category, m.Status, m.Error,
 		m.MediaID, m.MediaMime, m.MediaFilename, m.MediaURL,
-		m.Billable, m.CostMicros)
+		m.Billable, m.CostMicros, m.AutoReply)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if m.Direction == "out" {
+	n, _ := res.RowsAffected()
+	// Balasan bot tidak dihitung sebagai outreach tim (stage lead tetap).
+	if m.Direction == "out" && m.AutoReply == "" {
 		_, err = tx.ExecContext(ctx, `
 			UPDATE leads SET first_contacted_at=COALESCE(first_contacted_at,now()),
 				stage=CASE WHEN stage='new' THEN 'contacted' ELSE stage END,
 				last_activity_at=now(),updated_at=now()
 			WHERE contact_id=$1`, m.ContactID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		_, _ = tx.ExecContext(ctx, `
 			INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value)
 			SELECT id,owner_pic_id,'outreach',$2 FROM leads WHERE contact_id=$1`, m.ContactID, m.MsgType)
 	}
-	return tx.Commit()
+	return n > 0, tx.Commit()
+}
+
+// SetContactSource mengisi sumber chat bila belum pernah terisi.
+func (r *Repository) SetContactSource(ctx context.Context, contactID uuid.UUID, source, detail string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE whatsapp_contacts SET source=$2, source_detail=$3
+		WHERE id=$1 AND source=''`, contactID, truncateStr(source, 32), truncateStr(detail, 255))
+	return err
+}
+
+// PrevInboundAt = waktu pesan MASUK terakhir kontak sebelum pesan tsb (nil bila tidak ada).
+func (r *Repository) PrevInboundAt(ctx context.Context, contactID uuid.UUID, excludeWAID string) (*time.Time, error) {
+	var t sql.NullTime
+	err := r.db.GetContext(ctx, &t, `
+		SELECT max(created_at) FROM whatsapp_messages
+		WHERE contact_id=$1 AND direction='in' AND wa_message_id <> $2`, contactID, excludeWAID)
+	if err != nil || !t.Valid {
+		return nil, err
+	}
+	return &t.Time, nil
+}
+
+func truncateStr(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 // UpdateStatusByWAID memutakhirkan status pengiriman dari webhook status.
@@ -306,7 +343,7 @@ func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, f Thr
 	q := `
 		SELECT c.id, c.account_id, c.wa_phone, c.profile_name, c.status, c.assignee,
 		       c.tags, c.unread_in, c.last_read_at, c.last_inbound_at,
-		       c.created_at, c.updated_at,
+		       c.created_at, c.updated_at, c.source, c.source_detail,
 		       COALESCE(lm.body, '') AS last_message,
 		       COALESCE(lm.direction, '') AS last_direction,
 		       lm.created_at AS last_at
@@ -333,6 +370,7 @@ func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, f Thr
 			&t.Contact.ProfileName, &t.Contact.Status, &t.Contact.Assignee,
 			&t.Contact.Tags, &t.Contact.UnreadIn, &t.Contact.LastReadAt,
 			&t.Contact.LastInboundAt, &t.Contact.CreatedAt, &t.Contact.UpdatedAt,
+			&t.Contact.Source, &t.Contact.SourceDetail,
 			&t.LastMessage, &t.LastDirection, &lastAt,
 		); err != nil {
 			return nil, err

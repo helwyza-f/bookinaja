@@ -525,6 +525,11 @@ class SettingsRepository {
   Future<void> setFnbPublished(bool published) =>
       _api.post('/admin/tenant/fnb-publish', body: {'published': published});
 
+  /// PUT /admin/tenant/takeaway-enabled {enabled} → izinkan pesanan bawa pulang
+  /// (tanpa meja) dari halaman publik. Terpisah dari fnb_published.
+  Future<void> setTakeawayEnabled(bool enabled) =>
+      _api.put('/admin/tenant/takeaway-enabled', body: {'enabled': enabled});
+
   /// POST /admin/tenant/discover-listed {listed} → tampil/sembunyikan bisnis dari
   /// Jelajah Bookinaja (unlisted). Halaman & link booking tetap aktif.
   Future<void> setDiscoverListed(bool listed) =>
@@ -735,6 +740,12 @@ class SettingsRepository {
 
   Future<List<BPayLedgerItem>> bpayLedger({int limit = 50}) async {
     final res = await _api.get('/admin/bookinaja-pay/ledger?limit=$limit');
+    final items = res is Map && res['items'] is List ? res['items'] as List : const [];
+    return items.whereType<Map>().map((e) => BPayLedgerItem.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<List<BPayLedgerItem>> bpayPayoutTransactions(String id) async {
+    final res = await _api.get('/admin/bookinaja-pay/payouts/$id/transactions');
     final items = res is Map && res['items'] is List ? res['items'] as List : const [];
     return items.whereType<Map>().map((e) => BPayLedgerItem.fromJson(Map<String, dynamic>.from(e))).toList();
   }

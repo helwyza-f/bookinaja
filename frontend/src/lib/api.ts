@@ -1,4 +1,5 @@
 import axios from "axios";
+import { guestOrderToken } from "@/lib/guest-order";
 import { resolveManagerPinRetry } from "@/lib/manager-pin";
 import { getCookie } from "cookies-next";
 import {
@@ -81,6 +82,12 @@ function resolveRequestToken(url?: string) {
 }
 
 api.interceptors.request.use((config) => {
+  const guestOrderID = config.url?.match(/^\/public\/guest-orders\/([a-f0-9-]+)(?:\/|$)/i)?.[1];
+  if (guestOrderID) {
+    const token = guestOrderToken(guestOrderID);
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    return config;
+  }
   const token = resolveRequestToken(config.url);
   const browserTenantSlug = getTenantSlugFromBrowser();
   const tenantSlug = browserTenantSlug
@@ -153,6 +160,9 @@ async function refreshAccountToken(): Promise<string | null> {
 api.interceptors.response.use(
   (res) => res,
   async (err) => {
+    if (String(err.config?.url || "").startsWith("/public/guest-orders/")) {
+      return Promise.reject(err);
+    }
     // Aksi berpelindung PIN Manajer → keypad, lalu ulang dgn header PIN.
     if (typeof window !== "undefined") {
       const retry = await resolveManagerPinRetry(err);

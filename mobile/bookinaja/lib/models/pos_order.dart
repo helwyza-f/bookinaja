@@ -65,6 +65,11 @@ class PosPaymentAttempt {
   final String payerNote;
   final String proofUrl;
   final DateTime? createdAt;
+  /// Pelanggan lapor "sudah bayar QRIS tapi belum terdeteksi" (lapor ke kasir).
+  final DateTime? reportedAt;
+  final String reportProofUrl;
+  /// Nominal persis dibayar (termasuk kode verifikasi QRIS).
+  final int payAmount;
 
   const PosPaymentAttempt({
     this.id = '',
@@ -77,7 +82,16 @@ class PosPaymentAttempt {
     this.payerNote = '',
     this.proofUrl = '',
     this.createdAt,
+    this.reportedAt,
+    this.reportProofUrl = '',
+    this.payAmount = 0,
   });
+
+  /// Laporan pelanggan yg masih perlu ditindak kasir.
+  bool get needsReportCheck {
+    final s = status.toLowerCase();
+    return reportedAt != null && s != 'paid' && s != 'claimed';
+  }
 
   bool get hasProof => proofUrl.trim().isNotEmpty;
   // Menunggu keputusan admin (bisa diverifikasi / ditolak).
@@ -102,6 +116,9 @@ class PosPaymentAttempt {
       payerNote: '${j['payer_note'] ?? ''}',
       proofUrl: '${j['proof_url'] ?? ''}',
       createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      reportedAt: DateTime.tryParse('${j['reported_at'] ?? ''}')?.toLocal(),
+      reportProofUrl: '${j['report_proof_url'] ?? ''}',
+      payAmount: money(j['pay_amount']),
     );
   }
 }
@@ -152,6 +169,7 @@ class PosOrder {
   final int ruleDiscount; // delta aturan harga fleksibel (negatif = turun)
   final String ruleNames; // nama aturan terpakai (gabung), untuk baris nota
   final int paidAmount;
+  final int refundedAmount; // total dikembalikan ke pelanggan
   final int balanceDue;
   final String status;
   final String paymentStatus;
@@ -184,6 +202,7 @@ class PosOrder {
     this.ruleDiscount = 0,
     this.ruleNames = '',
     this.paidAmount = 0,
+    this.refundedAmount = 0,
     this.balanceDue = 0,
     required this.status,
     required this.paymentStatus,
@@ -216,6 +235,14 @@ class PosOrder {
 
   /// Order masih aman untuk dibatalkan secara operasional.
   /// Ini sengaja ketat: hanya bon yang belum punya pembayaran final.
+  /// Ada uang masuk yg bisa dikembalikan (refund) & pesanan belum batal.
+  bool get canRefund => paidAmount > 0;
+  /// Pesanan batal tapi masih menyimpan dana (mis. QRIS lama dibayar setelah batal).
+  bool get cancelledWithFunds => paidAmount > 0 && status.toLowerCase() == 'cancelled';
+
+  /// Kelebihan bayar (mis. bayar dobel) - disarankan dikembalikan.
+  int get overpaid => paidAmount > grandTotal ? paidAmount - grandTotal : 0;
+
   bool get canCancel {
     final s = status.toLowerCase();
     final p = paymentStatus.toLowerCase();
@@ -274,6 +301,7 @@ class PosOrder {
               .join(' • ')
           : '',
       paidAmount: money(j['paid_amount']),
+      refundedAmount: money(j['refunded_amount']),
       balanceDue: money(j['balance_due']),
       status: '${j['status'] ?? ''}',
       paymentStatus: '${j['payment_status'] ?? ''}',
@@ -308,6 +336,7 @@ class PosOrder {
       orderNumber: orderNumber,
       grandTotal: grandTotal ?? this.grandTotal,
       paidAmount: paidAmount,
+      refundedAmount: refundedAmount,
       balanceDue: balanceDue,
       status: status ?? this.status,
       paymentStatus: paymentStatus ?? this.paymentStatus,

@@ -11,6 +11,7 @@ import api, {
   PLATFORM_EMAIL_COOKIE,
 } from "@/lib/api";
 import { AppSidebar } from "@/components/app-sidebar";
+import { WACallProvider } from "@/components/wa-call";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   SidebarInset,
@@ -49,11 +50,7 @@ function titleFor(pathname: string): string {
   return TITLES[base] || "Admin";
 }
 
-export default function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
@@ -69,7 +66,8 @@ export default function AppLayout({
       toLogin();
       return;
     }
-    const role = (getCookie(PLATFORM_ROLE_COOKIE) as string) || "platform_admin";
+    const role =
+      (getCookie(PLATFORM_ROLE_COOKIE) as string) || "platform_admin";
     const clearAndLogin = () => {
       deleteCookie(PLATFORM_TOKEN_COOKIE);
       deleteCookie(PLATFORM_ROLE_COOKIE);
@@ -125,27 +123,36 @@ export default function AppLayout({
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 h-4" />
-          <h1 className="text-base font-semibold">{titleFor(pathname)}</h1>
-          <div className="ml-auto flex items-center gap-2">
-            {email && (
-              <span className="hidden text-sm text-muted-foreground sm:inline">
-                {email}
-              </span>
-            )}
-            <ThemeToggle />
-            <Button variant="ghost" size="icon" onClick={logout} aria-label="Keluar">
-              <LogOut className="h-[1.2rem] w-[1.2rem]" />
-            </Button>
-          </div>
-        </header>
-        <main className="flex flex-1 flex-col gap-4 p-4 md:p-6">{children}</main>
-      </SidebarInset>
-    </SidebarProvider>
+    <WACallProvider>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+            <SidebarTrigger className="-ml-1" />
+            <Separator orientation="vertical" className="mr-2 h-4" />
+            <h1 className="text-base font-semibold">{titleFor(pathname)}</h1>
+            <div className="ml-auto flex items-center gap-2">
+              {email && (
+                <span className="hidden text-sm text-muted-foreground sm:inline">
+                  {email}
+                </span>
+              )}
+              <ThemeToggle />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={logout}
+                aria-label="Keluar"
+              >
+                <LogOut className="h-[1.2rem] w-[1.2rem]" />
+              </Button>
+            </div>
+          </header>
+          <main className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+            {children}
+          </main>
+        </SidebarInset>
+      </SidebarProvider>
+    </WACallProvider>
   );
 }
