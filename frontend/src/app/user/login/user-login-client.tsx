@@ -388,13 +388,23 @@ export default function UserLoginClient() {
             <CardContent className="space-y-6 p-6">
               <header className="space-y-2">
                 <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                  {view === "email" ? "Masuk dengan email" : "Masuk atau daftar"}
+                  {view === "email"
+                    ? "Masuk dengan email"
+                    : view === "wa" && waStep === "otp"
+                      ? "Cek WhatsApp kamu"
+                      : view === "wa" && waStep === "register"
+                        ? "Buat akun"
+                        : "Masuk atau daftar"}
                 </h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   {view === "hub"
                     ? "Pilih cara yang paling gampang buat kamu."
                     : view === "wa"
-                      ? "Lewat nomor WhatsApp, otomatis kenal kamu."
+                      ? waStep === "phone"
+                        ? "Masukkan nomor WhatsApp. Sudah punya akun langsung masuk, belum punya langsung dibuatkan."
+                        : waStep === "register"
+                          ? "Nomor ini belum terdaftar. Isi nama untuk membuat akun."
+                          : "Masukkan kode 6 digit yang kami kirim ke WhatsApp kamu."
                       : "Pakai email & password akunmu."}
                 </p>
               </header>
@@ -418,9 +428,7 @@ export default function UserLoginClient() {
 
                   <div className="flex items-center gap-3 py-1">
                     <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                      atau
-                    </span>
+                    <span className="text-xs text-slate-400">atau</span>
                     <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
                   </div>
 
@@ -436,18 +444,16 @@ export default function UserLoginClient() {
                 </div>
               ) : view === "wa" ? (
                 <div className="space-y-4">
-                  <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    {waStep === "phone"
-                      ? "Masukkan nomor WhatsApp, kami kenali otomatis, masuk atau daftar."
-                      : waStep === "register"
-                        ? "Nomor ini belum punya akun. Isi nama untuk buat akun cepat."
-                        : "Masukkan kode OTP 6 digit yang dikirim ke WhatsApp kamu."}
-                  </p>
-
                   {waStep === "phone" ? (
-                    <div className="space-y-5">
+                    <form
+                      className="space-y-5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleRequestOtp();
+                      }}
+                    >
                       <label className="block space-y-2">
-                        <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                           Nomor WhatsApp
                         </span>
                         <div className="relative mt-2">
@@ -456,6 +462,7 @@ export default function UserLoginClient() {
                             type="tel"
                             inputMode="tel"
                             autoComplete="tel"
+                            autoFocus
                             value={phone}
                             onChange={(e) => syncPhone(e.target.value)}
                             placeholder="08xxxxxxxxxx"
@@ -465,27 +472,29 @@ export default function UserLoginClient() {
                       </label>
 
                       <Button
-                        type="button"
-                        onClick={handleRequestOtp}
-                        disabled={loading}
+                        type="submit"
+                        disabled={loading || phone.replace(/\D/g, "").length < 9}
                         className="h-12 w-full rounded-xl"
                       >
-                        {loading ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <ArrowRight className="mr-2 h-4 w-4" />
-                        )}
-                        Lanjut
+                        {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Kirim kode lewat WhatsApp
+                        {loading ? null : <ArrowRight className="ml-2 h-4 w-4" />}
                       </Button>
-                    </div>
+                    </form>
                   ) : waStep === "register" ? (
-                    <div className="space-y-5">
+                    <form
+                      className="space-y-5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleStartRegister();
+                      }}
+                    >
                       <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
                         <div className="min-w-0 text-slate-500 dark:text-slate-400">
-                          <span className="block text-[10px] font-semibold uppercase tracking-[0.18em]">
-                            Nomor
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">
+                            Nomor WhatsApp
                           </span>
-                          <span className="block truncate text-slate-900 dark:text-slate-100">
+                          <span className="block truncate font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                             {phone}
                           </span>
                         </div>
@@ -502,11 +511,13 @@ export default function UserLoginClient() {
                       </div>
 
                       <label className="block space-y-2">
-                        <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                           Nama kamu
                         </span>
                         <div className="relative mt-2">
                           <Input
+                            autoFocus
+                            autoComplete="name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="mis. Budi"
@@ -516,9 +527,8 @@ export default function UserLoginClient() {
                       </label>
 
                       <Button
-                        type="button"
-                        onClick={handleStartRegister}
-                        disabled={loading}
+                        type="submit"
+                        disabled={loading || !name.trim()}
                         className="h-12 w-full rounded-xl"
                       >
                         {loading ? (
@@ -526,17 +536,17 @@ export default function UserLoginClient() {
                         ) : (
                           <MessageSquareText className="mr-2 h-4 w-4" />
                         )}
-                        Buat akun &amp; kirim OTP
+                        Buat akun &amp; kirim kode
                       </Button>
-                    </div>
+                    </form>
                   ) : (
                     <div className="space-y-5">
                       <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
                         <div className="min-w-0 text-slate-500 dark:text-slate-400">
-                          <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                            Nomor
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">
+                            Nomor WhatsApp
                           </span>
-                          <span className="block truncate text-slate-900 dark:text-slate-100">
+                          <span className="block truncate font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                             {phone}
                           </span>
                         </div>
@@ -553,28 +563,26 @@ export default function UserLoginClient() {
                       </div>
 
                       <label className="block space-y-2">
-                        <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                          OTP 6 digit
-                        </span>
-                        <div className="relative mt-2">
-                          <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            inputMode="numeric"
-                            maxLength={6}
-                            value={otp}
-                            onChange={(e) =>
-                              setOtp(e.target.value.replace(/\D/g, ""))
-                            }
-                            placeholder="6 digit"
-                            className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base tracking-[0.32em] shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
-                          />
-                        </div>
+                        <span className="sr-only">Kode 6 digit</span>
+                        <Input
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          autoFocus
+                          maxLength={6}
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && otp.length === 6) void handleVerifyOtp();
+                          }}
+                          placeholder="••••••"
+                          className="h-14 rounded-xl border-slate-200 bg-white text-center text-2xl font-semibold tracking-[0.5em] shadow-none placeholder:text-slate-300 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-600"
+                        />
                       </label>
 
                       <Button
                         type="button"
                         onClick={handleVerifyOtp}
-                        disabled={loading}
+                        disabled={loading || otp.length !== 6}
                         className="h-12 w-full rounded-xl"
                       >
                         {loading ? (
@@ -607,7 +615,7 @@ export default function UserLoginClient() {
               ) : (
                 <form onSubmit={handleEmailLogin} className="space-y-5">
                   <label className="block space-y-2">
-                    <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                       Email
                     </span>
                     <div className="relative mt-2">
@@ -624,8 +632,15 @@ export default function UserLoginClient() {
                   </label>
 
                   <label className="block space-y-2">
-                    <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center justify-between text-sm font-medium text-slate-700 dark:text-slate-300">
                       Password
+                      <button
+                        type="button"
+                        onClick={() => setForgotOpen(true)}
+                        className="text-xs font-medium text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
+                      >
+                        Lupa password?
+                      </button>
                     </span>
                     <div className="relative mt-2">
                       <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -653,33 +668,38 @@ export default function UserLoginClient() {
                     Masuk
                   </Button>
 
-                  <div className="flex items-center justify-end gap-3 text-sm">
-                    <button
-                      type="button"
-                      onClick={() => setForgotOpen(true)}
-                      className="font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                    >
-                      Lupa password?
-                    </button>
-                  </div>
                 </form>
               )}
 
               {view === "hub" ? (
                 <>
-                  <div className="flex items-center justify-center border-t border-slate-200 pt-4 text-sm dark:border-white/10">
-                    <p className="text-slate-500 dark:text-slate-400">
-                      Punya email tapi belum punya akun?
-                    </p>
+                  <p className="border-t border-slate-200 pt-4 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+                    Mau daftar pakai email?{" "}
                     <Link
                       href={registerHref}
-                      className="ml-2 font-semibold text-blue-700 underline-offset-4 hover:underline"
+                      className="font-semibold text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
                     >
-                      Daftar
+                      Daftar di sini
                     </Link>
-                  </div>
+                  </p>
+                  <p className="-mt-2 text-center text-xs text-slate-400">
+                    Dengan masuk, kamu setuju dengan{" "}
+                    <Link href="/terms" className="underline underline-offset-2 hover:text-slate-600">
+                      Syarat
+                    </Link>{" "}
+                    &amp;{" "}
+                    <Link href="/privacy" className="underline underline-offset-2 hover:text-slate-600">
+                      Kebijakan Privasi
+                    </Link>
+                    .
+                  </p>
+                </>
+              ) : null}
+            </CardContent>
+          </Card>
 
-                  <div className="mt-3 flex items-center justify-center">
+          {view === "hub" ? (
+                  <div className="flex items-center justify-center">
                     <Link
                       href={adminHref}
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 underline-offset-4 transition hover:text-slate-700 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
@@ -688,10 +708,7 @@ export default function UserLoginClient() {
                       Punya bisnis? Masuk sebagai admin
                     </Link>
                   </div>
-                </>
-              ) : null}
-            </CardContent>
-          </Card>
+          ) : null}
         </div>
       </div>
 

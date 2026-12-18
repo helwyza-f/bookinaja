@@ -88,15 +88,28 @@ export function GoogleIdentityPanel({
       return;
     }
 
-    buttonRef.current.innerHTML = "";
-    window.google.accounts.id.renderButton(buttonRef.current, {
-      theme: "outline",
-      size: "large",
-      width: Math.min(buttonRef.current.clientWidth || 360, 360),
-      text,
-      shape: "pill",
-      logo_alignment: "left",
-    });
+    // Lebar = lebar wadah (maks 400, batas Google) supaya sejajar dgn tombol
+    // lain; digambar ulang saat lebar wadah berubah (rotasi/resize).
+    const el = buttonRef.current;
+    let lastWidth = 0;
+    const render = () => {
+      const w = Math.round(Math.min(Math.max(el.clientWidth, 200), 400));
+      if (w === lastWidth) return;
+      lastWidth = w;
+      el.innerHTML = "";
+      window.google?.accounts?.id?.renderButton(el, {
+        theme: "outline",
+        size: "large",
+        width: w,
+        text,
+        shape: "rectangular",
+        logo_alignment: "center",
+      });
+    };
+    render();
+    const ro = new ResizeObserver(render);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [googleClientID, scriptReady, text]);
 
   if (!googleClientID) {
@@ -106,13 +119,13 @@ export function GoogleIdentityPanel({
   return (
     <div className={`space-y-3 ${className}`}>
       <div className="relative overflow-hidden rounded-2xl bg-transparent p-0">
-        <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-3 text-center">
+        <div className="mx-auto flex w-full flex-col items-center gap-3 text-center">
           {description ? (
             <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
               {description}
             </p>
           ) : null}
-          <div ref={buttonRef} className="min-h-[44px] w-full" />
+          <div ref={buttonRef} className="flex min-h-[44px] w-full justify-center" />
           {loading ? (
             <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-white/90 text-sm font-semibold text-slate-700 backdrop-blur dark:bg-slate-950/85 dark:text-slate-200">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-blue-600" />
