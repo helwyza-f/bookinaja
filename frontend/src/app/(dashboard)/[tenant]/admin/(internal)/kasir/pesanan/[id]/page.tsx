@@ -673,12 +673,20 @@ export default function KasirPesananDetailPage({ params }: { params: Promise<{ i
           <span
             className={cn(
               "rounded-full px-2.5 py-1 text-[11px] font-bold",
-              unpaid
-                ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
-                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+              order.status === "cancelled"
+                ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+                : unpaid
+                  ? "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+                  : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
             )}
           >
-            {order.status === "completed"
+            {order.status === "cancelled"
+              ? order.payment_status === "refunded"
+                ? "Dibatalkan · dikembalikan"
+                : cancelledWithFunds
+                  ? "Dibatalkan · perlu refund"
+                  : "Dibatalkan"
+              : order.status === "completed"
               ? "Selesai"
               : unpaid
                 ? "Belum dibayar"
