@@ -46,6 +46,10 @@ type BotSettings struct {
 	// Balasan otomatis saat telepon lead tidak terangkat (nil = aktif).
 	MissedCallEnabled *bool  `json:"missed_call_enabled"`
 	MissedCallText    string `json:"missed_call_text"`
+	// Sapaan template untuk pendaftar baru yang belum pernah chat (bawaan mati).
+	WelcomeEnabled  bool       `json:"welcome_enabled"`
+	WelcomeTemplate string     `json:"welcome_template"`
+	WelcomeSince    *time.Time `json:"welcome_since,omitempty"` // kapan dinyalakan
 }
 
 // Kapan tombol "📞 Telepon Bookinaja" dikirim otomatis:
@@ -111,6 +115,13 @@ func (b *BotSettings) normalize() {
 	if b.MissedCallEnabled == nil {
 		on := true
 		b.MissedCallEnabled = &on
+	}
+	b.WelcomeTemplate = orDefault(strings.TrimSpace(b.WelcomeTemplate), DefaultWelcomeTemplate)
+	if !b.WelcomeEnabled {
+		b.WelcomeSince = nil
+	} else if b.WelcomeSince == nil {
+		now := time.Now()
+		b.WelcomeSince = &now
 	}
 	if b.ReturningAfterDays < 0 {
 		b.ReturningAfterDays = 0

@@ -84,6 +84,10 @@ export function waSourceLabel(c: Pick<WAContact, "source" | "source_detail">): s
       return `Postingan${d}`;
     case "direct":
       return "Chat langsung";
+    case "signup":
+      return "Pendaftar baru";
+    case "outbound":
+      return "Kita chat duluan";
     default:
       return "";
   }
@@ -103,6 +107,9 @@ export type WABotSettings = {
   call_permission_mode?: "after_reply" | "greeting" | "off";
   missed_call_enabled?: boolean; // balas otomatis telepon yg tak terangkat
   missed_call_text?: string;
+  welcome_enabled?: boolean; // sapa pendaftar baru yang belum pernah chat
+  welcome_template?: string;
+  welcome_since?: string;
 };
 
 export async function getWABotSettings(): Promise<WABotSettings> {
@@ -403,6 +410,12 @@ export async function fetchWAMediaObjectURL(mediaId: string): Promise<string> {
   return URL.createObjectURL(data as Blob);
 }
 
+// Buka percakapan ke nomor yang belum pernah chat. Belum mengirim apa pun.
+export async function openWAThread(phone: string, name?: string): Promise<string> {
+  const { data } = await api.post("/platform/wa/threads/open", { phone, name });
+  return data.contact_id;
+}
+
 export async function listWATemplates(): Promise<WATemplate[]> {
   const { data } = await api.get("/platform/wa/templates");
   return data.templates ?? [];
@@ -512,6 +525,40 @@ export async function listLeads(filter: LeadFilter = {}): Promise<Lead[]> {
 export async function getLeadByContact(contactId: string): Promise<Lead | null> {
   const leads = await listLeads({ contact_id: contactId, limit: 1 });
   return leads[0] ?? null;
+}
+
+// --- Kaitan kontak WA ↔ lead ↔ tenant ---
+
+export type LinkedTenant = {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  status: "active" | "trial" | "suspended" | "inactive";
+  period_end?: string;
+};
+
+export type LinkedLead = {
+  lead_id: string;
+  lead_name: string;
+  source: string;
+  stage: LeadStage;
+  lead_created_at?: string;
+  contact_id?: string;
+  phone: string;
+  unread_in: number;
+  last_inbound_at?: string;
+  linked: boolean; // false = baru cocok nomornya, belum ditautkan
+};
+
+export async function getContactTenants(contactId: string): Promise<LinkedTenant[]> {
+  const { data } = await api.get("/platform/leads/links", { params: { contact_id: contactId } });
+  return data.tenants ?? [];
+}
+
+export async function getTenantLeads(tenantId: string): Promise<LinkedLead[]> {
+  const { data } = await api.get("/platform/leads/links", { params: { tenant_id: tenantId } });
+  return data.leads ?? [];
 }
 
 // --- Leads: daftar kerja "Hari ini" ---

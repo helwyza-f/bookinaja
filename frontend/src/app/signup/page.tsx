@@ -342,7 +342,8 @@ function AccountStep({
         <p className="text-center text-xs text-slate-400">
           Dengan mendaftar, kamu menyetujui{" "}
           <Link href="/terms" className="underline">Syarat</Link> &{" "}
-          <Link href="/privacy" className="underline">Kebijakan Privasi</Link>.
+          <Link href="/privacy" className="underline">Kebijakan Privasi</Link>, serta menerima info akun dan
+          bantuan dari tim Bookinaja lewat WhatsApp. Bisa berhenti kapan saja dengan membalas BERHENTI.
         </p>
       </form>
 

@@ -9,6 +9,7 @@ import {
   type WABotRule,
   type WABotSettings,
 } from "@/lib/wa-crm";
+import { WAWelcomeSettings } from "@/components/wa-welcome-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -162,6 +163,8 @@ export function WABotDialog() {
                 />
               </div>
             </section>
+
+            <WAWelcomeSettings s={s} onChange={setS} />
 
             <section className="space-y-1.5 border-t pt-4">
               <Label>Sapa ulang kontak lama setelah tidak chat selama (hari)</Label>
