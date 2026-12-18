@@ -24,6 +24,7 @@ import {
   listWAAccounts,
   saveWAAccount,
   getWAThread,
+  getContactTenants,
   getLeadByContact,
   LEAD_STAGES,
   replyWA,
@@ -76,6 +77,20 @@ function fmtTime(s?: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// "Trial · sisa 5 hari" / "Pro · aktif" / "Pro · habis".
+function tenantPlanLabel(t: { plan: string; status: string; period_end?: string }) {
+  const plan = t.plan ? t.plan[0].toUpperCase() + t.plan.slice(1) : "Tanpa paket";
+  if (t.status === "suspended") return `${plan} · suspend`;
+  if (t.status === "inactive") return `${plan} · habis`;
+  if (t.status === "trial") {
+    const left = t.period_end
+      ? Math.max(0, Math.ceil((new Date(t.period_end).getTime() - Date.now()) / 86_400_000))
+      : 0;
+    return `Trial · sisa ${left} hari`;
+  }
+  return `${plan} · aktif`;
 }
 
 export default function WAInboxPage() {
@@ -370,6 +385,10 @@ function Conversation({
     contactId ? ["lead-by-contact", contactId] : null,
     () => getLeadByContact(contactId!),
   );
+  const { data: linkedTenants = [] } = useSWR(
+    contactId ? ["tenants-by-contact", contactId] : null,
+    () => getContactTenants(contactId!),
+  );
   const { data: picMembers = [] } = useSWR("crm-pic-members", listPICMembers);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
@@ -524,6 +543,17 @@ function Conversation({
             </span>
           </Link>
         )}
+        {linkedTenants.map((t) => (
+          <Link
+            key={t.id}
+            href={`/tenants/${t.id}`}
+            className="flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/5 px-2.5 py-0.5 text-xs text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+            title="Buka halaman tenant"
+          >
+            🏪 <span className="font-medium">{t.name || t.slug}</span>
+            <span className="opacity-80">· {tenantPlanLabel(t)}</span>
+          </Link>
+        ))}
         <div className="flex items-center gap-1">
           {CONTACT_STATUSES.map((s) => (
             <button

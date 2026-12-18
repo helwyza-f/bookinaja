@@ -18,6 +18,7 @@ import {
   getPlatformTenantTransactionsPage,
   getPlatformTenantNotificationsPage,
 } from "@/lib/platform-admin";
+import { TenantCrmCard } from "@/components/tenant-crm-card";
 import { TenantSubscriptionCard } from "@/components/tenant-subscription-card";
 import { formatIDR, formatNumber, formatDate, formatDateTime } from "@/lib/format";
 import { StatCard } from "@/components/stat-card";
@@ -200,6 +201,7 @@ export default function TenantDetailPage({
               address={t?.address}
               category={t?.business_category || t?.business_type}
             />
+            <TenantCrmCard tenantId={id} />
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Riwayat tenant</CardTitle>

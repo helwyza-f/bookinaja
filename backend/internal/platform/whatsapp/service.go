@@ -331,6 +331,12 @@ func (s *Service) sendTextTagged(ctx context.Context, contactID uuid.UUID, body,
 
 // SendTemplate mengirim pesan template approved (valid di luar window).
 func (s *Service) SendTemplate(ctx context.Context, contactID uuid.UUID, name, lang string, components []TemplateComponent, category string) (*Message, error) {
+	return s.sendTemplateTagged(ctx, contactID, name, lang, components, category, "", "")
+}
+
+// sendTemplateTagged = SendTemplate + teks jadi (untuk ditampilkan di inbox) dan
+// penanda auto_reply (kosong = dikirim manusia).
+func (s *Service) sendTemplateTagged(ctx context.Context, contactID uuid.UUID, name, lang string, components []TemplateComponent, category, body, autoReply string) (*Message, error) {
 	contact, err := s.repo.ContactByID(ctx, contactID)
 	if err != nil {
 		return nil, err
@@ -353,6 +359,8 @@ func (s *Service) SendTemplate(ctx context.Context, contactID uuid.UUID, name, l
 		ContactID:    contact.ID,
 		Direction:    "out",
 		MsgType:      "template",
+		Body:         body,
+		AutoReply:    autoReply,
 		TemplateName: name,
 		Category:     category,
 		Status:       "sent",

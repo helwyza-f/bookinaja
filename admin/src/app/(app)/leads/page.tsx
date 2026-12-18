@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
@@ -865,12 +866,17 @@ function LeadsInner() {
                                 <Pencil className="h-3.5 w-3.5" /> Detail
                               </Button>
                               {l.converted_tenant_id ? (
-                                <Badge
-                                  variant="secondary"
-                                  className="text-[10px]"
+                                <Link
+                                  href={`/tenants/${l.converted_tenant_id}`}
+                                  title="Buka halaman tenant"
                                 >
-                                  Tenant
-                                </Badge>
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-[10px]"
+                                  >
+                                    Tenant
+                                  </Badge>
+                                </Link>
                               ) : (
                                 <Button
                                   size="sm"
@@ -1338,6 +1344,14 @@ function LeadDetailDialog({
                 )}
               </div>
             )}
+          {lead?.converted_tenant_id && (
+            <Link
+              href={`/tenants/${lead.converted_tenant_id}`}
+              className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm font-medium text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+            >
+              🏪 Sudah jadi tenant · buka halaman tenant
+            </Link>
+          )}
           {lead?.last_contacted_at && (
             <div className="grid gap-2 rounded-lg bg-muted p-3 text-sm sm:grid-cols-3">
               <div>

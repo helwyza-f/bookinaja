@@ -71,7 +71,7 @@ func (r *Repository) Today(ctx context.Context, quota int) (*Today, error) {
 		}
 	}
 	if err := r.db.SelectContext(ctx, &out.Unanswered, todaySelect+`
-		WHERE l.stage NOT IN ('won','lost') AND c.last_inbound_at IS NOT NULL
+		WHERE l.stage <> 'lost' AND c.last_inbound_at IS NOT NULL -- klien ('won') tetap perlu dibalas
 		  AND c.last_inbound_at > COALESCE((SELECT max(m.created_at) FROM whatsapp_messages m
 				WHERE m.contact_id=c.id AND m.direction='out' AND m.auto_reply=''), 'epoch')
 		  AND c.last_inbound_at > now() - interval '14 days'

@@ -442,6 +442,8 @@ func main() {
 	scheduler.Start()
 	accountSvc.StartSubscriptionReminders(context.Background())
 	accountSvc.StartOrphanAccountCleanup(context.Background())
+	leadsRepo.StartTenantLinker(context.Background())
+	waSvc.StartWelcome(context.Background())
 	waBroadcastSender.Start()
 	demoreset.Start(context.Background(), db) // reset harian tenant demo /demos (03:00 WIB)
 

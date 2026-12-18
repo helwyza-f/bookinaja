@@ -4,6 +4,7 @@
 import Link from "next/link";
 import useSWR from "swr";
 import { getPlatformTenantStaff } from "@/lib/platform-admin";
+import { WAOpenChatButton } from "@/components/wa-open-chat-button";
 import { WaLink } from "@/components/wa-link";
 import { CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
@@ -127,6 +128,7 @@ export function TenantContactsCard({
                   <div className="truncate text-xs text-muted-foreground">{p.email}</div>
                 </div>
                 <WaLink phone={p.phone} />
+                {p.role === "owner" && <WAOpenChatButton phone={p.phone} name={p.name} />}
               </li>
             ))}
           </ul>

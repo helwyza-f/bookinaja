@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -152,16 +153,6 @@ func normalizeAppMode(v string) string {
 type Repository struct{ db *sqlx.DB }
 
 func NewRepository(db *sqlx.DB) *Repository { return &Repository{db: db} }
-
-// EnsureFromContact membuat lead untuk kontak WA baru bila belum ada (idempotent).
-func (r *Repository) EnsureFromContact(ctx context.Context, contactID uuid.UUID, name, phone string) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO leads (contact_id, name, phone, phone_norm, source, stage, last_activity_at)
-		VALUES ($1,$2,$3,$4,'whatsapp','new', now())
-		ON CONFLICT (contact_id) WHERE contact_id IS NOT NULL DO NOTHING
-	`, contactID, name, phone, normalizePhone(phone))
-	return err
-}
 
 // Create menambah lead manual.
 func (r *Repository) Create(ctx context.Context, l *Lead) (uuid.UUID, error) {
@@ -646,10 +637,12 @@ func (r *Repository) ContactHook() whatsapp.NewContactHook {
 		if name == "" {
 			name = c.WAPhone
 		}
-		if r.EnsureFromContact(ctx, c.ID, name, c.WAPhone) == nil {
-			if enabled, _ := r.PICSettings(ctx); enabled {
-				_, _ = r.AutoAssignUnowned(ctx, 1)
-			}
+		if err := r.EnsureFromContact(ctx, c.ID, name, c.WAPhone, leadSource(c.Source)); err != nil {
+			log.Printf("[leads] gagal menyambungkan kontak WA %s ke lead: %v", c.ID, err)
+			return
+		}
+		if enabled, _ := r.PICSettings(ctx); enabled {
+			_, _ = r.AutoAssignUnowned(ctx, 1)
 		}
 	}
 }

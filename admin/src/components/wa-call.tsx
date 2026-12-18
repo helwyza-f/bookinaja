@@ -63,6 +63,10 @@ function waitIce(pc: RTCPeerConnection): Promise<void> {
   });
 }
 
+// Isi pesan minta izin telepon; ditampilkan di popup sebelum dikirim.
+const CALL_PERMISSION_TEXT =
+  "Halo kak, boleh tim Bookinaja menelepon lewat WhatsApp? Kalau berkenan, pilih izinkan di bawah ya 🙏";
+
 function errMsg(e: unknown, fallback: string) {
   const err = e as { response?: { data?: { error?: string; code?: string } }; message?: string };
   return err?.response?.data?.error || err?.message || fallback;
@@ -267,12 +271,13 @@ export function WACallProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       toast("Pelanggan belum mengizinkan ditelepon", {
-        description: "Kirim tombol “Izinkan ditelepon” ke WhatsApp-nya?",
+        description: `Kirim permintaan izin ini? “${CALL_PERMISSION_TEXT}”`,
+        duration: 15000,
         action: {
           label: "Kirim",
           onClick: async () => {
             try {
-              await requestWACallPermission(contactId);
+              await requestWACallPermission(contactId, CALL_PERMISSION_TEXT);
               toast.success("Permintaan izin terkirim. Tombol Telepon aktif setelah pelanggan mengizinkan.");
             } catch (e) {
               toast.error(errMsg(e, "Gagal mengirim permintaan izin"));
