@@ -291,7 +291,7 @@ class _SignupScreenState extends State<SignupScreen> {
           BkAuthField(
             controller: _phone,
             label: 'No. WhatsApp pribadi kamu (owner)',
-            icon: Icons.chat_outlined,
+            leading: const BkWhatsappIcon(),
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.telephoneNumber],

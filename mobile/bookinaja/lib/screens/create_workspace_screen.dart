@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../state/auth_controller.dart';
+import '../ui/auth_kit.dart';
 import '../ui/toast.dart';
 import '../data/pending_referral.dart';
 import '../repositories/billing_repository.dart';
@@ -544,7 +545,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: .5),
           decoration: InputDecoration(
             hintText: '08xxxxxxxxxx',
-            prefixIcon: const Icon(Icons.chat_outlined, size: 18, color: BK.ink3),
+            prefixIcon: const BkWhatsappIcon(size: 18, color: BK.ink3),
             suffixIcon: switch (_waStatus) {
               'validating' => const Padding(
                   padding: EdgeInsets.all(14),
