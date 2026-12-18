@@ -152,8 +152,8 @@ func (s *Service) ClaimQris(ctx context.Context, tenantID, salesOrderID uuid.UUI
 		return nil, err
 	}
 	opsnotify.Notify(opsnotify.EventBookinajaPay, fmt.Sprintf(
-		"🧾 *QRIS manual perlu dicek*\n%s · %s\nTagihan Rp%s · dicari di mutasi: *Rp%s*\nRef %s\nCocokkan dgn mutasi Livin lalu setujui/tolak:\nhttps://admin.%s/bookinaja-pay",
-		tenantName, orderNumber, formatRupiahPlain(amount), formatRupiahPlain(payAmount), gatewayOrderID, env.AppDomain()))
+		"🧾 *QRIS manual perlu dicek*\n%s · %s\nTagihan Rp%s · dicari di mutasi: *Rp%s*\nRef %s\nCocokkan dgn mutasi %s lalu setujui/tolak:\nhttps://admin.%s/bookinaja-pay",
+		tenantName, orderNumber, formatRupiahPlain(amount), formatRupiahPlain(payAmount), gatewayOrderID, bpay.Load(ctx, s.db).AccountLabel, env.AppDomain()))
 	return s.getClaim(ctx, claimID)
 }
 
@@ -570,8 +570,8 @@ func (s *Service) ClaimBookingQris(ctx context.Context, tenantID, bookingID uuid
 		return nil, err
 	}
 	opsnotify.Notify(opsnotify.EventBookinajaPay, fmt.Sprintf(
-		"🧾 *QRIS manual perlu dicek*\n%s · %s\nTagihan Rp%s · dicari di mutasi: *Rp%s*\nRef %s\nCocokkan dgn mutasi Livin lalu setujui/tolak:\nhttps://admin.%s/bookinaja-pay",
-		c.TenantName, c.OrderNumber, formatRupiahPlain(att.Amount), formatRupiahPlain(att.PayAmount), att.GatewayOrderID, env.AppDomain()))
+		"🧾 *QRIS manual perlu dicek*\n%s · %s\nTagihan Rp%s · dicari di mutasi: *Rp%s*\nRef %s\nCocokkan dgn mutasi %s lalu setujui/tolak:\nhttps://admin.%s/bookinaja-pay",
+		c.TenantName, c.OrderNumber, formatRupiahPlain(att.Amount), formatRupiahPlain(att.PayAmount), att.GatewayOrderID, bpay.Load(ctx, s.db).AccountLabel, env.AppDomain()))
 	if customerID != nil {
 		s.notifyClaim(ctx, c, "Pelanggan klaim sudah bayar QRIS",
 			fmt.Sprintf("%s: pembayaran Rp%s belum terdeteksi otomatis - sedang dicocokkan tim Bookinaja.", c.OrderNumber, formatRupiahPlain(att.Amount)))

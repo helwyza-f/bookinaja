@@ -62,7 +62,16 @@ function tone(status: string): "default" | "secondary" | "destructive" | "outlin
   return "outline";
 }
 
+// Nama rekening penampung dana QRIS (Setelan → "Rekening penampung"); dipakai
+// di semua teks panduan agar tak terkunci ke satu bank. Berbagi cache SWR dgn
+// SettingsTab sehingga langsung ikut berubah setelah disimpan.
+function useAccountLabel() {
+  const { data } = useSWR("bpay-config", getBPayConfig);
+  return data?.account_label?.trim() || "Livin";
+}
+
 export default function BookinajaPayAdminPage() {
+  const acct = useAccountLabel();
   const { data: claimsPending } = useSWR("bpay-claims-pending", () => listQrisClaims("pending"), { refreshInterval: 60_000 });
   const { data: pos, isLoading, mutate: refreshPos } = useSWR("bpay-position", getMoneyPosition);
   const refresh = () => void refreshPos();
@@ -71,7 +80,7 @@ export default function BookinajaPayAdminPage() {
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Uang di rekening (Livin)"
+          title={`Uang di rekening (${acct})`}
           value={formatIDR(pos?.in_account)}
           hint="Total masuk QRIS − sudah dicairkan"
           icon={Landmark}
@@ -151,6 +160,7 @@ function copy(text: string, label: string) {
 }
 
 function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
+  const acct = useAccountLabel();
   const { data, isLoading, mutate } = useSWR("bpay-due", listPayoutsDue);
   const [dialog, setDialog] = useState<{ d: PayoutDue; kind: "scheduled" | "manual" } | null>(null);
   const rows = data ?? [];
@@ -160,7 +170,7 @@ function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
     <Card className="mt-3">
       <CardContent className="space-y-3 pt-6">
         <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-          <b>Rutinitas:</b> transfer dari Livin ke tiap tenant di bawah (transaksi s.d. kemarin 23.59) sebelum <b>12.00 WIB</b>,
+          <b>Rutinitas:</b> transfer dari {acct} ke tiap tenant di bawah (transaksi s.d. kemarin 23.59) sebelum <b>12.00 WIB</b>,
           pastikan nama penerima di m-banking sama, lalu klik <b>Tandai terkirim</b>. Tenant dapat notifikasi otomatis.
           {dueRows.length ? (
             <div className="mt-1 font-semibold">
@@ -240,6 +250,7 @@ function MarkPaidDialog({
   onClose: () => void;
   onDone: () => Promise<void>;
 }) {
+  const acct = useAccountLabel();
   const [ref, setRef] = useState("");
   const [proof, setProof] = useState("");
   const [busy, setBusy] = useState(false);
@@ -270,10 +281,10 @@ function MarkPaidDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">Transfer dulu dari Livin dengan nominal persis di atas, baru simpan.</p>
+          <p className="text-sm text-muted-foreground">Transfer dulu dari {acct} dengan nominal persis di atas, baru simpan.</p>
           <div className="space-y-1.5">
             <Label>No. referensi (opsional)</Label>
-            <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="mis. nomor referensi Livin" />
+            <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={`mis. nomor referensi ${acct}`} />
           </div>
           <div className="space-y-1.5">
             <Label>Bukti transfer (disarankan)</Label>
@@ -314,6 +325,7 @@ function MarkPaidDialog({
 // ---------------- Buku kas ----------------
 
 function CashbookTab() {
+  const acct = useAccountLabel();
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const { data, isLoading } = useSWR(["bpay-cashbook", month], () => getCashbook(month));
   const rows = data ?? [];
@@ -337,7 +349,7 @@ function CashbookTab() {
             Unduh CSV
           </Button>
           <span className="text-xs text-muted-foreground">
-            Cek harian: total &quot;Masuk QRIS&quot; harus sama dengan mutasi Livin hari itu. Biaya QiosPay = perkiraan 0,3%.
+            Cek harian: total &quot;Masuk QRIS&quot; harus sama dengan mutasi {acct} hari itu. Biaya QiosPay = perkiraan 0,3%.
           </span>
         </div>
         <div className="overflow-x-auto">
@@ -745,6 +757,7 @@ function AccountDialog({
   onClose: () => void;
   onDone: () => Promise<void>;
 }) {
+  const acct = useAccountLabel();
   const { data: acc } = useSWR(["bpay-acc-detail", tenantId], () => getBPayAccount(tenantId));
   const { data: audit } = useSWR(["bpay-audit", tenantId], () => getBPayAudit(tenantId));
   const [reason, setReason] = useState("");
@@ -812,7 +825,7 @@ function AccountDialog({
               <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3">
                 <Label>Nama penerima di m-banking</Label>
                 <p className="text-xs text-muted-foreground">
-                  Buka transfer di Livin ke <b>{checkNumber}</b>, berhenti di layar konfirmasi, ketik nama yang muncul.
+                  Buka transfer di {acct} ke <b>{checkNumber}</b>, berhenti di layar konfirmasi, ketik nama yang muncul.
                 </p>
                 <div className="flex gap-2">
                   <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. BUDI WICAKSONO" />
@@ -959,6 +972,18 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
           <div className="space-y-1.5">
             <Label>Settlement (hari)</Label>
             <Input type="number" value={cfg.settle_days} onChange={num("settle_days")} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-4">
+            <Label>Rekening penampung QRIS</Label>
+            <Input
+              value={cfg.account_label ?? ""}
+              maxLength={40}
+              placeholder="Livin"
+              onChange={(e) => setCfg({ ...cfg, account_label: e.target.value })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Nama rekening tempat dana QRIS masuk (mis. Livin, GoPay Merchant). Hanya label panduan &amp; pesan WA ops.
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label>Min. tarik (Rp, tak dipakai)</Label>
@@ -1212,6 +1237,7 @@ const CLAIM_STATUS: Record<string, { label: string; variant: "default" | "second
 };
 
 function QrisClaimsTab() {
+  const acct = useAccountLabel();
   const [status, setStatus] = useState("pending");
   const { data, isLoading, mutate } = useSWR(["bpay-claims", status], () => listQrisClaims(status));
   const [rejecting, setRejecting] = useState<QrisClaim | null>(null);
@@ -1220,7 +1246,7 @@ function QrisClaimsTab() {
   const rows = data ?? [];
 
   const approve = async (c: QrisClaim) => {
-    if (!confirm(`Setujui ${formatIDR(c.pay_amount)} dari ${c.tenant_name}? Pastikan dana SUDAH ada di mutasi Livin.`)) return;
+    if (!confirm(`Setujui ${formatIDR(c.pay_amount)} dari ${c.tenant_name}? Pastikan dana SUDAH ada di mutasi ${acct}.`)) return;
     setBusy(c.id);
     try {
       await reviewQrisClaim(c.id, "approve");
@@ -1255,7 +1281,7 @@ function QrisClaimsTab() {
         <div className="rounded-lg border bg-muted/40 p-3 text-sm">
           Kasir/pelanggan mencatat <b>sudah bayar QRIS tapi tidak terdeteksi</b> (mis. HP server QiosPay offline) - untuk
           pesanan kasir, DP, maupun pelunasan booking. Cari nominal
-          <b> persis</b> (sudah termasuk kode unik) di mutasi Livin sekitar jam klaim. Ada → <b>Setujui</b> (saldo tenant bertambah).
+          <b> persis</b> (sudah termasuk kode unik) di mutasi {acct} sekitar jam klaim. Ada → <b>Setujui</b> (saldo tenant bertambah).
           Tidak ada → <b>Tolak</b> (pesanan/booking kembali ke status sebelum klaim, tenant dapat notifikasi). Bila webhook QiosPay menyusul, klaim
           disetujui otomatis.
         </div>

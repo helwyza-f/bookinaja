@@ -11,6 +11,8 @@ export type BPayConfig = {
   fee_bps: number;
   settle_days: number;
   min_withdraw: number;
+  /** Nama rekening penampung dana QRIS (label saja), default "Livin". */
+  account_label?: string;
 };
 
 export type BPaySummary = {
