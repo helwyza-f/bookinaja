@@ -140,9 +140,18 @@ export default function UserLoginClient() {
     }
   }, [searchParams]);
 
+  // Input tanpa awalan: pengguna ketik 812..., disimpan sebagai 0812...
+  // (format yg diharapkan backend). Tempel "+62"/"62"/"0" tetap dinormalkan.
   const syncPhone = (value: string) => {
-    setPhone(value.replace(/\D/g, ""));
+    let d = value.replace(/\D/g, "");
+    if (d.startsWith("62")) d = d.slice(2);
+    d = d.replace(/^0+/, "").slice(0, 13);
+    setPhone(d ? `0${d}` : "");
   };
+  const phoneLocal = phone.replace(/^0/, "");
+  const formatLocal = (d: string) =>
+    d.replace(/^(\d{3})(\d{0,4})(\d{0,6})$/, (_, a, b, c) => [a, b, c].filter(Boolean).join(" "));
+  const phoneDisplay = phoneLocal ? `+62 ${formatLocal(phoneLocal)}` : "";
 
   const handleRequestOtp = async () => {
     const cleanedPhone = phone.replace(/\D/g, "");
@@ -219,9 +228,9 @@ export default function UserLoginClient() {
     }
   };
 
-  const handleVerifyOtp = async () => {
+  const handleVerifyOtp = async (code?: string) => {
     if (loading) return;
-    const cleanedOtp = otp.replace(/\D/g, "");
+    const cleanedOtp = (code ?? otp).replace(/\D/g, "");
 
     if (cleanedOtp.length !== 6) {
       toast.error("OTP harus 6 digit");
@@ -247,6 +256,7 @@ export default function UserLoginClient() {
       toast.error(
         getErrorMessage(error, "Kode OTP salah atau sudah kedaluwarsa"),
       );
+      setOtp("");
       setLoading(false);
     }
   };
@@ -456,28 +466,35 @@ export default function UserLoginClient() {
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                           Nomor WhatsApp
                         </span>
-                        <div className="relative mt-2">
-                          <Phone className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
+                        <div className="mt-2 flex h-14 items-center overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10 dark:border-white/10 dark:bg-white/5">
+                          <span className="flex h-full items-center gap-1.5 border-r border-slate-200 bg-slate-50 px-3.5 text-base font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                            <span aria-hidden>🇮🇩</span>+62
+                          </span>
+                          <input
                             type="tel"
-                            inputMode="tel"
-                            autoComplete="tel"
+                            inputMode="numeric"
+                            autoComplete="tel-national"
                             autoFocus
-                            value={phone}
+                            aria-label="Nomor WhatsApp"
+                            value={formatLocal(phoneLocal)}
                             onChange={(e) => syncPhone(e.target.value)}
-                            placeholder="08xxxxxxxxxx"
-                            className="h-12 rounded-xl border-slate-200 bg-white pl-11 text-base shadow-none placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500"
+                            placeholder="812 3456 7890"
+                            className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-lg font-medium tracking-wide text-slate-950 outline-none placeholder:font-normal placeholder:text-slate-300 dark:text-white dark:placeholder:text-slate-600"
                           />
                         </div>
                       </label>
+                      <p className="-mt-3 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" />
+                        Kode masuk dikirim ke nomor ini lewat WhatsApp.
+                      </p>
 
                       <Button
                         type="submit"
                         disabled={loading || phone.replace(/\D/g, "").length < 9}
-                        className="h-12 w-full rounded-xl"
+                        className="h-12 w-full rounded-xl text-[15px] font-semibold"
                       >
                         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        Kirim kode lewat WhatsApp
+                        Kirim kode
                         {loading ? null : <ArrowRight className="ml-2 h-4 w-4" />}
                       </Button>
                     </form>
@@ -495,7 +512,7 @@ export default function UserLoginClient() {
                             Nomor WhatsApp
                           </span>
                           <span className="block truncate font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                            {phone}
+                            {phoneDisplay}
                           </span>
                         </div>
                         <button
@@ -541,13 +558,14 @@ export default function UserLoginClient() {
                     </form>
                   ) : (
                     <div className="space-y-5">
-                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
-                        <div className="min-w-0 text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#25D366]/25 bg-[#25D366]/5 px-4 py-3 text-sm">
+                        <WhatsAppIcon className="h-5 w-5 shrink-0 text-[#25D366]" />
+                        <div className="min-w-0 flex-1 text-slate-500 dark:text-slate-400">
                           <span className="block text-xs text-slate-500 dark:text-slate-400">
                             Nomor WhatsApp
                           </span>
                           <span className="block truncate font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                            {phone}
+                            {phoneDisplay}
                           </span>
                         </div>
                         <button
@@ -562,26 +580,49 @@ export default function UserLoginClient() {
                         </button>
                       </div>
 
-                      <label className="block space-y-2">
+                      {/* 6 kotak; satu input transparan di atasnya → tempel/autofill tetap jalan.
+                          Otomatis verifikasi saat digit ke-6 terisi. */}
+                      <label className="relative block">
                         <span className="sr-only">Kode 6 digit</span>
-                        <Input
+                        <div className="grid grid-cols-6 gap-2" aria-hidden>
+                          {Array.from({ length: 6 }).map((_, i) => {
+                            const ch = otp[i];
+                            const active = !loading && i === Math.min(otp.length, 5);
+                            return (
+                              <div
+                                key={i}
+                                className={`flex aspect-[4/5] items-center justify-center rounded-xl border text-2xl font-semibold tabular-nums transition ${
+                                  active
+                                    ? "border-blue-500 ring-4 ring-blue-500/10"
+                                    : ch
+                                      ? "border-slate-300 dark:border-white/20"
+                                      : "border-slate-200 dark:border-white/10"
+                                } bg-white text-slate-950 dark:bg-white/5 dark:text-white`}
+                              >
+                                {ch ?? (active ? <span className="h-6 w-px animate-pulse bg-blue-500" /> : null)}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <input
                           inputMode="numeric"
                           autoComplete="one-time-code"
                           autoFocus
                           maxLength={6}
                           value={otp}
-                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && otp.length === 6) void handleVerifyOtp();
+                          disabled={loading}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                            setOtp(v);
+                            if (v.length === 6) void handleVerifyOtp(v);
                           }}
-                          placeholder="••••••"
-                          className="h-14 rounded-xl border-slate-200 bg-white text-center text-2xl font-semibold tracking-[0.5em] shadow-none placeholder:text-slate-300 focus-visible:ring-1 focus-visible:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-600"
+                          className="absolute inset-0 h-full w-full cursor-text opacity-0"
                         />
                       </label>
 
                       <Button
                         type="button"
-                        onClick={handleVerifyOtp}
+                        onClick={() => void handleVerifyOtp()}
                         disabled={loading || otp.length !== 6}
                         className="h-12 w-full rounded-xl"
                       >
@@ -590,7 +631,7 @@ export default function UserLoginClient() {
                         ) : (
                           <ArrowRight className="mr-2 h-4 w-4" />
                         )}
-                        Masuk
+                        {loading ? "Memeriksa kode..." : "Masuk"}
                       </Button>
 
                       <p className="text-center text-sm text-slate-500 dark:text-slate-400">
