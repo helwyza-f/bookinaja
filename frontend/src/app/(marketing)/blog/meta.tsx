@@ -52,6 +52,7 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "cara-menghitung-hpp-menu-cafe": "fnb",
   "program-loyalti-kartu-stempel": "fnb",
   "cara-terima-pembayaran-qris-umkm": "kasir",
+  "cara-kerja-qris-otomatis-bookinaja": "kasir",
   "cara-tutup-shift-kasir": "kasir",
   "booking-kasir-atau-keduanya": "operasional",
   "cara-membuat-link-booking-online": "operasional",
@@ -130,6 +131,13 @@ const PHOTO_BY_SLUG: Record<string, [string, string]> = {
   "aplikasi-booking-lapangan-padel": ["1646649853703-7645147474ba", "Unsplash"],
   "aplikasi-kasir-vs-excel": ["1529078155058-5d716f45d604", "Unsplash"],
   "aplikasi-kasir-restoran": ["1620131810504-79cc8cb61a70", "Unsplash"],
+  "cara-kerja-qris-otomatis-bookinaja": ["1705544363579-2116d47ddceb", "Unsplash"],
+  "aplikasi-booking-cuci-mobil": ["1607860108855-64acf2078ed9", "Unsplash"],
+  "aplikasi-booking-spa-pijat": ["1544161515-4ab6ce6db874", "Unsplash"],
+  "aplikasi-booking-les-kursus": ["1509062522246-3755977927d7", "Unsplash"],
+  "aplikasi-kasir-toko-kue-bakery": ["1568254183919-78a4f43a2877", "Unsplash"],
+  "cara-membuat-laporan-keuangan-cafe": ["1707157284454-553ef0a4ed0d", "Unsplash"],
+  "aplikasi-booking-mini-soccer": ["1600529533273-938db2591dc4", "Unsplash"],
 };
 
 export function photoOf(post: BlogPost, width = 1200) {

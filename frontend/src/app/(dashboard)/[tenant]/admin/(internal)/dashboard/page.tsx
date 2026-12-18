@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { CashSessionDialog, useCashSession } from "@/components/pos/cash-session-button";
 import { RealtimePill } from "@/components/dashboard/realtime-pill";
+import { QrisBalanceCard } from "@/components/dashboard/qris-balance-card";
 import { PaymentSetupNudge } from "@/components/dashboard/payment-setup-nudge";
 import { PasswordSetupBanner } from "@/components/dashboard/password-setup-banner";
 import { ProductTour, type TourStep } from "@/components/dashboard/product-tour";
@@ -1164,6 +1165,8 @@ export default function DashboardPage() {
           </div>
         ) : null}
       </section>
+
+      <QrisBalanceCard refreshKey={lastSyncAt} hidden={omzetHidden} />
 
       {/* Aksi cepat (paritas section "AKSI CEPAT" mobile) - kartu ikon berwarna. */}
       {quickActions.length ? (
