@@ -164,9 +164,6 @@ function WAInboxInner() {
       <div className={`flex items-center justify-between gap-2 ${selected ? "hidden md:flex" : "flex"}`}>
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold">WhatsApp Inbox</h1>
-          <p className="hidden text-xs text-muted-foreground lg:block">
-            Balas dalam 24 jam sejak pesan terakhir pelanggan; di luar itu wajib template.
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <WABotDialog />
@@ -393,7 +390,7 @@ function Conversation({
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
-  const [showTools, setShowTools] = useState(false); // toolbar CRM di HP
+  const [showTools, setShowTools] = useState(false); // panel PIC, tag, tenant lain
   const waCall = useWACall();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -461,6 +458,32 @@ function Conversation({
     }
   }
 
+  const leadChip = linkedLead && (
+    <Link
+      href={`/leads?contact=${contactId}`}
+      className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-0.5 text-xs text-primary hover:bg-primary/10"
+      title={`Buka di CRM Leads: ${linkedLead.name || linkedLead.phone || "tanpa nama"}`}
+    >
+      🎯 <span className="font-medium">Lead</span>
+      <span className="text-primary/70">
+        ·{" "}
+        {LEAD_STAGES.find((s) => s.key === linkedLead.stage)?.label ??
+          linkedLead.stage}
+      </span>
+    </Link>
+  );
+  const tenantChips = linkedTenants.map((t) => (
+    <Link
+      key={t.id}
+      href={`/tenants/${t.id}`}
+      className="flex min-w-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/5 px-2.5 py-0.5 text-xs text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+      title="Buka halaman tenant"
+    >
+      🏪 <span className="truncate font-medium">{t.name || t.slug}</span>
+      <span className="shrink-0 opacity-80">· {tenantPlanLabel(t)}</span>
+    </Link>
+  ));
+
   return (
     <Card className="flex h-full w-full flex-col gap-0 overflow-hidden py-0">
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b px-4 py-2.5 [.border-b]:pb-2.5">
@@ -506,8 +529,8 @@ function Conversation({
           <Button
             variant={showTools ? "default" : "outline"}
             size="icon"
-            className="h-8 w-8 md:hidden"
-            title="Status, PIC & tag"
+            className="h-8 w-8"
+            title="Status, PIC, tag & tenant"
             onClick={() => setShowTools((v) => !v)}
           >
             <Settings2 className="h-4 w-4" />
@@ -524,37 +547,41 @@ function Conversation({
         </div>
       </CardHeader>
 
-      {/* Toolbar CRM: status, assignee, tags */}
-      <div className={`flex-wrap items-center gap-1.5 border-b px-4 py-1.5 ${showTools ? "flex" : "hidden md:flex"}`}>
-        {linkedLead && (
-          <Link
-            href={`/leads?contact=${contactId}`}
-            className="flex items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-0.5 text-xs text-primary hover:bg-primary/10"
-            title="Buka di CRM Leads"
+      {/* Ringkas satu baris; selebihnya di panel (tombol setelan di header). */}
+      <div className="hidden items-center gap-1.5 border-b px-4 py-1.5 md:flex">
+        {leadChip}
+        {tenantChips[0]}
+        {linkedTenants.length > 1 && (
+          <button
+            onClick={() => setShowTools((v) => !v)}
+            className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted"
+            title={linkedTenants.slice(1).map((t) => t.name || t.slug).join(", ")}
           >
-            🎯 Lead
-            <span className="font-medium">
-              {linkedLead.name || linkedLead.phone || "tanpa nama"}
-            </span>
-            <span className="text-primary/70">
-              ·{" "}
-              {LEAD_STAGES.find((s) => s.key === linkedLead.stage)?.label ??
-                linkedLead.stage}
-            </span>
-          </Link>
+            +{linkedTenants.length - 1} tenant
+          </button>
         )}
-        {linkedTenants.map((t) => (
-          <Link
-            key={t.id}
-            href={`/tenants/${t.id}`}
-            className="flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/5 px-2.5 py-0.5 text-xs text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
-            title="Buka halaman tenant"
-          >
-            🏪 <span className="font-medium">{t.name || t.slug}</span>
-            <span className="opacity-80">· {tenantPlanLabel(t)}</span>
-          </Link>
-        ))}
-        <div className="flex items-center gap-1">
+        <select
+          value={contact.status}
+          onChange={(e) => patch({ status: e.target.value as WAContactStatus })}
+          className="ml-auto h-6 shrink-0 rounded-full border bg-background px-2 text-xs"
+          aria-label="Status percakapan"
+        >
+          {CONTACT_STATUSES.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {showTools && (
+      <div className="flex max-h-64 shrink-0 flex-wrap items-center gap-1.5 overflow-y-auto border-b px-4 py-1.5">
+        <div className="contents md:hidden">
+          {leadChip}
+          {tenantChips[0]}
+        </div>
+        {tenantChips.slice(1)}
+        <div className="flex items-center gap-1 md:hidden">
           {CONTACT_STATUSES.map((s) => (
             <button
               key={s.key}
@@ -595,6 +622,7 @@ function Conversation({
           {contact.marketing_opt_out ? "Opt-out marketing" : "Terima marketing"}
         </button>
       </div>
+      )}
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
         {isLoading ? (
@@ -679,7 +707,7 @@ function Conversation({
         />
       )}
 
-      <div className="shrink-0 border-t p-3">
+      <div className="shrink-0 border-t p-2.5">
         {!windowOpen && (
           <p className="mb-2 text-xs text-amber-600">
             Di luar 24 jam window, kirim teks bebas akan ditolak. Gunakan
@@ -696,11 +724,11 @@ function Conversation({
                 send();
               }
             }}
-            rows={2}
+            rows={1}
             placeholder="Tulis balasan…"
-            className="flex-1 resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className="field-sizing-content max-h-32 min-h-9 flex-1 resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
-          <div className="flex flex-col gap-2">
+          <div className="flex shrink-0 gap-2">
             <TemplateDialog
               contactId={contactId!}
               onSent={async () => {
