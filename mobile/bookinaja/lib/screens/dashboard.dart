@@ -1409,6 +1409,8 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
   Future<ReportBundle>? _yesterday;
   Future<List<PosOrder>>? _openOrders;
   StreamSubscription<RealtimeEvent>? _realtimeSub;
+  StreamSubscription<RealtimeConnectionState>? _statusSub;
+  RealtimeConnectionState? _lastRtStatus;
   String? _boundSlug; // workspace yang datanya sedang dimuat
 
   @override
@@ -1446,11 +1448,26 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
         }
       }
     });
+    // Koneksi realtime pulih (mis. API di-deploy ulang / HP sempat offline) →
+    // event selama putus terlewat; muat ulang bon terbuka & ringkasan agar
+    // bon yg sudah batal/lunas tak tertinggal di "Butuh perhatian".
+    _statusSub ??= RealtimeBus.instance.status.listen((st) {
+      final recovered = st == RealtimeConnectionState.connected &&
+          _lastRtStatus != null && _lastRtStatus != RealtimeConnectionState.connected;
+      _lastRtStatus = st;
+      if (!recovered || !mounted) return;
+      if (context.read<AuthController>().can(Perm.posRead)) {
+        setState(() { _openOrders = _loadOpenOrders(); });
+      }
+      final reports = context.read<ReportsController>();
+      if (reports.canLoad) reports.refresh();
+    });
   }
 
   @override
   void dispose() {
     _realtimeSub?.cancel();
+    _statusSub?.cancel();
     super.dispose();
   }
 
