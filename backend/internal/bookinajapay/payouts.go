@@ -215,7 +215,13 @@ func (s *Service) UndoPayout(ctx context.Context, id, by string) error {
 	if err := audit(ctx, tx, tid, by, "payout.undone", map[string]any{"withdrawal_id": id, "amount": w.Amount}); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// Tenant sempat dikabari "Dana sudah dikirim" - kabari juga pembatalannya.
+	s.notifyTenant(ctx, tid, "Pencairan dibatalkan",
+		fmt.Sprintf("Pencairan Rp%s dibatalkan (tidak jadi dikirim). Saldo dikembalikan dan ikut pencairan berikutnya.", rupiah(w.Amount)))
+	return nil
 }
 
 // PayoutTransactions = rincian transaksi yang tercakup satu pencairan.

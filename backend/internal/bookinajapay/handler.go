@@ -232,6 +232,11 @@ func (h *Handler) actorOf(c *gin.Context) (string, *uuid.UUID) {
 	if id != nil {
 		return "user:" + id.String(), id
 	}
+	// Admin platform login lewat akun tunggal (user_id "platform-admin", tanpa
+	// email di token) - beri label tetap agar audit verifikasi/cair tak kosong.
+	if c.GetString("userRole") == "platform_admin" {
+		return "Admin Bookinaja", id
+	}
 	return "", id
 }
 
