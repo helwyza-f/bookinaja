@@ -262,6 +262,11 @@ export function DynamicQrisView({
               <CheckCircle2 className="h-3.5 w-3.5" />
               Pembayaran diterima · tercatat otomatis
             </span>
+          ) : expired ? (
+            <span className="flex items-center gap-1.5 font-semibold text-[#8A93A8]">
+              <Clock className="h-3.5 w-3.5" />
+              QR tidak berlaku lagi
+            </span>
           ) : (
             <span className="flex items-center gap-1.5 text-[#475069] dark:text-slate-300">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2F6BFF]" />
@@ -350,7 +355,8 @@ export function DynamicQrisView({
         <button
           type="button"
           onClick={save}
-          className="flex h-11 items-center justify-center gap-2 rounded-[0.9rem] border border-[#E2E6EE] text-[13px] font-bold text-[#475069] transition hover:border-slate-300 dark:border-white/10 dark:text-slate-300"
+          disabled={expired}
+          className="flex h-11 items-center justify-center gap-2 rounded-[0.9rem] border border-[#E2E6EE] text-[13px] font-bold text-[#475069] transition hover:border-slate-300 disabled:opacity-40 dark:border-white/10 dark:text-slate-300"
         >
           <Download className="h-4 w-4" />
           Simpan QR

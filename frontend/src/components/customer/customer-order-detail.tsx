@@ -540,7 +540,18 @@ function deriveMeta(o: CustomerOrderDetail | null) {
         ? "Pesanan sedang disiapkan dan akan diantar ke mejamu."
         : "Pesanan sedang disiapkan. Ambil di kasir saat dipanggil.";
 
-  const paymentLabel = isCancelled ? "Dibatalkan" : payment === "unpaid" || !payment ? "Belum dibayar" : payment;
+  const PAYMENT_LABELS: Record<string, string> = {
+    unpaid: "Belum dibayar",
+    pending: "Belum dibayar",
+    partial: "Bayar sebagian",
+    partially_paid: "Bayar sebagian",
+    paid: "Lunas",
+    settled: "Lunas",
+    refunded: "Dikembalikan",
+    expired: "Belum dibayar",
+    failed: "Belum dibayar",
+  };
+  const paymentLabel = isCancelled ? "Dibatalkan" : !payment ? "Belum dibayar" : PAYMENT_LABELS[payment] ?? payment;
 
   return {
     isSettled,
