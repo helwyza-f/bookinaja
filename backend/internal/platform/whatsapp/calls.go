@@ -252,8 +252,9 @@ func (s *Service) GetCallPermission(ctx context.Context, contactID uuid.UUID) (*
 	return p, nil
 }
 
-// DefaultCallPermissionText = teks bawaan pesan minta izin telepon.
-const DefaultCallPermissionText = "Terima kasih infonya kak 🙏 Boleh kami telepon sebentar untuk bantu jelaskan?"
+// DefaultCallPermissionText = teks bawaan pesan minta izin telepon. Dikirim
+// manual kapan saja, jadi kalimatnya tak boleh mengandaikan isi chat sebelumnya.
+const DefaultCallPermissionText = "Halo kak, boleh tim Bookinaja menelepon lewat WhatsApp? Kalau berkenan, pilih izinkan di bawah ya 🙏"
 
 // SendCallPermissionRequest mengirim pesan interaktif minta izin telepon
 // (hanya dalam 24 jam window; Meta membatasi 1/24 jam & 2/7 hari).
