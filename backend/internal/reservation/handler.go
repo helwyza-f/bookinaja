@@ -801,17 +801,6 @@ func (h *Handler) GetPublicDetailByToken(c *gin.Context) {
 	c.JSON(http.StatusOK, booking)
 }
 
-func (h *Handler) SyncSession(c *gin.Context) {
-	bookingID := c.Param("id")
-	tenantID := optionalTenantID(c)
-	booking, err := h.service.SyncSessionState(c.Request.Context(), bookingID, tenantID)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, booking)
-}
-
 func optionalTenantID(c *gin.Context) string {
 	if tenantID, exists := c.Get("tenantID"); exists {
 		if tenantIDStr, ok := tenantID.(string); ok {

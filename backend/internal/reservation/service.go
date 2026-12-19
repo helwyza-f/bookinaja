@@ -2529,34 +2529,6 @@ func (s *Service) GetDetailForAdmin(ctx context.Context, id, tenantID string) (*
 	return d, nil
 }
 
-func (s *Service) SyncSessionState(ctx context.Context, bookingID, tenantID string) (*BookingDetail, error) {
-	bID, err := uuid.Parse(bookingID)
-	if err != nil {
-		return nil, errors.New("ID BOOKING TIDAK VALID")
-	}
-
-	var tID uuid.UUID
-	if tenantID != "" {
-		tID, err = uuid.Parse(tenantID)
-		if err != nil {
-			return nil, errors.New("ID TENANT TIDAK VALID")
-		}
-	} else {
-		tID, err = s.repo.GetTenantIDByBookingID(ctx, bID)
-		if err != nil {
-			return nil, errors.New("SESI TIDAK DITEMUKAN")
-		}
-	}
-
-	booking, err := s.repo.FindByID(ctx, bID, tID)
-	if err != nil {
-		return nil, err
-	}
-
-	_ = s.sendSessionReminders(ctx, booking)
-	return booking, nil
-}
-
 func (s *Service) SendBookingConfirmation(ctx context.Context, booking *Booking, cust *customer.Customer, tenantSlug string) error {
 	if cust == nil {
 		return nil
@@ -2641,34 +2613,6 @@ func (s *Service) sendSessionStarted(ctx context.Context, booking *BookingDetail
 		url,
 	)
 	_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
-	return nil
-}
-
-func (s *Service) sendSessionReminders(ctx context.Context, booking *BookingDetail) error {
-	if booking == nil {
-		return nil
-	}
-	phone := booking.CustomerPhone
-	if phone == "" {
-		return nil
-	}
-	now := time.Now().UTC()
-	due := booking.StartTime.Sub(now)
-	tenantSlug, _ := s.repo.GetTenantSlug(ctx, booking.TenantID)
-	timezone := s.resolveTenantTimezone(ctx, booking.TenantID)
-	url := bookingVerifyURL(tenantSlug, booking.AccessToken.String())
-
-	if due <= 20*time.Minute && due > 19*time.Minute && booking.Reminder20MSentAt == nil {
-		msg := waSessionReminderMessage(booking.CustomerName, booking.TenantName, booking.ResourceName, 20, booking.StartTime, url, timezone)
-		_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
-		_ = s.repo.MarkReminderSent(ctx, booking.ID, booking.TenantID, "reminder_20m_sent_at")
-	}
-
-	if due <= 5*time.Minute && due > 4*time.Minute && booking.Reminder5MSentAt == nil {
-		msg := waSessionReminderMessage(booking.CustomerName, booking.TenantName, booking.ResourceName, 5, booking.StartTime, url, timezone)
-		_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
-		_ = s.repo.MarkReminderSent(ctx, booking.ID, booking.TenantID, "reminder_5m_sent_at")
-	}
 	return nil
 }
 
