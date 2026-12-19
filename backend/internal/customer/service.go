@@ -376,16 +376,13 @@ func (s *Service) RequestPasswordResetEmail(ctx context.Context, email string) e
 	}
 
 	resetURL := platformenv.PlatformURL("/user/password/reset-email?token=" + token)
-	html := fmt.Sprintf(
-		"<h1>Reset password Bookinaja</h1><p>Halo %s,</p><p>Klik tombol berikut untuk membuat password baru. Link ini berlaku 30 menit.</p><p><a href=\"%s\">Reset password</a></p><p>Kalau kamu tidak meminta reset password, abaikan email ini.</p>",
-		safeHTMLText(cust.Name),
-		resetURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nBuka link ini untuk reset password Bookinaja (berlaku 30 menit):\n%s\n\nKalau kamu tidak meminta reset password, abaikan email ini.",
-		cust.Name,
-		resetURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Atur password baru", Name: cust.Name,
+		Paragraphs: []string{"Kami menerima permintaan reset password akun Bookinaja kamu. Tekan tombol di bawah untuk membuat password baru."},
+		Button:     "Atur password baru", URL: resetURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit. Abaikan email ini bila bukan kamu yang meminta.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 
 	if err := s.sendAppEmail(ctx, email, "Reset password Bookinaja", html, text, "forgot_password", "customer_password_reset"); err != nil {
 		return err
@@ -465,16 +462,13 @@ func (s *Service) RequestEmailVerification(ctx context.Context, customerID strin
 	}
 
 	verifyURL := platformenv.PlatformURL("/user/email/verify?token=" + token)
-	html := fmt.Sprintf(
-		"<h1>Verifikasi email Bookinaja</h1><p>Halo %s,</p><p>Klik tombol berikut untuk memverifikasi email kamu. Link ini berlaku 30 menit.</p><p><a href=\"%s\">Verifikasi email</a></p>",
-		safeHTMLText(cust.Name),
-		verifyURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nBuka link ini untuk verifikasi email Bookinaja (berlaku 30 menit):\n%s",
-		cust.Name,
-		verifyURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Verifikasi email kamu", Name: cust.Name,
+		Paragraphs: []string{"Tekan tombol di bawah untuk memastikan email ini milikmu."},
+		Button:     "Verifikasi email", URL: verifyURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 
 	if err := s.sendAppEmail(ctx, email, "Verifikasi email Bookinaja", html, text, "email_verification", "customer_email_verification"); err != nil {
 		return err
@@ -2030,17 +2024,6 @@ func maskPhone(phone string) string {
 		return phone
 	}
 	return strings.Repeat("*", len(phone)-4) + phone[len(phone)-4:]
-}
-
-func safeHTMLText(value string) string {
-	replacer := strings.NewReplacer(
-		"&", "&amp;",
-		"<", "&lt;",
-		">", "&gt;",
-		`"`, "&quot;",
-		"'", "&#39;",
-	)
-	return replacer.Replace(strings.TrimSpace(value))
 }
 
 func normalizeComparePhone(p string) string {

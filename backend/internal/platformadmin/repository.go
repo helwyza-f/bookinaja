@@ -340,8 +340,12 @@ func (r *Repository) GetSupportWhatsApp(ctx context.Context) (string, error) {
 const defaultSupportWhatsApp = "6282164630383"
 
 // SupportWALink = link wa.me ke nomor support dengan teks siap kirim.
+// Aman dipanggil pada Repository nil (memakai nomor bawaan).
 func (r *Repository) SupportWALink(ctx context.Context, text string) string {
-	number, _ := r.GetSupportWhatsApp(ctx)
+	var number string
+	if r != nil {
+		number, _ = r.GetSupportWhatsApp(ctx)
+	}
 	if number == "" {
 		number = defaultSupportWhatsApp
 	}

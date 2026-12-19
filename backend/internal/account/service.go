@@ -350,14 +350,13 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 		return errors.New("kami belum bisa menyiapkan reset saat ini")
 	}
 	resetURL := accountResetPasswordURL(token)
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Kami menerima permintaan reset password akun Bookinaja kamu.</p><p><a href=\"%s\">Atur password baru</a></p><p>Link ini berlaku 30 menit. Abaikan bila bukan kamu.</p>",
-		safeAccountHTML(account.Name), resetURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nAtur password baru akun Bookinaja kamu (berlaku 30 menit):\n%s\n\nAbaikan bila bukan kamu.",
-		account.Name, resetURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Atur password baru", Name: account.Name,
+		Paragraphs: []string{"Kami menerima permintaan reset password akun Bookinaja kamu. Tekan tombol di bawah untuk membuat password baru."},
+		Button:     "Atur password baru", URL: resetURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit. Abaikan email ini bila bukan kamu yang meminta.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 	return s.sendAccountAuthEmail(ctx, email, "Reset password Bookinaja", html, text, "account_reset_password", "account_reset_password")
 }
 
@@ -558,16 +557,13 @@ func (s *Service) sendVerificationEmail(ctx context.Context, account *Account) e
 	}
 
 	verifyURL := accountEmailVerifyURL(token)
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Verifikasi email ini untuk bisa menerbitkan bisnismu di Bookinaja.</p><p><a href=\"%s\">Verifikasi email</a></p><p>Link ini berlaku 30 menit.</p>",
-		safeAccountHTML(account.Name),
-		verifyURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nVerifikasi email untuk bisa menerbitkan bisnismu di Bookinaja (berlaku 30 menit):\n%s",
-		account.Name,
-		verifyURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Verifikasi email kamu", Name: account.Name,
+		Paragraphs: []string{"Tinggal satu langkah lagi. Verifikasi email ini untuk bisa menerbitkan bisnismu di Bookinaja."},
+		Button:     "Verifikasi email", URL: verifyURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 
 	return s.sendAccountAuthEmail(ctx, email, "Verifikasi email Bookinaja", html, text, "account_verify_email", "account_verify_email")
 }
@@ -598,18 +594,16 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 	if email == "" {
 		return fmt.Errorf("email akun belum tersedia")
 	}
-	help := "https://wa.me/"
-	if s.emailAudit != nil {
-		help = s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya baru daftar dan butuh bantuan.")
-	}
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p><b>Kelola bisnis dari HP</b>: notifikasi booking &amp; pembayaran masuk, kasir, dan cetak nota ke printer Bluetooth. Download aplikasi Bookinaja di <a href=\"https://play.google.com/store/apps/details?id=id.bookinaja.app\">Google Play</a>, lalu masuk pakai akun yang sama. Versi iPhone segera hadir.</p><p><b>Bingung mulai dari mana?</b> <a href=\"%s\">Chat tim kami di WhatsApp</a>, nanti kami bantu siapkan. Gratis.</p><p>Sampai jumpa di dashboard 👋</p>",
-		safeAccountHTML(account.Name), safeAccountHTML(help),
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n\nKelola bisnis dari HP (notifikasi booking, kasir, cetak nota): download aplikasi Bookinaja di Google Play https://play.google.com/store/apps/details?id=id.bookinaja.app lalu masuk pakai akun yang sama. Versi iPhone segera hadir.\n\nBingung mulai dari mana? Chat tim kami di WhatsApp, gratis: %s\n",
-		account.Name, help,
-	)
+	html, text := mailer.Layout{
+		Title: "Selamat datang di Bookinaja", Name: account.Name,
+		Paragraphs: []string{
+			"Akun kamu sudah aktif dan siap dipakai. Masuk untuk menyiapkan bisnismu: isi layanan atau menu, atur metode bayar, lalu terbitkan halamanmu.",
+			"Lebih praktis dari HP: terima notifikasi booking dan pembayaran, pakai kasir, dan cetak nota ke printer Bluetooth. Download aplikasinya lalu masuk pakai akun yang sama. Versi iPhone segera hadir.",
+			"Bingung mulai dari mana? Chat tim kami lewat tautan WhatsApp di bawah, nanti kami bantu siapkan. Gratis.",
+		},
+		Button: "Download di Google Play", URL: "https://play.google.com/store/apps/details?id=id.bookinaja.app",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya baru daftar dan butuh bantuan."),
+	}.Render()
 	return s.sendAccountAuthEmail(ctx, email, "Selamat datang di Bookinaja 🎉", html, text, "account_welcome", "account_welcome")
 }
 
@@ -753,15 +747,6 @@ func accountEmailVerifyURL(token string) string {
 
 func accountResetPasswordURL(token string) string {
 	return platformenv.PlatformURL("/reset-password?token=" + url.QueryEscape(strings.TrimSpace(token)))
-}
-
-func safeAccountHTML(value string) string {
-	value = strings.TrimSpace(value)
-	value = strings.ReplaceAll(value, "&", "&amp;")
-	value = strings.ReplaceAll(value, "<", "&lt;")
-	value = strings.ReplaceAll(value, ">", "&gt;")
-	value = strings.ReplaceAll(value, "\"", "&quot;")
-	return value
 }
 
 func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req CreateWorkspaceReq) (*CreateWorkspaceResponse, error) {

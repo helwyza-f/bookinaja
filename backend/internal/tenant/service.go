@@ -2011,17 +2011,6 @@ func ptrTime(t time.Time) *time.Time {
 	return &v
 }
 
-func safeTenantHTML(value string) string {
-	replacer := strings.NewReplacer(
-		"&", "&amp;",
-		"<", "&lt;",
-		">", "&gt;",
-		`"`, "&quot;",
-		"'", "&#39;",
-	)
-	return replacer.Replace(strings.TrimSpace(value))
-}
-
 // SeedTemplate menyuntikkan data awal berdasarkan kategori bisnis
 // SeedTemplate menyuntikkan data awal berdasarkan kategori bisnis
 func (s *Service) SeedTemplate(ctx context.Context, tenantID uuid.UUID, category string, mode string, appMode string) {
@@ -2457,18 +2446,13 @@ func (s *Service) RequestOwnerPasswordReset(ctx context.Context, email string) e
 
 	resetURL := ownerPasswordResetURL(token)
 	subject := "Reset password owner Bookinaja"
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Kami menerima permintaan reset password untuk workspace %s.</p><p><a href=\"%s\">Atur password owner baru</a></p><p>Link ini berlaku 30 menit.</p>",
-		safeTenantHTML(user.Name),
-		safeTenantHTML(tenantProfile.Name),
-		resetURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nKami menerima permintaan reset password untuk workspace %s.\nAtur password owner baru di sini: %s\n\nLink ini berlaku 30 menit.",
-		user.Name,
-		tenantProfile.Name,
-		resetURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Atur password baru", Name: user.Name,
+		Paragraphs: []string{"Kami menerima permintaan reset password owner untuk " + tenantProfile.Name + ". Tekan tombol di bawah untuk membuat password baru."},
+		Button:     "Atur password baru", URL: resetURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit. Abaikan email ini bila bukan kamu yang meminta.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 	return s.sendOwnerAuthEmail(ctx, email, subject, html, text, "owner_forgot_password", "owner_reset_password")
 }
 
@@ -2527,18 +2511,13 @@ func (s *Service) RequestOwnerEmailVerification(ctx context.Context, actorUserID
 
 	verifyURL := ownerEmailVerifyURL(token)
 	subject := "Verifikasi email owner Bookinaja"
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Konfirmasi email owner untuk workspace %s.</p><p><a href=\"%s\">Verifikasi email sekarang</a></p><p>Link ini berlaku 30 menit.</p>",
-		safeTenantHTML(account.User.Name),
-		safeTenantHTML(account.Tenant.Name),
-		verifyURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nKonfirmasi email owner untuk workspace %s di sini: %s\n\nLink ini berlaku 30 menit.",
-		account.User.Name,
-		account.Tenant.Name,
-		verifyURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Verifikasi email owner", Name: account.User.Name,
+		Paragraphs: []string{"Konfirmasi bahwa ini email owner untuk " + account.Tenant.Name + "."},
+		Button:     "Verifikasi email", URL: verifyURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 	return s.sendOwnerAuthEmail(ctx, targetEmail, subject, html, text, "owner_verify_email", "owner_verify_email")
 }
 

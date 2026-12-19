@@ -1,10 +1,6 @@
 package activation
 
-import (
-	"fmt"
-	"html"
-	"strings"
-)
+import "github.com/helwiza/backend/internal/platform/mailer"
 
 // Langkah owner yang belum selesai (tempat ia macet).
 const (
@@ -63,19 +59,10 @@ func compose(step, stage, biz string, posOnly bool) message {
 
 // render menghasilkan HTML & teks email. Semua data pengguna di-escape.
 func (m message) render(name, ctaURL, waURL, stopURL string) (htmlBody, text string) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = "Kak"
-	}
-	e := html.EscapeString
-	htmlBody = fmt.Sprintf(`<p>Halo %s,</p>
-<p>%s</p>
-<p>%s</p>
-<p><a href="%s" style="display:inline-block;background:#174ea6;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">%s</a></p>
-<p>Butuh bantuan? <a href="%s">Chat tim Bookinaja di WhatsApp</a>, gratis.</p>
-<p style="color:#64748b;font-size:13px">Tombol di atas langsung masuk ke akunmu, berlaku 3 hari dan sekali pakai. Jangan teruskan email ini ke orang lain.<br>Tidak ingin menerima pengingat ini? <a href="%s">Berhenti berlangganan</a>.</p>`,
-		e(name), e(m.Intro), e(m.Body), e(ctaURL), e(m.Button), e(waURL), e(stopURL))
-	text = fmt.Sprintf("Halo %s,\n\n%s\n\n%s\n\n%s: %s\n\nButuh bantuan? Chat tim Bookinaja di WhatsApp: %s\n\nLink langsung masuk, berlaku 3 hari dan sekali pakai. Jangan teruskan email ini.\nBerhenti menerima pengingat: %s\n",
-		name, m.Intro, m.Body, m.Button, ctaURL, waURL, stopURL)
-	return
+	return mailer.Layout{
+		Title: m.Subject, Name: name, Paragraphs: []string{m.Intro, m.Body},
+		Button: m.Button, URL: ctaURL,
+		Note:    "Tombol di atas langsung masuk ke akunmu, berlaku 3 hari dan sekali pakai. Jangan teruskan email ini ke orang lain.",
+		HelpURL: waURL, StopURL: stopURL,
+	}.Render()
 }
