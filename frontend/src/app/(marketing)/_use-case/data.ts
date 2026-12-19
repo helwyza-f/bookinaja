@@ -34,8 +34,6 @@ export type UseCase = {
     extrasLabel: string;
     extras: string[];
   };
-  /** Nama unit di mockup jadwal; default "Unit A/B/C". */
-  mockupUnits?: [string, string, string];
   /** Slug artikel blog terkait. */
   articles?: string[];
   // Cross-link ke use-case lain (slug)
@@ -497,7 +495,6 @@ export const useCases: UseCase[] = [
       extrasLabel: "Contoh tambahan yang bisa dipilih klien",
       extras: ["Cetak foto", "Tambah orang", "Sewa properti", "Makeup"],
     },
-    mockupUnits: ["Studio A", "Studio B", "Studio C"],
     articles: [
       "aplikasi-booking-studio-foto",
       "cara-kelola-booking-studio-foto",

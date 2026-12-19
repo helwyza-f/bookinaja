@@ -193,6 +193,40 @@ export default async function BlogArticlePage({
                     </ul>
                   );
                 }
+                if (block.type === "table") {
+                  return (
+                    <div key={i} className="overflow-x-auto rounded-xl border border-border">
+                      <table className="w-full min-w-[560px] text-left text-[15px] leading-6">
+                        <thead className="bg-slate-100 dark:bg-slate-800">
+                          <tr>
+                            {block.head.map((h) => (
+                              <th key={h} scope="col" className="px-4 py-3 font-semibold text-foreground">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {block.rows.map((row) => (
+                            <tr key={row[0]}>
+                              {row.map((cell, c) => (
+                                <td
+                                  key={c}
+                                  className={cn(
+                                    "px-4 py-3 align-top text-slate-700 dark:text-slate-200",
+                                    c === 0 && "font-semibold text-foreground",
+                                  )}
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                }
                 return (
                   <p
                     key={i}

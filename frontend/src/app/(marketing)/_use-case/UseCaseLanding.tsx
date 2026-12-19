@@ -1,53 +1,22 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowRight,
-  BarChart3,
-  Bell,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  CreditCard,
-  LayoutGrid,
-  Lock,
-  MessageCircle,
-  Package,
-  Printer,
-  QrCode,
-  Settings2,
-  Sparkles,
-  Users,
-  Wallet,
-  X,
-  type LucideIcon,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Check, ChevronDown, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { bookinajaWaLink } from "@/lib/brand";
 import { applyPlanPricing, fetchPlanPricing } from "@/lib/pricing";
 import { blogPosts } from "../blog/posts";
+import { BlogCover } from "../blog/meta";
 import { getUseCase, type UseCase } from "./data";
-import { HeroMockup } from "./mockups";
+import { BookingMockup, PosMockup } from "./mockups";
+import { DepositPhone, PackagePhone, SchedulePhone } from "./phones";
+import { SCENES, scenePhoto, type BookingFlow } from "./scenes";
 import { SOLUTIONS } from "./solutions";
 import { NICHE } from "./niche";
 
-const FEATURE_ICONS: [RegExp, LucideIcon][] = [
-  [/qr/i, QrCode],
-  [/stok|opname/i, Package],
-  [/struk|printer/i, Printer],
-  [/laporan|okupansi|terlaris/i, BarChart3],
-  [/kunci|bentrok/i, Lock],
-  [/notifikasi|pengingat/i, Bell],
-  [/jadwal|kalender|calendar|durasi/i, CalendarDays],
-  [/kas|shift/i, Wallet],
-  [/bayar|pembayaran|dp|tunai|qris/i, CreditCard],
-  [/staf|tim|pelanggan|penyewa|member|stempel/i, Users],
-  [/mode|fleksibel/i, Settings2],
-];
-function featureIcon(f: string): LucideIcon {
-  return FEATURE_ICONS.find(([re]) => re.test(f))?.[1] ?? LayoutGrid;
-}
+const H2 = "[--fs:1.85rem] md:[--fs:2.5rem] text-foreground text-balance";
+const WRAP = "mx-auto max-w-6xl px-5 md:px-6";
 
 /** Metadata SEO untuk satu use-case. Dipakai `export const metadata` di page. */
 export function buildUseCaseMetadata(slug: string): Metadata {
@@ -114,8 +83,11 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
       : ["Bagikan link booking", "Pasang di bio Instagram & WhatsApp, booking langsung masuk."],
   ];
 
+  const scene = SCENES[uc.slug] ?? SCENES["aplikasi-booking"];
+  const withPos = uc.signupMode !== "booking_only";
+
   return (
-    <main className="blog-scope relative min-h-screen overflow-hidden bg-background pb-16 pt-40 md:pt-36">
+    <main className="blog-scope overflow-hidden bg-background">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -123,209 +95,199 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
         }}
       />
 
-      <div className="pointer-events-none absolute left-1/2 top-0 h-[760px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.16)_0%,transparent_66%)]" />
-
-      <div className="relative z-10 mx-auto max-w-6xl px-5 md:px-6">
-        {/* Hero */}
-        <section data-cta="hero" className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
-          <div>
-            <Badge
-              variant="outline"
-              className="rounded-full border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-600"
-            >
-              <Sparkles className="mr-2 h-3.5 w-3.5" />
-              {uc.eyebrow}
-            </Badge>
-            <h1 className="mt-5 [--fs:2.25rem] md:[--fs:3rem] text-foreground">
+      {/* Hero: bidang biru + foto usaha, contoh layar menimpa foto */}
+      <section data-cta="hero" className="relative bg-blue-700 text-white">
+        <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-[46%]">
+          <div className="relative h-72 pt-24 sm:h-96 lg:h-full lg:pt-0">
+            <Image
+              src={scenePhoto(scene)}
+              alt={scene.alt}
+              fill
+              priority
+              sizes="(min-width: 1024px) 46vw, 100vw"
+              className="object-cover"
+            />
+          </div>
+        </div>
+        <div
+          className={`relative ${WRAP} grid lg:min-h-[680px] lg:grid-cols-[1.12fr_1fr] lg:items-center`}
+        >
+          <div className="pb-14 pt-10 lg:pb-20 lg:pr-16 lg:pt-36">
+            <h1 className="[--fs:2.35rem] md:[--fs:3.35rem] text-white text-balance">
               {niche?.h1 ?? uc.h1}
             </h1>
-            <p className="mt-4 text-lg leading-8 text-slate-600 dark:text-slate-300">
+            <p className="mt-5 max-w-xl text-lg leading-8 text-blue-50">
               {niche?.subhead ?? uc.subhead}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href={signupHref}>
-                <Button className="h-12 w-full rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto">
-                  Coba Gratis 30 Hari
+                <Button className="h-12 w-full rounded-xl bg-white px-6 text-sm font-semibold text-blue-700 hover:bg-blue-50 sm:w-auto">
+                  Coba gratis 30 hari
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
               <Link href={waHref} target="_blank" rel="noopener noreferrer">
                 <Button
                   variant="outline"
-                  className="h-12 w-full rounded-xl px-6 text-sm font-semibold sm:w-auto"
+                  className="h-12 w-full rounded-xl border-white/50 bg-transparent px-6 text-sm font-semibold text-white hover:bg-white hover:text-blue-700 dark:border-white/50 dark:bg-transparent sm:w-auto"
                 >
                   <MessageCircle className="mr-2 h-4 w-4" />
                   Tanya via WhatsApp
                 </Button>
               </Link>
             </div>
-            {fromPrice > 0 && (
-              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-                Mulai Rp{fromPrice.toLocaleString("id-ID")}/bulan · coba gratis
-                tanpa kartu kredit
-              </p>
-            )}
-            <div className="mt-8">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Cocok untuk
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {uc.audience.map((item) => (
-                  <span
-                    key={item}
-                    className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-          <HeroMockup mode={uc.signupMode} units={uc.mockupUnits} />
-        </section>
-
-        {niche && (
-          <section data-cta="niche_timeline" className="mt-24">
-            <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-              Contoh alur kerja
+            <p className="mt-4 text-sm text-blue-100">
+              {fromPrice > 0 &&
+                `Mulai Rp${fromPrice.toLocaleString("id-ID")}/bulan, dibayar tahunan. `}
+              Tanpa kartu kredit.
             </p>
-            <h2 className="mt-2 max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
-              Sehari di {niche.dayLabel} kamu, dengan Bookinaja
-            </h2>
-            <ol className="relative mt-10 space-y-5 border-l-2 border-blue-500/20 pl-6 md:pl-8">
-              {niche.day.map((m) => (
-                <li key={m.time} className="relative">
-                  <span className="absolute -left-[33px] top-5 flex h-4 w-4 items-center justify-center rounded-full border-4 border-background bg-blue-600 md:-left-[41px]" />
-                  <div className="grid overflow-hidden rounded-2xl border border-border md:grid-cols-[120px_1fr_1.2fr]">
-                    <div className="flex items-center bg-blue-600 px-5 py-3 text-lg font-black text-white md:justify-center md:py-0">
-                      {m.time}
-                    </div>
-                    <div className="bg-slate-50 p-5 dark:bg-slate-900/60">
-                      <p className="text-xs font-bold uppercase tracking-wider text-rose-600">Situasi</p>
-                      <p className="mt-1.5 text-[15px] font-semibold leading-6 text-slate-800 dark:text-slate-100">
-                        {m.situation}
-                      </p>
-                    </div>
-                    <div className="bg-card p-5">
-                      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600">
-                        <Check className="h-3.5 w-3.5" /> Dengan Bookinaja
-                      </p>
-                      <p className="mt-1.5 text-[15px] leading-6 text-slate-700 dark:text-slate-200">
-                        {m.fix}
-                      </p>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-8 flex justify-center">
-              <Link href={signupHref}>
-                <Button className="h-12 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700">
-                  Coba alur ini gratis 30 hari
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </section>
-        )}
+            <p className="mt-8 border-t border-white/25 pt-5 text-sm leading-6 text-blue-50">
+              <span className="font-semibold text-white">Cocok untuk </span>
+              {uc.audience.join(" · ")}
+            </p>
+          </div>
+          <div className="hidden justify-center pb-16 pt-32 lg:flex">
+            {scene.flow ? (
+              <PackagePhone flow={scene.flow} className="rotate-2" />
+            ) : (
+              <PosMockup className="w-full max-w-[460px] border-0" />
+            )}
+          </div>
+        </div>
+      </section>
 
-        {/* Sebelum vs sesudah */}
-        <section className="mt-24">
-          <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-            Masalah yang beres
-          </p>
-          <h2 className="mt-2 max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
-            Dari repot manual ke operasional yang rapi
+      {scene.flow ? (
+        <BookingFlowSection flow={scene.flow} />
+      ) : (
+        <section className={`${WRAP} pt-14 lg:hidden`}>
+          <PosMockup />
+        </section>
+      )}
+
+      {niche && (
+        <section data-cta="niche_timeline" className={`${WRAP} pt-20 md:pt-28`}>
+          <h2 className={`max-w-2xl ${H2}`}>
+            Sehari di {niche.dayLabel} kamu, dengan Bookinaja
           </h2>
-          <div className="mt-8 space-y-4">
-            {uc.painPoints.map((p, i) => (
-              <div
-                key={p.title}
-                className="grid overflow-hidden rounded-2xl border border-border md:grid-cols-2"
+          <ol className="mt-10 border-t border-border">
+            {niche.day.map((m) => (
+              <li
+                key={m.time}
+                className="grid gap-x-8 gap-y-2 border-b border-border py-6 md:grid-cols-[110px_1fr_1.25fr] md:items-baseline md:py-7"
               >
-                <div className="bg-slate-50 p-6 dark:bg-slate-900/60">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-600">
-                    <X className="h-4 w-4" /> Sebelum
-                  </div>
-                  <h3 className="mt-2 [--fs:1.125rem] text-foreground">{p.title}</h3>
-                  <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                    {p.body}
-                  </p>
-                </div>
-                <div className="bg-card p-6">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600">
-                    <Check className="h-4 w-4" /> Dengan Bookinaja
-                  </div>
-                  <p className="mt-2 text-base leading-7 text-slate-800 dark:text-slate-100">
-                    {fixes?.[i] ?? p.body}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {uc.packages && <PackageExamples packages={uc.packages} />}
-
-        {/* Fitur */}
-        <section className="mt-24">
-          <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-            Fitur
-          </p>
-          <h2 className="mt-2 [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
-            Yang kamu dapat
-          </h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {uc.features.map((feature) => {
-              const Icon = featureIcon(feature);
-              return (
-                <div
-                  key={feature}
-                  className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-blue-500/40"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <p className="mt-4 text-base font-semibold leading-6 text-foreground">
-                    {feature}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Cara mulai */}
-        <section className="mt-24 rounded-3xl bg-slate-50 p-6 dark:bg-slate-900/60 md:p-10">
-          <h2 className="[--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
-            Mulai dalam 3 langkah
-          </h2>
-          <ol className="mt-8 grid gap-6 md:grid-cols-3">
-            {steps.map(([t, d], i) => (
-              <li key={t} className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-base font-bold text-white">
-                  {i + 1}
+                <span className="text-2xl font-bold tabular-nums text-blue-600 md:text-3xl">
+                  {m.time}
                 </span>
-                <div>
-                  <h3 className="[--fs:1.0625rem] text-foreground">{t}</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-400">
-                    {d}
-                  </p>
-                </div>
+                <p className="text-lg leading-7 text-foreground [font-weight:600!important]">
+                  {m.situation}
+                </p>
+                <p className="text-base leading-7 text-slate-600 dark:text-slate-300">
+                  {m.fix}
+                </p>
               </li>
             ))}
           </ol>
         </section>
+      )}
 
-        {/* FAQ */}
-        <section className="mx-auto mt-24 max-w-3xl">
-          <h2 className="text-center [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
-            Pertanyaan yang sering ditanyakan
+      {/* Dulu vs sekarang */}
+      <section className="mt-20 bg-slate-950 py-16 text-white md:mt-28 md:py-24">
+        <div className={WRAP}>
+          <h2 className="max-w-2xl [--fs:1.85rem] md:[--fs:2.5rem] text-white text-balance">
+            Yang tidak perlu kamu kerjakan manual lagi
           </h2>
-          <div className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card">
+          <div className="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2">
+            {uc.painPoints.map((p, i) => (
+              <div key={p.title} className="border-t border-white/20 pt-5">
+                <h3 className="[--fs:1.3rem] text-white">{p.title}</h3>
+                {fixes?.[i] && (
+                  <p className="mt-2 text-base leading-7 text-slate-400">
+                    {p.body}
+                  </p>
+                )}
+                <p className="mt-4 flex gap-3 text-base leading-7 text-white">
+                  <Check className="mt-1 h-5 w-5 shrink-0 text-blue-400" />
+                  {fixes?.[i] ?? p.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {uc.packages && <PackageExamples packages={uc.packages} />}
+
+      {/* Fitur */}
+      <section className={`${WRAP} pt-20 md:pt-28`}>
+        <div className="grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:items-center lg:gap-16">
+          <div>
+            <h2 className={H2}>Semua yang kamu butuhkan, satu aplikasi</h2>
+            <ul className="mt-7 space-y-3.5">
+              {uc.features.map((feature) => (
+                <li
+                  key={feature}
+                  className="flex gap-3 text-base leading-7 text-slate-700 dark:text-slate-200"
+                >
+                  <Check className="mt-1 h-5 w-5 shrink-0 text-blue-600" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-3xl bg-blue-600 p-4 sm:p-8">
+            {!isPos && (
+              <BookingMockup
+                className="border-0 shadow-none"
+                units={scene.flow?.units}
+              />
+            )}
+            {withPos && (
+              <PosMockup
+                className={isPos ? "border-0 shadow-none" : "mt-4 border-0 shadow-none"}
+              />
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Cara mulai */}
+      <section className={`${WRAP} pt-20 md:pt-28`}>
+        <h2 className={H2}>Mulai dalam 3 langkah</h2>
+        <ol className="mt-9 grid gap-8 md:grid-cols-3">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="border-t-2 border-blue-600 pt-5">
+              <h3 className="[--fs:1.25rem] text-foreground">
+                {i + 1}. {t}
+              </h3>
+              <p className="mt-2 text-base leading-7 text-slate-600 dark:text-slate-300">
+                {d}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* FAQ */}
+      <section className={`${WRAP} pt-20 md:pt-28`}>
+        <div className="grid gap-8 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
+          <div>
+            <h2 className={H2}>Pertanyaan yang sering ditanyakan</h2>
+            <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-300">
+              Ada yang belum terjawab?{" "}
+              <Link
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-blue-600 underline underline-offset-4"
+              >
+                Tanya lewat WhatsApp
+              </Link>
+            </p>
+          </div>
+          <div className="divide-y divide-border border-y border-border">
             {uc.faqs.map((f) => (
-              <details key={f.q} className="group px-6 py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold text-foreground">
+              <details key={f.q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold text-foreground">
                   {f.q}
                   <ChevronDown className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                 </summary>
@@ -335,42 +297,89 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
               </details>
             ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        <RelatedArticles slugs={uc.articles} />
-        <RelatedLinks uc={uc} />
+      <RelatedArticles uc={uc} />
+      <RelatedLinks uc={uc} />
 
-        {/* Final CTA */}
-        <section data-cta="final_cta" className="mt-16 overflow-hidden rounded-3xl bg-[#070b1a] p-8 text-white md:p-12">
-          <div className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
-            <div>
-              <h2 className="max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-white">
-                Siap mencoba {uc.eyebrow}?
-              </h2>
-              <p className="mt-3 max-w-xl text-base leading-7 text-white/60">
-                Mulai gratis dalam beberapa menit. Ubah mode kapan saja sesuai
-                kebutuhan bisnismu.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
-              <Link href={signupHref}>
-                <Button className="h-12 w-full rounded-xl bg-white px-6 text-sm font-semibold text-slate-950 hover:bg-blue-50">
-                  Coba Gratis
-                </Button>
-              </Link>
-              <Link href={waHref} target="_blank" rel="noopener noreferrer">
-                <Button
-                  variant="outline"
-                  className="h-12 w-full rounded-xl border-white/20 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white hover:text-slate-950"
-                >
-                  Tanya via WhatsApp
-                </Button>
-              </Link>
-            </div>
+      {/* CTA akhir */}
+      <section data-cta="final_cta" className="mt-20 bg-blue-700 text-white md:mt-28">
+        <div
+          className={`${WRAP} grid gap-8 py-16 md:grid-cols-[1fr_auto] md:items-center md:py-20`}
+        >
+          <div>
+            <h2 className="max-w-2xl [--fs:1.85rem] md:[--fs:2.5rem] text-white text-balance">
+              Coba dengan jadwal dan harga usahamu sendiri
+            </h2>
+            <p className="mt-3 max-w-xl text-base leading-7 text-blue-50">
+              Semua fitur Pro terbuka selama 30 hari. Kalau bingung menyiapkannya,
+              tim kami bantu lewat WhatsApp.
+            </p>
           </div>
-        </section>
-      </div>
+          <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
+            <Link href={signupHref}>
+              <Button className="h-12 w-full rounded-xl bg-white px-6 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                Coba gratis 30 hari
+              </Button>
+            </Link>
+            <Link href={waHref} target="_blank" rel="noopener noreferrer">
+              <Button
+                variant="outline"
+                className="h-12 w-full rounded-xl border-white/50 bg-transparent px-6 text-sm font-semibold text-white hover:bg-white hover:text-blue-700 dark:border-white/50 dark:bg-transparent"
+              >
+                Tanya via WhatsApp
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
     </main>
+  );
+}
+
+function BookingFlowSection({ flow }: { flow: BookingFlow }) {
+  const screens = [
+    {
+      title: "Pilih paket",
+      body: "Harga dan durasi terlihat jelas, tanpa perlu tanya dulu.",
+      phone: <PackagePhone flow={flow} />,
+    },
+    {
+      title: "Pilih jam yang kosong",
+      body: "Jam yang sudah dipesan orang lain tidak bisa dipilih.",
+      phone: <SchedulePhone flow={flow} />,
+    },
+    {
+      title: "Bayar DP",
+      body: "Booking masuk ke jadwalmu, sisanya dilunasi di tempat.",
+      phone: <DepositPhone flow={flow} />,
+    },
+  ];
+  return (
+    <section className="bg-blue-50 py-16 dark:bg-slate-900 md:py-24">
+      <div className={WRAP}>
+        <h2 className={`max-w-2xl ${H2}`}>
+          Yang dilihat pelangganmu saat membuka link booking
+        </h2>
+        <ol className="-mx-5 mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-6 md:mx-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0 md:pb-0">
+          {screens.map((s, i) => (
+            <li key={s.title} className="w-[270px] shrink-0 snap-center md:w-auto">
+              <h3 className="[--fs:1.25rem] text-foreground">
+                {i + 1}. {s.title}
+              </h3>
+              <p className="mb-6 mt-1.5 text-base leading-7 text-slate-600 dark:text-slate-300 md:min-h-14">
+                {s.body}
+              </p>
+              {s.phone}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 text-sm text-slate-500 dark:text-slate-400 md:mt-8">
+          Contoh tampilan. Nama, paket, harga, dan besaran DP kamu yang atur.
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -380,73 +389,62 @@ function PackageExamples({
   packages: NonNullable<UseCase["packages"]>;
 }) {
   return (
-    <section className="mt-24">
-      <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-        Contoh paket
-      </p>
-      <h2 className="mt-2 max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
-        {packages.title}
-      </h2>
-      <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-300">
-        {packages.intro}
-      </p>
-      <ul className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card">
-        {packages.rows.map((row) => (
-          <li
-            key={row.name}
-            className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-5 py-4 md:grid-cols-[1fr_2fr_90px] md:items-center md:px-6"
-          >
-            <span className="text-base font-semibold text-foreground">
-              {row.name}
-            </span>
-            <span className="whitespace-nowrap text-sm font-semibold text-blue-600 md:order-3 md:text-right">
-              {row.duration}
-            </span>
-            <span className="col-span-2 text-sm leading-6 text-slate-600 dark:text-slate-400 md:col-span-1">
-              {row.note}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-6 text-sm font-semibold text-foreground">
-        {packages.extrasLabel}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {packages.extras.map((item) => (
-          <span
-            key={item}
-            className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            {item}
-          </span>
-        ))}
+    <section className={`${WRAP} pt-20 md:pt-28`}>
+      <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+        <div>
+          <h2 className={H2}>{packages.title}</h2>
+          <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-300">
+            {packages.intro}
+          </p>
+          <h3 className="mt-8 [--fs:1.0625rem] text-foreground">
+            {packages.extrasLabel}
+          </h3>
+          <p className="mt-1.5 text-base leading-7 text-slate-600 dark:text-slate-300">
+            {packages.extras.join(", ")}.
+          </p>
+        </div>
+        <ul className="border-t border-border">
+          {packages.rows.map((row) => (
+            <li
+              key={row.name}
+              className="flex items-baseline justify-between gap-6 border-b border-border py-5"
+            >
+              <div>
+                <h3 className="[--fs:1.3rem] text-foreground">{row.name}</h3>
+                <p className="mt-1 text-base leading-7 text-slate-600 dark:text-slate-300">
+                  {row.note}
+                </p>
+              </div>
+              <span className="whitespace-nowrap text-lg font-bold text-blue-600">
+                {row.duration}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
 }
 
-function RelatedArticles({ slugs = [] }: { slugs?: string[] }) {
-  const posts = slugs.flatMap(
-    (slug) => blogPosts.find((p) => p.slug === slug) ?? [],
-  );
+/** Artikel pilihan, atau artikel yang CTA-nya mengarah ke halaman ini. */
+function RelatedArticles({ uc }: { uc: UseCase }) {
+  const posts = (
+    uc.articles
+      ? uc.articles.flatMap((slug) => blogPosts.find((p) => p.slug === slug) ?? [])
+      : blogPosts.filter((p) => p.ctaHref === `/${uc.slug}`)
+  ).slice(0, 3);
   if (posts.length === 0) return null;
 
   return (
-    <section className="mt-24">
-      <h2 className="[--fs:1.5rem] text-foreground">Panduan terkait</h2>
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+    <section className={`${WRAP} pt-20 md:pt-28`}>
+      <h2 className={H2}>Panduan terkait</h2>
+      <div className="mt-8 grid gap-8 md:grid-cols-3">
         {posts.map((p) => (
-          <Link
-            key={p.slug}
-            href={`/blog/${p.slug}`}
-            className="group rounded-2xl border border-border bg-card p-5 transition-colors hover:border-blue-500/50"
-          >
-            <h3 className="[--fs:1.0625rem] text-foreground group-hover:text-blue-600">
+          <Link key={p.slug} href={`/blog/${p.slug}`} className="group">
+            <BlogCover post={p} size="sm" className="rounded-xl" />
+            <h3 className="mt-4 [--fs:1.15rem] text-foreground group-hover:text-blue-600">
               {p.title}
             </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
-              {p.excerpt}
-            </p>
           </Link>
         ))}
       </div>
@@ -455,30 +453,25 @@ function RelatedArticles({ slugs = [] }: { slugs?: string[] }) {
 }
 
 function RelatedLinks({ uc }: { uc: UseCase }) {
-  const related = uc.related
-    .map((slug) => getUseCase(slug))
-    .filter((x): x is UseCase => Boolean(x));
+  const related = uc.related.flatMap((slug) => getUseCase(slug) ?? []);
   if (related.length === 0) return null;
 
   return (
-    <section className="mt-16">
-      <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
-        Lihat juga
-      </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {related.map((r) => (
-          <Link
-            key={r.slug}
-            href={`/${r.slug}`}
-            className="group flex items-center justify-between rounded-2xl border border-border bg-card/70 px-5 py-4 transition-colors hover:border-blue-500/50"
-          >
-            <span className="text-sm font-semibold text-foreground">
+    <section className={`${WRAP} pt-12`}>
+      <p className="text-base leading-7 text-slate-600 dark:text-slate-300">
+        Lihat juga:{" "}
+        {related.map((r, i) => (
+          <span key={r.slug}>
+            {i > 0 && ", "}
+            <Link
+              href={`/${r.slug}`}
+              className="font-semibold text-blue-600 underline underline-offset-4"
+            >
               {r.eyebrow}
-            </span>
-            <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-blue-500" />
-          </Link>
+            </Link>
+          </span>
         ))}
-      </div>
+      </p>
     </section>
   );
 }
