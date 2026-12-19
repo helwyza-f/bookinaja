@@ -16,12 +16,12 @@ export function formatWa(raw?: string | null) {
   return local.replace(/^(\d{4})(\d{4})(\d+)$/, "$1-$2-$3");
 }
 
-export function WaLink({ phone, className, muted }: { phone?: string | null; className?: string; muted?: boolean }) {
+export function WaLink({ phone, className, muted, text }: { phone?: string | null; className?: string; muted?: boolean; text?: string }) {
   const d = digits(phone);
   if (!d) return <span className={cn("text-muted-foreground", className)}>-</span>;
   return (
     <a
-      href={`https://wa.me/${d}`}
+      href={`https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`}
       target="_blank"
       rel="noreferrer"
       onClick={(e) => e.stopPropagation()}

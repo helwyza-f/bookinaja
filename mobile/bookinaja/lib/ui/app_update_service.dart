@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
@@ -10,8 +11,10 @@ import '../config.dart';
 import '../theme.dart';
 import 'nav_key.dart';
 
-/// Kontrol update aplikasi (soft / force). Saat launch, app membandingkan
-/// build number-nya dengan registry di backend (diatur platform admin):
+/// Kontrol update aplikasi (soft / force). App membandingkan build number-nya
+/// dengan registry di backend (diatur platform admin), saat dinyalakan dan saat
+/// balasan API menandai versi ini wajib update ([onRequiredSignal]) - jadi app
+/// yang tak pernah ditutup pun ikut terjaring:
 ///   - build < min_build      → UPDATE WAJIB (dialog blokir, tak bisa ditutup)
 ///   - build < latest_build   → UPDATE TERSEDIA (dialog bisa ditutup, 1x per build)
 ///   - selain itu             → tidak ada dialog
@@ -19,21 +22,77 @@ class AppUpdateService {
   AppUpdateService._();
   static final AppUpdateService instance = AppUpdateService._();
 
-  bool _checked = false;
+  /// True saat ada transaksi yang tak boleh dipotong (dipasang di main.dart).
+  bool Function()? isBusy;
 
+  /// Batas menunggu transaksi/halaman terbuka sebelum dialog wajib tampil.
+  static const _maxDefer = Duration(minutes: 30);
+  static const _signalCooldown = Duration(minutes: 10);
+  static const _retryDelays = [Duration(seconds: 30), Duration(minutes: 2), Duration(minutes: 10)];
+
+  bool _checking = false;
+  bool _forcedOpen = false;
+  DateTime? _lastSignalCheck;
+  Timer? _forcedTimer;
+
+  /// Cek saat app dinyalakan. Gagal (mis. sinyal jelek) → diulang beberapa kali.
   Future<void> check() async {
-    if (_checked) return;
-    _checked = true;
+    for (var i = 0; !await _run(allowSoft: i == 0) && i < _retryDelays.length; i++) {
+      await Future<void>.delayed(_retryDelays[i]);
+    }
+  }
+
+  /// Server menandai versi ini wajib update. Dipanggil di tiap balasan, jadi
+  /// dibatasi. Config dibaca ulang agar tautan toko & pesan ikut terbaru.
+  void onRequiredSignal() {
+    if (_forcedOpen || _forcedTimer != null || _checking) return;
+    final last = _lastSignalCheck;
+    if (last != null && DateTime.now().difference(last) < _signalCooldown) return;
+    _lastSignalCheck = DateTime.now();
+    unawaited(_run(allowSoft: false).then((ok) {
+      if (!ok) _lastSignalCheck = null; // gagal → boleh dicoba di balasan berikutnya
+    }));
+  }
+
+  /// Jadwalkan dialog wajib: tampil saat di halaman utama & tak ada transaksi,
+  /// atau setelah [_maxDefer]. Cek lokal saja, tanpa request.
+  @visibleForTesting
+  void scheduleForced({required String storeUrl, required String message}) {
+    if (_forcedOpen || _forcedTimer != null) return;
+    final since = DateTime.now();
+    bool tryShow() {
+      final nav = appNavigatorKey.currentState;
+      if (nav == null) return false;
+      var busy = nav.canPop();
+      try {
+        busy = busy || (isBusy?.call() ?? false);
+      } catch (_) {}
+      if (busy && DateTime.now().difference(since) < _maxDefer) return false;
+      return _showDialog(forced: true, storeUrl: storeUrl, message: message);
+    }
+
+    if (tryShow()) return;
+    _forcedTimer = Timer.periodic(const Duration(seconds: 3), (t) {
+      if (!tryShow()) return;
+      t.cancel();
+      _forcedTimer = null;
+    });
+  }
+
+  /// false = gagal membaca config (layak diulang).
+  Future<bool> _run({required bool allowSoft}) async {
+    if (_checking) return true;
+    _checking = true;
     try {
       final info = await PackageInfo.fromPlatform();
       final curVersion = info.version.trim(); // mis. "1.0.1"
       final curBuild = int.tryParse(info.buildNumber.trim()) ?? 0;
-      if (curVersion.isEmpty && curBuild <= 0) return;
+      if (curVersion.isEmpty && curBuild <= 0) return true;
 
       final platform = Platform.isIOS ? 'ios' : 'android';
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/public/app-version?platform=$platform');
       final res = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return;
+      if (res.statusCode != 200) return false;
 
       final j = jsonDecode(res.body) as Map<String, dynamic>;
       final latestV = '${j['latest_version'] ?? ''}'.trim();
@@ -55,13 +114,13 @@ class AppUpdateService {
       }
 
       if ((minV.isNotEmpty || minB > 0) && older(minV, minB)) {
-        _showDialog(forced: true, storeUrl: storeUrl, message: message);
-        return;
+        scheduleForced(storeUrl: storeUrl, message: message);
+        return true;
       }
-      if ((latestV.isNotEmpty || latestB > 0) && older(latestV, latestB)) {
+      if (allowSoft && (latestV.isNotEmpty || latestB > 0) && older(latestV, latestB)) {
         final key = '$latestV/$latestB';
         final prefs = await SharedPreferences.getInstance();
-        if (prefs.getString('update_soft_dismissed') == key) return;
+        if (prefs.getString('update_soft_dismissed') == key) return true;
         _showDialog(
           forced: false,
           storeUrl: storeUrl,
@@ -69,8 +128,11 @@ class AppUpdateService {
           softKey: key,
         );
       }
+      return true;
     } catch (_) {
-      // best-effort: jangan ganggu boot bila cek gagal
+      return false; // best-effort: jangan ganggu boot bila cek gagal
+    } finally {
+      _checking = false;
     }
   }
 
@@ -94,7 +156,8 @@ class AppUpdateService {
     } catch (_) {}
   }
 
-  void _showDialog({
+  /// false bila UI belum siap.
+  bool _showDialog({
     required bool forced,
     required String storeUrl,
     required String message,
@@ -102,7 +165,8 @@ class AppUpdateService {
   }) {
     final nav = appNavigatorKey.currentState;
     final ctx = nav?.overlay?.context;
-    if (ctx == null) return;
+    if (ctx == null) return false;
+    if (forced) _forcedOpen = true;
 
     final body = message.isNotEmpty
         ? message
@@ -197,6 +261,12 @@ class AppUpdateService {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      if (!forced) return;
+      // Tertutup oleh navigasi lain (mis. logout) → tampilkan lagi.
+      _forcedOpen = false;
+      scheduleForced(storeUrl: storeUrl, message: message);
+    });
+    return true;
   }
 }

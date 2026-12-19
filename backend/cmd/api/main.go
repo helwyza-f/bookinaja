@@ -15,6 +15,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/helwiza/backend/internal/account"
+	"github.com/helwiza/backend/internal/activation"
 	"github.com/helwiza/backend/internal/auth"
 	"github.com/helwiza/backend/internal/billing"
 	"github.com/helwiza/backend/internal/cash"
@@ -375,6 +376,13 @@ func main() {
 	waAdminHdl := whatsapp.NewAdminHandler(waRepo, waSvc)
 	waBroadcastSender := whatsapp.NewBroadcastSender(waRepo, waSvc)
 	leadsHdl := leads.NewHandler(leadsRepo)
+	activationSvc := activation.NewService(db, activation.Deps{
+		Mailer:    resendMailer,
+		Emails:    platformRepo,
+		LoginLink: accountSvc.CreateLoginLink,
+		Push:      pushSvc.PushToAccount,
+		Allowed:   account.ReminderRecipientAllowed,
+	})
 
 	routerConfig := routecfg.Config{
 		DB:                    db,
@@ -413,6 +421,7 @@ func main() {
 		SiteAnalyticsHandler:  siteanalytics.NewHandler(db),
 		ServerMonitorHandler:  servermon.NewHandler(db),
 		ReferralHandler:       referral.NewHandler(db),
+		ActivationHandler:     activation.NewHandler(activationSvc),
 	}
 
 	r := http.NewRouter(routerConfig, db, rdb)
@@ -444,6 +453,7 @@ func main() {
 	accountSvc.StartOrphanAccountCleanup(context.Background())
 	leadsRepo.StartTenantLinker(context.Background())
 	waSvc.StartWelcome(context.Background())
+	activationSvc.Start(context.Background())
 	waBroadcastSender.Start()
 	demoreset.Start(context.Background(), db) // reset harian tenant demo /demos (03:00 WIB)
 

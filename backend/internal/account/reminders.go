@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	platformenv "github.com/helwiza/backend/internal/platform/env"
+	"github.com/helwiza/backend/internal/platform/mailer"
 )
 
 // Pengingat langganan via EMAIL. App mobile tak boleh mengajak bayar (aturan
@@ -133,9 +134,10 @@ func (s *Service) sendSubscriptionReminder(ctx context.Context, t reminderTenant
 		log.Printf("[sub-reminder] owners %s: %v", t.Slug, err)
 		return 0
 	}
+	help := s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan.")
 	sent := 0
 	for _, o := range owners {
-		if !reminderRecipientAllowed(o.Email) {
+		if !ReminderRecipientAllowed(o.Email) {
 			continue
 		}
 		link, err := s.CreateLoginLink(ctx, o.ID, t.ID, loginLinkPurposeBill, billingPath)
@@ -143,7 +145,7 @@ func (s *Service) sendSubscriptionReminder(ctx context.Context, t reminderTenant
 			log.Printf("[sub-reminder] link %s: %v", t.Slug, err)
 			continue
 		}
-		subject, html, text := subscriptionReminderCopy(o.Name, t, days, trial, link)
+		subject, html, text := subscriptionReminderCopy(o.Name, t, days, trial, link, help)
 		if err := s.sendAccountAuthEmail(ctx, o.Email, subject, html, text, "subscription_reminder", fmt.Sprintf("subscription_reminder_%s_d%d", map[bool]string{true: "trial", false: "paid"}[trial], days)); err != nil {
 			log.Printf("[sub-reminder] send %s: %v", t.Slug, err)
 			continue
@@ -153,7 +155,9 @@ func (s *Service) sendSubscriptionReminder(ctx context.Context, t reminderTenant
 	return sent
 }
 
-func subscriptionReminderCopy(name string, t reminderTenant, days int, trial bool, link string) (subject, html, text string) {
+var monthsID = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+
+func subscriptionReminderCopy(name string, t reminderTenant, days int, trial bool, link, help string) (subject, html, text string) {
 	biz := t.Name
 	if strings.TrimSpace(biz) == "" {
 		biz = t.Slug
@@ -162,7 +166,8 @@ func subscriptionReminderCopy(name string, t reminderTenant, days int, trial boo
 	if when == "" {
 		when = fmt.Sprintf("%d hari lagi", days)
 	}
-	endStr := t.PeriodEnd.In(reminderLoc).Format("2 Jan 2006")
+	end := t.PeriodEnd.In(reminderLoc)
+	endStr := fmt.Sprintf("%d %s %d", end.Day(), monthsID[end.Month()-1], end.Year())
 	var what, after string
 	if trial {
 		what = "Masa coba gratis"
@@ -179,18 +184,14 @@ func subscriptionReminderCopy(name string, t reminderTenant, days int, trial boo
 	if !trial {
 		cta = "Perpanjang langganan"
 	}
-	greet := strings.TrimSpace(name)
-	if greet == "" {
-		greet = "Kak"
-	}
-	html = fmt.Sprintf(`<p>Halo %s,</p>
-<p>%s <b>%s</b> berakhir <b>%s</b> (%s).</p>
-<p>%s</p>
-<p><a href="%s" style="display:inline-block;background:#174ea6;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">%s</a></p>
-<p style="color:#64748b;font-size:13px">Tombol ini langsung membuka halaman langganan dalam keadaan masuk, berlaku 3 hari dan hanya sekali pakai. Jangan teruskan email ini ke orang lain.</p>`,
-		safeAccountHTML(greet), what, safeAccountHTML(biz), when, endStr, after, link, cta)
-	text = fmt.Sprintf("Halo %s,\n\n%s %s berakhir %s (%s).\n%s\n\n%s: %s\n\nLink langsung masuk, berlaku 3 hari & sekali pakai. Jangan teruskan email ini.\n",
-		greet, what, biz, when, endStr, after, cta, link)
+	html, text = mailer.Layout{
+		Title: fmt.Sprintf("%s berakhir %s", what, when), Name: name,
+		Paragraphs: []string{fmt.Sprintf("%s untuk %s akan berakhir %s.", what, biz, when), after},
+		Highlight:  "Berakhir " + endStr,
+		Button:     cta, URL: link,
+		Note:    "Tombol ini langsung membuka halaman langganan dalam keadaan masuk, berlaku 3 hari dan hanya sekali pakai. Jangan teruskan email ini ke orang lain.",
+		HelpURL: help,
+	}.Render()
 	return
 }
 
@@ -272,9 +273,9 @@ func containsInt(xs []int, v int) bool {
 	return false
 }
 
-// reminderRecipientAllowed: di luar produksi (staging = salinan data owner
+// ReminderRecipientAllowed: di luar produksi (staging = salinan data owner
 // asli) email hanya dikirim ke alamat di REMINDER_TEST_EMAILS (pisah koma).
-func reminderRecipientAllowed(email string) bool {
+func ReminderRecipientAllowed(email string) bool {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") {
 		return true
 	}

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 // Area privat yang tidak perlu diindeks oleh crawler mana pun.
-const PRIVATE = ["/dashboard/", "/user/", "/login", "/register"];
+const PRIVATE = ["/dashboard/", "/user/", "/login", "/register", "/reset-password"];
 
 // Crawler mesin pencari & AI assistant yang diizinkan eksplisit, supaya
 // Bookinaja bisa dikutip saat orang bertanya ke ChatGPT, Claude, Perplexity,

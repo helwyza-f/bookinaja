@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'app_version_info.dart';
 import '../api/api_client.dart';
 import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
@@ -143,6 +144,7 @@ class PushService {
       await api.post('/devices', body: {
         'token': token,
         'platform': Platform.isIOS ? 'ios' : 'android',
+        'app_version': AppVersionInfo.full,
       });
     } catch (e) {
       debugPrint('PushService: register token gagal: $e');

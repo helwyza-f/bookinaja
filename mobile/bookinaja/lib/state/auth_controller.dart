@@ -91,8 +91,9 @@ class AuthController extends ChangeNotifier {
 
   Account? get account => _account;
 
-  /// Akun bisnis wajib punya No. WhatsApp. Dicek hanya saat login/daftar baru
-  /// (sesi yang di-restore tak menyimpan nomor) - jalur Google tak menanyakannya.
+  /// Akun belum punya No. WhatsApp. Hanya dipakai form buat bisnis: owner tenant
+  /// BARU wajib mengisinya (jalur Google/Apple tak menanyakannya). Staff (akunnya
+  /// dibuat owner tanpa nomor) dan tenant lama tidak pernah diminta.
   bool _needsPhone = false;
   bool get needsPhone => _needsPhone && isStaff;
 
@@ -107,10 +108,47 @@ class AuthController extends ChangeNotifier {
 
   Future<void> saveAccountPhone(String phone) async {
     await _repo.updateAccountPhone(phone);
+    final a = _account;
+    if (a != null) {
+      _account = Account(
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        phone: phone,
+        passwordSetupRequired: a.passwordSetupRequired,
+      );
+    }
     _needsPhone = false;
     usedPhoneStep = true;
     notifyListeners();
   }
+
+  /// Sesi yang di-restore tak menyimpan nomor: ambil dari server bila kosong.
+  /// Server juga tak punya nomor → [needsPhone], form buat bisnis memintanya.
+  /// Gagal (offline) diabaikan; dicek ulang saat form dikirim.
+  Future<void> loadAccountPhone() async {
+    final a = _account;
+    if (a == null || isDemo || a.phone.trim().isNotEmpty) return;
+    try {
+      final fresh = await _repo.fetchAccount();
+      // Akun bisa sudah berganti/keluar selama menunggu.
+      if (!identical(_account, a) || fresh.id.isEmpty) return;
+      if (fresh.phone.trim().isEmpty) {
+        _needsPhone = true;
+        notifyListeners();
+        return;
+      }
+      _account = Account(
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        phone: fresh.phone.trim(),
+        passwordSetupRequired: a.passwordSetupRequired,
+      );
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Workspace? get workspace => _workspace;
   CustomerAccount? get customer => _customer;
   bool get isLoggedIn => _role != AuthRole.none;
@@ -586,6 +624,7 @@ class AuthController extends ChangeNotifier {
     String? slug,
     String? businessCategory,
     String? referralCode,
+    String? whatsappNumber,
   }) async {
     final createdSlug = await _repo.createWorkspace(
       name,
@@ -593,6 +632,7 @@ class AuthController extends ChangeNotifier {
       slug: slug,
       businessCategory: businessCategory,
       referralCode: referralCode,
+      whatsappNumber: whatsappNumber,
     );
     final list = await _repo.workspaces();
     _workspaces = AsyncValue.data(list);

@@ -70,6 +70,15 @@ class ApiClient {
   /// dgn header X-Manager-Pin. Dipasang di main.dart.
   Future<String?> Function(String action)? managerPinPrompter;
 
+  /// Versi aplikasi, mis. "android/1.1.1+67". Dikirim di tiap request; server
+  /// membalas X-App-Update: required bila sudah di bawah versi minimum.
+  String? appVersion;
+  void Function()? onUpdateRequired;
+
+  void _readUpdateSignal(http.Response res) {
+    if (res.headers['x-app-update'] == 'required') onUpdateRequired?.call();
+  }
+
   // PIN terverifikasi terakhir (per aksi) dipakai ulang sebentar - satu aksi
   // UI yg memicu beberapa request (mis. ubah baris gabungan) cukup 1x PIN.
   String? _recentPin;
@@ -94,6 +103,7 @@ class ApiClient {
         'Accept': 'application/json',
         if (_token != null && _token!.isNotEmpty) 'Authorization': 'Bearer $_token',
         if (_tenantSlug != null && _tenantSlug!.isNotEmpty) 'X-Tenant-Slug': _tenantSlug!,
+        'X-App-Version': ?appVersion,
       };
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
@@ -113,6 +123,7 @@ class ApiClient {
     final req = http.MultipartRequest('POST', uri);
     if (_token != null && _token!.isNotEmpty) req.headers['Authorization'] = 'Bearer $_token';
     if (_tenantSlug != null && _tenantSlug!.isNotEmpty) req.headers['X-Tenant-Slug'] = _tenantSlug!;
+    if (appVersion != null) req.headers['X-App-Version'] = appVersion!;
     final mimeType = lookupMimeType(filePath) ?? 'image/jpeg';
     final parts = mimeType.split('/');
     req.files.add(await http.MultipartFile.fromPath(field, filePath, contentType: MediaType(parts.first, parts.last)));
@@ -130,6 +141,7 @@ class ApiClient {
       throw ApiException(0, 'Gagal mengunggah file. Cek koneksi.');
     }
 
+    _readUpdateSignal(res);
     _logResponse('POST', uri, res.statusCode, sw.elapsedMilliseconds, res.body);
     final parsed = res.body.isEmpty ? null : _tryDecode(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300) return parsed;
@@ -195,6 +207,7 @@ class ApiClient {
       throw ApiException(0, 'Tidak bisa terhubung ke server. Cek koneksi.');
     }
 
+    _readUpdateSignal(res);
     _logResponse(method, uri, res.statusCode, sw.elapsedMilliseconds, res.body);
 
     final parsed = res.body.isEmpty ? null : _tryDecode(res.body);

@@ -82,6 +82,29 @@ func (s *Service) NotifyTenantStaff(ctx context.Context, tenantID, excludeOwnerI
 	}
 }
 
+// PushToAccount mengirim push ke perangkat satu akun owner. Mengembalikan false
+// bila ia tak punya perangkat terdaftar.
+func (s *Service) PushToAccount(ctx context.Context, accountID, title, body string, data map[string]string) bool {
+	if s == nil || s.sender == nil || accountID == "" {
+		return false
+	}
+	toks, err := s.repo.TokensForOwner(ctx, "account", accountID)
+	if err != nil || len(toks) == 0 {
+		return false
+	}
+	list := make([]string, 0, len(toks))
+	for _, t := range toks {
+		list = append(list, t.FCMToken)
+	}
+	invalid := s.sender.Send(ctx, list, title, body, data)
+	if len(invalid) > 0 {
+		if err := s.repo.DeleteTokens(ctx, invalid); err != nil {
+			log.Printf("fcm: gagal bersihkan token invalid: %v", err)
+		}
+	}
+	return len(invalid) < len(list)
+}
+
 // PlatformOwnerID = pemilik token perangkat admin platform (satu kelompok:
 // semua perangkat admin platform menerima notifikasi yang sama).
 const PlatformOwnerID = "00000000-0000-0000-0000-000000000000"

@@ -73,7 +73,8 @@ class BkAuthScaffold extends StatelessWidget {
             children: [
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.fromLTRB(24, top + 8, 24, 60),
+                // Horizontal 4 = posisi tombol kembali AppBar; judul menambah 20 sendiri.
+                padding: EdgeInsets.fromLTRB(4, top + 8, 4, 60),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -128,24 +129,30 @@ class BkAuthScaffold extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -.3,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: -.3,
+                        ),
                       ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        subtitle!,
-                        textAlign: TextAlign.center,
-                        style: BKText.bodyN.copyWith(
-                          color: Colors.white.withValues(alpha: .82),
-                          height: 1.4,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          subtitle!,
+                          textAlign: TextAlign.center,
+                          style: BKText.bodyN.copyWith(
+                            color: Colors.white.withValues(alpha: .82),
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ],
@@ -193,6 +200,26 @@ class BkAuthScaffold extends StatelessWidget {
   }
 }
 
+/// Logo WhatsApp sebagai ikon depan field nomor (ukuran kotak = ikon Material).
+class BkWhatsappIcon extends StatelessWidget {
+  const BkWhatsappIcon({super.key, this.size = 20, this.color = BK.accent});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    widthFactor: 1,
+    heightFactor: 1,
+    child: SvgPicture.asset(
+      'assets/branding/whatsapp-icon.svg',
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+    ),
+  );
+}
+
 /// Field auth seragam. Validasi opsional, show/hide password, dan aksi
 /// keyboard (next → submit) untuk alur yang enak.
 class BkAuthField extends StatefulWidget {
@@ -200,7 +227,8 @@ class BkAuthField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.label,
-    required this.icon,
+    this.icon,
+    this.leading,
     this.isPassword = false,
     this.keyboardType,
     this.validator,
@@ -215,7 +243,9 @@ class BkAuthField extends StatefulWidget {
 
   final TextEditingController controller;
   final String label;
-  final IconData icon;
+  final IconData? icon;
+  // Ikon depan kustom (mis. logo WhatsApp) - override [icon] bila diisi.
+  final Widget? leading;
   final bool isPassword;
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
@@ -252,6 +282,7 @@ class _BkAuthFieldState extends State<BkAuthField> {
       decoration: InputDecoration(
         labelText: widget.label,
         helperText: widget.helperText,
+        helperMaxLines: 3,
         floatingLabelBehavior: FloatingLabelBehavior.auto,
         floatingLabelStyle: BKText.bodySm.copyWith(
           fontWeight: FontWeight.w700,
@@ -261,7 +292,8 @@ class _BkAuthFieldState extends State<BkAuthField> {
           horizontal: 16,
           vertical: 18,
         ),
-        prefixIcon: Icon(widget.icon, size: 20, color: BK.accent),
+        prefixIcon:
+            widget.leading ?? Icon(widget.icon, size: 20, color: BK.accent),
         suffixIcon: widget.isPassword
             ? IconButton(
                 icon: Icon(

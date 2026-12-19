@@ -201,6 +201,7 @@ func (s *Service) AppleAuth(ctx context.Context, req AppleAuthReq) (*AuthRespons
 				return nil, err
 			}
 			isNew = true
+			s.sendWelcomeEmailAsync(account)
 		}
 	}
 	token, err := s.issueAccountLogin(ctx, account)

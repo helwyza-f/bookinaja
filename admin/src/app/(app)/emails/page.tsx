@@ -76,7 +76,7 @@ export default function EmailsPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {["all", "sent", "delivered", "failed", "queued"].map((s) => (
+            {["all", "queued", "accepted", "delivered", "bounced", "suppressed", "failed"].map((s) => (
               <SelectItem key={s} value={s} className="capitalize">
                 {s === "all" ? "Semua status" : s}
               </SelectItem>

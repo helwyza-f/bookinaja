@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme.dart';
 import '../state/auth_controller.dart';
+import '../ui/auth_kit.dart';
 import '../ui/toast.dart';
 import '../data/pending_referral.dart';
 import '../repositories/billing_repository.dart';
+import '../repositories/customers_repository.dart';
 import '../widgets/adaptive_page.dart';
+import 'account_phone_screen.dart';
 
 /// Buat workspace baru - wizard 2 langkah:
 ///   1. Nama bisnis (+ preview slug live)
@@ -99,6 +102,14 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   String _refStatus = 'idle';
   String _refInfo = '';
   Timer? _refDebounce;
+  // Nomor yang dihubungi pelanggan (paritas web): '' | owner | other. Sengaja
+  // tanpa pilihan awal agar nomor pribadi owner tak jadi publik tanpa disadari.
+  String _waChoice = '';
+  final _waCtrl = TextEditingController();
+  final _waFocus = FocusNode();
+  final _waNoteKey = GlobalKey();
+  String _waStatus = 'idle'; // idle | validating | valid | invalid (peringatan saja)
+  Timer? _waDebounce;
   bool _busy = false;
   String? _error;
 
@@ -119,12 +130,28 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     super.initState();
     _name.addListener(_onNameChanged);
     _loadPendingReferral();
+    // ignore: discarded_futures
+    _ensureOwnerPhone();
+  }
+
+  /// Nomor owner belum diketahui → cek server. Bila memang kosong, build()
+  /// menampilkan layar isian nomor sebelum form ini.
+  bool _checkingPhone = false;
+  Future<void> _ensureOwnerPhone() async {
+    final auth = context.read<AuthController>();
+    if (auth.needsPhone || (auth.account?.phone.trim().isNotEmpty ?? false)) return;
+    _checkingPhone = true;
+    await auth.loadAccountPhone();
+    if (mounted) setState(() => _checkingPhone = false);
   }
 
   @override
   void dispose() {
     _slugDebounce?.cancel();
     _refDebounce?.cancel();
+    _waDebounce?.cancel();
+    _waCtrl.dispose();
+    _waFocus.dispose();
     _name.dispose();
     _slugCtrl.dispose();
     _customCat.dispose();
@@ -230,6 +257,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         setState(() => _error = 'Nama bisnis wajib diisi');
         return;
       }
+      if (!_waOk) return; // belum memilih / nomor belum lengkap
       if (_slugRevealed && !_slugOk) return; // cek slug hanya bila dibuka manual
       if (!_refOk) return; // kode undangan salah / masih dicek
       FocusScope.of(context).unfocus();
@@ -260,13 +288,23 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthController>().createWorkspace(
+      final auth = context.read<AuthController>();
+      // Cek awal bisa gagal (offline): pastikan lagi nomor owner sudah ada.
+      await auth.loadAccountPhone();
+      if (!mounted) return;
+      if (auth.needsPhone) {
+        _page.jumpToPage(0);
+        setState(() => _busy = false);
+        return;
+      }
+      await auth.createWorkspace(
             name,
             appMode: _mode,
             businessCategory: _effectiveCategory,
             // Kirim slug HANYA bila owner mengeditnya manual; jika tidak biarkan
             // backend menurunkan dari nama & auto-suffix bila bentrok.
             slug: _slugRevealed ? _slugCtrl.text.trim() : null,
+            whatsappNumber: _waChoice == 'other' ? _businessWa : null,
             referralCode: _refCtrl.text.trim().isEmpty ? null : _refCtrl.text.trim().toUpperCase(),
           );
       // ignore: discarded_futures
@@ -373,6 +411,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           ),
         ),
         const SizedBox(height: 22),
+        _whatsappChoice(),
+        const SizedBox(height: 22),
         // Alamat halaman - disembunyikan default (auto dari nama). Owner boleh
         // buka "Ubah alamat" untuk set manual; backend auto-suffix bila bentrok.
         if (!_slugRevealed)
@@ -474,6 +514,148 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   }
 
   bool get _refOk => _refCtrl.text.trim().isEmpty || _refStatus == 'valid';
+
+  // ── Nomor WhatsApp yang dihubungi pelanggan ────────────────────────────────
+
+  /// 0812… / 812… / +62812… → 62812… (selaras normalizeAccountPhone backend).
+  static String _normalizeWa(String raw) {
+    final d = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.startsWith('0')) return '62${d.substring(1)}';
+    return d.startsWith('8') ? '62$d' : d;
+  }
+
+  String get _businessWa => _normalizeWa(_waCtrl.text);
+
+  bool get _waOk =>
+      _waChoice == 'owner' ||
+      (_waChoice == 'other' && _businessWa.length >= 10 && _businessWa.length <= 15);
+
+  /// 6281234567890 → 0812••••890.
+  static String _maskWa(String raw) {
+    final d = _normalizeWa(raw).replaceFirst(RegExp('^62'), '0');
+    return d.length < 9 ? d : '${d.substring(0, 4)}••••${d.substring(d.length - 3)}';
+  }
+
+  void _onWaChanged(String _) {
+    _waDebounce?.cancel();
+    final phone = _businessWa;
+    setState(() => _waStatus = phone.length < 10 ? 'idle' : 'validating');
+    if (phone.length < 10) return;
+    _waDebounce = Timer(const Duration(milliseconds: 700), () async {
+      var ok = false;
+      try {
+        ok = await context.read<CustomersRepository>().validatePhone(phone);
+      } catch (_) {}
+      if (!mounted || phone != _businessWa) return;
+      setState(() => _waStatus = ok ? 'valid' : 'invalid');
+      // Gulir agar keterangan tak tertutup tombol/keyboard.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final note = _waNoteKey.currentContext;
+        if (note == null || !_waFocus.hasFocus) return;
+        // ignore: discarded_futures
+        Scrollable.ensureVisible(note,
+            duration: const Duration(milliseconds: 200),
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      });
+    });
+  }
+
+  Widget _whatsappChoice() {
+    final ownerPhone = context.watch<AuthController>().account?.phone.trim() ?? '';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('NOMOR WHATSAPP YANG DIHUBUNGI PELANGGAN',
+          style: BKText.small.copyWith(fontWeight: FontWeight.w800, color: BK.ink3, letterSpacing: 1.1)),
+      const SizedBox(height: 8),
+      _waOption('owner', 'Sama dengan nomor saya',
+          ownerPhone.isEmpty ? 'Nomor pribadimu akan terlihat pelanggan' : '${_maskWa(ownerPhone)}, akan terlihat pelanggan'),
+      const SizedBox(height: 8),
+      _waOption('other', 'Pakai nomor lain', 'Nomor admin, kasir, atau toko'),
+      if (_waChoice == 'other') ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _waCtrl,
+          focusNode: _waFocus,
+          enabled: !_busy,
+          keyboardType: TextInputType.phone,
+          onChanged: _onWaChanged,
+          style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: .5),
+          decoration: InputDecoration(
+            hintText: '08xxxxxxxxxx',
+            prefixIcon: const BkWhatsappIcon(size: 18, color: BK.ink3),
+            suffixIcon: switch (_waStatus) {
+              'validating' => const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+              'valid' => const Icon(Icons.check_circle_rounded, color: BK.live, size: 20),
+              _ => null,
+            },
+            filled: true,
+            fillColor: BK.card,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.line)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(BK.r14), borderSide: const BorderSide(color: BK.accent, width: 1.6)),
+          ),
+        ),
+        if (_waStatus == 'valid' || _waStatus == 'invalid') ...[
+          Padding(
+            key: _waNoteKey,
+            padding: const EdgeInsets.only(top: 6, bottom: 8),
+            child: Text(
+              _waStatus == 'valid'
+                  ? 'Nomor WhatsApp aktif.'
+                  : 'Nomor ini belum terdeteksi di WhatsApp. Cek lagi, atau tetap lanjut.',
+              style: BKText.captionN.copyWith(
+                color: _waStatus == 'valid' ? BK.live : BK.ink2,
+                fontWeight: FontWeight.w600,
+              )),
+          ),
+        ],
+      ],
+    ]);
+  }
+
+  void _pickWa(String value) {
+    setState(() => _waChoice = value);
+    if (value != 'other') return _waFocus.unfocus();
+    // autofocus tak jalan bila field nama pernah fokus, jadi minta eksplisit.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _waFocus.requestFocus();
+    });
+  }
+
+  Widget _waOption(String value, String title, String desc) {
+    final on = _waChoice == value;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: on,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BK.r14),
+        onTap: _busy ? null : () => _pickWa(value),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: BK.card,
+            borderRadius: BorderRadius.circular(BK.r14),
+            border: Border.all(color: on ? BK.accent : BK.line, width: on ? 1.6 : 1),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(desc, style: BKText.captionN),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                size: 20, color: on ? BK.accent : BK.ink3),
+          ]),
+        ),
+      ),
+    );
+  }
 
   /// Kode undangan opsional: tersembunyi di balik "Punya kode undangan?".
   Widget _referralField() {
@@ -835,8 +1017,14 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final canNext = _step == 0
-        ? (_hasName && _refOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
+        ? (_hasName && _waOk && _refOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
         : _categoryOk;
+    if (context.watch<AuthController>().needsPhone) {
+      return AccountPhoneScreen(onBack: () => Navigator.of(context).maybePop());
+    }
+    if (_checkingPhone) {
+      return const Scaffold(backgroundColor: BK.bg, body: Center(child: CircularProgressIndicator()));
+    }
     return AdaptivePage(
       maxWidth: 560,
       child: Scaffold(
@@ -868,7 +1056,11 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
+      // Tombol naik di atas keyboard (keyboard angka iOS tak punya "selesai"),
+      // tapi hanya saat bisa ditekan agar tak menutupi pilihan di bawah field.
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(bottom: canNext ? MediaQuery.viewInsetsOf(context).bottom : 0),
+        child: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: FilledButton(
           style: FilledButton.styleFrom(
@@ -887,6 +1079,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_step == 0 ? 'Lanjut' : 'Buat & lanjut setup',
                   style: BKText.h3.copyWith(color: Colors.white)),
+        ),
         ),
       ),
     ),

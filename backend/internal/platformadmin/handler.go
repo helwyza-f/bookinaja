@@ -38,10 +38,13 @@ type Handler struct {
 	realtime interface {
 		Publish(string, platformrealtime.Event) error
 	}
+	appGate appGate
 }
 
 func NewHandler(svc *Service, repo *Repository) *Handler {
-	return &Handler{svc: svc, repo: repo}
+	h := &Handler{svc: svc, repo: repo}
+	h.appGate.load = repo.GetAppVersionConfig
+	return h
 }
 
 // SetNotifier menyuntik implementasi Notifier (dipanggil di main setelah
@@ -990,6 +993,7 @@ func (h *Handler) UpdateAppVersion(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	h.appGate.refresh()
 	cfg, _ := h.repo.GetAppVersionConfig(c.Request.Context())
 	c.JSON(http.StatusOK, gin.H{"message": "versi aplikasi diperbarui", "data": cfg})
 }

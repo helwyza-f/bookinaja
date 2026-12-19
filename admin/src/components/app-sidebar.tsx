@@ -30,6 +30,7 @@ import {
   UserRound,
   Server,
   Gift,
+  LifeBuoy,
 } from "lucide-react";
 import {
   Sidebar,
@@ -72,6 +73,7 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: "Sales & CRM",
     items: [
+      { title: "Perlu dibantu", url: "/activation", icon: LifeBuoy },
       { title: "Leads", url: "/leads", icon: UserPlus, crm: true, perm: "leads.read" },
       { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
     ],

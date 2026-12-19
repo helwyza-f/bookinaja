@@ -60,6 +60,7 @@ export async function createWorkspace(input: {
   business_category?: string;
   app_mode?: string; // booking_pos | booking_only | pos_only
   referral_code?: string;
+  whatsapp_number?: string; // kosong = sama dengan No. WA owner
 }) {
   const res = await api.post<{
     workspace: WorkspaceListItem;

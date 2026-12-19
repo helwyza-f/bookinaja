@@ -133,6 +133,7 @@ func (s *Service) Signup(ctx context.Context, req SignupReq) (*SignupResponse, e
 	emailSent := true
 	message := "Akun Bookinaja dibuat & aktif. Selamat bergabung!"
 	if err := s.sendWelcomeEmail(ctx, account); err != nil {
+		log.Printf("[account] email sambutan: %v", err)
 		emailSent = false
 	}
 
@@ -349,14 +350,13 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email string) error 
 		return errors.New("kami belum bisa menyiapkan reset saat ini")
 	}
 	resetURL := accountResetPasswordURL(token)
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Kami menerima permintaan reset password akun Bookinaja kamu.</p><p><a href=\"%s\">Atur password baru</a></p><p>Link ini berlaku 30 menit. Abaikan bila bukan kamu.</p>",
-		safeAccountHTML(account.Name), resetURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nAtur password baru akun Bookinaja kamu (berlaku 30 menit):\n%s\n\nAbaikan bila bukan kamu.",
-		account.Name, resetURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Atur password baru", Name: account.Name,
+		Paragraphs: []string{"Kami menerima permintaan reset password akun Bookinaja kamu. Tekan tombol di bawah untuk membuat password baru."},
+		Button:     "Atur password baru", URL: resetURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit. Abaikan email ini bila bukan kamu yang meminta.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 	return s.sendAccountAuthEmail(ctx, email, "Reset password Bookinaja", html, text, "account_reset_password", "account_reset_password")
 }
 
@@ -432,6 +432,7 @@ func (s *Service) GoogleAuth(ctx context.Context, req GoogleAuthReq) (*AuthRespo
 				return nil, err
 			}
 			isNew = true
+			s.sendWelcomeEmailAsync(account)
 			// notif grup dikirim saat bisnis pertama dibuat (registrasi lengkap).
 		}
 	}
@@ -556,18 +557,30 @@ func (s *Service) sendVerificationEmail(ctx context.Context, account *Account) e
 	}
 
 	verifyURL := accountEmailVerifyURL(token)
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Verifikasi email ini untuk bisa menerbitkan bisnismu di Bookinaja.</p><p><a href=\"%s\">Verifikasi email</a></p><p>Link ini berlaku 30 menit.</p>",
-		safeAccountHTML(account.Name),
-		verifyURL,
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nVerifikasi email untuk bisa menerbitkan bisnismu di Bookinaja (berlaku 30 menit):\n%s",
-		account.Name,
-		verifyURL,
-	)
+	html, text := mailer.Layout{
+		Title: "Verifikasi email kamu", Name: account.Name,
+		Paragraphs: []string{"Tinggal satu langkah lagi. Verifikasi email ini untuk bisa menerbitkan bisnismu di Bookinaja."},
+		Button:     "Verifikasi email", URL: verifyURL, ShowURL: true,
+		Note:    "Link ini berlaku 30 menit.",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya butuh bantuan."),
+	}.Render()
 
 	return s.sendAccountAuthEmail(ctx, email, "Verifikasi email Bookinaja", html, text, "account_verify_email", "account_verify_email")
+}
+
+// sendWelcomeEmailAsync untuk daftar lewat Google/Apple: tidak menahan login.
+func (s *Service) sendWelcomeEmailAsync(account *Account) {
+	if account == nil {
+		return
+	}
+	cp := *account
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := s.sendWelcomeEmail(ctx, &cp); err != nil {
+			log.Printf("[account] email sambutan: %v", err)
+		}
+	}()
 }
 
 // sendWelcomeEmail: email sambutan saat daftar. Akun langsung aktif (verifikasi
@@ -581,14 +594,16 @@ func (s *Service) sendWelcomeEmail(ctx context.Context, account *Account) error 
 	if email == "" {
 		return fmt.Errorf("email akun belum tersedia")
 	}
-	html := fmt.Sprintf(
-		"<p>Halo %s,</p><p>Selamat bergabung di Bookinaja! Akun kamu sudah <b>aktif</b> dan siap dipakai.</p><p>Masuk ke aplikasi untuk mulai menyiapkan bisnismu, atur menu/resource, metode bayar, lalu terbitkan halamanmu.</p><p><b>Kelola bisnis dari HP</b>: notifikasi booking &amp; pembayaran masuk, kasir, dan cetak nota ke printer Bluetooth. Download aplikasi Bookinaja di <a href=\"https://play.google.com/store/apps/details?id=id.bookinaja.app\">Google Play</a>, lalu masuk pakai akun yang sama. Versi iPhone segera hadir.</p><p>Sampai jumpa di dashboard 👋</p>",
-		safeAccountHTML(account.Name),
-	)
-	text := fmt.Sprintf(
-		"Halo %s,\n\nSelamat bergabung di Bookinaja! Akun kamu sudah aktif dan siap dipakai.\nMasuk ke aplikasi untuk mulai menyiapkan bisnismu, lalu terbitkan halamanmu.\n\nKelola bisnis dari HP (notifikasi booking, kasir, cetak nota): download aplikasi Bookinaja di Google Play https://play.google.com/store/apps/details?id=id.bookinaja.app lalu masuk pakai akun yang sama. Versi iPhone segera hadir.\n",
-		account.Name,
-	)
+	html, text := mailer.Layout{
+		Title: "Selamat datang di Bookinaja", Name: account.Name,
+		Paragraphs: []string{
+			"Akun kamu sudah aktif dan siap dipakai. Masuk untuk menyiapkan bisnismu: isi layanan atau menu, atur metode bayar, lalu terbitkan halamanmu.",
+			"Lebih praktis dari HP: terima notifikasi booking dan pembayaran, pakai kasir, dan cetak nota ke printer Bluetooth. Download aplikasinya lalu masuk pakai akun yang sama. Versi iPhone segera hadir.",
+			"Bingung mulai dari mana? Chat tim kami lewat tautan WhatsApp di bawah, nanti kami bantu siapkan. Gratis.",
+		},
+		Button: "Download di Google Play", URL: "https://play.google.com/store/apps/details?id=id.bookinaja.app",
+		HelpURL: s.emailAudit.SupportWALink(ctx, "Halo Bookinaja, saya baru daftar dan butuh bantuan."),
+	}.Render()
 	return s.sendAccountAuthEmail(ctx, email, "Selamat datang di Bookinaja 🎉", html, text, "account_welcome", "account_welcome")
 }
 
@@ -688,7 +703,9 @@ func (s *Service) sendAccountAuthEmail(ctx context.Context, to, subject, html, t
 		return fmt.Errorf("email verifikasi belum berhasil dikirim")
 	}
 	if s.emailAudit != nil && logID != "" {
-		_ = s.emailAudit.UpdateEmailLogDispatch(ctx, logID, resp.ID, "accepted", "")
+		if err := s.emailAudit.UpdateEmailLogDispatch(ctx, logID, resp.ID, "accepted", ""); err != nil {
+			log.Printf("[account] status log email: %v", err)
+		}
 	}
 	return nil
 }
@@ -732,15 +749,6 @@ func accountResetPasswordURL(token string) string {
 	return platformenv.PlatformURL("/reset-password?token=" + url.QueryEscape(strings.TrimSpace(token)))
 }
 
-func safeAccountHTML(value string) string {
-	value = strings.TrimSpace(value)
-	value = strings.ReplaceAll(value, "&", "&amp;")
-	value = strings.ReplaceAll(value, "<", "&lt;")
-	value = strings.ReplaceAll(value, ">", "&gt;")
-	value = strings.ReplaceAll(value, "\"", "&quot;")
-	return value
-}
-
 func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req CreateWorkspaceReq) (*CreateWorkspaceResponse, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
@@ -765,6 +773,11 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 			return nil, err
 		}
 		slug = unique
+	}
+
+	whatsappNumber, err := normalizeBusinessWhatsapp(req.WhatsappNumber)
+	if err != nil {
+		return nil, err
 	}
 
 	// Kategori sengaja dibiarkan kosong bila owner belum memilih - supaya gerbang
@@ -802,7 +815,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, accountID uuid.UUID, req 
 		Plan:               "pro",
 		SubscriptionStatus: "trial",
 		Timezone:           "Asia/Jakarta",
-		WhatsappNumber:     "",
+		WhatsappNumber:     whatsappNumber,
 		ReferredByTenantID: referredBy,
 	}
 
@@ -1083,6 +1096,20 @@ func (s *Service) UpdatePhone(ctx context.Context, accountID uuid.UUID, phone st
 		return errors.New("nomor ini tidak terdaftar di WhatsApp")
 	}
 	return s.repo.UpdateAccountPhone(ctx, accountID, phone)
+}
+
+// normalizeBusinessWhatsapp: No. WA bisnis opsional. Kosong dibiarkan kosong
+// (repo memakai nomor owner). Hanya format yang ditolak - status aktif di
+// WhatsApp cukup jadi peringatan di form, tak boleh menahan pendaftaran.
+func normalizeBusinessWhatsapp(raw string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return "", nil
+	}
+	phone := normalizeAccountPhone(raw)
+	if len(phone) < 10 || len(phone) > 15 {
+		return "", errors.New("nomor WhatsApp bisnis tidak valid")
+	}
+	return phone, nil
 }
 
 // normalizeAccountPhone: buang non-digit, 0xxx / 8xxx → 62xxx.
