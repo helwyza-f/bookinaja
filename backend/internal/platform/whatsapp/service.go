@@ -175,6 +175,26 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 				nameByPhone[c.WaID] = c.Profile.Name
 			}
 
+			// Nomor milik tenant: chat & telepon ke sana urusan tenant dengan
+			// pelanggannya. Jangan disimpan, dijadikan lead, atau dibalas bot
+			// Bookinaja. Satu-satunya yang dicatat: BERHENTI/MULAI.
+			if !acc.isPlatform() {
+				for _, m := range v.Messages {
+					body := m.Text.Body
+					if body == "" && m.Button != nil {
+						body = m.Button.Text
+					}
+					matched, optOut := matchOptKeyword(body)
+					if !matched {
+						continue
+					}
+					if err := s.repo.UpsertOptOut(ctx, acc.ID, m.From, nameByPhone[m.From], optOut); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+
 			for _, m := range v.Messages {
 				now := time.Now()
 				contact, inserted, err := s.repo.UpsertContactInbound(ctx, acc.ID, m.From, nameByPhone[m.From], &now)

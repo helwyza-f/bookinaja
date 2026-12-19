@@ -8,10 +8,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/fonnte"
+	"github.com/helwiza/backend/internal/platform/whatsapp"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -92,9 +94,51 @@ func (s *Service) Test(ctx context.Context, tid uuid.UUID, target string) error 
 	return s.testWABA(ctx, x, target, "✅ Tes dari Bookinaja: nomor ini sudah tersambung. Notifikasi booking pelanggan akan dikirim dari nomor ini.")
 }
 
-// Disconnect: berhenti memakai WABA tenant (akun di Meta tidak dihapus).
+// unsubscribeApp: bisa diganti di test.
+var unsubscribeApp = whatsapp.UnsubscribeApp
+
+// Disconnect: berhenti memakai WABA tenant - lepas webhook di Meta dan hapus
+// token yang tersimpan (akun & nomor di Meta tidak dihapus). Baris akun disimpan
+// tanpa token supaya catatan pelanggan yang BERHENTI menerima promosi tetap ada.
 func (s *Service) Disconnect(ctx context.Context, tid uuid.UUID) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM tenant_wa_sender WHERE tenant_id=$1`, tid)
+	s.releaseWebhook(ctx, tid)
+	tx, err := s.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM tenant_wa_sender WHERE tenant_id=$1`, tid); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE whatsapp_accounts SET access_token_enc=NULL, status='disabled', updated_at=NOW()
+		WHERE owner_type='tenant' AND owner_id=$1`, tid); err != nil {
+		return err
+	}
+	err = tx.Commit()
 	s.invalidateWABA(tid)
 	return err
+}
+
+// releaseWebhook: best-effort - izin mungkin sudah dicabut tenant di Meta, dan
+// itu tak boleh menahan penghapusan token. Dilewati bila WABA yang sama masih
+// dipakai nomor lain yang tersambung.
+func (s *Service) releaseWebhook(ctx context.Context, tid uuid.UUID) {
+	x, err := s.Get(ctx, tid)
+	if err != nil {
+		return
+	}
+	wabaID, _, tok, err := s.accountToken(ctx, x)
+	if err != nil || tok == "" {
+		return
+	}
+	var shared bool
+	if err := s.db.GetContext(ctx, &shared, `SELECT EXISTS (SELECT 1 FROM whatsapp_accounts
+		WHERE waba_id=$1 AND id<>$2 AND status='active')`, wabaID, *x.WABAAccountID); err != nil || shared {
+		return
+	}
+	mctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := unsubscribeApp(mctx, wabaID, tok); err != nil {
+		log.Printf("[wasender] lepas webhook tenant=%s gagal: %v", tid, err)
+	}
 }

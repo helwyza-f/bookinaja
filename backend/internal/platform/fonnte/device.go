@@ -23,6 +23,20 @@ func SendForTenant(tenantID, target, message string) (bool, error) {
 	return SendMessage(target, message)
 }
 
+// SendPromoForTenant: blast/promosi ke pelanggan tenant. Selalu dari nomor
+// platform, TIDAK PERNAH lewat WABA tenant: template di sana berkategori UTILITY
+// (info booking) dan Meta melarang isi promosi memakainya.
+func SendPromoForTenant(tenantID, target, message string) (bool, error) {
+	tenantID = strings.TrimSpace(tenantID)
+	if tenantID != "" && TenantIsDemo != nil && TenantIsDemo(tenantID) {
+		return true, nil
+	}
+	return sendMessage(target, message)
+}
+
+// sendMessage: bisa diganti di test.
+var sendMessage = SendMessage
+
 // TenantIsDemo: true bila tenant adalah tenant demo (dipasang dari wasender).
 var TenantIsDemo func(tenantID string) bool
 
@@ -32,8 +46,8 @@ var TenantAutoMuted func(tenantID string) bool
 
 // SendAutoForTenant: notifikasi OTOMATIS ke pelanggan (konfirmasi, pengingat,
 // sesi dimulai, pembayaran). Dilewati - dianggap terkirim agar tak di-retry -
-// bila tenant mematikannya. Aksi manual (kirim nota, broadcast) pakai
-// SendForTenant.
+// bila tenant mematikannya. Aksi manual (kirim nota) pakai
+// SendForTenant; blast pakai SendPromoForTenant.
 func SendAutoForTenant(tenantID, target, message string) (bool, error) {
 	if TenantAutoMuted != nil && TenantAutoMuted(strings.TrimSpace(tenantID)) {
 		return true, nil

@@ -1,0 +1,4 @@
+• Nomor WhatsApp bisnis kini bisa dibedakan dari nomor pribadimu saat membuat bisnis baru.
+• Daftar lebih nyaman: label tidak lagi terpotong dan tombol tetap terlihat saat keyboard terbuka.
+• Info versi baru muncul tanpa perlu menutup aplikasi.
+• Perbaikan tampilan dan kelancaran lainnya.

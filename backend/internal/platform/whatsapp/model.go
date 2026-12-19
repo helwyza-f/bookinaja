@@ -32,6 +32,9 @@ type Account struct {
 	HasAccessToken bool `db:"-" json:"has_access_token"`
 }
 
+// isPlatform: nomor Bookinaja sendiri (bukan nomor milik tenant).
+func (a *Account) isPlatform() bool { return a.OwnerType == "platform" }
+
 // Contact = nomor WA yang pernah berinteraksi dengan sebuah Account.
 type Contact struct {
 	ID              uuid.UUID      `db:"id" json:"id"`
