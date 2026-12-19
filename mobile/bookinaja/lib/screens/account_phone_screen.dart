@@ -6,13 +6,16 @@ import 'package:provider/provider.dart';
 import '../repositories/customers_repository.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
+import '../ui/auth_kit.dart';
 import '../ui/toast.dart';
 
-/// Lengkapi No. WhatsApp akun bisnis. Muncul setelah login/daftar bila akun
-/// belum punya nomor (jalur Google tak menanyakannya). Nomor dicek aktif di
+/// Lengkapi No. WhatsApp owner. Muncul sebelum form buat bisnis bila akun
+/// belum punya nomor (jalur Google/Apple tak menanyakannya). Nomor dicek aktif di
 /// WhatsApp (pola sama dengan layar daftar) sebelum disimpan.
 class AccountPhoneScreen extends StatefulWidget {
-  const AccountPhoneScreen({super.key});
+  const AccountPhoneScreen({super.key, required this.onBack});
+
+  final VoidCallback onBack;
 
   @override
   State<AccountPhoneScreen> createState() => _AccountPhoneScreenState();
@@ -100,6 +103,17 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
 
     return Scaffold(
       backgroundColor: BK.bg,
+      appBar: AppBar(
+        backgroundColor: BK.bg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        foregroundColor: BK.ink,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Kembali',
+          onPressed: _saving ? null : widget.onBack,
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -114,7 +128,7 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
                       width: 64,
                       height: 64,
                       decoration: BoxDecoration(color: BK.liveSoft, borderRadius: BorderRadius.circular(BK.r20)),
-                      child: const Icon(Icons.chat_rounded, color: BK.live, size: 30),
+                      child: const BkWhatsappIcon(size: 30, color: BK.live),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -206,7 +220,12 @@ class _AccountPhoneScreenState extends State<AccountPhoneScreen> {
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: BKText.captionN),
                       ),
                       TextButton(
-                        onPressed: () => context.read<AuthController>().logout(),
+                        onPressed: () {
+                          final auth = context.read<AuthController>();
+                          // Layar ini di atas root: tutup dulu agar login terlihat.
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                          auth.logout();
+                        },
                         child: const Text('Keluar', style: TextStyle(color: BK.crit, fontWeight: FontWeight.w700)),
                       ),
                     ]),

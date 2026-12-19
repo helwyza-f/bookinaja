@@ -11,8 +11,17 @@ class _FakeAuth extends ChangeNotifier implements AuthController {
   String? sentWa;
   bool created = false;
   int phoneLoads = 0;
+  bool needsPhoneOnLoad = false;
   @override
-  Future<void> loadAccountPhone() async => phoneLoads++;
+  bool needsPhone = false;
+  @override
+  Future<void> loadAccountPhone() async {
+    phoneLoads++;
+    if (needsPhoneOnLoad) {
+      needsPhone = true;
+      notifyListeners();
+    }
+  }
   @override
   Account? get account => const Account(id: '1', name: 'Tes', email: 'tes@example.com', phone: '081234567890');
   @override
@@ -62,7 +71,6 @@ void main() {
 
   testWidgets('wajib memilih; nomor owner disamarkan & tidak dikirim', (t) async {
     final auth = await open(t);
-    expect(auth.phoneLoads, 1);
     expect(nextEnabled(t), isFalse);
     expect(find.textContaining('0812••••890'), findsOneWidget);
     await t.tap(find.text('Sama dengan nomor saya'));
@@ -70,6 +78,25 @@ void main() {
     await finish(t);
     expect(auth.created, isTrue);
     expect(auth.sentWa, isNull);
+  });
+
+  testWidgets('akun tanpa nomor WA: nomor diminta dulu, bisnis tidak dibuat', (t) async {
+    final auth = await open(t);
+    await t.tap(find.text('Sama dengan nomor saya'));
+    await t.pumpAndSettle();
+    auth.needsPhoneOnLoad = true;
+    await finish(t);
+    await t.pumpAndSettle();
+    expect(auth.created, isFalse);
+    expect(find.text('No. WhatsApp pribadi kamu (owner)'), findsOneWidget);
+    // Nomor terisi → kembali ke form, isian sebelumnya tetap ada.
+    auth
+      ..needsPhoneOnLoad = false
+      ..needsPhone = false
+      ..notifyListeners();
+    await t.pumpAndSettle();
+    expect(find.text('Apa nama usahamu?'), findsOneWidget);
+    expect(find.text('Toko Uji'), findsOneWidget);
   });
 
   testWidgets('nomor lain dinormalisasi; cek WA gagal hanya peringatan', (t) async {

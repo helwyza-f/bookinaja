@@ -9,6 +9,7 @@ import '../data/pending_referral.dart';
 import '../repositories/billing_repository.dart';
 import '../repositories/customers_repository.dart';
 import '../widgets/adaptive_page.dart';
+import 'account_phone_screen.dart';
 
 /// Buat workspace baru - wizard 2 langkah:
 ///   1. Nama bisnis (+ preview slug live)
@@ -130,7 +131,18 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     _name.addListener(_onNameChanged);
     _loadPendingReferral();
     // ignore: discarded_futures
-    context.read<AuthController>().loadAccountPhone();
+    _ensureOwnerPhone();
+  }
+
+  /// Nomor owner belum diketahui → cek server. Bila memang kosong, build()
+  /// menampilkan layar isian nomor sebelum form ini.
+  bool _checkingPhone = false;
+  Future<void> _ensureOwnerPhone() async {
+    final auth = context.read<AuthController>();
+    if (auth.needsPhone || (auth.account?.phone.trim().isNotEmpty ?? false)) return;
+    _checkingPhone = true;
+    await auth.loadAccountPhone();
+    if (mounted) setState(() => _checkingPhone = false);
   }
 
   @override
@@ -276,7 +288,16 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthController>().createWorkspace(
+      final auth = context.read<AuthController>();
+      // Cek awal bisa gagal (offline): pastikan lagi nomor owner sudah ada.
+      await auth.loadAccountPhone();
+      if (!mounted) return;
+      if (auth.needsPhone) {
+        _page.jumpToPage(0);
+        setState(() => _busy = false);
+        return;
+      }
+      await auth.createWorkspace(
             name,
             appMode: _mode,
             businessCategory: _effectiveCategory,
@@ -998,6 +1019,12 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     final canNext = _step == 0
         ? (_hasName && _waOk && _refOk && (!_slugRevealed || (_slugOk && !_slugChecking)))
         : _categoryOk;
+    if (context.watch<AuthController>().needsPhone) {
+      return AccountPhoneScreen(onBack: () => Navigator.of(context).maybePop());
+    }
+    if (_checkingPhone) {
+      return const Scaffold(backgroundColor: BK.bg, body: Center(child: CircularProgressIndicator()));
+    }
     return AdaptivePage(
       maxWidth: 560,
       child: Scaffold(

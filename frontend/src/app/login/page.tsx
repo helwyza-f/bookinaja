@@ -80,8 +80,6 @@ function LoginScreen() {
       if (me.workspaces.length === 0) {
         return "/signup";
       }
-      // Akun lama tanpa No. WA → lewat /app dulu, AccountPhoneGate memintanya.
-      if (!(me.account.phone || "").trim()) return "/app/workspaces";
       const tenantAdmin = resolveTenantAdminNext(me.workspaces);
       if (tenantAdmin) return tenantAdmin;
       return next || "/app/workspaces";
