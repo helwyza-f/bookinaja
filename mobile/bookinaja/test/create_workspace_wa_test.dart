@@ -80,4 +80,19 @@ void main() {
     await finish(t);
     expect(auth.sentWa, '628991234567');
   });
+
+  testWidgets('pilih nomor lain langsung fokus; Lanjut tetap di atas keyboard', (t) async {
+    await open(t);
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Pakai nomor lain'));
+    await t.tap(find.text('Pakai nomor lain'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField).last).focusNode?.hasFocus, isTrue);
+    // Belum bisa ditekan: tetap di bawah, tak menutupi pilihan.
+    expect(t.getBottomLeft(find.byType(FilledButton)).dy, greaterThan(1100 - 320));
+    await t.enterText(find.byType(TextField).last, '081234567891');
+    await t.pumpAndSettle(const Duration(seconds: 1));
+    expect(t.getBottomLeft(find.byType(FilledButton)).dy, lessThanOrEqualTo(1100 - 320));
+  });
 }

@@ -290,7 +290,7 @@ class _SignupScreenState extends State<SignupScreen> {
           const SizedBox(height: 12),
           BkAuthField(
             controller: _phone,
-            label: 'No. WhatsApp pribadi kamu (owner)',
+            label: 'No. WA pribadi (owner)',
             leading: const BkWhatsappIcon(),
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.next,

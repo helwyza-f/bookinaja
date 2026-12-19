@@ -105,6 +105,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   // tanpa pilihan awal agar nomor pribadi owner tak jadi publik tanpa disadari.
   String _waChoice = '';
   final _waCtrl = TextEditingController();
+  final _waFocus = FocusNode();
   String _waStatus = 'idle'; // idle | validating | valid | invalid (peringatan saja)
   Timer? _waDebounce;
   bool _busy = false;
@@ -135,6 +136,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     _refDebounce?.cancel();
     _waDebounce?.cancel();
     _waCtrl.dispose();
+    _waFocus.dispose();
     _name.dispose();
     _slugCtrl.dispose();
     _customCat.dispose();
@@ -538,8 +540,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
         const SizedBox(height: 10),
         TextField(
           controller: _waCtrl,
+          focusNode: _waFocus,
           enabled: !_busy,
-          autofocus: true,
           keyboardType: TextInputType.phone,
           onChanged: _onWaChanged,
           style: BKText.titleSm.copyWith(fontWeight: FontWeight.w700, letterSpacing: .5),
@@ -577,6 +579,15 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     ]);
   }
 
+  void _pickWa(String value) {
+    setState(() => _waChoice = value);
+    if (value != 'other') return _waFocus.unfocus();
+    // autofocus tak jalan bila field nama pernah fokus, jadi minta eksplisit.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _waFocus.requestFocus();
+    });
+  }
+
   Widget _waOption(String value, String title, String desc) {
     final on = _waChoice == value;
     return Semantics(
@@ -584,7 +595,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       checked: on,
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.r14),
-        onTap: _busy ? null : () => setState(() => _waChoice = value),
+        onTap: _busy ? null : () => _pickWa(value),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1002,7 +1013,11 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
+      // Tombol naik di atas keyboard (keyboard angka iOS tak punya "selesai"),
+      // tapi hanya saat bisa ditekan agar tak menutupi pilihan di bawah field.
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(bottom: canNext ? MediaQuery.viewInsetsOf(context).bottom : 0),
+        child: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         child: FilledButton(
           style: FilledButton.styleFrom(
@@ -1021,6 +1036,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : Text(_step == 0 ? 'Lanjut' : 'Buat & lanjut setup',
                   style: BKText.h3.copyWith(color: Colors.white)),
+        ),
         ),
       ),
     ),
