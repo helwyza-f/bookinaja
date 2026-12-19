@@ -10,6 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeAuth extends ChangeNotifier implements AuthController {
   String? sentWa;
   bool created = false;
+  int phoneLoads = 0;
+  @override
+  Future<void> loadAccountPhone() async => phoneLoads++;
   @override
   Account? get account => const Account(id: '1', name: 'Tes', email: 'tes@example.com', phone: '081234567890');
   @override
@@ -59,6 +62,7 @@ void main() {
 
   testWidgets('wajib memilih; nomor owner disamarkan & tidak dikirim', (t) async {
     final auth = await open(t);
+    expect(auth.phoneLoads, 1);
     expect(nextEnabled(t), isFalse);
     expect(find.textContaining('0812••••890'), findsOneWidget);
     await t.tap(find.text('Sama dengan nomor saya'));
@@ -83,16 +87,21 @@ void main() {
 
   testWidgets('pilih nomor lain langsung fokus; Lanjut tetap di atas keyboard', (t) async {
     await open(t);
+    t.view.physicalSize = const Size(360, 800);
     t.view.viewInsets = const FakeViewPadding(bottom: 320);
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Pakai nomor lain'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Pakai nomor lain'));
     await t.pumpAndSettle();
     expect(t.widget<TextField>(find.byType(TextField).last).focusNode?.hasFocus, isTrue);
     // Belum bisa ditekan: tetap di bawah, tak menutupi pilihan.
-    expect(t.getBottomLeft(find.byType(FilledButton)).dy, greaterThan(1100 - 320));
+    expect(t.getBottomLeft(find.byType(FilledButton)).dy, greaterThan(800 - 320));
     await t.enterText(find.byType(TextField).last, '081234567891');
     await t.pumpAndSettle(const Duration(seconds: 1));
-    expect(t.getBottomLeft(find.byType(FilledButton)).dy, lessThanOrEqualTo(1100 - 320));
+    expect(t.getBottomLeft(find.byType(FilledButton)).dy, lessThanOrEqualTo(800 - 320));
+    // Peringatan utuh di atas tombol.
+    expect(t.getBottomLeft(find.textContaining('belum terdeteksi')).dy,
+        lessThanOrEqualTo(t.getTopLeft(find.byType(FilledButton)).dy));
   });
 }

@@ -366,6 +366,13 @@ class AuthRepository {
   Future<void> updateAccountPhone(String phone) =>
       _api.post('/app/account/phone', body: {'phone': phone});
 
+  /// GET /auth/account/me - profil akun terkini dari server.
+  Future<Account> fetchAccount() async {
+    final res = await _api.get('/auth/account/me');
+    final acc = (res is Map && res['account'] is Map) ? res['account'] as Map : const {};
+    return Account.fromJson(Map<String, dynamic>.from(acc));
+  }
+
   /// Slug workspace terakhir yang dibuka (buat auto-pilih saat login).
   Future<String?> lastWorkspaceSlug() => _store.lastWorkspaceSlug();
 

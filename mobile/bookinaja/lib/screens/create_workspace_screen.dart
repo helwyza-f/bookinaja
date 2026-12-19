@@ -106,6 +106,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
   String _waChoice = '';
   final _waCtrl = TextEditingController();
   final _waFocus = FocusNode();
+  final _waNoteKey = GlobalKey();
   String _waStatus = 'idle'; // idle | validating | valid | invalid (peringatan saja)
   Timer? _waDebounce;
   bool _busy = false;
@@ -128,6 +129,8 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
     super.initState();
     _name.addListener(_onNameChanged);
     _loadPendingReferral();
+    // ignore: discarded_futures
+    context.read<AuthController>().loadAccountPhone();
   }
 
   @override
@@ -522,7 +525,17 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
       try {
         ok = await context.read<CustomersRepository>().validatePhone(phone);
       } catch (_) {}
-      if (mounted && phone == _businessWa) setState(() => _waStatus = ok ? 'valid' : 'invalid');
+      if (!mounted || phone != _businessWa) return;
+      setState(() => _waStatus = ok ? 'valid' : 'invalid');
+      // Gulir agar keterangan tak tertutup tombol/keyboard.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final note = _waNoteKey.currentContext;
+        if (note == null || !_waFocus.hasFocus) return;
+        // ignore: discarded_futures
+        Scrollable.ensureVisible(note,
+            duration: const Duration(milliseconds: 200),
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      });
     });
   }
 
@@ -565,8 +578,10 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
           ),
         ),
         if (_waStatus == 'valid' || _waStatus == 'invalid') ...[
-          const SizedBox(height: 6),
-          Text(
+          Padding(
+            key: _waNoteKey,
+            padding: const EdgeInsets.only(top: 6, bottom: 8),
+            child: Text(
               _waStatus == 'valid'
                   ? 'Nomor WhatsApp aktif.'
                   : 'Nomor ini belum terdeteksi di WhatsApp. Cek lagi, atau tetap lanjut.',
@@ -574,6 +589,7 @@ class _CreateWorkspaceScreenState extends State<CreateWorkspaceScreen> {
                 color: _waStatus == 'valid' ? BK.live : BK.ink2,
                 fontWeight: FontWeight.w600,
               )),
+          ),
         ],
       ],
     ]);

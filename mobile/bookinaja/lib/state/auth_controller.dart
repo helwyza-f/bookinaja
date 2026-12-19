@@ -121,6 +121,27 @@ class AuthController extends ChangeNotifier {
     usedPhoneStep = true;
     notifyListeners();
   }
+
+  /// Sesi yang di-restore tak menyimpan nomor: ambil dari server bila kosong.
+  /// Hanya untuk tampilan, jadi gagal (offline) diabaikan.
+  Future<void> loadAccountPhone() async {
+    final a = _account;
+    if (a == null || isDemo || a.phone.trim().isNotEmpty) return;
+    try {
+      final fresh = await _repo.fetchAccount();
+      // Akun bisa sudah berganti/keluar selama menunggu.
+      if (!identical(_account, a) || fresh.phone.trim().isEmpty) return;
+      _account = Account(
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        phone: fresh.phone.trim(),
+        passwordSetupRequired: a.passwordSetupRequired,
+      );
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Workspace? get workspace => _workspace;
   CustomerAccount? get customer => _customer;
   bool get isLoggedIn => _role != AuthRole.none;
