@@ -111,7 +111,13 @@ const SLOTS: [number, number, string, string][][] = [
   [[0, 1, "Andi", "bg-emerald-500"], [2, 2, "Komunitas", "bg-blue-600"], [6, 2, "Maya", "bg-emerald-500"]],
 ];
 
-export function BookingMockup({ className }: { className?: string }) {
+export function BookingMockup({
+  className,
+  units = ["Unit A", "Unit B", "Unit C"],
+}: {
+  className?: string;
+  units?: [string, string, string];
+}) {
   return (
     <Frame title="Jadwal hari ini" className={className}>
       <div className="p-3">
@@ -123,7 +129,7 @@ export function BookingMockup({ className }: { className?: string }) {
             ))}
           </div>
         </div>
-        {["Unit A", "Unit B", "Unit C"].map((u, row) => (
+        {units.map((u, row) => (
           <div key={u} className="mt-2 grid grid-cols-[56px_1fr] items-center">
             <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">{u}</span>
             <div className="relative h-9 rounded-md bg-slate-100 dark:bg-slate-800">
@@ -155,12 +161,18 @@ export function BookingMockup({ className }: { className?: string }) {
   );
 }
 
-export function HeroMockup({ mode }: { mode: UseCaseMode }) {
+export function HeroMockup({
+  mode,
+  units,
+}: {
+  mode: UseCaseMode;
+  units?: [string, string, string];
+}) {
   if (mode === "pos_only") return <PosMockup />;
-  if (mode === "booking_only") return <BookingMockup />;
+  if (mode === "booking_only") return <BookingMockup units={units} />;
   return (
     <div>
-      <BookingMockup className="mr-10" />
+      <BookingMockup className="mr-10" units={units} />
       <PosMockup className="relative -mt-6 ml-10 hidden sm:block" />
     </div>
   );

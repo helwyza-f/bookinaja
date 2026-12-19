@@ -199,6 +199,17 @@ export default async function BlogArticlePage({
                     className="text-[1.0625rem] leading-8 text-slate-800 dark:text-slate-200"
                   >
                     {block.text}
+                    {block.link && (
+                      <>
+                        {" "}
+                        <Link
+                          href={block.link.href}
+                          className="font-semibold text-blue-600 underline underline-offset-4 hover:text-blue-700"
+                        >
+                          {block.link.label}
+                        </Link>
+                      </>
+                    )}
                   </p>
                 );
               })}

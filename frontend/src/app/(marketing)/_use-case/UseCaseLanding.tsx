@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { bookinajaWaLink } from "@/lib/brand";
 import { applyPlanPricing, fetchPlanPricing } from "@/lib/pricing";
+import { blogPosts } from "../blog/posts";
 import { getUseCase, type UseCase } from "./data";
 import { HeroMockup } from "./mockups";
 import { SOLUTIONS } from "./solutions";
@@ -180,7 +181,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
               </div>
             </div>
           </div>
-          <HeroMockup mode={uc.signupMode} />
+          <HeroMockup mode={uc.signupMode} units={uc.mockupUnits} />
         </section>
 
         {niche && (
@@ -264,6 +265,8 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
           </div>
         </section>
 
+        {uc.packages && <PackageExamples packages={uc.packages} />}
+
         {/* Fitur */}
         <section className="mt-24">
           <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
@@ -334,6 +337,7 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
           </div>
         </section>
 
+        <RelatedArticles slugs={uc.articles} />
         <RelatedLinks uc={uc} />
 
         {/* Final CTA */}
@@ -367,6 +371,86 @@ export async function UseCaseLanding({ slug }: { slug: string }) {
         </section>
       </div>
     </main>
+  );
+}
+
+function PackageExamples({
+  packages,
+}: {
+  packages: NonNullable<UseCase["packages"]>;
+}) {
+  return (
+    <section className="mt-24">
+      <p className="text-sm font-bold uppercase tracking-wider text-blue-600">
+        Contoh paket
+      </p>
+      <h2 className="mt-2 max-w-2xl [--fs:1.75rem] md:[--fs:2.25rem] text-foreground">
+        {packages.title}
+      </h2>
+      <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-300">
+        {packages.intro}
+      </p>
+      <ul className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card">
+        {packages.rows.map((row) => (
+          <li
+            key={row.name}
+            className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-5 py-4 md:grid-cols-[1fr_2fr_90px] md:items-center md:px-6"
+          >
+            <span className="text-base font-semibold text-foreground">
+              {row.name}
+            </span>
+            <span className="whitespace-nowrap text-sm font-semibold text-blue-600 md:order-3 md:text-right">
+              {row.duration}
+            </span>
+            <span className="col-span-2 text-sm leading-6 text-slate-600 dark:text-slate-400 md:col-span-1">
+              {row.note}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-6 text-sm font-semibold text-foreground">
+        {packages.extrasLabel}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {packages.extras.map((item) => (
+          <span
+            key={item}
+            className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            {item}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RelatedArticles({ slugs = [] }: { slugs?: string[] }) {
+  const posts = slugs.flatMap(
+    (slug) => blogPosts.find((p) => p.slug === slug) ?? [],
+  );
+  if (posts.length === 0) return null;
+
+  return (
+    <section className="mt-24">
+      <h2 className="[--fs:1.5rem] text-foreground">Panduan terkait</h2>
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
+        {posts.map((p) => (
+          <Link
+            key={p.slug}
+            href={`/blog/${p.slug}`}
+            className="group rounded-2xl border border-border bg-card p-5 transition-colors hover:border-blue-500/50"
+          >
+            <h3 className="[--fs:1.0625rem] text-foreground group-hover:text-blue-600">
+              {p.title}
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
+              {p.excerpt}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 

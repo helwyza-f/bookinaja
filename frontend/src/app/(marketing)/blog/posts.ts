@@ -3,7 +3,12 @@
 // didaftarkan ke sitemap lewat `blogSlugs`.
 
 export type Block =
-  | { type: "p"; text: string }
+  | {
+      type: "p";
+      text: string;
+      /** Tautan internal di akhir paragraf (tidak dirender di paragraf pembuka). */
+      link?: { href: string; label: string };
+    }
   | { type: "h2"; text: string }
   | { type: "ul"; items: string[] };
 
@@ -62,6 +67,7 @@ export const blogPosts: BlogPost[] = [
       {
         type: "p",
         text: "Alih-alih membalas chat manual, sediakan halaman booking online. Pelanggan memilih sesi yang masih kosong, mengisi data, dan membayar DP sendiri. Slot langsung terkunci begitu dibayar sehingga tidak mungkin dobel.",
+        link: { href: "/aplikasi-booking-studio", label: "Lihat cara kerja aplikasi booking studio foto." },
       },
       {
         type: "ul",
@@ -276,6 +282,7 @@ export const blogPosts: BlogPost[] = [
       {
         type: "p",
         text: "Bookinaja menyediakan semua fitur di atas dalam satu sistem: jadwal per ruang, paket dengan jam tertentu, DP online, pertanyaan booking, pengingat untuk pelanggan dan staff, kasir, serta laporan. Owner bisa mengelola semuanya dari web maupun aplikasi Android, dan bisa mencoba gratis 30 hari.",
+        link: { href: "/aplikasi-booking-studio", label: "Lihat halaman aplikasi booking studio Bookinaja." },
       },
     ],
     faqs: [
@@ -869,6 +876,7 @@ export const blogPosts: BlogPost[] = [
       {
         type: "p",
         text: "Di Bookinaja, setiap unit bisa punya banyak paket dengan durasi dan harga berbeda, paket bisa dibatasi pada jam tertentu (misalnya hanya pagi), urutannya bisa diatur sesuai keinginan, dan paket Pro mendukung harga fleksibel untuk jam sibuk maupun happy hour.",
+        link: { href: "/aplikasi-booking-studio", label: "Lihat contoh paket di aplikasi booking studio." },
       },
     ],
     faqs: [

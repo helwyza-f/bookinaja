@@ -1,6 +1,6 @@
 // Pasangan "sesudah pakai Bookinaja" untuk tiap pain point di data.ts
 // (urutan sama dengan painPoints). Dipisah supaya data.ts tetap ringkas.
-export const SOLUTIONS: Record<string, [string, string, string]> = {
+export const SOLUTIONS: Record<string, string[]> = {
   "aplikasi-kasir": [
     "Tiap transaksi tercatat otomatis, kas ditutup per shift lengkap dengan rekap per metode bayar.",
     "Ubah menu & harga dari HP kapan saja, layar kasir langsung ikut, tanpa cetak ulang.",
@@ -32,9 +32,10 @@ export const SOLUTIONS: Record<string, [string, string, string]> = {
     "Tutup kas per shift dengan rekap tunai & non-tunai, selisih langsung kelihatan.",
   ],
   "aplikasi-booking-studio": [
-    "Pelanggan memilih sesi, isi data, dan bayar DP sendiri lewat link booking studio.",
-    "Tiap ruang punya jadwal sendiri; sesi yang sudah dipesan terkunci otomatis.",
-    "DP ditagih di awal secara online, pelunasan tercatat rapi di tiap booking.",
+    "Kirim satu link. Klien melihat ruang, paket, harga, dan jam kosong sendiri.",
+    "Tiap ruang punya jadwal sendiri. Sesi yang sudah dipesan tertutup untuk klien lain.",
+    "Klien membayar DP saat memesan. Slot yang tidak dibayar terbuka lagi otomatis.",
+    "Tambahan masuk ke tagihan booking yang sama, jadi sisa bayarnya sudah pas saat pelunasan.",
   ],
   "booking-gaming": [
     "Durasi main tiap unit tercatat sistem, lengkap dengan perpanjangan waktu.",
