@@ -58,6 +58,29 @@ const sections: LegalSection[] = [
     ],
   },
   {
+    id: "whatsapp",
+    title: "WhatsApp Business Milik Tenant",
+    body: [
+      "Tenant dapat menghubungkan akun WhatsApp Business miliknya ke Bookinaja lewat proses resmi dari Meta, supaya info booking dikirim dari nomor tenant sendiri. Bookinaja hanya mengakses akun yang dipilih dan diizinkan tenant.",
+      "Kami tidak menjual data dari WhatsApp dan tidak memakainya untuk iklan.",
+    ],
+    bullets: [
+      "Data yang kami simpan: ID akun WhatsApp Business, nomor telepon dan nama yang tampil, status template pesan, serta token akses dalam bentuk terenkripsi.",
+      "Data yang kami kirim ke WhatsApp: nomor WhatsApp pelanggan dan isi info transaksinya, seperti konfirmasi booking, pengingat, pembayaran, dan nota.",
+      "Isi chat dan telepon antara pelanggan dan nomor tenant tidak kami simpan. Yang kami catat hanya pilihan pelanggan yang membalas BERHENTI atau MULAI, beserta nomor dan nama profilnya.",
+      "Tenant bisa memutuskan koneksi kapan saja di menu Pengaturan → Nomor WhatsApp. Token akses langsung dihapus dan pengiriman dari nomor itu berhenti. Akun dan nomor di Meta tetap milik tenant.",
+      "Untuk menghapus data WhatsApp lainnya, kirim permintaan ke support@bookinaja.com dari email akunmu. Bila tenant dihapus, data WhatsApp-nya ikut terhapus.",
+    ],
+  },
+  {
+    title: "WhatsApp Business Data (English)",
+    body: [
+      "Businesses can connect their own WhatsApp Business Account to Bookinaja through Meta Embedded Signup, so that booking updates are sent from their own number. We only access accounts that the business chooses to share with us. We do not sell WhatsApp data or use it for advertising.",
+      "We store the WhatsApp Business Account ID, phone number, display name, message template status and an encrypted access token. We send the customer's WhatsApp number and transaction details to WhatsApp in order to deliver the message. We do not store chats or calls between a business and its customers; we only record opt-out and opt-in replies with the customer's number and profile name.",
+      "A business can disconnect at any time in Settings → Nomor WhatsApp (WhatsApp number), which deletes the access token and stops sending from that number. To delete any other WhatsApp data, email support@bookinaja.com from the account email address.",
+    ],
+  },
+  {
     title: "Penyimpanan dan Keamanan Data",
     body: [
       "Kami menyimpan data selama diperlukan untuk menyediakan layanan, memenuhi kewajiban hukum, menyelesaikan sengketa, dan menjaga integritas catatan transaksi.",
@@ -98,7 +121,7 @@ export default function PrivacyPage() {
       eyebrow="Kebijakan Privasi"
       title="Kebijakan Privasi Bookinaja"
       subtitle="Penjelasan tentang bagaimana Bookinaja mengelola data pelanggan, tenant, transaksi, dan penggunaan platform."
-      effectiveDate="08 Mei 2026"
+      effectiveDate="19 Desember 2026"
       introTitle="Privasi penting untuk operasional yang sehat."
       introBody="Bookinaja dibangun untuk membantu bisnis mengelola booking dan operasional secara lebih rapi. Karena itu, kami juga perlu menjelaskan dengan jelas bagaimana data dikumpulkan, digunakan, dilindungi, dan dibagikan dalam batas yang diperlukan."
       sections={sections}

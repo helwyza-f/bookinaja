@@ -177,6 +177,8 @@ func deleteTenantTx(ctx context.Context, tx *sqlx.Tx, tenantID uuid.UUID) (strin
 		`DELETE FROM cash_movements c USING users u WHERE u.id = c.created_by AND u.tenant_id = $1`,
 		`DELETE FROM cash_sessions c USING users u WHERE (u.id = c.opened_by OR u.id = c.closed_by) AND u.tenant_id = $1`,
 		`DELETE FROM tenant_promo_redemptions p USING tenant_promo_codes c WHERE c.id = p.promo_id AND c.tenant_id = $1`,
+		// Nomor WhatsApp tenant (owner_id tanpa FK): token & catatannya ikut terhapus.
+		`DELETE FROM whatsapp_accounts WHERE owner_type = 'tenant' AND owner_id = $1`,
 		`DELETE FROM workspaces WHERE tenant_id = $1`,
 		`DELETE FROM tenants WHERE id = $1`,
 	}

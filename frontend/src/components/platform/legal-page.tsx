@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 type LegalSection = {
+  id?: string;
   title: string;
   body: string[];
   bullets?: string[];
@@ -76,7 +77,8 @@ export function LegalPage({
           {sections.map((section, index) => (
             <section
               key={section.title}
-              className="rounded-[2rem] border border-border bg-card/40 p-6 md:p-8 backdrop-blur-sm shadow-sm"
+              id={section.id}
+              className="scroll-mt-24 rounded-[2rem] border border-border bg-card/40 p-6 md:p-8 backdrop-blur-sm shadow-sm"
             >
               <div className="flex items-start gap-4">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/20">
