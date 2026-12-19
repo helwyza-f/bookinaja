@@ -333,8 +333,8 @@ func main() {
 			"unread_in":    c.UnreadIn,
 		}
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
-		// Notif ke grup WA tim (Fonnte), dibatasi per kontak.
-		opsnotify.NotifyWABAInbound(c.ID.String(), c.ProfileName, c.WAPhone, preview)
+		// Notif ke grup WA tim (Fonnte), tanpa data pelanggan, dibatasi per kontak.
+		opsnotify.NotifyWABAInbound(c.ID.String())
 	})
 	// Telepon WhatsApp: event panggilan (SDP offer/answer, status) → admin.
 	waSvc.SetCallHook(func(ctx context.Context, e whatsapp.CallEvent) {
@@ -356,7 +356,7 @@ func main() {
 		ev.Summary = sum
 		_ = realtimeHub.Publish(platformrealtime.PlatformWAInboxChannel(), ev)
 		if e.Type == "wa.call.incoming" && e.Contact != nil {
-			opsnotify.NotifyWABAInbound(e.Contact.ID.String(), e.Contact.ProfileName, e.Contact.WAPhone, "📞 Panggilan WhatsApp masuk")
+			opsnotify.NotifyWABACall(e.Contact.ID.String())
 			// Push ke perangkat admin (browser/PWA) walau panel tak terbuka.
 			name := e.Contact.ProfileName
 			if name == "" {
