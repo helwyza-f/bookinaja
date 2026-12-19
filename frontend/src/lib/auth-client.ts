@@ -106,6 +106,14 @@ export async function verifyAccountEmail(token: string) {
   return res.data;
 }
 
+export async function requestAccountPasswordReset(email: string) {
+  await api.post("/auth/password/reset/request", { email });
+}
+
+export async function resetAccountPassword(token: string, newPassword: string) {
+  await api.post("/auth/password/reset/verify", { token, new_password: newPassword });
+}
+
 export async function getAccountMe() {
   const res = await api.get<AuthMeResponse>("/auth/account/me");
   return {
