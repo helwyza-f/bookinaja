@@ -12,7 +12,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -213,8 +212,21 @@ func NotifyMany(event string, messages []string) {
 	}()
 }
 
+// Isi notif WABA sengaja tanpa nama, nomor, atau isi chat: data itu berasal
+// dari WhatsApp Business Platform (Meta) dan tidak boleh diteruskan ke Fonnte.
+const (
+	wabaChatMessage = "💬 *Ada chat WhatsApp baru*\n\nBuka admin panel → WA Inbox untuk melihat dan membalas."
+	wabaCallMessage = "📞 *Ada panggilan WhatsApp masuk*\n\nBuka admin panel → WA Inbox untuk melihat dan menelepon balik."
+)
+
 // NotifyWABAInbound - notif chat WABA masuk, dibatasi per kontak sesuai cooldown.
-func NotifyWABAInbound(contactKey, name, phone, preview string) {
+// contactKey hanya dipakai untuk membatasi frekuensi, tidak ikut dikirim.
+func NotifyWABAInbound(contactKey string) { notifyWABA(contactKey, wabaChatMessage) }
+
+// NotifyWABACall - notif panggilan WABA masuk; cooldown-nya sama dengan chat.
+func NotifyWABACall(contactKey string) { notifyWABA(contactKey, wabaCallMessage) }
+
+func notifyWABA(contactKey, message string) {
 	s, ok := current()
 	if !ok || !s.Enabled || s.GroupID == "" || !s.Events[EventWABAInbound] {
 		return
@@ -236,14 +248,7 @@ func NotifyWABAInbound(contactKey, name, phone, preview string) {
 	}
 	mu.Unlock()
 
-	if r := []rune(strings.TrimSpace(preview)); len(r) > 200 {
-		preview = string(r[:200]) + "…"
-	}
-	who := strings.TrimSpace(name)
-	if who == "" {
-		who = "-"
-	}
-	Notify(EventWABAInbound, fmt.Sprintf("💬 *Chat WABA masuk*\nDari: %s (+%s)\nPesan: %s\n\nBalas di admin panel → WA Inbox.", who, phone, preview))
+	Notify(EventWABAInbound, message)
 }
 
 func stamp() string {
