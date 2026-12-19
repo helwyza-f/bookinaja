@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getAccountMe, googleAuthAccount, loginAccount } from "@/lib/auth-client";
 import { clearTenantSession } from "@/lib/tenant-session";
-import { getCentralAdminForgotPasswordUrl } from "@/lib/tenant";
 import { getTenantAdminEntryUrl } from "@/lib/workspace-entry";
 
 function LoginScreen() {
@@ -23,7 +22,6 @@ function LoginScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const forgotPasswordUrl = getCentralAdminForgotPasswordUrl();
 
   useEffect(() => {
     if (searchParams.get("signed_out") !== "1") return;
@@ -188,7 +186,7 @@ function LoginScreen() {
               </label>
               <div className="-mt-2 flex justify-end">
                 <Link
-                  href={forgotPasswordUrl}
+                  href="/reset-password"
                   className="text-sm font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline"
                 >
                   Lupa password?
