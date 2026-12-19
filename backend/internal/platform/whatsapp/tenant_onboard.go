@@ -96,6 +96,12 @@ func SubscribeApp(ctx context.Context, wabaID, token string) error {
 	return err
 }
 
+// UnsubscribeApp: berhenti menerima webhook dari WABA (saat tenant memutuskan).
+func UnsubscribeApp(ctx context.Context, wabaID, token string) error {
+	_, err := graphDo(ctx, http.MethodDelete, wabaID+"/subscribed_apps", token, nil)
+	return err
+}
+
 func RegisterPhone(ctx context.Context, phoneNumberID, token, pin string) error {
 	_, err := graphDo(ctx, http.MethodPost, phoneNumberID+"/register", token, map[string]any{
 		"messaging_product": "whatsapp", "pin": pin,

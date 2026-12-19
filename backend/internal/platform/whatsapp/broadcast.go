@@ -242,3 +242,14 @@ func (r *Repository) SetOptOut(ctx context.Context, contactID uuid.UUID, out boo
 		`UPDATE whatsapp_contacts SET marketing_opt_out = $2, updated_at = now() WHERE id = $1`, contactID, out)
 	return affected(res, err)
 }
+
+// UpsertOptOut mencatat BERHENTI/MULAI dari nomor tenant (tanpa isi chat).
+func (r *Repository) UpsertOptOut(ctx context.Context, accountID uuid.UUID, phone, name string, out bool) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO whatsapp_contacts (account_id, wa_phone, profile_name, status, marketing_opt_out, updated_at)
+		VALUES ($1,$2,$3,'resolved',$4,now())
+		ON CONFLICT (account_id, wa_phone) DO UPDATE SET
+			marketing_opt_out = EXCLUDED.marketing_opt_out, updated_at = now()`,
+		accountID, phone, name, out)
+	return err
+}
