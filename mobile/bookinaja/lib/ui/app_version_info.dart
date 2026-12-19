@@ -32,6 +32,9 @@ class AppVersionInfo {
   /// Build number, mis. "9" (kosong bila belum termuat).
   static String get build => _build;
 
+  /// Untuk server, mis. "1.0.1+9" (kosong bila belum termuat).
+  static String get full => _version.isEmpty ? '' : '$_version+$_build';
+
   /// Format tampil: "v1.0.1 (9)" - atau "v1.0.1" bila build kosong,
   /// atau "" bila versi belum termuat (pemanggil boleh sembunyikan).
   static String get display {

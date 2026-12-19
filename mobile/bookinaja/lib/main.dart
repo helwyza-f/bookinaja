@@ -28,6 +28,7 @@ import 'screens/cash_pin_sheet.dart' show promptManagerPin, managerPinActionProm
 import 'ui/nav_key.dart';
 import 'repositories/inventory_repository.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'state/cash_controller.dart';
 import 'state/inventory_controller.dart';
@@ -103,6 +104,13 @@ void main() async {
   await BkFeedbackSettings.instance.load(); // preferensi haptic/suara lokal
   await AppVersionInfo.ensureLoaded(); // versi+build utk ditampilkan di layar (dari pubspec)
   final api = ApiClient();
+  if (AppVersionInfo.full.isNotEmpty) {
+    api.appVersion = '${Platform.isIOS ? 'ios' : 'android'}/${AppVersionInfo.full}';
+  }
+  api.onUpdateRequired = AppUpdateService.instance.onRequiredSignal;
+  // Keranjang kasir masih terisi → dialog update wajib menunggu dulu.
+  AppUpdateService.instance.isBusy = () =>
+      (appNavigatorKey.currentContext?.read<PosController>().cartCount ?? 0) > 0;
   final tokenStore = TokenStore();
 
   // Refresh-on-401: sebelum force-logout, ApiClient coba tukar refresh token
