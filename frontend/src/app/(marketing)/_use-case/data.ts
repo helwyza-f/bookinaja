@@ -26,6 +26,16 @@ export type UseCase = {
   painPoints: { title: string; body: string }[];
   features: string[];
   faqs: UseCaseFaq[];
+  /** Contoh susunan paket (opsional), tampil sebagai daftar harga contoh. */
+  packages?: {
+    title: string;
+    intro: string;
+    rows: { name: string; duration: string; note: string }[];
+    extrasLabel: string;
+    extras: string[];
+  };
+  /** Slug artikel blog terkait. */
+  articles?: string[];
   // Cross-link ke use-case lain (slug)
   related: string[];
 };
@@ -398,54 +408,97 @@ export const useCases: UseCase[] = [
     slug: "aplikasi-booking-studio",
     eyebrow: "Aplikasi Booking Studio",
     signupMode: "booking_only",
-    seoTitle: "Aplikasi Booking Studio Foto & Creative Space Online",
+    seoTitle: "Aplikasi Booking Studio Foto: Pilih Paket & Bayar DP",
     seoDescription:
-      "Aplikasi booking studio foto & creative space: pelanggan pilih sesi, isi data, dan bayar DP sendiri. Jadwal studio rapi tanpa bentrok. Mulai gratis dengan Bookinaja.",
+      "Aplikasi booking studio foto: klien pilih ruang, paket, dan jam kosong, lalu bayar DP dari HP. Jadwal per ruang anti bentrok. Coba gratis 30 hari.",
     keywords: [
       "aplikasi booking studio",
+      "aplikasi booking studio foto",
       "booking studio foto online",
       "aplikasi reservasi studio",
-      "sistem booking creative space",
+      "booking self photo studio",
     ],
     h1: "Aplikasi booking studio foto & creative space",
     subhead:
-      "Pelanggan memilih sesi, mengisi data, dan membayar DP sendiri. Jadwal tiap ruang studio terkunci otomatis sehingga tidak bentrok.",
+      "Klien memilih ruang, paket, dan jam yang kosong, lalu membayar DP sendiri. Jadwal tiap ruang terkunci otomatis sehingga tidak bentrok.",
     audience: [
-      "Studio foto & video",
-      "Podcast & recording room",
-      "Creative & rental space",
-      "Makeup & prewedding studio",
+      "Studio foto keluarga & wisuda",
+      "Self photo studio",
+      "Studio prewedding & produk",
+      "Podcast, video & creative space",
     ],
     painPoints: [
       {
-        title: "Booking sesi lewat chat",
-        body: "Pelanggan memesan sesi sendiri lewat halaman booking, jadi tim tidak perlu balas chat satu per satu.",
+        title: "Admin menjawab pertanyaan yang sama",
+        body: "Harga paket, isi paket, dan jam kosong ditanya berulang kali lewat DM dan WhatsApp.",
       },
       {
-        title: "Jadwal antar-ruang tabrakan",
-        body: "Begitu sesi dibayar, slot ruang itu tertutup untuk pelanggan lain.",
+        title: "Dua klien dijanjikan jam yang sama",
+        body: "Jadwal tercatat di chat, buku, dan ingatan admin, jadi ruang yang sama bisa terjual dua kali.",
       },
       {
-        title: "DP sulit ditagih",
-        body: "DP dibayar online saat memesan sehingga no-show berkurang.",
+        title: "Sudah pesan, tapi tidak datang",
+        body: "Tanpa DP, slot akhir pekan bisa kosong padahal ada klien lain yang mau.",
+      },
+      {
+        title: "Tambahan lupa ditagih",
+        body: "Cetak foto, tambah orang, atau sewa properti dicatat terpisah, lalu terlewat saat pelunasan.",
       },
     ],
     features: [
-      "Jadwal per ruang & sesi",
-      "Booking + DP online mandiri",
-      "Kunci slot otomatis anti-bentrok",
-      "Notifikasi booking masuk",
+      "Jadwal terpisah untuk tiap ruang studio",
+      "Paket dengan durasi & harga sendiri",
+      "Paket khusus jam tertentu, misalnya sesi pagi",
+      "DP sesuai persentase yang kamu atur",
+      "Slot terkunci otomatis, anti bentrok",
+      "Tambahan seperti cetak foto & sewa properti",
+      "Pertanyaan ke pelanggan saat booking",
+      "Pindah jadwal tanpa membuat booking baru",
       "Laporan okupansi per ruang",
     ],
     faqs: [
       {
         q: "Bisa untuk beberapa ruang studio sekaligus?",
-        a: "Bisa. Atur beberapa ruang dengan jadwal dan sesi masing-masing.",
+        a: "Bisa. Setiap ruang punya jadwal, paket, dan harga sendiri, jadi Studio A dan Studio B bisa dipesan di jam yang sama tanpa bentrok.",
       },
       {
-        q: "Pelanggan perlu install aplikasi?",
-        a: "Tidak. Cukup buka halaman booking lewat browser, pilih sesi, dan bayar.",
+        q: "Bisa membuat paket keluarga, wisuda, atau prewedding?",
+        a: "Bisa. Buat paket di tiap ruang dengan nama, durasi, dan harga masing-masing. Paket juga bisa dibatasi ke jam tertentu, misalnya hanya sesi pagi.",
       },
+      {
+        q: "Bagaimana klien membayar DP?",
+        a: "Kamu menentukan persentase DP dan cara bayarnya, misalnya transfer bank atau QRIS. Klien membayar dari halaman booking dan bisa mengunggah bukti bayar untuk kamu verifikasi.",
+      },
+      {
+        q: "Apa yang terjadi kalau klien belum membayar DP?",
+        a: "Slot ditahan 15 menit supaya klien sempat membayar. Kalau lewat tanpa pembayaran, jam itu terbuka lagi untuk klien lain.",
+      },
+      {
+        q: "Bagaimana dengan klien yang tetap memesan lewat WhatsApp?",
+        a: "Admin bisa memasukkan booking sendiri dari dashboard. Pesanan dari WhatsApp, datang langsung, dan halaman booking masuk ke jadwal yang sama.",
+      },
+      {
+        q: "Klien perlu install aplikasi?",
+        a: "Tidak. Klien cukup membuka link booking di browser HP, misalnya dari bio Instagram atau balasan WhatsApp.",
+      },
+    ],
+    packages: {
+      title: "Susun paket foto seperti di daftar hargamu",
+      intro:
+        "Setiap ruang bisa punya paket sendiri. Nama, durasi, dan harganya kamu yang tentukan. Contohnya seperti ini:",
+      rows: [
+        { name: "Self photo", duration: "30 menit", note: "Sesi singkat, cocok untuk 1 sampai 4 orang" },
+        { name: "Foto keluarga", duration: "1 jam", note: "Ruang besar dengan pilihan latar" },
+        { name: "Foto wisuda", duration: "1 jam", note: "Bisa dibatasi ke sesi pagi saja" },
+        { name: "Prewedding", duration: "3 jam", note: "Waktu lebih panjang untuk ganti kostum" },
+      ],
+      extrasLabel: "Contoh tambahan yang bisa dipilih klien",
+      extras: ["Cetak foto", "Tambah orang", "Sewa properti", "Makeup"],
+    },
+    articles: [
+      "aplikasi-booking-studio-foto",
+      "cara-kelola-booking-studio-foto",
+      "cara-menentukan-harga-sewa-per-jam",
     ],
     related: ["aplikasi-booking", "booking-kasir"],
   },

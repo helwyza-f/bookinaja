@@ -3,9 +3,15 @@
 // didaftarkan ke sitemap lewat `blogSlugs`.
 
 export type Block =
-  | { type: "p"; text: string }
+  | {
+      type: "p";
+      text: string;
+      /** Tautan internal di akhir paragraf (tidak dirender di paragraf pembuka). */
+      link?: { href: string; label: string };
+    }
   | { type: "h2"; text: string }
-  | { type: "ul"; items: string[] };
+  | { type: "ul"; items: string[] }
+  | { type: "table"; head: string[]; rows: string[][] };
 
 export type BlogFaq = { q: string; a: string };
 
@@ -62,6 +68,7 @@ export const blogPosts: BlogPost[] = [
       {
         type: "p",
         text: "Alih-alih membalas chat manual, sediakan halaman booking online. Pelanggan memilih sesi yang masih kosong, mengisi data, dan membayar DP sendiri. Slot langsung terkunci begitu dibayar sehingga tidak mungkin dobel.",
+        link: { href: "/aplikasi-booking-studio", label: "Lihat cara kerja aplikasi booking studio foto." },
       },
       {
         type: "ul",
@@ -276,6 +283,7 @@ export const blogPosts: BlogPost[] = [
       {
         type: "p",
         text: "Bookinaja menyediakan semua fitur di atas dalam satu sistem: jadwal per ruang, paket dengan jam tertentu, DP online, pertanyaan booking, pengingat untuk pelanggan dan staff, kasir, serta laporan. Owner bisa mengelola semuanya dari web maupun aplikasi Android, dan bisa mencoba gratis 30 hari.",
+        link: { href: "/aplikasi-booking-studio", label: "Lihat halaman aplikasi booking studio Bookinaja." },
       },
     ],
     faqs: [
@@ -869,6 +877,7 @@ export const blogPosts: BlogPost[] = [
       {
         type: "p",
         text: "Di Bookinaja, setiap unit bisa punya banyak paket dengan durasi dan harga berbeda, paket bisa dibatasi pada jam tertentu (misalnya hanya pagi), urutannya bisa diatur sesuai keinginan, dan paket Pro mendukung harga fleksibel untuk jam sibuk maupun happy hour.",
+        link: { href: "/aplikasi-booking-studio", label: "Lihat contoh paket di aplikasi booking studio." },
       },
     ],
     faqs: [
@@ -976,7 +985,7 @@ export const blogPosts: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Bookinaja dimulai dari Rp99.999 per bulan (Starter) dan Rp199.999 per bulan (Pro), dengan harga tahunan yang lebih hemat (Pro Rp1.999.999 per tahun). Semua fitur Pro bisa dicoba gratis 30 hari tanpa kartu kredit.",
+        text: "Bookinaja dimulai dari Rp99.999 per bulan (Starter) dan Rp299.999 per bulan (Pro), dengan harga tahunan yang lebih hemat (Pro Rp2.999.999 per tahun). Semua fitur Pro bisa dicoba gratis 30 hari tanpa kartu kredit.",
       },
       { type: "h2", text: "Booking online & DP" },
       {
@@ -1032,75 +1041,46 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: "aplikasi-kasir-terbaik-umkm",
-    title: "Aplikasi Kasir Terbaik untuk UMKM 2026: Perbandingan Harga & Fitur",
-    description:
-      "Perbandingan aplikasi kasir (POS) populer di Indonesia: Majoo, Moka, Pawoon, Olsera, Qasir, dan Bookinaja. Harga, kelebihan, dan cocok untuk bisnis apa.",
-    keywords: [
-      "aplikasi kasir terbaik",
-      "aplikasi kasir umkm",
-      "perbandingan aplikasi kasir",
-      "aplikasi pos terbaik indonesia",
-      "harga aplikasi kasir",
-    ],
+    title: "10 Aplikasi Kasir Terbaik di Indonesia 2026: Harga & Kelebihan",
+    description: "Perbandingan 10 aplikasi kasir di Indonesia 2026: Majoo, Moka, Pawoon, Olsera, Qasir, Kasir Pintar, iREAP, Loyverse, ESB, dan Bookinaja, lengkap dengan harga resmi.",
+    keywords: ["aplikasi kasir terbaik", "10 aplikasi kasir terbaik", "aplikasi kasir terbaik 2026", "aplikasi kasir umkm terbaik", "perbandingan aplikasi kasir"],
     datePublished: "2026-12-08",
-    readingMinutes: 7,
-    excerpt:
-      "Majoo, Moka, Pawoon, Olsera, Qasir, atau Bookinaja? Ini perbandingan harga dan kecocokannya supaya kamu tidak salah pilih.",
+    dateModified: "2026-12-19",
+    readingMinutes: 8,
+    excerpt: "Sepuluh aplikasi kasir, harga dari situs resminya, dan jenis usaha yang paling cocok untuk masing-masing.",
     body: [
-      {
-        type: "p",
-        text: "Memilih aplikasi kasir bukan soal mana yang paling terkenal, tetapi mana yang paling cocok dengan cara bisnismu berjalan. Berikut ringkasan aplikasi kasir populer di Indonesia. Harga per Desember 2026 dan bisa berubah, jadi cek situs resmi masing-masing sebelum memutuskan.",
-      },
+      { type: "p", text: "Aplikasi kasir terbaik adalah yang cocok dengan cara usahamu berjalan, bukan yang paling terkenal. Daftar ini disusun tim Bookinaja, dan Bookinaja ikut di dalamnya. Karena itu urutannya bukan peringkat, dan harga diambil dari situs resmi tiap aplikasi pada 19 Desember 2026." },
+      { type: "h2", text: "Ringkasan harga 10 aplikasi kasir" },
+      { type: "table", head: ["Aplikasi", "Harga mulai", "Versi gratis", "Cocok untuk"], rows: [["Majoo", "Rp249.000 per outlet/bulan", "Tidak tercantum", "F&B dan retail yang butuh modul lengkap"], ["Moka POS", "Rp299.000 per outlet/bulan", "Uji coba 14 hari", "Cafe dan restoran"], ["Pawoon", "Rp299.000 per outlet/bulan (Pro)", "Ada, 7 transaksi per hari", "Usaha yang baru mulai mencatat"], ["Olsera", "Rp1.288.000 per tahun (harga promo)", "Uji coba 14 hari", "Toko dan F&B"], ["Qasir", "Rp699.000 per tahun", "Uji coba 7 hari", "Warung dan toko kecil"], ["Kasir Pintar", "Rp666.000 per tahun", "Ada, hingga 1.000 barang", "Toko dengan satu kasir"], ["iREAP POS Pro", "Rp99.000 per bulan", "Uji coba 14 hari", "Retail dan distributor"], ["Loyverse", "Gratis, fitur tambahan berbayar", "Ada", "Usaha kecil yang butuh fitur dasar"], ["ESB POS", "Rp0 dengan syarat, Advanced Rp499.000/bulan", "Ada, dengan syarat", "Restoran"], ["Bookinaja", "Rp99.999 per bulan", "Uji coba 30 hari", "Usaha yang menerima booking"]] },
       { type: "h2", text: "1. Majoo" },
-      {
-        type: "p",
-        text: "Ekosistem lengkap untuk F&B dan retail: kasir, inventori, CRM, hingga payroll di paket atas. Mulai sekitar Rp249.000 per outlet per bulan. Cocok untuk bisnis yang sudah punya beberapa outlet dan butuh modul operasional lengkap.",
-      },
+      { type: "p", text: "Majoo menyediakan kasir, pencatatan keuangan, dan pengelolaan karyawan dalam paket bertingkat: Rp249.000, Rp499.000, dan Rp999.000 per outlet per bulan. Paket tertinggi mencakup penggajian. Cocok kalau kamu ingin banyak modul dari satu penyedia dan siap membayar per outlet." },
       { type: "h2", text: "2. Moka POS" },
-      {
-        type: "p",
-        text: "Aplikasi kasir yang mapan dengan laporan dan manajemen outlet yang matang. Paket Basic sekitar Rp299.000 per outlet per bulan. Cocok untuk cafe dan restoran yang menginginkan sistem kasir yang stabil.",
-      },
+      { type: "p", text: "Moka punya tiga paket: Basic Rp299.000, Pro Rp499.000, dan Enterprise Rp799.000 per outlet per bulan. Ada uji coba gratis 14 hari. Cocok untuk cafe dan restoran yang mencari sistem kasir yang sudah lama dipakai banyak usaha.", link: {"href": "/blog/alternatif-moka-pos", "label": "Baca alternatif Moka POS."} },
       { type: "h2", text: "3. Pawoon" },
-      {
-        type: "p",
-        text: "Punya paket gratis dengan batasan, lalu paket berbayar untuk fitur lebih lengkap. Pilihan yang masuk akal untuk usaha yang baru mulai mencatat penjualan.",
-      },
+      { type: "p", text: "Pawoon punya versi gratis untuk satu outlet dengan batas 7 transaksi per hari dan laporan standar. Paket Pro tercantum Rp299.000 per outlet per bulan dengan transaksi tanpa batas. Versi gratisnya cukup untuk mencoba, tetapi cepat penuh kalau usahamu mulai ramai." },
       { type: "h2", text: "4. Olsera" },
-      {
-        type: "p",
-        text: "Dibayar tahunan dengan harga per bulan yang relatif terjangkau, mulai sekitar Rp107.000 per bulan bila dihitung dari paket tahunan. Cocok untuk toko dan F&B yang ingin kasir plus toko online.",
-      },
+      { type: "p", text: "Olsera dibayar tahunan. Harga promonya Rp1.288.000 untuk Basic, Rp1.988.000 untuk Premium, dan Rp2.688.000 untuk Pro. Paket Basic berjalan di Android dan Windows. Perhatikan bahwa harga normalnya lebih tinggi, jadi tanyakan harga perpanjangan sebelum membeli." },
       { type: "h2", text: "5. Qasir" },
-      {
-        type: "p",
-        text: "Punya versi gratis yang cukup untuk warung dan toko kecil, dengan paket Pro untuk fitur tambahan. Cocok untuk usaha mikro yang ingin mulai dengan biaya minimal.",
-      },
-      { type: "h2", text: "6. Bookinaja" },
-      {
-        type: "p",
-        text: "Satu-satunya di daftar ini yang menggabungkan booking online dengan kasir dalam satu aplikasi. Pelanggan memesan jadwal dan membayar DP lewat link booking, lalu pelunasan dan penjualan tambahan tercatat di kasir. Mulai Rp99.999 per bulan, coba gratis 30 hari.",
-      },
-      { type: "h2", text: "Cara memilih" },
-      {
-        type: "ul",
-        items: [
-          "Hanya butuh catat penjualan dan stok sederhana: mulai dari versi gratis (Qasir, Pawoon).",
-          "F&B atau retail multi-outlet dengan kebutuhan ERP: Majoo atau Moka.",
-          "Bisnis yang menjual jadwal (studio, rental, lapangan, salon, rental PS): Bookinaja.",
-          "Selalu manfaatkan masa trial dan coba alur harian yang sesungguhnya sebelum membayar.",
-        ],
-      },
+      { type: "p", text: "Qasir sekarang menawarkan uji coba 7 hari, lalu paket Pro Rp699.000 dan Pro Plus Rp1.199.000 per tahun sebelum pajak. Jumlah akun staf tidak dibatasi. Cocok untuk warung dan toko kecil yang ingin biaya tahunan ringan." },
+      { type: "h2", text: "6. Kasir Pintar" },
+      { type: "p", text: "Versi gratisnya menampung hingga 1.000 barang untuk satu pengguna, dengan 3 laporan standar dan tanda air di struk. Paket Pro tercantum Rp666.000 per tahun dan menyertakan 5 akun staf. Versi desktop dan iOS dijual dalam paket terpisah." },
+      { type: "h2", text: "7. iREAP POS Pro" },
+      { type: "p", text: "iREAP memakai harga per perangkat: Rp99.000 per bulan atau Rp500.000 per tahun. Ada aplikasi untuk kasir dan untuk salesman, jadi menarik bagi retail atau distributor yang punya tenaga penjual di lapangan." },
+      { type: "h2", text: "8. Loyverse" },
+      { type: "p", text: "Kasir, stok dasar, dan program loyalti Loyverse gratis, dengan riwayat laporan 31 hari. Fitur lanjutan dibayar terpisah dalam dolar, misalnya manajemen karyawan 5 dolar AS per karyawan per bulan. Hitung dulu totalnya kalau kamu butuh beberapa tambahan sekaligus." },
+      { type: "h2", text: "9. ESB POS" },
+      { type: "p", text: "ESB berfokus pada usaha kuliner. Paket Basic tercantum mulai Rp0 dengan syarat tertentu untuk restoran yang belum punya cabang, dan paket Advanced mulai Rp499.000 per bulan untuk restoran multi-cabang." },
+      { type: "h2", text: "10. Bookinaja" },
+      { type: "p", text: "Bookinaja menggabungkan booking online, DP, dan kasir. Pelanggan memilih jadwal lewat link, membayar DP, lalu pelunasan dan penjualan tambahan masuk ke catatan yang sama. Starter Rp99.999 per bulan untuk satu akun owner, Pro Rp299.999 per bulan dengan akun staf dan stok. Kalau usahamu tidak menerima booking dan punya banyak outlet, aplikasi lain di daftar ini bisa lebih pas.", link: {"href": "/booking-kasir", "label": "Lihat cara kerja booking dan kasir Bookinaja."} },
+      { type: "h2", text: "Cara memilih sesuai usahamu" },
+      { type: "ul", items: ["Baru mulai dan transaksi masih sedikit: coba versi gratis Kasir Pintar, Loyverse, atau Pawoon.", "Warung atau toko kecil dengan anggaran tahunan: bandingkan Qasir, Kasir Pintar, dan iREAP.", "Cafe atau restoran: bandingkan Moka, Majoo, Olsera, dan ESB.", "Studio, lapangan, salon, rental PS, atau usaha lain yang menjual jadwal: coba Bookinaja.", "Punya beberapa outlet: kalikan harga per outlet dulu, karena totalnya bisa jauh berbeda."] },
+      { type: "h2", text: "Cek ini sebelum membayar" },
+      { type: "ul", items: ["Harga perpanjangan setelah masa promo selesai.", "Apakah harga dihitung per outlet, per perangkat, atau per akun.", "Batas produk, transaksi, dan akun staf.", "Printer dan perangkat yang didukung.", "Cara mengambil datamu kalau nanti pindah aplikasi."] },
     ],
     faqs: [
-      {
-        q: "Aplikasi kasir mana yang gratis?",
-        a: "Qasir dan Pawoon menyediakan versi gratis dengan batasan fitur. Bookinaja menyediakan trial gratis 30 hari dengan semua fitur Pro.",
-      },
-      {
-        q: "Aplikasi kasir mana yang ada fitur booking?",
-        a: "Bookinaja menggabungkan booking online, DP, dan kasir dalam satu aplikasi, sehingga cocok untuk bisnis berbasis jadwal.",
-      },
+      { q: "Apa aplikasi kasir terbaik yang gratis?", a: "Kasir Pintar, Loyverse, dan Pawoon mencantumkan versi gratis per Desember 2026. Batasannya berbeda: Pawoon 7 transaksi per hari, Kasir Pintar hingga 1.000 barang untuk satu pengguna, dan Loyverse menyimpan laporan 31 hari." },
+      { q: "Berapa harga aplikasi kasir per bulan?", a: "Di daftar ini, paket berbayar berkisar dari sekitar Rp42.000 per bulan jika dibayar tahunan sampai Rp999.000 per outlet per bulan, tergantung fitur." },
+      { q: "Aplikasi kasir mana yang cocok untuk usaha dengan booking?", a: "Bookinaja dibuat untuk usaha yang menjual jadwal, seperti studio, lapangan, salon, dan rental PS. Booking, DP, dan kasir tercatat di satu tempat." },
     ],
     ctaHref: "/aplikasi-kasir",
     ctaLabel: "Lihat aplikasi kasir Bookinaja",
@@ -1138,7 +1118,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Bookinaja sebagai alternatif" },
       {
         type: "p",
-        text: "Bookinaja menggabungkan booking online dan kasir. Pelanggan memilih jadwal dan membayar DP lewat link booking, slot terkunci otomatis, lalu pelunasan dan penjualan tambahan dicatat di kasir. Paket Pro mencakup stok dan resep, akun staf, loyalti, dan harga jam sibuk, mulai Rp199.999 per bulan atau Rp1.999.999 per tahun.",
+        text: "Bookinaja menggabungkan booking online dan kasir. Pelanggan memilih jadwal dan membayar DP lewat link booking, slot terkunci otomatis, lalu pelunasan dan penjualan tambahan dicatat di kasir. Paket Pro mencakup stok dan resep, akun staf, loyalti, dan harga jam sibuk, mulai Rp299.999 per bulan atau Rp2.999.999 per tahun.",
       },
       { type: "h2", text: "Kapan tetap pakai Moka?" },
       {
@@ -1228,17 +1208,20 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: "aplikasi-rental-ps-playstation",
-    title: "Aplikasi Rental PS: Kelola Booking, Sesi Main & Kasir Jadi Satu",
+    title: "Aplikasi Billing Rental PS: Waktu Main, Booking & Kasir Jadi Satu",
     description:
       "Cara mengelola rental PlayStation dengan aplikasi: booking per konsol, sesi main per jam, DP online, kasir snack, dan laporan pendapatan per unit.",
     keywords: [
+      "aplikasi billing rental ps",
       "aplikasi rental ps",
+      "aplikasi kasir rental ps",
       "aplikasi rental playstation",
       "billing rental ps",
       "booking rental ps online",
       "sistem rental ps",
     ],
     datePublished: "2026-12-08",
+    dateModified: "2026-12-19",
     readingMinutes: 5,
     excerpt:
       "Rental PS ramai di malam dan akhir pekan, tapi sering kacau soal jadwal dan pembayaran. Ini cara merapikannya dengan satu aplikasi.",
@@ -1300,6 +1283,7 @@ export const blogPosts: BlogPost[] = [
       "aplikasi pos gratis",
     ],
     datePublished: "2026-12-09",
+    dateModified: "2026-12-19",
     readingMinutes: 5,
     excerpt:
       "Versi gratis menarik untuk mulai, tapi tidak selalu paling hemat. Ini cara menilai kapan gratis cukup dan kapan perlu berbayar.",
@@ -1308,6 +1292,9 @@ export const blogPosts: BlogPost[] = [
         type: "p",
         text: "Banyak aplikasi kasir menawarkan versi gratis. Untuk usaha yang baru mulai mencatat penjualan, ini pilihan yang masuk akal. Tetapi seiring bisnis tumbuh, batasan versi gratis sering justru membuat operasional lebih lambat.",
       },
+      { type: "h2", text: "Aplikasi kasir yang punya versi gratis" },
+      { type: "table", head: ["Aplikasi", "Batas versi gratis"], rows: [["Pawoon", "7 transaksi per hari, satu outlet, laporan standar"], ["Kasir Pintar", "Hingga 1.000 barang, satu pengguna, struk dengan tanda air"], ["Loyverse", "Riwayat laporan 31 hari, fitur tambahan berbayar"]] },
+      { type: "p", text: "Batas di atas diambil dari situs resmi masing-masing pada 19 Desember 2026.", link: {"href": "/blog/aplikasi-kasir-terbaik-umkm", "label": "Lihat perbandingan 10 aplikasi kasir."} },
       { type: "h2", text: "Kapan versi gratis sudah cukup" },
       {
         type: "ul",
@@ -2378,6 +2365,65 @@ export const blogPosts: BlogPost[] = [
     ],
     ctaHref: "/aplikasi-booking-lapangan",
     ctaLabel: "Lihat aplikasi booking lapangan",
+  },
+  {
+    slug: "harga-aplikasi-kasir",
+    title: "Harga Aplikasi Kasir 2026: Daftar Biaya per Bulan & per Tahun",
+    description: "Daftar harga aplikasi kasir 2026 dari situs resmi: Moka, Majoo, Olsera, Kasir Pintar, Qasir, ESB, dan lainnya, plus cara menghitung biaya sebenarnya.",
+    keywords: ["harga aplikasi kasir", "harga aplikasi kasir moka", "harga aplikasi kasir majoo", "harga aplikasi kasir olsera", "biaya aplikasi kasir per bulan"],
+    datePublished: "2026-12-19",
+    readingMinutes: 5,
+    excerpt: "Harga resmi aplikasi kasir per Desember 2026, dan cara menghitung biaya setahun supaya tidak salah membandingkan.",
+    body: [
+      { type: "p", text: "Harga aplikasi kasir sulit dibandingkan karena ada yang dihitung per outlet, per perangkat, atau per tahun. Tabel ini merangkum harga di situs resmi masing-masing pada 19 Desember 2026. Harga bisa berubah, jadi cek lagi sebelum membeli." },
+      { type: "h2", text: "Daftar harga aplikasi kasir" },
+      { type: "table", head: ["Aplikasi", "Paket awal", "Paket di atasnya", "Dihitung per"], rows: [["Moka POS", "Rp299.000/bulan", "Rp499.000 dan Rp799.000/bulan", "Outlet"], ["Majoo", "Rp249.000/bulan", "Rp499.000 dan Rp999.000/bulan", "Outlet"], ["Pawoon", "Gratis, 7 transaksi per hari", "Pro Rp299.000/bulan", "Outlet"], ["Olsera", "Rp1.288.000/tahun (promo)", "Rp1.988.000 dan Rp2.688.000/tahun (promo)", "Paket"], ["Qasir", "Rp699.000/tahun", "Rp1.199.000/tahun", "Paket"], ["Kasir Pintar", "Gratis, 1 pengguna", "Pro Rp666.000/tahun", "Paket"], ["iREAP POS Pro", "Rp99.000/bulan", "Rp500.000/tahun", "Perangkat"], ["ESB POS", "Rp0 dengan syarat", "Advanced Rp499.000/bulan", "Paket"], ["Bookinaja", "Starter Rp99.999/bulan", "Pro Rp299.999/bulan", "Akun bisnis"]] },
+      { type: "h2", text: "Contoh biaya satu outlet selama setahun" },
+      { type: "p", text: "Dengan harga bulanan di atas, satu outlet Moka Basic menghabiskan Rp3.588.000 setahun dan Majoo paket awal Rp2.988.000. Qasir Pro Rp699.000 dan Kasir Pintar Pro Rp666.000. Bookinaja Starter Rp999.999 bila dibayar tahunan. Angka ini belum termasuk pajak, perangkat, dan promo." },
+      { type: "h2", text: "Biaya yang sering terlupa" },
+      { type: "ul", items: ["Pajak, karena sebagian harga ditulis sebelum PPN.", "Printer struk, laci uang, dan tablet.", "Tambahan akun staf atau perangkat kedua.", "Biaya transaksi untuk pembayaran QRIS atau kartu.", "Harga perpanjangan setelah promo tahun pertama."] },
+      { type: "h2", text: "Kapan harga murah justru lebih mahal" },
+      { type: "p", text: "Paket termurah menjadi mahal kalau kamu tetap harus mencatat hal lain secara manual. Misalnya studio atau lapangan yang memakai kasir murah tetapi masih mengatur jadwal dan DP lewat chat. Bandingkan harga dengan pekerjaan yang benar-benar hilang dari harimu.", link: {"href": "/blog/aplikasi-kasir-terbaik-umkm", "label": "Baca perbandingan 10 aplikasi kasir."} },
+    ],
+    faqs: [
+      { q: "Berapa harga aplikasi kasir Moka?", a: "Per Desember 2026, Moka mencantumkan Basic Rp299.000, Pro Rp499.000, dan Enterprise Rp799.000 per outlet per bulan." },
+      { q: "Berapa harga aplikasi kasir Majoo?", a: "Per Desember 2026, Majoo mencantumkan paket Rp249.000, Rp499.000, dan Rp999.000 per outlet per bulan." },
+      { q: "Berapa harga Bookinaja?", a: "Starter Rp99.999 per bulan atau Rp999.999 per tahun, dan Pro Rp299.999 per bulan atau Rp2.999.999 per tahun. Semua fitur Pro bisa dicoba 30 hari." },
+    ],
+    ctaHref: "/pricing",
+    ctaLabel: "Lihat harga Bookinaja",
+  },
+  {
+    slug: "modal-usaha-self-photo-studio",
+    title: "Modal Usaha Self Photo Studio: Rincian Biaya & Cara Hitung Balik Modal",
+    description: "Berapa modal usaha self photo studio? Rincian pos biaya, contoh hitungan sesi per hari sampai balik modal, paket, dan sistem booking yang perlu disiapkan.",
+    keywords: ["modal usaha self photo studio", "usaha self photo studio", "modal usaha studio foto", "buka usaha self photo studio", "proposal usaha self photo studio"],
+    datePublished: "2026-12-19",
+    readingMinutes: 7,
+    excerpt: "Pos biaya yang perlu disiapkan, contoh hitungan balik modal, dan cara mengatur sesi supaya jadwal tidak kacau.",
+    body: [
+      { type: "p", text: "Metro TV (Mei 2026) mengutip pelaku industri yang memperkirakan modal awal self photo studio sekitar Rp50 juta sampai Rp100 juta. Angka itu berasal dari penyedia perangkat, jadi pakai sebagai gambaran awal, lalu hitung sendiri sesuai lokasi dan konsepmu." },
+      { type: "h2", text: "Pos biaya yang perlu dihitung" },
+      { type: "table", head: ["Pos biaya", "Isinya", "Sifat"], rows: [["Tempat", "Sewa, deposit, renovasi, pengatur suhu ruangan", "Awal dan bulanan"], ["Alat foto", "Kamera, lensa, lampu, pemicu jarak jauh, monitor", "Awal"], ["Latar dan properti", "Backdrop, kursi, kostum, hiasan musiman", "Awal, diperbarui berkala"], ["Cetak", "Printer foto, kertas, tinta, bingkai", "Awal dan per sesi"], ["Operasional", "Gaji, listrik, internet, kebersihan", "Bulanan"], ["Pemasaran dan sistem", "Iklan, konten, aplikasi booking dan kasir", "Bulanan"]] },
+      { type: "h2", text: "Contoh hitungan balik modal" },
+      { type: "p", text: "Ini contoh dengan angka asumsi, ganti dengan angkamu sendiri. Misalnya modal awal Rp75 juta, biaya bulanan Rp12 juta, dan harga rata-rata Rp100.000 per sesi." },
+      { type: "ul", items: ["Menutup biaya bulanan: Rp12 juta dibagi Rp100.000 sama dengan 120 sesi sebulan, atau 4 sesi per hari.", "Balik modal dalam 12 bulan: tambah Rp6,25 juta per bulan, jadi sekitar 183 sesi sebulan atau 6 sampai 7 sesi per hari.", "Dengan sesi 30 menit dan jeda 10 menit, satu ruang yang buka 10 jam bisa menampung sampai 15 sesi sehari."] },
+      { type: "p", text: "Kalau hitunganmu butuh lebih dari separuh kapasitas setiap hari, termasuk hari kerja, turunkan biaya atau naikkan harga sebelum menandatangani sewa.", link: {"href": "/blog/cara-menentukan-harga-sewa-per-jam", "label": "Baca cara menentukan harga sewa studio."} },
+      { type: "h2", text: "Susun paket yang mudah dipilih" },
+      { type: "ul", items: ["Paket singkat 15 sampai 30 menit untuk 1 sampai 2 orang.", "Paket grup atau keluarga dengan durasi lebih panjang.", "Tambahan seperti orang ekstra, cetak foto, dan ganti latar.", "Harga khusus hari kerja untuk mengisi jam sepi."] },
+      { type: "h2", text: "Atur jadwal sejak hari pertama" },
+      { type: "p", text: "Sesi yang pendek membuat jadwal cepat rumit. Satu pelanggan terlambat bisa menggeser semua sesi berikutnya. Sisakan jeda antar sesi, minta DP saat memesan, dan tulis aturan keterlambatan di halaman booking." },
+      { type: "p", text: "Bookinaja menyediakan halaman booking untuk studio: pelanggan memilih paket dan jam kosong, membayar DP, lalu kamu melihat semuanya di satu jadwal.", link: {"href": "/aplikasi-booking-studio", "label": "Lihat aplikasi booking studio foto."} },
+      { type: "h2", text: "Daftar cek sebelum buka" },
+      { type: "ul", items: ["Uji alur lengkap dari pelanggan datang sampai menerima foto.", "Siapkan kamera atau pemicu cadangan.", "Foto contoh hasil untuk setiap latar.", "Pasang link booking di Instagram, TikTok, dan Google Maps.", "Catat dari mana setiap pelanggan mengetahui studiomu."] },
+    ],
+    faqs: [
+      { q: "Berapa modal awal usaha self photo studio?", a: "Perkiraan yang dikutip Metro TV pada Mei 2026 adalah sekitar Rp50 juta sampai Rp100 juta. Sewa tempat dan renovasi biasanya paling memengaruhi totalnya." },
+      { q: "Apakah self photo studio butuh fotografer?", a: "Umumnya tidak, karena pelanggan mengambil fotonya sendiri. Kamu tetap butuh orang untuk menyambut pelanggan, menyiapkan ruang, dan membantu kendala alat." },
+      { q: "Bagaimana cara mengatur booking self photo studio?", a: "Gunakan halaman booking yang menampilkan jam kosong dan menerima DP, supaya jadwal tidak bentrok dan pelanggan tidak perlu menunggu balasan chat." },
+    ],
+    ctaHref: "/aplikasi-booking-studio",
+    ctaLabel: "Lihat aplikasi booking studio",
   },
 ];
 

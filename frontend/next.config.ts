@@ -87,6 +87,14 @@ const nextConfig: NextConfig = {
 // headers() dicek sebelum filesystem/public. assetlinks.json (Android) sudah
 // ber-ekstensi .json → content-type otomatis benar.
 nextConfig.headers = async () => [
+  // Staging (dev.bookinaja.com & *.dev.bookinaja.com) jangan masuk Google.
+  // Sengaja lewat header, bukan robots.txt: crawler harus tetap bisa membuka
+  // halamannya supaya tanda noindex terbaca & yang telanjur masuk dikeluarkan.
+  {
+    source: "/:path*",
+    has: [{ type: "host", value: "(?:.+\\.)?dev\\.bookinaja\\.com" }],
+    headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+  },
   {
     source: "/.well-known/apple-app-site-association",
     headers: [{ key: "Content-Type", value: "application/json" }],

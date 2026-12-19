@@ -1,6 +1,5 @@
 // Mockup UI produk (murni kode, tanpa gambar) untuk hero halaman Solusi.
 import { cn } from "@/lib/utils";
-import type { UseCaseMode } from "./data";
 
 function Frame({
   title,
@@ -42,9 +41,9 @@ const MENU = [
 export function PosMockup({ className }: { className?: string }) {
   return (
     <Frame title="Kasir" className={className}>
-      <div className="grid grid-cols-[1fr_150px] sm:grid-cols-[1fr_180px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_118px] sm:grid-cols-[minmax(0,1fr)_180px]">
         <div className="p-3">
-          <div className="mb-3 flex gap-1.5">
+          <div className="mb-3 flex gap-1.5 overflow-hidden whitespace-nowrap">
             {["Semua", "Kopi", "Non-kopi", "Makanan"].map((c, i) => (
               <span
                 key={c}
@@ -106,12 +105,18 @@ export function PosMockup({ className }: { className?: string }) {
 const HOURS = ["09", "10", "11", "12", "13", "14", "15", "16"];
 // [mulai, durasi, label, warna] per unit
 const SLOTS: [number, number, string, string][][] = [
-  [[0, 2, "Rina · Prewed", "bg-blue-600"], [4, 2, "Dimas", "bg-blue-600"]],
-  [[1, 1, "Sesi 1 jam", "bg-emerald-500"], [3, 3, "Wisuda (DP)", "bg-amber-500"]],
+  [[0, 2, "Rina", "bg-blue-600"], [4, 2, "Dimas", "bg-blue-600"]],
+  [[1, 1, "Budi", "bg-emerald-500"], [3, 3, "Sari · DP", "bg-amber-500"]],
   [[0, 1, "Andi", "bg-emerald-500"], [2, 2, "Komunitas", "bg-blue-600"], [6, 2, "Maya", "bg-emerald-500"]],
 ];
 
-export function BookingMockup({ className }: { className?: string }) {
+export function BookingMockup({
+  className,
+  units = ["Unit A", "Unit B", "Unit C"],
+}: {
+  className?: string;
+  units?: [string, string, string];
+}) {
   return (
     <Frame title="Jadwal hari ini" className={className}>
       <div className="p-3">
@@ -123,7 +128,7 @@ export function BookingMockup({ className }: { className?: string }) {
             ))}
           </div>
         </div>
-        {["Unit A", "Unit B", "Unit C"].map((u, row) => (
+        {units.map((u, row) => (
           <div key={u} className="mt-2 grid grid-cols-[56px_1fr] items-center">
             <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">{u}</span>
             <div className="relative h-9 rounded-md bg-slate-100 dark:bg-slate-800">
@@ -152,16 +157,5 @@ export function BookingMockup({ className }: { className?: string }) {
         </div>
       </div>
     </Frame>
-  );
-}
-
-export function HeroMockup({ mode }: { mode: UseCaseMode }) {
-  if (mode === "pos_only") return <PosMockup />;
-  if (mode === "booking_only") return <BookingMockup />;
-  return (
-    <div>
-      <BookingMockup className="mr-10" />
-      <PosMockup className="relative -mt-6 ml-10 hidden sm:block" />
-    </div>
   );
 }

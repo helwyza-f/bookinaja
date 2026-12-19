@@ -89,6 +89,8 @@ const CATEGORY_BY_SLUG: Record<string, BlogCategory> = {
   "aplikasi-kasir-toko-kue-bakery": "kasir",
   "cara-membuat-laporan-keuangan-cafe": "fnb",
   "aplikasi-booking-mini-soccer": "studio",
+  "harga-aplikasi-kasir": "kasir",
+  "modal-usaha-self-photo-studio": "studio",
 };
 
 // Foto sampul (Unsplash License, hotlink images.unsplash.com) + kredit.
@@ -138,6 +140,8 @@ const PHOTO_BY_SLUG: Record<string, [string, string]> = {
   "aplikasi-kasir-toko-kue-bakery": ["1568254183919-78a4f43a2877", "Unsplash"],
   "cara-membuat-laporan-keuangan-cafe": ["1707157284454-553ef0a4ed0d", "Unsplash"],
   "aplikasi-booking-mini-soccer": ["1600529533273-938db2591dc4", "Unsplash"],
+  "harga-aplikasi-kasir": ["1556742393-d75f468bfcb0", "Unsplash"],
+  "modal-usaha-self-photo-studio": ["1586232702178-f044c5f4d4b7", "George Pagan III"],
 };
 
 export function photoOf(post: BlogPost, width = 1200) {

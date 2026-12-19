@@ -49,15 +49,15 @@ export const NICHE: Record<string, NicheContent> = {
     ],
   },
   "aplikasi-booking-studio": {
-    h1: "Aplikasi booking studio foto & musik: klien pilih sesi dan bayar DP sendiri",
+    h1: "Aplikasi booking studio foto: klien pilih paket dan bayar DP sendiri",
     subhead:
-      "Berhenti cocokkan jadwal lewat DM. Klien lihat sesi kosong per ruang, bayar DP online, dan sesi langsung terkunci. Kamu fokus ke pemotretan atau rekaman.",
+      "Berhenti mencocokkan jadwal lewat DM. Klien memilih ruang, paket, dan jam yang kosong, lalu membayar DP dari HP. Kamu fokus ke pemotretan.",
     dayLabel: "studio",
     day: [
       {
         time: "08.00",
         situation: "Tiga klien DM minta sesi Sabtu di jam yang mirip.",
-        fix: "Semua diarahkan ke link booking. Siapa cepat bayar DP, sesi itu terkunci untuknya.",
+        fix: "Kirim link booking ke ketiganya. Begitu satu klien memesan, jam itu tertutup untuk yang lain.",
       },
       {
         time: "11.00",
@@ -66,8 +66,8 @@ export const NICHE: Record<string, NicheContent> = {
       },
       {
         time: "14.00",
-        situation: "Klien datang, sisa pembayaran harus dilunasi.",
-        fix: "DP sudah tercatat di booking-nya, tinggal lunasi sisanya tanpa buka catatan lain.",
+        situation: "Klien selesai foto, lalu minta tambah cetak.",
+        fix: "Tambahkan cetak foto ke booking-nya. DP sudah terpotong, klien tinggal melunasi sisanya.",
       },
       {
         time: "21.00",
