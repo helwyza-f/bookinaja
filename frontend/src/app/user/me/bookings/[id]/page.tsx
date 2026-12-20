@@ -1645,7 +1645,7 @@ export default function CustomerBookingDetail() {
 
 function AttemptPill({ status }: { status?: string }) {
   const s = String(status || "").toLowerCase();
-  if (s === "verified" || s === "approved" || s === "settled") {
+  if (s === "verified" || s === "approved" || s === "settled" || s === "paid") {
     return <Badge className="border-none bg-emerald-500 text-white">Terverifikasi</Badge>;
   }
   if (s === "rejected" || s === "denied" || s === "failed") {
