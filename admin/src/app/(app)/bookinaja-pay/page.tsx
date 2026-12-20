@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatIDR } from "@/lib/format";
-import { getPlatformTenants, uploadPlatformImage } from "@/lib/platform-admin";
+import { getPlatformTenants } from "@/lib/platform-admin";
 import {
   ACCOUNT_STATUS_LABEL,
   RECONCILE_RESULT_LABEL,
@@ -50,6 +50,7 @@ import {
   markPayoutPaid,
   undoPayout,
   type PayoutDue,
+  uploadBPayProof,
 } from "@/lib/bookinaja-pay";
 
 type ApiErr = { response?: { data?: { error?: string } } };
@@ -344,16 +345,16 @@ function MarkPaidDialog({
             <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={`mis. nomor referensi ${acct}`} />
           </div>
           <div className="space-y-1.5">
-            <Label>Bukti transfer (disarankan)</Label>
+            <Label>Bukti transfer (dilihat tenant)</Label>
             <Input
               type="file"
-              accept="image/*"
+              accept="image/*,application/pdf"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
                 setUploading(true);
                 try {
-                  setProof(await uploadPlatformImage(f));
+                  setProof(await uploadBPayProof(f));
                 } catch {
                   toast.error("Gagal mengunggah bukti");
                 } finally {
@@ -626,16 +627,16 @@ function ProcessDialog({
               <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="mis. BCA 0123456789" />
             </div>
             <div className="space-y-1.5">
-              <Label>Bukti transfer (disarankan)</Label>
+              <Label>Bukti transfer (dilihat tenant)</Label>
               <Input
                 type="file"
-                accept="image/*"
+                accept="image/*,application/pdf"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
                   setUploading(true);
                   try {
-                    setProof(await uploadPlatformImage(f));
+                    setProof(await uploadBPayProof(f));
                   } catch {
                     toast.error("Gagal mengunggah bukti");
                   } finally {

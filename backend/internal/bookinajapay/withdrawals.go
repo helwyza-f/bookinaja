@@ -182,8 +182,13 @@ func (s *Service) ListWithdrawals(ctx context.Context, tenantID *uuid.UUID, stat
 	args = append(args, limit)
 	q += fmt.Sprintf(` ORDER BY w.requested_at DESC LIMIT $%d`, len(args))
 	out := []Withdrawal{}
-	err := s.db.SelectContext(ctx, &out, q, args...)
-	return out, err
+	if err := s.db.SelectContext(ctx, &out, q, args...); err != nil {
+		return out, err
+	}
+	for i := range out {
+		out[i].ProofURL = proofLink(ctx, out[i].ProofURL)
+	}
+	return out, nil
 }
 
 // ProcessWithdrawalReq = aksi admin pada penarikan.
@@ -227,7 +232,7 @@ func (s *Service) ProcessWithdrawal(ctx context.Context, id, action, by string, 
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE tenant_bpay_withdrawals
 			SET status = 'paid', processed_by = $2, processed_at = NOW(), transfer_ref = $3, proof_url = $4, updated_at = NOW()
-			WHERE id = $1`, id, by, strings.TrimSpace(req.TransferRef), strings.TrimSpace(req.ProofURL)); err != nil {
+			WHERE id = $1`, id, by, strings.TrimSpace(req.TransferRef), cleanProof(req.ProofURL)); err != nil {
 			return err
 		}
 		// Debit ledger (idempoten per penarikan). net_amount = nominal ditransfer.
