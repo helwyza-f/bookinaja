@@ -405,7 +405,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 					}
 				}
 				if isFinalStatus {
-					if err := s.repo.CreateBookingEvent(ctx, tx, bookingInfo, "payment", "payment.settlement.paid", "Pelunasan digital diterima", "Midtrans mengonfirmasi pembayaran pelunasan.", map[string]any{"order_id": orderID, "status": newStatus, "payment_type": paymentType}); err != nil {
+					if err := s.repo.CreateBookingEvent(ctx, tx, bookingInfo, "payment", "payment.settlement.paid", "Pelunasan digital diterima", "Pembayaran pelunasan terkonfirmasi otomatis.", map[string]any{"order_id": orderID, "status": newStatus, "payment_type": paymentType}); err != nil {
 						fmt.Printf("[MIDTRANS WEBHOOK] booking event skipped order_id=%s event=payment.settlement.paid error=%v\n", orderID, err)
 					}
 					if bookingInfo.Status != "completed" {
@@ -483,7 +483,7 @@ func (s *Service) processNotification(ctx context.Context, orderID, transactionS
 				}
 			}
 			if isFinalStatus {
-				if err := s.repo.CreateBookingEvent(ctx, tx, bookingInfo, "payment", "payment.dp.paid", "DP digital diterima", "Midtrans mengonfirmasi pembayaran DP.", map[string]any{"order_id": orderID, "status": newStatus, "payment_type": paymentType}); err != nil {
+				if err := s.repo.CreateBookingEvent(ctx, tx, bookingInfo, "payment", "payment.dp.paid", "DP digital diterima", "Pembayaran DP terkonfirmasi otomatis.", map[string]any{"order_id": orderID, "status": newStatus, "payment_type": paymentType}); err != nil {
 					fmt.Printf("[MIDTRANS WEBHOOK] booking event skipped order_id=%s event=payment.dp.paid error=%v\n", orderID, err)
 				}
 				if bookingInfo.Status == "pending" {

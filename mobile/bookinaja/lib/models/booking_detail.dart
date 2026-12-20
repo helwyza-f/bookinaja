@@ -38,11 +38,11 @@ class PaymentAttempt {
   /// tenant tidak tersedia untuk attempt ini.
   bool get isBookinajaManaged => methodCode.toLowerCase() == 'bookinaja_qris_static';
   bool get hasProof => proofUrl.trim().isNotEmpty;
-  bool get isVerified => status == 'verified';
+  bool get isVerified => status == 'verified' || status == 'paid';
   bool get isRejected => status == 'rejected' || status == 'denied' || status == 'failed';
 
   String get statusLabel => switch (status) {
-        'verified' => 'Terverifikasi',
+        'verified' || 'paid' => 'Terverifikasi',
         'rejected' || 'denied' => 'Ditolak',
         'cancelled' || 'canceled' => 'Dibatalkan',
         'submitted' || 'awaiting_verification' => 'Menunggu verifikasi',
