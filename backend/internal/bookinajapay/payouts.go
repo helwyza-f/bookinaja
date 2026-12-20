@@ -361,6 +361,8 @@ type MoneyPosition struct {
 	QiosFeeTotal    int64  `json:"qios_fee_total"`   // perkiraan biaya QiosPay (sejak awal)
 	DueToday        int64  `json:"due_today"`        // pencairan hari ini
 	DueTenants      int64  `json:"due_tenants"`
+	RequestedTotal  int64  `json:"requested_total"`  // permintaan tarik tenant menunggu transfer
+	RequestedCount  int64  `json:"requested_count"`
 	AccountsPending int64  `json:"accounts_pending"` // tujuan cair menunggu verifikasi
 	QiosBalance     *int64 `json:"qios_balance"`     // Saldo Aktif QiosPay (nil = tak terbaca)
 	QiosDaysLeft    *int64 `json:"qios_days_left"`   // estimasi cukup berapa hari
@@ -401,6 +403,8 @@ func (s *Service) MoneyPosition(ctx context.Context) (MoneyPosition, error) {
 			p.DueTenants++
 		}
 	}
+	_ = s.db.QueryRowxContext(ctx, `SELECT COALESCE(SUM(amount),0), COUNT(*) FROM tenant_bpay_withdrawals
+		WHERE status IN ('requested','approved')`).Scan(&p.RequestedTotal, &p.RequestedCount)
 	_ = s.db.GetContext(ctx, &p.AccountsPending, `SELECT COUNT(*) FROM tenant_bpay_accounts
 		WHERE status = 'submitted' OR pending_account_number <> ''`)
 	if bal, ok := qiospay.Balance(ctx, nil); ok {
