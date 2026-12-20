@@ -111,7 +111,7 @@ class BPayOverview {
     this.mdrBps = 70,
     this.feeBps = 30,
     this.settleDays = 1,
-    this.minWithdraw = 50000,
+    this.minWithdraw = 0,
     this.terms = const [],
     this.account = const BPayAccount(),
     this.balance = const BPayBalance(),

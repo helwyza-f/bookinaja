@@ -1,7 +1,7 @@
 "use client";
 
 // Metode pembayaran - mirror payment_methods_settings.dart mobile:
-// QRIS otomatis (rekomendasi) di atas, lalu Bayar di tempat & Transfer/QRIS
+// Bookinaja Pay (rekomendasi) di atas, lalu Bayar di tempat & Transfer/QRIS
 // manual sebagai baris ringkas. Toggle tersimpan otomatis; detail diedit di
 // dialog (Simpan/Hapus di sana). Tanpa tombol Simpan global.
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";
@@ -116,7 +116,7 @@ export default function PaymentMethodsSettingsPage() {
 
   const [items, setItems] = useState<Method[]>([]);
   const [gatewayReady, setGatewayReady] = useState(false);
-  // QRIS otomatis Bookinaja Pay aktif (terverifikasi & masuk program).
+  // Bookinaja Pay aktif (terverifikasi & masuk program).
   const [bpayActive, setBpayActive] = useState(false);
   // Program Bookinaja Pay dibuka utk tenant ini (pilot) → tampilkan pintu masuk.
   const [bpayOpen, setBpayOpen] = useState(false);
@@ -235,7 +235,7 @@ export default function PaymentMethodsSettingsPage() {
   // Gateway BYO lama dipensiunkan → hanya tampil bila masih aktif.
   const legacy = indexed.filter(([, m]) => isGateway(m) && m.is_active);
   const activeNames = [
-    ...(bpayActive ? ["QRIS otomatis"] : []),
+    ...(bpayActive ? ["Bookinaja Pay"] : []),
     ...items.filter((m) => m.is_active).map((m) => m.display_name || m.code),
   ];
 
@@ -303,7 +303,7 @@ export default function PaymentMethodsSettingsPage() {
           {/* Bookinaja Pay (QiosPay): tampil utk tenant yg dibuka programnya (pilot). */}
           {bpayOpen ? (
           <div className="space-y-2">
-            <Section label="QRIS otomatis" sub="Lunas otomatis tanpa cek bukti" />
+            <Section label="Bookinaja Pay" sub="Lunas otomatis tanpa cek bukti" />
             <Link
               href="/admin/settings/bookinaja-pay"
               className={cn(
@@ -323,7 +323,7 @@ export default function PaymentMethodsSettingsPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold text-slate-950 dark:text-white">
-                  {bpayActive ? "QRIS otomatis aktif" : "Aktifkan QRIS otomatis"}
+                  {bpayActive ? "Bookinaja Pay aktif" : "Aktifkan Bookinaja Pay"}
                 </span>
                 <span className="block text-xs text-slate-500">
                   {bpayActive
@@ -356,7 +356,7 @@ export default function PaymentMethodsSettingsPage() {
 
           {legacy.length ? (
             <div className="space-y-2">
-              <Section label="Gateway lama" sub="Akan dipensiunkan, beralih ke QRIS otomatis" />
+              <Section label="Gateway lama" sub="Akan dipensiunkan, beralih ke Bookinaja Pay" />
               {group(legacy)}
             </div>
           ) : null}

@@ -2095,11 +2095,11 @@ func (s *Service) ListPaymentMethods(ctx context.Context, tenantID uuid.UUID) ([
 	if err != nil {
 		return nil, err
 	}
-	// QRIS otomatis Bookinaja Pay juga bisa di kasir: QR dinamis tampil di layar
+	// Bookinaja Pay juga bisa di kasir: QR dinamis tampil di layar
 	// kasir, lunas lewat webhook (POST /sales-orders/:id/payment-checkout).
 	if bpay.ReadyFor(ctx, s.db, tenantID, bpay.ChannelKasir) {
 		methods = append([]OrderPaymentMethod{{
-			Code: bpay.Method, DisplayName: "QRIS otomatis", Category: "gateway",
+			Code: bpay.Method, DisplayName: "Bookinaja Pay", Category: "gateway",
 			VerificationType: "auto", Channel: "offline", Provider: "midtrans",
 			Instructions: "Tampilkan QR ke pelanggan. Lunas tercatat otomatis setelah dibayar.",
 			IsActive:     true, SortOrder: -1, Metadata: JSONB(`{"kasir_auto":true}`),

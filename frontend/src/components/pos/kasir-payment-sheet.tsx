@@ -2,7 +2,7 @@
 
 // Sheet pembayaran kasir - paritas dengan mobile PosPaymentSheet.
 // Metode: TUNAI + semua MANUAL aktif milik tenant (online maupun offline -
-// channel hanya menyaring halaman bayar pelanggan) + QRIS otomatis bila aktif.
+// channel hanya menyaring halaman bayar pelanggan) + Bookinaja Pay bila aktif.
 // Gateway & QRIS platform-managed lama dikecualikan.
 // Menyediakan uang-diterima + kembalian (tunai), unggah bukti + catatan
 // (manual), dan switch "bon tetap terbuka" (prabayar). Setelah lunas (bayar &
@@ -38,7 +38,7 @@ import api from "@/lib/api";
 import { formatIDR } from "./pos-format";
 import { DynamicQrisView, type DynamicQris } from "@/components/customer/dynamic-qris-view";
 
-// QRIS otomatis Bookinaja Pay - QR dinamis di layar kasir, lunas via webhook.
+// Bookinaja Pay - QR dinamis di layar kasir, lunas via webhook.
 const AUTO_QRIS_CODE = "bookinaja_qris";
 function isAutoQris(m: KasirPaymentMethod) {
   return m.code.toLowerCase() === AUTO_QRIS_CODE;
@@ -121,7 +121,7 @@ export function KasirPaymentSheet({
   /** Lunas & bon ditutup (bukan prabayar) - dipakai pemanggil utk auto-cetak. */
   onSettled?: () => void;
 }) {
-  // Daftar metode kasir dari server: memuat QRIS otomatis bila tenant
+  // Daftar metode kasir dari server: memuat Bookinaja Pay bila tenant
   // mengaktifkannya untuk kasir (metode order hanya berisi jalur online).
   const [autoQrisMethod, setAutoQrisMethod] = useState<KasirPaymentMethod | null>(null);
   useEffect(() => {
@@ -160,7 +160,7 @@ export function KasirPaymentSheet({
     // Tunai selalu di atas.
     list.sort((a, b) => (isCashMethod(a) ? 0 : 1) - (isCashMethod(b) ? 0 : 1));
     const out = canSettleCash ? list : list.filter((m) => !isCashMethod(m));
-    if (autoQrisMethod) out.splice(canSettleCash ? 1 : 0, 0, { ...autoQrisMethod, display_name: "QRIS otomatis" });
+    if (autoQrisMethod) out.splice(canSettleCash ? 1 : 0, 0, { ...autoQrisMethod, display_name: "Bookinaja Pay" });
     return out;
   }, [methods, canSettleCash, autoQrisMethod]);
 
@@ -300,7 +300,7 @@ export function KasirPaymentSheet({
     >
       {qris ? (
         <DialogContent className="sm:max-w-md">
-          <DialogTitle className="text-base font-semibold">QRIS otomatis</DialogTitle>
+          <DialogTitle className="text-base font-semibold">Bookinaja Pay</DialogTitle>
           <DynamicQrisView
               kasirMode
             qris={qris}
@@ -463,7 +463,7 @@ export function KasirPaymentSheet({
                 </div>
               </div>
 
-              {/* Switch bon tetap terbuka (prabayar) - tak berlaku utk QRIS otomatis */}
+              {/* Switch bon tetap terbuka (prabayar) - tak berlaku utk Bookinaja Pay */}
               <div className={cn(methodIsAutoQris && "hidden")}>
               <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
                 <div className="min-w-0">

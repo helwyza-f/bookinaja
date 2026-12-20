@@ -985,10 +985,6 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
               Nama rekening tempat dana QRIS masuk (mis. Livin, GoPay Merchant). Hanya label panduan &amp; pesan WA ops.
             </p>
           </div>
-          <div className="space-y-1.5">
-            <Label>Min. tarik (Rp, tak dipakai)</Label>
-            <Input type="number" value={cfg.min_withdraw} onChange={num("min_withdraw")} />
-          </div>
         </div>
         <p className="text-xs text-muted-foreground">
           100 bps = 1%. Perubahan biaya berlaku untuk transaksi berikutnya; transaksi lama tidak berubah.
@@ -1005,7 +1001,7 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
           <DialogHeader>
             <DialogTitle>{impact?.title}</DialogTitle>
             <DialogDescription>
-              Pembayaran baru lewat QRIS otomatis berhenti untuk tenant yang terdampak. Uang yang sudah masuk tetap
+              Pembayaran baru lewat Bookinaja Pay berhenti untuk tenant yang terdampak. Uang yang sudah masuk tetap
               milik tenant.
             </DialogDescription>
           </DialogHeader>
@@ -1013,8 +1009,8 @@ function SettingsForm({ initial, onSaved }: { initial: BPayConfig; onSaved: () =
             <div className="rounded-lg border p-3">
               <div className="mb-1.5 font-medium">Yang berhenti</div>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                <li>Opsi QRIS otomatis hilang dari kasir, landing, QR meja & booking.</li>
-                <li>Tenant melihat banner &quot;QRIS otomatis sedang dinonaktifkan&quot;.</li>
+                <li>Opsi Bookinaja Pay hilang dari kasir, landing, QR meja & booking.</li>
+                <li>Tenant melihat banner &quot;Bookinaja Pay sedang dinonaktifkan&quot;.</li>
               </ul>
             </div>
             <div className="rounded-lg border p-3">

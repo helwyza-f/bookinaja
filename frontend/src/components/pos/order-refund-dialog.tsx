@@ -2,7 +2,7 @@
 
 // Dialog refund pesanan - padanan sheet refund di app kasir
 // (mobile/lib/widgets/order_refund_sheet.dart). Uang dikembalikan tenant
-// sendiri (tunai/transfer); QRIS otomatis tak punya API refund, sistem hanya
+// sendiri (tunai/transfer); Bookinaja Pay tak punya API refund, sistem hanya
 // mencatat. `cancel` = sekaligus batalkan pesanan (wajib refund penuh).
 // PIN manajer (order_refund) diminta otomatis oleh interceptor lib/api.ts.
 
@@ -113,7 +113,7 @@ export function OrderRefundDialog({
               : "Ditransfer dari rekening usaha - laci & shift tidak terpengaruh."}
           </p>
           {order.payment_method === "bookinaja_qris" ? (
-            <p className="text-xs text-slate-500">Dana QRIS otomatis tetap masuk saldo & ikut dicairkan.</p>
+            <p className="text-xs text-slate-500">Dana Bookinaja Pay tetap masuk saldo & ikut dicairkan.</p>
           ) : null}
         </div>
 

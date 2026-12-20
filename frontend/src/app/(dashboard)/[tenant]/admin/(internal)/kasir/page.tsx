@@ -154,7 +154,7 @@ function methodIcon(m: Pick<PaymentMethod, "code" | "category" | "verification_t
   if (key.includes("transfer") || key.includes("bank") || key.includes("va")) return Landmark;
   return ReceiptText;
 }
-// QRIS otomatis Bookinaja Pay - QR dinamis tampil di layar kasir, lunas via webhook.
+// Bookinaja Pay - QR dinamis tampil di layar kasir, lunas via webhook.
 const AUTO_QRIS_CODE = "bookinaja_qris";
 function isAutoQris(m: Pick<PaymentMethod, "code">) {
   return m.code.toLowerCase() === AUTO_QRIS_CODE;
@@ -1026,7 +1026,7 @@ export default function KasirPage() {
   };
 
   // Snapshot nota (sebelum keranjang dikosongkan) → layar sukses + opsi kirim
-  // via WA + auto-print. Dipakai tunai/manual & QRIS otomatis.
+  // via WA + auto-print. Dipakai tunai/manual & Bookinaja Pay.
   const finishSale = (orderId: string, methodCode: string, isCash: boolean, cashReceived: number, paymentStatus: string) => {
     const opts = { methodCode, isCash, cashReceived };
     // Stok item terlacak terpotong → katalog (item habis otomatis tersembunyi) disegarkan.
@@ -1072,7 +1072,7 @@ export default function KasirPage() {
     }
   };
 
-  // QRIS otomatis lunas (webhook) → tutup bon, nota, kosongkan keranjang.
+  // Bookinaja Pay lunas (webhook) → tutup bon, nota, kosongkan keranjang.
   const onAutoQrisPaid = async () => {
     const cur = autoQris;
     if (!cur) return;
@@ -1436,7 +1436,7 @@ export default function KasirPage() {
         <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-slate-900/40" />
           <div className="relative max-h-[94vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-[#0f0f17] md:max-w-md md:rounded-3xl">
-            <div className="mb-3 text-base font-bold text-slate-900 dark:text-white">QRIS otomatis</div>
+            <div className="mb-3 text-base font-bold text-slate-900 dark:text-white">Bookinaja Pay</div>
             <DynamicQrisView
               kasirMode
               qris={autoQris.qris}
@@ -2457,7 +2457,7 @@ function PaymentSheet({
             </div>
           ) : null}
 
-          {/* Bon tetap buka (prabayar) - juga utk QRIS otomatis (paritas mobile). */}
+          {/* Bon tetap buka (prabayar) - juga utk Bookinaja Pay (paritas mobile). */}
           <label className="mt-4 flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-3 dark:border-white/10">
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900 dark:text-white">

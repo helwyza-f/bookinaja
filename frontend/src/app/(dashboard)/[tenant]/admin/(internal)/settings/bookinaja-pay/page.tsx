@@ -40,6 +40,7 @@ import {
   listBPayPayoutTransactions,
   listBPayWithdrawals,
   maskedDest,
+  requestBPayWithdrawal,
   pct,
   saveBPayAccount,
   setBPayChannels,
@@ -116,9 +117,9 @@ export default function BookinajaPayPage() {
         <Card className="flex items-start gap-3 border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
           <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
           <div className="text-sm">
-            <div className="font-semibold">QRIS otomatis sedang dinonaktifkan</div>
+            <div className="font-semibold">Bookinaja Pay sedang dinonaktifkan</div>
             <p className="text-muted-foreground">
-              Untuk sementara pembayaran baru lewat QRIS otomatis belum bisa diterima, jadi opsi ini disembunyikan
+              Untuk sementara pembayaran baru lewat Bookinaja Pay belum bisa diterima, jadi opsi ini disembunyikan
               dari kasir dan halaman pesan. Saldo dan pencairanmu tetap aman dan berjalan seperti biasa.
             </p>
           </div>
@@ -347,6 +348,7 @@ function Home({
   payouts,
   onChange,
   onEditDest,
+  onReload,
 }: {
   ov: BPayOverview;
   ledger: BPayLedgerItem[];
@@ -372,6 +374,37 @@ function Home({
   };
   const credits = ledger.filter((l) => l.direction === "credit" && l.source_type !== "bpay_refund");
   const shown = payouts.filter((p) => p.status === "paid" || p.status === "requested" || p.status === "approved");
+  // Dana QRIS langsung masuk rekening platform → bisa ditarik kapan saja
+  // (minimal Rp10.000). Saldo sudah dikurangi penarikan yang diproses.
+  const total = ov.balance.available + ov.balance.pending;
+  const minPay = ov.min_withdraw > 0 ? ov.min_withdraw : 10000;
+  const belowMin = total > 0 && total < minPay;
+  const activeReq = payouts.find((p) => p.status === "requested" || p.status === "approved");
+  const scheduled = belowMin
+    ? [{ label: "Belum cair", when: `Menunggu saldo minimal ${formatIDR(minPay)}`, amount: total }]
+    : [
+        ...(ov.balance.available > 0 ? [{ label: "Terjadwal", when: "Hari ini, sebelum 12.00", amount: ov.balance.available }] : []),
+        ...(ov.balance.pending > 0 ? [{ label: "Terjadwal", when: "Besok, sebelum 12.00", amount: ov.balance.pending }] : []),
+      ];
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [amountStr, setAmountStr] = useState("");
+  const amount = Number(amountStr) || 0;
+  const amountErr =
+    amount <= 0 ? "Isi nominal penarikan" : amount < minPay ? `Minimal ${formatIDR(minPay)}` : amount > total ? `Melebihi saldo ${formatIDR(total)}` : "";
+  const withdrawNow = async () => {
+    setWithdrawing(true);
+    try {
+      await requestBPayWithdrawal(amount);
+      toast.success("Penarikan diajukan");
+      setConfirmOpen(false);
+      await onReload();
+    } catch (e) {
+      toast.error((e as ApiErr).response?.data?.error || "Gagal mengajukan penarikan");
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   if (a.status === "submitted") {
     return (
@@ -409,13 +442,27 @@ function Home({
         <div className="bg-gradient-to-br from-[#1b2b5a] to-[#2F6BFF] p-5 text-white">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-white/80">
             <CalendarClock className="h-3.5 w-3.5" />
-            {ov.balance.available > 0 ? "Dicairkan hari ini, sebelum 12.00" : "Cair H+1 (besok), sebelum 12.00"}
+            Saldo Bookinaja Pay
           </div>
-          <div className="mt-1 text-3xl font-black tabular-nums">
-            {formatIDR(ov.balance.available > 0 ? ov.balance.available : ov.balance.pending)}
+          <div className="mt-1 text-3xl font-black tabular-nums">{formatIDR(total)}</div>
+          <div className="mt-1 text-xs text-white/80">
+            {activeReq
+              ? `${formatIDR(activeReq.amount)} sedang ditarik, menunggu transfer`
+              : belowMin
+                ? `Bisa dicairkan setelah saldo minimal ${formatIDR(minPay)}`
+                : "Otomatis dicairkan setiap hari sebelum 12.00, atau tarik kapan saja"}
           </div>
-          {ov.balance.available > 0 && ov.balance.pending > 0 ? (
-            <div className="mt-1 text-xs text-white/80">+ {formatIDR(ov.balance.pending)} transaksi hari ini, cair H+1 (besok)</div>
+          {!activeReq && total >= minPay && a.status === "verified" ? (
+            <Button
+              size="sm"
+              className="mt-3 bg-white text-[#2F6BFF] hover:bg-white/90"
+              onClick={() => {
+                setAmountStr(String(total));
+                setConfirmOpen(true);
+              }}
+            >
+              Tarik sekarang
+            </Button>
           ) : null}
         </div>
         <button type="button" onClick={onEditDest} className="flex w-full items-center gap-3 px-5 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-white/5">
@@ -472,8 +519,21 @@ function Home({
           ) : (
             <Empty icon={<ReceiptText className="h-5 w-5" />} text="Belum ada transaksi QRIS. Transaksi lunas muncul di sini otomatis." />
           )
-        ) : shown.length ? (
+        ) : shown.length || scheduled.length ? (
           <ul className="divide-y dark:divide-white/10">
+            {scheduled.map((sc) => (
+              <li key={sc.when} className="flex items-center gap-3 px-4 py-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-500/10">
+                  <Clock className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{formatIDR(sc.amount)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {sc.label} · {sc.when}
+                  </span>
+                </span>
+              </li>
+            ))}
             {shown.map((w) => (
               <li key={w.id}>
                 <button type="button" onClick={() => setDetail(w)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
@@ -483,7 +543,7 @@ function Home({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{formatIDR(w.amount)}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {w.status === "paid" ? `Terkirim ${fmtDate(w.processed_at)}` : "Diproses"} · {maskedDest(w.bank_name, w.bank_account_number)}
+                      {w.status === "paid" ? `Terkirim ${fmtDate(w.processed_at)}` : "Diminta, menunggu transfer"} · {maskedDest(w.bank_name, w.bank_account_number)}
                       {w.kind === "manual" ? " · di luar jadwal" : ""}
                     </span>
                   </span>
@@ -493,7 +553,7 @@ function Home({
             ))}
           </ul>
         ) : (
-          <Empty icon={<Wallet className="h-5 w-5" />} text="Belum ada pencairan. Pencairan pertama dikirim H+1 setelah transaksi pertama." />
+          <Empty icon={<Wallet className="h-5 w-5" />} text="Belum ada pencairan. Saldo dicairkan otomatis setiap hari, atau tarik kapan saja." />
         )}
       </Card>
 
@@ -515,6 +575,78 @@ function Home({
       </p>
 
       <PayoutDetail w={detail} onClose={() => setDetail(null)} />
+      <Dialog open={confirmOpen} onOpenChange={(o) => !withdrawing && setConfirmOpen(o)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Tarik saldo</DialogTitle>
+            <DialogDescription>Saldo tersedia {formatIDR(total)}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="text-center">
+              <div className="text-xs text-muted-foreground">Nominal penarikan</div>
+              <div className="mt-1 flex items-baseline justify-center gap-1.5">
+                <span className="text-lg font-bold text-muted-foreground">Rp</span>
+                <input
+                  inputMode="numeric"
+                  autoFocus
+                  value={amountStr ? Number(amountStr).toLocaleString("id-ID") : ""}
+                  onChange={(e) => setAmountStr(e.target.value.replace(/\D/g, ""))}
+                  placeholder="0"
+                  className={cn(
+                    "w-48 bg-transparent text-center text-4xl font-black tabular-nums outline-none",
+                    amountStr && amountErr ? "text-rose-600" : "text-slate-950 dark:text-white",
+                  )}
+                />
+              </div>
+              <div className={cn("mt-1 text-xs", amountStr && amountErr ? "text-rose-600" : "text-muted-foreground")}>
+                {amountStr && amountErr ? amountErr : `Gratis · minimal ${formatIDR(minPay)}`}
+              </div>
+            </div>
+            <div className="flex justify-center gap-2">
+              {(
+                [
+                  ["Semua", total],
+                  ["Setengah", Math.floor(total / 2)],
+                ] as const
+              )
+                .filter(([, n]) => n >= minPay)
+                .map(([label, n]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setAmountStr(String(n))}
+                    className={cn(
+                      "rounded-full border px-4 py-1.5 text-sm font-semibold",
+                      amount === n
+                        ? "border-blue-500 bg-blue-50 text-blue-600 dark:bg-blue-500/15"
+                        : "text-muted-foreground hover:bg-slate-50 dark:hover:bg-white/5",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+            </div>
+            <div className="flex items-center gap-3 rounded-xl border bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+              <Landmark className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 text-sm">
+                <div className="font-semibold">
+                  {maskedDest(a.bank_name, a.bank_account_number)}
+                  {a.masked_name ? ` a.n. ${a.masked_name}` : ""}
+                </div>
+                <div className="text-xs text-muted-foreground">Dikirim tim Bookinaja. Sisa saldo ikut pencairan otomatis.</div>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button className="w-full" onClick={() => void withdrawNow()} disabled={withdrawing || !!amountErr}>
+              {withdrawing ? "Mengajukan..." : amountErr ? "Tarik" : `Tarik ${formatIDR(amount)}`}
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setConfirmOpen(false)} disabled={withdrawing}>
+              Batal
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <TxDetailDialog l={detailOf} onClose={() => setDetailOf(null)} />
       <TermsDialog ov={ov} open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
@@ -658,7 +790,7 @@ function TermsDialog({ ov, open, onClose }: { ov: BPayOverview; open: boolean; o
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Cara kerja</DialogTitle>
-          <DialogDescription>QRIS otomatis Bookinaja Pay</DialogDescription>
+          <DialogDescription>Pembayaran QRIS otomatis</DialogDescription>
         </DialogHeader>
         <ol className="space-y-3">
           {steps.map(([t, d], i) => (

@@ -218,13 +218,13 @@ class MoreHubScreen extends StatelessWidget {
 
     // KEUANGAN - laporan, biaya, dan hub pembayaran terkonsolidasi.
     final keuangan = <Widget>[
-      // Bookinaja Pay (QRIS otomatis): saldo, transaksi & pencairan - akses
+      // Bookinaja Pay: saldo, transaksi & pencairan - akses
       // cepat, bukan terkubur di Pengaturan → Metode pembayaran.
       if (auth.can(Perm.settingsPayments))
         _tile(
           context,
           Icons.account_balance_wallet_outlined,
-          'Saldo QRIS otomatis',
+          'Saldo Bookinaja Pay',
           'Saldo, transaksi masuk & pencairan',
           () => go(const BookinajaPayScreen()),
         ),

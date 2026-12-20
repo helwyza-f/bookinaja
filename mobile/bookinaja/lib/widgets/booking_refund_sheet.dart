@@ -89,7 +89,7 @@ class _BookingRefundSheetState extends State<_BookingRefundSheet> {
                     : 'Ditransfer dari rekening usaha - laci & shift tidak terpengaruh.',
                 style: BKText.hintN),
             const SizedBox(height: 2),
-            Text('Bila dibayar QRIS otomatis, dananya tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
+            Text('Bila dibayar Bookinaja Pay, dananya tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
             const SizedBox(height: BK.s3),
             bkFieldLabel('Catatan'),
             TextField(controller: _note, decoration: bkInputDecoration('Mis. transfer ke BCA a.n. pelanggan')),
