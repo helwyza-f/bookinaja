@@ -28,5 +28,5 @@ func notifyOps(msg string) { opsnotify.Notify(opsnotify.EventBookinajaPay, msg) 
 // adminLink = tautan halaman Bookinaja Pay di panel admin platform.
 func adminLink(tenantID uuid.UUID) string {
 	_ = tenantID
-	return "https://admin." + env.AppDomain() + "/bookinaja-pay"
+	return "https://admin." + env.AppDomain() + "/bookinaja-pay?tab=today"
 }

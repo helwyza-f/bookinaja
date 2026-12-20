@@ -225,9 +225,6 @@ func (s *Service) ProcessWithdrawal(ctx context.Context, id, action, by string, 
 		if w.Status != WStatusRequested && w.Status != WStatusApproved {
 			return invalid("penarikan ini tidak dalam antrean transfer")
 		}
-		if strings.TrimSpace(req.TransferRef) == "" && strings.TrimSpace(req.ProofURL) == "" {
-			return invalid("isi nomor referensi transfer atau unggah bukti transfer")
-		}
 		if _, err := tx.ExecContext(ctx, `UPDATE tenant_bpay_withdrawals
 			SET status = 'paid', processed_by = $2, processed_at = NOW(), transfer_ref = $3, proof_url = $4, updated_at = NOW()
 			WHERE id = $1`, id, by, strings.TrimSpace(req.TransferRef), strings.TrimSpace(req.ProofURL)); err != nil {
@@ -263,7 +260,18 @@ func (s *Service) ProcessWithdrawal(ctx context.Context, id, action, by string, 
 	}); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	switch action {
+	case "paid":
+		s.notifyTenant(ctx, tenantID, "Dana sudah dikirim",
+			fmt.Sprintf("Rp%s sudah dikirim ke %s •••%s a.n. %s.", rupiah(w.Amount), w.BankName, last4(w.BankAccountNumber), MaskName(w.BankAccountName)))
+	case "reject":
+		s.notifyTenant(ctx, tenantID, "Penarikan ditolak",
+			fmt.Sprintf("Penarikan Rp%s ditolak: %s. Saldo kembali dan ikut pencairan otomatis.", rupiah(w.Amount), strings.TrimSpace(req.Reason)))
+	}
+	return nil
 }
 
 func (s *Service) AuditLog(ctx context.Context, tenantID uuid.UUID, limit int) ([]AuditEvent, error) {
