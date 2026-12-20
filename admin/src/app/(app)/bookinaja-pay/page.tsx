@@ -76,6 +76,7 @@ export default function BookinajaPayAdminPage() {
   const { data: pos, isLoading, mutate: refreshPos } = useSWR("bpay-position", getMoneyPosition);
   const refresh = () => void refreshPos();
   const low = pos?.qios_days_left != null && pos.qios_days_left < 3;
+  const todo = (pos?.requested_count ?? 0) + (pos?.due_tenants ?? 0);
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,7 +90,7 @@ export default function BookinajaPayAdminPage() {
         <StatCard
           title="Milik tenant (belum cair)"
           value={formatIDR(pos?.owed_to_tenants)}
-          hint={`Hari ini cair ${formatIDR(pos?.due_today)} · ${pos?.due_tenants ?? 0} tenant`}
+          hint={`Perlu ditransfer ${formatIDR((pos?.due_today ?? 0) + (pos?.requested_total ?? 0))} · ${pos?.requested_count ?? 0} permintaan + ${pos?.due_tenants ?? 0} jadwal`}
           icon={Clock}
           loading={isLoading}
         />
@@ -118,7 +119,9 @@ export default function BookinajaPayAdminPage() {
       <Tabs defaultValue="today" className="min-w-0">
         {/* 6 tab tak muat di layar sempit: geser horizontal di dalam bar, bukan melebarkan halaman. */}
         <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]">
-          <TabsTrigger value="today">Pencairan hari ini</TabsTrigger>
+          <TabsTrigger value="today">
+            Perlu ditransfer{todo ? ` (${todo})` : ""}
+          </TabsTrigger>
           <TabsTrigger value="accounts">
             Verifikasi{pos?.accounts_pending ? ` (${pos.accounts_pending})` : ""}
           </TabsTrigger>
@@ -163,12 +166,54 @@ function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
   const acct = useAccountLabel();
   const { data, isLoading, mutate } = useSWR("bpay-due", listPayoutsDue);
   const [dialog, setDialog] = useState<{ d: PayoutDue; kind: "scheduled" | "manual" } | null>(null);
-  const rows = data ?? [];
+  const { data: reqs, mutate: mutateReqs } = useSWR("bpay-requests", async () => [
+    ...(await listBPayWithdrawals("requested")),
+    ...(await listBPayWithdrawals("approved")),
+  ]);
+  const [reqDialog, setReqDialog] = useState<{ w: BPayWithdrawal; action: "paid" | "reject" } | null>(null);
+  const requests = [...(reqs ?? [])].sort((a, b) => a.requested_at.localeCompare(b.requested_at));
+  const rows = (data ?? []).filter((r) => r.due > 0 || r.processing > 0);
   const dueRows = rows.filter((r) => r.due > 0);
   const total = dueRows.reduce((s, r) => s + r.due, 0);
   return (
     <Card className="mt-3">
       <CardContent className="space-y-3 pt-6">
+        {requests.length ? (
+          <div className="space-y-2">
+            <div className="text-sm font-semibold">
+              Permintaan tarik tenant · {requests.length} · {formatIDR(requests.reduce((t, w) => t + w.amount, 0))}
+              <span className="ml-1 font-normal text-muted-foreground">transfer segera</span>
+            </div>
+            {requests.map((w) => (
+              <div key={w.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-500/30 dark:bg-amber-500/5">
+                <div className="min-w-[180px] flex-1">
+                  <div className="font-semibold">{w.tenant_name || w.tenant_slug}</div>
+                  <div className="text-sm">
+                    {w.bank_name} {w.bank_account_number}
+                    <span className="text-muted-foreground"> a.n. {w.bank_account_name || "-"}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">Diminta {formatDateTime(w.requested_at)}</div>
+                </div>
+                <div className="text-lg font-bold tabular-nums">{formatIDR(w.amount)}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="outline" onClick={() => copy(w.bank_account_number, "Nomor")}>
+                    Salin nomor
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => copy(String(w.amount), "Nominal")}>
+                    Salin nominal
+                  </Button>
+                  <Button size="sm" onClick={() => setReqDialog({ w, action: "paid" })}>
+                    Tandai terkirim
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setReqDialog({ w, action: "reject" })}>
+                    Tolak
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <div className="pt-1 text-sm font-semibold">Jadwal harian · sebelum 12.00 WIB</div>
         <div className="rounded-lg border bg-muted/40 p-3 text-sm">
           <b>Rutinitas:</b> transfer dari {acct} ke tiap tenant di bawah (transaksi s.d. kemarin 23.59) sebelum <b>12.00 WIB</b>,
           pastikan nama penerima di m-banking sama, lalu klik <b>Tandai terkirim</b>. Tenant dapat notifikasi otomatis.
@@ -180,7 +225,7 @@ function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
         </div>
         {isLoading ? <Skeleton className="h-24 w-full" /> : null}
         {!isLoading && rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Belum ada saldo tenant yang perlu dicairkan. 🎉</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">Tidak ada jadwal pencairan hari ini.</p>
         ) : null}
         <div className="space-y-2">
           {rows.map((d) => (
@@ -223,6 +268,18 @@ function PayoutsTodayTab({ onChange }: { onChange: () => void }) {
           ))}
         </div>
       </CardContent>
+      {reqDialog ? (
+        <ProcessDialog
+          w={reqDialog.w}
+          action={reqDialog.action}
+          onClose={() => setReqDialog(null)}
+          onDone={async () => {
+            setReqDialog(null);
+            await Promise.all([mutateReqs(), mutate()]);
+            onChange();
+          }}
+        />
+      ) : null}
       {dialog ? (
         <MarkPaidDialog
           d={dialog.d}
@@ -417,7 +474,6 @@ function WithdrawalsTab({ onChange }: { onChange: () => void }) {
   const { data, isLoading, mutate } = useSWR(["bpay-wd", status], () =>
     listBPayWithdrawals(status === "all" ? "" : status),
   );
-  const [dialog, setDialog] = useState<{ w: BPayWithdrawal; action: "paid" | "reject" } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const rows = data ?? [];
 
@@ -445,25 +501,11 @@ function WithdrawalsTab({ onChange }: { onChange: () => void }) {
     }
   }
 
-  async function approve(w: BPayWithdrawal) {
-    setBusy(w.id);
-    try {
-      await bpayWithdrawalAction(w.id, "approve");
-      toast.success("Penarikan disetujui");
-      await mutate();
-      onChange();
-    } catch (e) {
-      toast.error(errMsg(e, "Gagal menyetujui"));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <Card className="mt-3">
       <CardContent className="space-y-3 pt-6">
         <div className="flex flex-wrap gap-1.5">
-          {["requested", "approved", "paid", "rejected", "cancelled", "all"].map((s) => (
+          {["paid", "rejected", "cancelled", "all"].map((s) => (
             <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)}>
               {s === "all" ? "Semua" : WITHDRAWAL_STATUS_LABEL[s]}
             </Button>
@@ -521,19 +563,7 @@ function WithdrawalsTab({ onChange }: { onChange: () => void }) {
                   <TableCell className="text-sm text-muted-foreground">{formatDateTime(w.requested_at)}</TableCell>
                   <TableCell className="text-right">
                     {w.status === "requested" || w.status === "approved" ? (
-                      <div className="flex justify-end gap-1">
-                        {w.status === "requested" ? (
-                          <Button size="sm" variant="outline" disabled={busy === w.id} onClick={() => void approve(w)}>
-                            Setujui
-                          </Button>
-                        ) : null}
-                        <Button size="sm" onClick={() => setDialog({ w, action: "paid" })}>
-                          <Banknote className="mr-1 h-3.5 w-3.5" /> Tandai ditransfer
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setDialog({ w, action: "reject" })}>
-                          Tolak
-                        </Button>
-                      </div>
+                      <span className="text-xs text-muted-foreground">Di tab Perlu ditransfer</span>
                     ) : canUndo(w) ? (
                       <Button size="sm" variant="outline" disabled={busy === w.id} onClick={() => void undo(w)}>
                         Batalkan
@@ -546,18 +576,6 @@ function WithdrawalsTab({ onChange }: { onChange: () => void }) {
           </Table>
         </div>
       </CardContent>
-      {dialog ? (
-        <ProcessDialog
-          w={dialog.w}
-          action={dialog.action}
-          onClose={() => setDialog(null)}
-          onDone={async () => {
-            setDialog(null);
-            await mutate();
-            onChange();
-          }}
-        />
-      ) : null}
     </Card>
   );
 }
@@ -604,11 +622,11 @@ function ProcessDialog({
         {action === "paid" ? (
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>No. referensi transfer</Label>
+              <Label>No. referensi (opsional)</Label>
               <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="mis. BCA 0123456789" />
             </div>
             <div className="space-y-1.5">
-              <Label>Bukti transfer (opsional bila ada referensi)</Label>
+              <Label>Bukti transfer (disarankan)</Label>
               <Input
                 type="file"
                 accept="image/*"
@@ -645,7 +663,7 @@ function ProcessDialog({
           <Button
             variant={action === "reject" ? "destructive" : "default"}
             onClick={() => void submit()}
-            disabled={busy || uploading || (action === "paid" ? !ref.trim() && !proof : !reason.trim())}
+            disabled={busy || uploading || (action === "reject" && !reason.trim())}
           >
             {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
             {action === "paid" ? "Konfirmasi transfer" : "Tolak"}

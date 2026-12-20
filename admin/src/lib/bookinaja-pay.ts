@@ -188,6 +188,8 @@ export type MoneyPosition = {
   platform_revenue: number;
   qios_fee_total: number;
   due_today: number;
+  requested_total: number;
+  requested_count: number;
   due_tenants: number;
   accounts_pending: number;
   qios_balance: number | null;
