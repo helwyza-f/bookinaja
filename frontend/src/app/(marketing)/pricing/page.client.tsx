@@ -211,7 +211,7 @@ export default function PricingPage({
             <div className="flex items-start gap-3">
               <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
               <div>
-                <div className="font-semibold text-foreground">QRIS otomatis: 0,7% per transaksi lunas</div>
+                <div className="font-semibold text-foreground">Bookinaja Pay (QRIS otomatis): 0,7% per transaksi lunas</div>
                 <p className="text-sm text-muted-foreground">
                   Tanpa biaya daftar atau bulanan. Lunas tercatat sendiri, uang cair H+1.
                 </p>

@@ -96,19 +96,34 @@ func (s *Service) RequestWithdrawal(ctx context.Context, tenantID uuid.UUID, act
 	if amount < cfg.MinWithdraw {
 		return nil, invalid(fmt.Sprintf("Minimal penarikan Rp%s", rupiah(cfg.MinWithdraw)))
 	}
+	if acc.PendingNumber != "" {
+		return nil, invalid("Tujuan cair baru sedang dicek, tunggu sebentar")
+	}
+	var active int
+	if err := tx.GetContext(ctx, &active, `SELECT COUNT(*) FROM tenant_bpay_withdrawals
+		WHERE tenant_id = $1 AND status IN ('requested','approved')`, tenantID); err != nil {
+		return nil, err
+	}
+	if active > 0 {
+		return nil, invalid("Masih ada penarikan yang sedang diproses")
+	}
+	// Dana QRIS langsung masuk rekening platform → seluruh saldo (termasuk
+	// transaksi hari ini) boleh ditarik kapan saja, tak perlu tunggu H+1.
 	bal, err := balanceWith(ctx, tx, tenantID, cfg.SettleCutoff(time.Now()))
 	if err != nil {
 		return nil, err
 	}
-	if amount > bal.Available {
-		return nil, invalid(fmt.Sprintf("Saldo tersedia hanya Rp%s", rupiah(max64(bal.Available, 0))))
+	total := bal.Available + bal.Pending
+	if amount > total {
+		return nil, invalid(fmt.Sprintf("Saldo hanya Rp%s", rupiah(max64(total, 0))))
 	}
 	var id string
 	if err := tx.GetContext(ctx, &id, `
 		INSERT INTO tenant_bpay_withdrawals
-			(tenant_id, amount, bank_name, bank_account_number, bank_account_name, requested_by)
-		VALUES ($1,$2,$3,$4,$5,$6) RETURNING id::text`,
-		tenantID, amount, acc.BankName, acc.BankAccountNumber, acc.BankAccountName, actorID); err != nil {
+			(tenant_id, amount, bank_name, bank_account_number, bank_account_name, requested_by, payout_type, period_end)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,NOW()) RETURNING id::text`,
+		tenantID, amount, acc.BankName, acc.BankAccountNumber, acc.BankAccountName, actorID,
+		payoutTypeOr(acc.PayoutType)); err != nil {
 		return nil, err
 	}
 	if err := audit(ctx, tx, tenantID, actor, "withdrawal.requested", map[string]any{
@@ -119,6 +134,9 @@ func (s *Service) RequestWithdrawal(ctx context.Context, tenantID uuid.UUID, act
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	tenantName, _, _ := s.repo.tenantMeta(ctx, tenantID)
+	notifyOps(fmt.Sprintf("💸 *Tarik saldo Bookinaja Pay*\n%s minta cair Rp%s ke %s %s a.n. %s.\nTransfer lalu tandai dibayar.\n%s",
+		tenantName, rupiah(amount), acc.BankName, acc.BankAccountNumber, acc.BankAccountName, adminLink(tenantID)))
 	return s.getWithdrawal(ctx, id)
 }
 

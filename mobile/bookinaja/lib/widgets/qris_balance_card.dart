@@ -9,7 +9,7 @@ import '../state/auth_controller.dart';
 import '../theme.dart';
 import 'adaptive_page.dart';
 
-/// Kartu ringkas saldo QRIS otomatis (Bookinaja Pay) di Beranda: saldo bisa
+/// Kartu ringkas saldo Bookinaja Pay di Beranda: saldo bisa
 /// dicairkan, masuk hari ini & jumlah transaksi. Ketuk → halaman Bookinaja Pay
 /// (saldo, riwayat transaksi, pencairan). Tersembunyi bila tenant belum
 /// terdaftar / tak punya izin pembayaran / gagal memuat.
@@ -77,8 +77,8 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
     final waiting = st == 'submitted';
     final off = !waiting && !ov.onlineEnabled && !ov.kasirEnabled;
     // Belum terverifikasi: belum ada saldo → tampilkan status, bukan Rp0.
-    final title = waiting ? 'QRIS otomatis' : 'Saldo QRIS otomatis';
-    final value = waiting ? 'Menunggu verifikasi' : 'Rp${rupiah(b.available)}';
+    final title = waiting ? 'Bookinaja Pay' : 'Saldo Bookinaja Pay';
+    final value = waiting ? 'Menunggu verifikasi' : 'Rp${rupiah(b.available + b.pending)}';
     final sub = waiting
         ? 'Tim Bookinaja sedang mengecek tujuan pencairanmu. QRIS aktif setelah terverifikasi.'
         : [
@@ -86,7 +86,7 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
             _todayCount > 0
                 ? 'Hari ini +Rp${rupiah(_todayNet)} · $_todayCount transaksi'
                 : 'Belum ada transaksi hari ini',
-            if (b.pending > 0) 'Tertahan Rp${rupiah(b.pending)}',
+            if (b.pending > 0) 'Menunggu cair Rp${rupiah(b.pending)}',
           ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),

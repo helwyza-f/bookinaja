@@ -54,12 +54,16 @@ type Config struct {
 	MDRBps      int64    `json:"mdr_bps"`      // midtrans saja: potongan MDR, default 70 = 0,7%
 	FeeBps      int64    `json:"fee_bps"`      // fee Bookinaja; default qiospay 70, midtrans 30
 	SettleDays  int      `json:"settle_days"`  // dana tersedia H+N, default 1
-	MinWithdraw int64    `json:"min_withdraw"` // minimum tarik, default 50.000
+	MinWithdraw int64    `json:"min_withdraw"` // selalu MinPayout
 	// AccountLabel = nama rekening penampung dana QRIS (mis. "Livin", "GoPay
 	// Merchant") - hanya label di panel admin & pesan WA ops; tak memengaruhi
 	// alur bayar. Default "Livin".
 	AccountLabel string `json:"account_label"`
 }
+
+// MinPayout = minimum pencairan (tarik manual & otomatis): saldo di bawah
+// ini menunggu sampai cukup.
+const MinPayout int64 = 10000
 
 // Provider QRIS Bookinaja Pay.
 const (
@@ -88,9 +92,7 @@ func (c Config) withDefaults() Config {
 	if c.SettleDays <= 0 {
 		c.SettleDays = 1
 	}
-	if c.MinWithdraw <= 0 {
-		c.MinWithdraw = 50000
-	}
+	c.MinWithdraw = MinPayout // aturan tetap, tidak dari setelan
 	c.AccountLabel = strings.TrimSpace(c.AccountLabel)
 	if r := []rune(c.AccountLabel); len(r) > 40 {
 		c.AccountLabel = string(r[:40])

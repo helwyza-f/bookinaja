@@ -128,7 +128,7 @@ function buildTiles(
 
     // ── KEUANGAN ──
     { section: "finance", href: "/admin/reports", label: "Laporan", hint: "Pendapatan & transaksi", icon: ReceiptText },
-    { section: "finance", href: "/admin/settings/bookinaja-pay", label: "Saldo QRIS otomatis", hint: "Saldo, transaksi masuk & pencairan", icon: Wallet },
+    { section: "finance", href: "/admin/settings/bookinaja-pay", label: "Saldo Bookinaja Pay", hint: "Saldo, transaksi masuk & pencairan", icon: Wallet },
     { section: "finance", href: "/admin/analytics", label: "Analitik lanjutan", hint: "Jam ramai, menu laku, retensi pelanggan", icon: LineChart },
     { section: "finance", href: "/admin/expenses", label: "Biaya operasional", hint: "Catat pengeluaran", icon: Banknote },
     // Kasir saja: hub cuma berisi Metode → langsung ke sana tanpa perantara.

@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/error_text.dart';
 import '../ui/responsive.dart';
 import '../ui/toast.dart';
+import '../utils/money_input.dart';
 import '../widgets/ingredient_create_form.dart' show bkFieldLabel, bkInputDecoration;
 import '../widgets/adaptive_page.dart';
 import 'kasir_order_detail.dart';
@@ -31,6 +32,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
   String? _step; // intro | form | null (beranda)
   bool _online = true, _kasir = true, _savingCh = false;
   bool _tabPayout = false;
+  bool _withdrawing = false;
 
   @override
   void initState() {
@@ -143,10 +145,10 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             const SizedBox(width: BK.s3),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('QRIS otomatis sedang dinonaktifkan', style: BKText.bodyStrong),
+                Text('Bookinaja Pay sedang dinonaktifkan', style: BKText.bodyStrong),
                 const SizedBox(height: 2),
                 Text(
-                    'Untuk sementara pembayaran baru lewat QRIS otomatis belum bisa diterima, jadi opsi ini '
+                    'Untuk sementara pembayaran baru lewat Bookinaja Pay belum bisa diterima, jadi opsi ini '
                     'disembunyikan dari kasir dan halaman pesan. Saldo dan pencairanmu tetap aman dan berjalan seperti biasa.',
                     style: BKText.bodySmN),
               ]),
@@ -305,7 +307,10 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       ];
     }
     final b = ov.balance;
-    final dueNow = b.available > 0;
+    final total = b.available + b.pending;
+    final minPay = ov.minWithdraw > 0 ? ov.minWithdraw : 10000;
+    final belowMin = total > 0 && total < minPay;
+    final activeReq = _payouts.where((p) => p.status == 'requested' || p.status == 'approved').firstOrNull;
     final credits = _ledger.where((l) => l.isCredit && !l.label.startsWith('Refund')).toList();
     final payouts = _payouts.where((p) => p.status == 'paid' || p.status == 'requested' || p.status == 'approved').toList();
     return [
@@ -327,14 +332,26 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
               gradient: LinearGradient(colors: BK.heroGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(dueNow ? 'Dicairkan hari ini, sebelum 12.00' : 'Cair H+1 (besok), sebelum 12.00',
-                  style: BKText.hint.copyWith(color: BK.onImage)),
+              Text('Saldo Bookinaja Pay', style: BKText.hint.copyWith(color: BK.onImage)),
               const SizedBox(height: 4),
-              Text('Rp${rupiah(dueNow ? b.available : b.pending)}',
+              Text('Rp${rupiah(total)}',
                   style: BKText.h1.copyWith(color: BK.card, fontSize: 28, fontWeight: FontWeight.w900)),
-              if (dueNow && b.pending > 0)
-                Text('+ Rp${rupiah(b.pending)} transaksi hari ini, cair H+1 (besok)',
-                    style: BKText.hintN.copyWith(color: BK.onImage)),
+              Text(
+                activeReq != null
+                    ? 'Rp${rupiah(activeReq.amount)} sedang ditarik, menunggu transfer'
+                    : belowMin
+                        ? 'Bisa dicairkan setelah saldo minimal Rp${rupiah(minPay)}'
+                        : 'Otomatis dicairkan setiap hari sebelum 12.00, atau tarik kapan saja',
+                style: BKText.hintN.copyWith(color: BK.onImage),
+              ),
+              if (activeReq == null && total >= minPay && a.status == 'verified') ...[
+                const SizedBox(height: BK.s3),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: BK.card, foregroundColor: BK.accent),
+                  onPressed: _withdrawing ? null : () => _withdrawNow(total, minPay, '${bpayDest(a.bankName, a.bankAccountNumber)}${a.maskedName.isEmpty ? '' : ' a.n. ${a.maskedName}'}'),
+                  child: Text(_withdrawing ? 'Mengajukan...' : 'Tarik sekarang'),
+                ),
+              ],
             ]),
           ),
           Material(
@@ -400,9 +417,17 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
                 ? _empty('Belum ada transaksi QRIS. Transaksi lunas muncul di sini otomatis.')
                 : Column(children: [for (final l in credits) _txRow(l)])
           else
-            payouts.isEmpty
-                ? _empty('Belum ada pencairan. Pencairan pertama dikirim H+1 setelah transaksi pertama.')
-                : Column(children: [for (final w in payouts) _payoutRow(w)]),
+            Column(children: [
+              if (belowMin)
+                _scheduledRow('Menunggu saldo minimal Rp${rupiah(minPay)}', total, label: 'Belum cair'),
+              if (!belowMin && b.available > 0)
+                _scheduledRow('Hari ini, sebelum 12.00', b.available),
+              if (!belowMin && b.pending > 0)
+                _scheduledRow('Besok, sebelum 12.00', b.pending),
+              if (payouts.isEmpty && total <= 0)
+                _empty('Belum ada pencairan. Saldo dicairkan otomatis setiap hari, atau tarik kapan saja.'),
+              for (final w in payouts) _payoutRow(w),
+            ]),
         ]),
       ),
       const SizedBox(height: BK.s3),
@@ -583,7 +608,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Rp${rupiah(w.amount)}', style: BKText.bodyStrong),
                 Text(
-                  '${w.status == 'paid' ? 'Terkirim ${_fmt(w.processedAt)}' : 'Diproses'} · '
+                  '${w.status == 'paid' ? 'Terkirim ${_fmt(w.processedAt)}' : 'Diminta, menunggu transfer'} · '
                   '${bpayDest(w.bankName, w.bankAccountNumber)}${w.kind == 'manual' ? ' · di luar jadwal' : ''}',
                   style: BKText.hintN,
                 ),
@@ -593,6 +618,155 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
           ]),
         ),
       );
+
+  Widget _scheduledRow(String when, int amount, {String label = 'Terjadwal'}) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(children: [
+          const CircleAvatar(
+            radius: 17,
+            backgroundColor: BK.pendSoft,
+            child: Icon(Icons.schedule_rounded, size: 17, color: BK.pend),
+          ),
+          const SizedBox(width: BK.s3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Rp${rupiah(amount)}', style: BKText.bodyStrong),
+              Text('$label · $when', style: BKText.hintN),
+            ]),
+          ),
+        ]),
+      );
+
+  Future<void> _withdrawNow(int max, int minPay, String dest) async {
+    final ctrl = TextEditingController(text: rupiah(max));
+    final amount = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BK.card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        final v = parseThousands(ctrl.text);
+        final err = v <= 0
+            ? 'Isi nominal penarikan'
+            : v < minPay
+                ? 'Minimal Rp${rupiah(minPay)}'
+                : v > max
+                ? 'Melebihi saldo Rp${rupiah(max)}'
+                : null;
+        void setAmt(int n) => setS(() => ctrl.text = rupiah(n));
+        Widget chip(String label, int n) {
+          final on = v == n;
+          return Padding(
+            padding: const EdgeInsets.only(right: BK.s2),
+            child: ChoiceChip(
+              label: Text(label),
+              selected: on,
+              showCheckmark: false,
+              onSelected: (_) => setAmt(n),
+              labelStyle: BKText.small.copyWith(color: on ? BK.accent : BK.ink2, fontWeight: FontWeight.w700),
+              selectedColor: BK.accentSoft,
+              backgroundColor: BK.card2,
+              side: BorderSide(color: on ? BK.accent : BK.line),
+            ),
+          );
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(BK.s5, BK.s3, BK.s5, MediaQuery.of(ctx).viewInsets.bottom + BK.s5),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: BK.line, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: BK.s4),
+            Text('Tarik saldo', style: BKText.title),
+            const SizedBox(height: 2),
+            Text('Saldo tersedia Rp${rupiah(max)}', style: BKText.hintN),
+            const SizedBox(height: BK.s5),
+            Center(child: Text('Nominal penarikan', style: BKText.hintN)),
+            const SizedBox(height: 4),
+            Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic, children: [
+              Text('Rp', style: BKText.h2.copyWith(color: BK.ink3)),
+              const SizedBox(width: 6),
+              IntrinsicWidth(
+                child: TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  enableInteractiveSelection: false,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [const ThousandsInputFormatter()],
+                  onChanged: (_) => setS(() {}),
+                  style: BKText.h1.copyWith(fontSize: 34, fontWeight: FontWeight.w900, color: err == null || ctrl.text.isEmpty ? BK.ink : BK.crit),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: '0',
+                  ),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Center(
+              child: Text(
+                ctrl.text.isNotEmpty && err != null ? err : 'Gratis · minimal Rp${rupiah(minPay)}',
+                style: BKText.hintN.copyWith(color: ctrl.text.isNotEmpty && err != null ? BK.crit : BK.ink3),
+              ),
+            ),
+            const SizedBox(height: BK.s4),
+            Center(
+              child: Wrap(children: [
+                chip('Semua', max),
+                if (max ~/ 2 >= minPay) chip('Setengah', max ~/ 2),
+              ]),
+            ),
+            const SizedBox(height: BK.s4),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: BK.card2,
+                borderRadius: BorderRadius.circular(BK.r14),
+                border: Border.all(color: BK.line),
+              ),
+              child: Row(children: [
+                const Icon(Icons.account_balance_rounded, size: 20, color: BK.ink2),
+                const SizedBox(width: BK.s3),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(dest, style: BKText.bodyMd),
+                    Text('Dikirim tim Bookinaja. Sisa saldo ikut pencairan otomatis.', style: BKText.hintN),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: BK.s4),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: err == null ? () => Navigator.pop(ctx, v) : null,
+              child: Text(err == null ? 'Tarik Rp${rupiah(v)}' : 'Tarik'),
+            ),
+          ]),
+        );
+      }),
+    );
+    final ok = amount != null;
+    if (ok != true || !mounted) return;
+    setState(() => _withdrawing = true);
+    try {
+      await _repo.bpayRequestWithdrawal(amount!);
+      if (mounted) BkToast.success(context, 'Penarikan diajukan');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal mengajukan penarikan', subtitle: friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _withdrawing = false);
+    }
+  }
 
   Future<void> _openPayout(BPayWithdrawal w) async {
     await showModalBottomSheet(
