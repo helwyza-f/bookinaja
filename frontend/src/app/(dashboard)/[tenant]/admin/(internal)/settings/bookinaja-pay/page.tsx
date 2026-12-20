@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft,
-  BadgeCheck,
+  ArrowUpRight,
+  CalendarCheck,
+  Store,
   BookOpen,
   ChevronRight,
-  Banknote,
   CalendarClock,
   Check,
   Clock,
@@ -358,7 +359,7 @@ function Home({
   onReload: () => Promise<void>;
 }) {
   const a = ov.account;
-  const [tab, setTab] = useState<"tx" | "payout">("tx");
+  const [filter, setFilter] = useState<"all" | "in" | "out" | "refund">("all");
   const [detail, setDetail] = useState<BPayWithdrawal | null>(null);
   const [detailOf, setDetailOf] = useState<BPayLedgerItem | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -372,8 +373,29 @@ function Home({
     }
     setDetailOf(l);
   };
-  const credits = ledger.filter((l) => l.direction === "credit" && l.source_type !== "bpay_refund");
-  const shown = payouts.filter((p) => p.status === "paid" || p.status === "requested" || p.status === "approved");
+  const st = ov.stats;
+  // Satu daftar aktivitas: pemasukan, refund, & pencairan - urut waktu, per tanggal.
+  type Act = { t: Date; kind: "in" | "out" | "refund"; key: string; net: number; node: React.ReactNode };
+  const acts: Act[] = [];
+  for (const l of ledger) {
+    if (l.direction === "credit")
+      acts.push({ t: new Date(l.created_at), kind: "in", key: l.id, net: l.net, node: <TxRow l={l} onOpen={() => openTx(l)} /> });
+    else if (l.source_type === "bpay_refund")
+      acts.push({ t: new Date(l.created_at), kind: "refund", key: l.id, net: 0, node: <RefundRow l={l} onOpen={() => openTx(l)} /> });
+  }
+  for (const w of payouts) {
+    if (w.status !== "paid" && w.status !== "requested" && w.status !== "approved") continue;
+    const at = w.processed_at || w.requested_at;
+    if (!at) continue;
+    acts.push({ t: new Date(at), kind: "out", key: w.id, net: 0, node: <PayoutRow w={w} onOpen={() => setDetail(w)} /> });
+  }
+  acts.sort((x, y) => y.t.getTime() - x.t.getTime());
+  const groups = new Map<string, Act[]>();
+  for (const x of acts) {
+    if (filter !== "all" && x.kind !== filter) continue;
+    const k = dayLabel(x.t);
+    groups.set(k, [...(groups.get(k) || []), x]);
+  }
   // Dana QRIS langsung masuk rekening platform → bisa ditarik kapan saja
   // (minimal Rp10.000). Saldo sudah dikurangi penarikan yang diproses.
   const total = ov.balance.available + ov.balance.pending;
@@ -386,6 +408,23 @@ function Home({
         ...(ov.balance.available > 0 ? [{ label: "Terjadwal", when: "Hari ini, sebelum 12.00", amount: ov.balance.available }] : []),
         ...(ov.balance.pending > 0 ? [{ label: "Terjadwal", when: "Besok, sebelum 12.00", amount: ov.balance.pending }] : []),
       ];
+  const dest = maskedDest(a.bank_name, a.bank_account_number);
+  const canWithdraw = !activeReq && total >= minPay && a.status === "verified" && !a.pending_change;
+  const statusLine = activeReq
+    ? { icon: <Loader2 className="h-4 w-4 shrink-0" />, text: `${formatIDR(activeReq.amount)} sedang ditransfer ke ${dest}` }
+    : a.pending_change
+      ? { icon: <ShieldAlert className="h-4 w-4 shrink-0" />, text: "Pencairan ditahan, nomor baru sedang dicek" }
+      : total <= 0
+        ? {
+            icon: <Check className="h-4 w-4 shrink-0" />,
+            text: payouts.some((p) => p.status === "paid") ? "Semua dana sudah dicairkan" : "Belum ada saldo",
+          }
+        : belowMin
+          ? { icon: <Clock className="h-4 w-4 shrink-0" />, text: `Dicairkan setelah saldo minimal ${formatIDR(minPay)}` }
+          : {
+              icon: <CalendarClock className="h-4 w-4 shrink-0" />,
+              text: `Cair otomatis ${ov.balance.available > 0 ? "hari ini" : "besok"} sebelum 12.00 ke ${dest}`,
+            };
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [amountStr, setAmountStr] = useState("");
@@ -438,140 +477,153 @@ function Home({
         </Card>
       ) : null}
 
-      <Card className="overflow-hidden p-0">
-        <div className="bg-gradient-to-br from-[#1b2b5a] to-[#2F6BFF] p-5 text-white">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-white/80">
-            <CalendarClock className="h-3.5 w-3.5" />
-            Saldo Bookinaja Pay
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1C47C9] to-[#12224A] p-5 text-white shadow-lg shadow-blue-950/20">
+        <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-16 right-16 h-32 w-32 rounded-full bg-white/5" />
+        <div className="relative">
+          <div className="flex items-center gap-1.5 text-sm font-medium text-white/85">
+            <Wallet className="h-4 w-4" />
+            <span className="flex-1">Saldo Bookinaja Pay</span>
+            {ov.active ? (
+              <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Aktif
+              </span>
+            ) : null}
           </div>
-          <div className="mt-1 text-3xl font-black tabular-nums">{formatIDR(total)}</div>
-          <div className="mt-1 text-xs text-white/80">
-            {activeReq
-              ? `${formatIDR(activeReq.amount)} sedang ditarik, menunggu transfer`
-              : belowMin
-                ? `Bisa dicairkan setelah saldo minimal ${formatIDR(minPay)}`
-                : "Otomatis dicairkan setiap hari sebelum 12.00, atau tarik kapan saja"}
+          <div className="mt-2 text-4xl font-black tabular-nums tracking-tight">{formatIDR(total)}</div>
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-sm">
+            {statusLine.icon}
+            <span className="min-w-0 flex-1">{statusLine.text}</span>
           </div>
-          {!activeReq && total >= minPay && a.status === "verified" ? (
+          {st?.last_payout_at ? (
+            <div className="mt-2 text-xs text-white/75">
+              Terakhir dicairkan {formatIDR(st.last_payout_amount)} · {fmtDate(st.last_payout_at)}
+            </div>
+          ) : null}
+          {canWithdraw ? (
             <Button
-              size="sm"
-              className="mt-3 bg-white text-[#2F6BFF] hover:bg-white/90"
+              className="mt-4 w-full bg-white font-semibold text-[#1C47C9] hover:bg-white/90 sm:w-auto sm:px-6"
               onClick={() => {
                 setAmountStr(String(total));
                 setConfirmOpen(true);
               }}
             >
+              <ArrowUpRight className="mr-1.5 h-4 w-4" />
               Tarik sekarang
             </Button>
           ) : null}
         </div>
-        <button type="button" onClick={onEditDest} className="flex w-full items-center gap-3 px-5 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-white/5">
-          {a.payout_type === "ewallet" ? <Smartphone className="h-4 w-4 text-muted-foreground" /> : <Landmark className="h-4 w-4 text-muted-foreground" />}
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">
-              {maskedDest(a.bank_name, a.bank_account_number)}
-              {a.masked_name ? <span className="font-normal text-muted-foreground"> a.n. {a.masked_name}</span> : null}
-            </span>
-            {a.pending_change ? (
-              <span className="block text-xs text-amber-600">
-                Ganti ke {maskedDest(a.pending_change.bank_name, a.pending_change.account_number)} sedang dicek - pencairan ditahan
-              </span>
-            ) : (
-              <span className="block text-xs text-muted-foreground">Tujuan cair · ketuk untuk ganti</span>
-            )}
-          </span>
-        </button>
-      </Card>
+      </div>
 
-      {ov.active ? <ChannelToggles ov={ov} onChange={onChange} /> : null}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <Stat label="Masuk hari ini" value={st?.today_net ?? 0} sub={`${st?.today_count ?? 0} transaksi`} />
+        <Stat label="Bulan ini" value={st?.month_net ?? 0} sub={`biaya ${formatIDR(st?.month_fee ?? 0)}`} />
+        <Stat label="Dicairkan" value={st?.month_paid_out ?? 0} sub="bulan ini" />
+      </div>
 
-      <Card className="p-0">
-        <div className="flex items-center gap-1 border-b p-1.5 dark:border-white/10">
+      <section className="space-y-3">
+        <div className="flex items-center gap-2 px-1">
+          <h2 className="flex-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Aktivitas</h2>
+          <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void downloadBPayLedgerCSV()}>
+            <Download className="h-3.5 w-3.5" />
+            CSV
+          </Button>
+        </div>
+        <div className="flex gap-2 overflow-x-auto">
           {(
             [
-              ["tx", "Transaksi"],
-              ["payout", "Pencairan"],
+              ["all", "Semua"],
+              ["in", "Pemasukan"],
+              ["out", "Pencairan"],
+              ["refund", "Refund"],
             ] as const
           ).map(([k, label]) => (
             <button
               key={k}
               type="button"
-              onClick={() => setTab(k)}
+              onClick={() => setFilter(k)}
               className={cn(
-                "flex-1 rounded-lg py-2 text-sm font-semibold transition",
-                tab === k ? "bg-slate-100 dark:bg-white/10" : "text-muted-foreground",
+                "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition",
+                filter === k
+                  ? "border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900"
+                  : "bg-card text-muted-foreground hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5",
               )}
             >
               {label}
             </button>
           ))}
-          <Button variant="ghost" size="icon" title="Unduh CSV" onClick={() => void downloadBPayLedgerCSV()}>
-            <Download className="h-4 w-4" />
-          </Button>
         </div>
-        {tab === "tx" ? (
-          credits.length ? (
-            <ul className="divide-y dark:divide-white/10">
-              {credits.map((l) => (
-                <TxRow key={l.id} l={l} onOpen={() => openTx(l)} />
-              ))}
-            </ul>
-          ) : (
-            <Empty icon={<ReceiptText className="h-5 w-5" />} text="Belum ada transaksi QRIS. Transaksi lunas muncul di sini otomatis." />
-          )
-        ) : shown.length || scheduled.length ? (
-          <ul className="divide-y dark:divide-white/10">
+        {(filter === "all" || filter === "out") && scheduled.length && !activeReq ? (
+          <ActGroup title="Akan dicairkan">
             {scheduled.map((sc) => (
-              <li key={sc.when} className="flex items-center gap-3 px-4 py-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-500/10">
-                  <Clock className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{formatIDR(sc.amount)}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {sc.label} · {sc.when}
-                  </span>
-                </span>
-              </li>
+              <ActRow
+                key={sc.when}
+                icon={<Clock className="h-4 w-4" />}
+                tone="amber"
+                title={sc.label}
+                sub={sc.when}
+                amount={formatIDR(sc.amount)}
+              />
             ))}
-            {shown.map((w) => (
-              <li key={w.id}>
-                <button type="button" onClick={() => setDetail(w)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10">
-                    <Banknote className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">{formatIDR(w.amount)}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {w.status === "paid" ? `Terkirim ${fmtDate(w.processed_at)}` : "Diminta, menunggu transfer"} · {maskedDest(w.bank_name, w.bank_account_number)}
-                      {w.kind === "manual" ? " · di luar jadwal" : ""}
-                    </span>
-                  </span>
-                  <BadgeCheck className={cn("h-4 w-4", w.status === "paid" ? "text-emerald-500" : "text-slate-300")} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty icon={<Wallet className="h-5 w-5" />} text="Belum ada pencairan. Saldo dicairkan otomatis setiap hari, atau tarik kapan saja." />
-        )}
-      </Card>
+          </ActGroup>
+        ) : null}
+        {[...groups.entries()].map(([day, items]) => {
+          const inSum = items.reduce((n, x) => n + x.net, 0);
+          return (
+            <ActGroup key={day} title={day} total={inSum > 0 ? `+${formatIDR(inSum)}` : undefined}>
+              {items.map((x) => (
+                <li key={x.key}>{x.node}</li>
+              ))}
+            </ActGroup>
+          );
+        })}
+        {!groups.size && !((filter === "all" || filter === "out") && scheduled.length && !activeReq) ? (
+          <Card className="p-0">
+            <Empty
+              icon={<ReceiptText className="h-5 w-5" />}
+              text={filter === "all" ? "Belum ada aktivitas. Pembayaran QRIS yang lunas muncul di sini otomatis." : "Belum ada aktivitas di kategori ini."}
+            />
+          </Card>
+        ) : null}
+      </section>
 
-      <button
-        type="button"
-        onClick={() => setTermsOpen(true)}
-        className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5"
-      >
-        <BookOpen className="h-5 w-5 text-muted-foreground" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">Cara kerja & ketentuan</span>
-          <span className="block text-xs text-muted-foreground">Alur dana, biaya, pencairan, refund & S&K</span>
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-      </button>
+      <section className="space-y-3">
+        <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Pengaturan</h2>
+        <Card className="divide-y p-0 dark:divide-white/10">
+          <button type="button" onClick={onEditDest} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
+            <IconDot>{a.payout_type === "ewallet" ? <Smartphone className="h-4 w-4" /> : <Landmark className="h-4 w-4" />}</IconDot>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">
+                {maskedDest(a.bank_name, a.bank_account_number)}
+                {a.masked_name ? <span className="font-normal text-muted-foreground"> a.n. {a.masked_name}</span> : null}
+              </span>
+              {a.pending_change ? (
+                <span className="block text-xs text-amber-600">
+                  Ganti ke {maskedDest(a.pending_change.bank_name, a.pending_change.account_number)} sedang dicek - pencairan ditahan
+                </span>
+              ) : (
+                <span className="block text-xs text-muted-foreground">Tujuan cair · klik untuk ganti</span>
+              )}
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </button>
+          {ov.active ? <ChannelToggles ov={ov} onChange={onChange} /> : null}
+          <button type="button" onClick={() => setTermsOpen(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
+            <IconDot>
+              <BookOpen className="h-4 w-4" />
+            </IconDot>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">Cara kerja & ketentuan</span>
+              <span className="block text-xs text-muted-foreground">Alur dana, biaya, pencairan, refund & S&K</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </button>
+        </Card>
+      </section>
 
       <p className="px-1 text-center text-[11px] text-muted-foreground">
-        Angka penjualan di sini sama dengan Laporan & Z-Report. Biaya {pct(ov.mdr_bps + ov.fee_bps)} per transaksi, tanpa biaya lain.
+        Biaya {pct(ov.mdr_bps + ov.fee_bps)} per transaksi, tanpa biaya lain. Pencairan gratis, minimal {formatIDR(minPay)}.
       </p>
 
       <PayoutDetail w={detail} onClose={() => setDetail(null)} />
@@ -653,38 +705,153 @@ function Home({
   );
 }
 
-function TxRow({ l, onOpen }: { l: BPayLedgerItem; onOpen?: () => void }) {
-  const fee = l.mdr + l.fee;
+const TONES = {
+  blue: "bg-blue-50 text-blue-600 dark:bg-blue-500/10",
+  green: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10",
+  amber: "bg-amber-50 text-amber-600 dark:bg-amber-500/10",
+  red: "bg-rose-50 text-rose-600 dark:bg-rose-500/10",
+} as const;
+
+const timeOf = (s?: string) => (s ? new Date(s).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "");
+
+function dayLabel(t: Date) {
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((start(new Date()) - start(t)) / 86400000);
+  if (diff === 0) return "Hari ini";
+  if (diff === 1) return "Kemarin";
+  return t.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: t.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined });
+}
+
+function IconDot({ children, tone }: { children: React.ReactNode; tone?: keyof typeof TONES }) {
+  return (
+    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", tone ? TONES[tone] : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300")}>
+      {children}
+    </span>
+  );
+}
+
+function Pill({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
+  return <span className={cn("rounded-full px-2 py-0.5 text-[10.5px] font-bold", TONES[tone])}>{children}</span>;
+}
+
+function Stat({ label, value, sub }: { label: string; value: number; sub: string }) {
+  return (
+    <Card className="min-w-0 p-3 sm:p-4">
+      <div className="truncate text-[11px] font-medium text-muted-foreground sm:text-xs">{label}</div>
+      <div className="mt-1 truncate text-sm font-extrabold tabular-nums sm:text-lg">{formatIDR(value)}</div>
+      <div className="truncate text-[11px] text-muted-foreground">{sub}</div>
+    </Card>
+  );
+}
+
+function ActGroup({ title, total, children }: { title: string; total?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center px-1 text-sm">
+        <span className="flex-1 font-semibold text-slate-600 dark:text-slate-300">{title}</span>
+        {total ? <span className="text-xs font-semibold text-emerald-600">{total}</span> : null}
+      </div>
+      <Card className="p-0">
+        <ul className="divide-y py-0.5 dark:divide-white/10">{children}</ul>
+      </Card>
+    </div>
+  );
+}
+
+function ActRow({
+  icon,
+  tone,
+  title,
+  sub,
+  amount,
+  amountClass,
+  pill,
+  onOpen,
+}: {
+  icon: React.ReactNode;
+  tone: keyof typeof TONES;
+  title: string;
+  sub: React.ReactNode;
+  amount: string;
+  amountClass?: string;
+  pill?: React.ReactNode;
+  onOpen?: () => void;
+}) {
   const body = (
     <>
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-500/10">
-        <QrCode className="h-4 w-4" />
-      </span>
+      <IconDot tone={tone}>{icon}</IconDot>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{l.label || "Pembayaran"}</span>
-        <span className="block text-xs text-muted-foreground">
-          {fmtDate(l.created_at)} · dibayar {formatIDR(l.gross)} · biaya {formatIDR(fee)}
-          {l.refunded > 0 ? (
-            <span className="text-amber-600">
-              {" "}
-              · <RotateCcw className="inline h-3 w-3" /> dikembalikan {formatIDR(l.refunded)}
-            </span>
-          ) : null}
-        </span>
+        <span className="block truncate text-sm font-semibold">{title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
       </span>
-      <span className="shrink-0 text-right text-sm font-bold tabular-nums">{formatIDR(l.net)}</span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className={cn("text-sm font-bold tabular-nums", amountClass)}>{amount}</span>
+        {pill}
+      </span>
     </>
   );
+  return onOpen ? (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
+      {body}
+    </button>
+  ) : (
+    <div className="flex items-center gap-3 px-4 py-3">{body}</div>
+  );
+}
+
+const SETTLE: Record<string, [keyof typeof TONES, string]> = {
+  paid: ["green", "Cair"],
+  processing: ["blue", "Ditransfer"],
+  pending: ["amber", "Menunggu cair"],
+};
+
+function TxRow({ l, onOpen }: { l: BPayLedgerItem; onOpen?: () => void }) {
+  const s = l.settlement ? SETTLE[l.settlement] : undefined;
   return (
-    <li>
-      {onOpen ? (
-        <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
-          {body}
-        </button>
-      ) : (
-        <div className="flex items-center gap-3 px-4 py-3">{body}</div>
-      )}
-    </li>
+    <ActRow
+      icon={l.source_type === "bpay_order" ? <ReceiptText className="h-4 w-4" /> : <CalendarCheck className="h-4 w-4" />}
+      tone="blue"
+      title={l.label || "Pembayaran QRIS"}
+      sub={
+        <>
+          {timeOf(l.created_at)} · dibayar {formatIDR(l.gross)} · biaya {formatIDR(l.mdr + l.fee)}
+          {l.refunded > 0 ? <span className="text-amber-600"> · refund {formatIDR(l.refunded)}</span> : null}
+        </>
+      }
+      amount={`+${formatIDR(l.net)}`}
+      amountClass="text-emerald-600"
+      pill={s ? <Pill tone={s[0]}>{s[1]}</Pill> : null}
+      onOpen={onOpen}
+    />
+  );
+}
+
+function RefundRow({ l, onOpen }: { l: BPayLedgerItem; onOpen?: () => void }) {
+  return (
+    <ActRow
+      icon={<RotateCcw className="h-4 w-4" />}
+      tone="red"
+      title={l.label || "Refund"}
+      sub={timeOf(l.created_at)}
+      amount={`−${formatIDR(l.net)}`}
+      amountClass="text-rose-600"
+      onOpen={onOpen}
+    />
+  );
+}
+
+function PayoutRow({ w, onOpen }: { w: BPayWithdrawal; onOpen?: () => void }) {
+  const paid = w.status === "paid";
+  return (
+    <ActRow
+      icon={<ArrowUpRight className="h-4 w-4" />}
+      tone={paid ? "green" : "blue"}
+      title={paid ? "Dicairkan" : "Penarikan diminta"}
+      sub={`${timeOf(w.processed_at || w.requested_at)} · ${maskedDest(w.bank_name, w.bank_account_number)}${w.kind === "manual" ? " · tarik manual" : ""}`}
+      amount={`−${formatIDR(w.amount)}`}
+      pill={<Pill tone={paid ? "green" : "blue"}>{paid ? "Terkirim" : "Menunggu transfer"}</Pill>}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -704,7 +871,10 @@ function TxDetailDialog({ l, onClose }: { l: BPayLedgerItem | null; onClose: () 
               <Row k="Biaya" v={`− ${formatIDR(l.mdr + l.fee)}`} />
               {l.refunded > 0 ? <Row k="Sudah dikembalikan" v={formatIDR(l.refunded)} /> : null}
               <Row k="Masuk saldo" v={formatIDR(l.net)} strong />
-              {l.available_at ? <Row k="Bisa dicairkan" v={fmtDate(l.available_at)} /> : null}
+              {l.settlement ? (
+                <Row k="Status" v={l.settlement === "paid" ? "Sudah dicairkan" : l.settlement === "processing" ? "Sedang ditransfer" : "Menunggu cair"} />
+              ) : null}
+              {l.settlement === "pending" && l.available_at ? <Row k="Bisa dicairkan" v={fmtDate(l.available_at)} /> : null}
               {l.reference ? <Row k="Referensi" v={l.reference} /> : null}
             </div>
           </>
@@ -753,8 +923,25 @@ function PayoutDetail({ w, onClose }: { w: BPayWithdrawal | null; onClose: () =>
               </div>
             ) : null}
             {w?.proof_url ? (
-              <a href={w.proof_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm font-semibold text-blue-600">
-                <Check className="h-4 w-4" /> Lihat bukti transfer
+              <a
+                href={w.proof_url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-3 rounded-xl border bg-slate-50 p-2 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5"
+              >
+                {new URL(w.proof_url).pathname.toLowerCase().endsWith(".pdf") ? (
+                  <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                    <ReceiptText className="h-5 w-5" />
+                  </span>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={w.proof_url} alt="Bukti transfer" className="h-12 w-12 rounded-lg object-cover" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">Bukti transfer</span>
+                  <span className="block text-xs text-muted-foreground">Klik untuk buka</span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
               </a>
             ) : null}
             {w?.transfer_ref ? <div className="text-xs text-muted-foreground">Ref. transfer: {w.transfer_ref}</div> : null}
@@ -852,17 +1039,18 @@ function ChannelToggles({ ov, onChange }: { ov: BPayOverview; onChange: (o: BPay
     ["Kasir", "QRIS tampil di layar kasir, pelanggan scan di tempat.", ov.kasir_enabled, (v) => save(ov.online_enabled, v)],
   ];
   return (
-    <Card className="divide-y p-0 dark:divide-white/10">
-      {rows.map(([title, sub, on, set]) => (
+    <>
+      {rows.map(([title, sub, on, set], i) => (
         <label key={title} className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
-          <span className="min-w-0">
+          <IconDot>{i === 0 ? <Smartphone className="h-4 w-4" /> : <Store className="h-4 w-4" />}</IconDot>
+          <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">{title}</span>
             <span className="block text-xs text-muted-foreground">{sub}</span>
           </span>
           <Switch checked={on} disabled={busy} onCheckedChange={set} />
         </label>
       ))}
-    </Card>
+    </>
   );
 }
 

@@ -94,6 +94,19 @@ export type BPayOverview = {
   terms: string[];
   account: BPayAccount;
   balance: BPayBalance;
+  stats?: BPayStats;
+};
+
+export type BPayStats = {
+  today_net: number;
+  today_count: number;
+  month_gross: number;
+  month_net: number;
+  month_count: number;
+  month_fee: number;
+  month_paid_out: number;
+  last_payout_at?: string;
+  last_payout_amount: number;
 };
 
 export type BPayLedgerItem = {
@@ -112,6 +125,7 @@ export type BPayLedgerItem = {
   available_at: string;
   label: string;
   refunded: number;
+  settlement?: "paid" | "processing" | "pending";
 };
 
 export async function refundBPay(input: { ledger_id: string; amount: number; reason: string }) {

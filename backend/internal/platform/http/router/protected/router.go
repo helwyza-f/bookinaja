@@ -73,6 +73,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				platformProtected.GET("/bookinaja-pay/summary", h.AdminSummary)
 				platformProtected.GET("/bookinaja-pay/reconcile", h.AdminLastReconcile)
 				platformProtected.POST("/bookinaja-pay/reconcile", h.AdminReconcile)
+				platformProtected.POST("/bookinaja-pay/proof", h.AdminUploadProof)
 				platformProtected.GET("/bookinaja-pay/withdrawals", h.AdminListWithdrawals)
 				platformProtected.POST("/bookinaja-pay/withdrawals/:id/:action", h.AdminProcessWithdrawal)
 				platformProtected.GET("/bookinaja-pay/position", h.AdminPosition)

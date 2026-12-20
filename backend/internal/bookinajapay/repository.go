@@ -131,6 +131,7 @@ func (r *Repository) ledger(ctx context.Context, tenantID uuid.UUID, limit, offs
 		SELECT l.id::text AS id, l.source_type, l.source_id::text AS source_id, l.source_ref,
 			l.direction, l.gross_amount, l.provider_fee, l.platform_fee, l.net_amount,
 			l.status, l.payment_type, l.created_at,
+			SUM(CASE WHEN l.direction = 'credit' THEN l.net_amount ELSE 0 END) OVER (ORDER BY l.created_at, l.id) AS cum_credit,
 			CASE WHEN l.direction = 'credit' THEN COALESCE((SELECT SUM(r.gross_amount) FROM tenant_ledger_entries r
 				WHERE r.tenant_id = l.tenant_id AND r.source_type = 'bpay_refund' AND r.source_ref = l.source_ref), 0)
 			ELSE 0 END AS refunded,
@@ -144,6 +145,28 @@ func (r *Repository) ledger(ctx context.Context, tenantID uuid.UUID, limit, offs
 		LIMIT $4 OFFSET $5`,
 		tenantID, bpay.LedgerSourceBooking, bpay.LedgerSourceOrder, limit, offset)
 	return items, err
+}
+
+// stats = ringkasan hari ini & bulan ini (zona WIB).
+func (r *Repository) stats(ctx context.Context, tenantID uuid.UUID) (Stats, error) {
+	var s Stats
+	err := r.db.GetContext(ctx, &s, `
+		WITH t AS (SELECT date_trunc('day', NOW() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta' AS d,
+			date_trunc('month', NOW() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta' AS m)
+		SELECT
+			COALESCE(SUM(l.net_amount) FILTER (WHERE l.direction = 'credit' AND l.created_at >= t.d), 0) AS today_net,
+			COUNT(*) FILTER (WHERE l.direction = 'credit' AND l.created_at >= t.d) AS today_count,
+			COALESCE(SUM(l.gross_amount) FILTER (WHERE l.direction = 'credit' AND l.created_at >= t.m), 0) AS month_gross,
+			COALESCE(SUM(l.net_amount) FILTER (WHERE l.direction = 'credit' AND l.created_at >= t.m), 0) AS month_net,
+			COUNT(*) FILTER (WHERE l.direction = 'credit' AND l.created_at >= t.m) AS month_count,
+			COALESCE(SUM(l.platform_fee + l.provider_fee) FILTER (WHERE l.direction = 'credit' AND l.created_at >= t.m), 0) AS month_fee,
+			COALESCE(SUM(l.net_amount) FILTER (WHERE l.source_type = 'bpay_payout' AND l.created_at >= t.m), 0) AS month_paid_out,
+			MAX(l.created_at) FILTER (WHERE l.source_type = 'bpay_payout') AS last_payout_at,
+			COALESCE((SELECT p.net_amount FROM tenant_ledger_entries p WHERE p.tenant_id = $1 AND p.source_type = 'bpay_payout'
+				AND p.status = 'settled' ORDER BY p.created_at DESC LIMIT 1), 0) AS last_payout_amount
+		FROM t LEFT JOIN tenant_ledger_entries l ON l.tenant_id = $1 AND l.source_type LIKE 'bpay_%' AND l.status = 'settled'
+		GROUP BY t.d, t.m`, tenantID)
+	return s, err
 }
 
 type adminListRow struct {

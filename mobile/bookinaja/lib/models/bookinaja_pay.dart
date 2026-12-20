@@ -95,6 +95,34 @@ class BPayBalance {
       );
 }
 
+/// Ringkasan periode (WIB) dari backend.
+class BPayStats {
+  final int todayNet, todayCount, monthGross, monthNet, monthCount, monthFee, monthPaidOut, lastPayoutAmount;
+  final DateTime? lastPayoutAt;
+  const BPayStats({
+    this.todayNet = 0,
+    this.todayCount = 0,
+    this.monthGross = 0,
+    this.monthNet = 0,
+    this.monthCount = 0,
+    this.monthFee = 0,
+    this.monthPaidOut = 0,
+    this.lastPayoutAmount = 0,
+    this.lastPayoutAt,
+  });
+  factory BPayStats.fromJson(Map<String, dynamic> j) => BPayStats(
+        todayNet: _int(j['today_net']),
+        todayCount: _int(j['today_count']),
+        monthGross: _int(j['month_gross']),
+        monthNet: _int(j['month_net']),
+        monthCount: _int(j['month_count']),
+        monthFee: _int(j['month_fee']),
+        monthPaidOut: _int(j['month_paid_out']),
+        lastPayoutAmount: _int(j['last_payout_amount']),
+        lastPayoutAt: _dt(j['last_payout_at']),
+      );
+}
+
 class BPayOverview {
   final bool programEnabled, active;
   /// Toggle tenant: tampilkan QRIS otomatis di bayar online pelanggan / kasir.
@@ -103,7 +131,9 @@ class BPayOverview {
   final List<String> terms;
   final BPayAccount account;
   final BPayBalance balance;
+  final BPayStats stats;
   const BPayOverview({
+    this.stats = const BPayStats(),
     this.programEnabled = false,
     this.active = false,
     this.onlineEnabled = true,
@@ -128,6 +158,7 @@ class BPayOverview {
         terms: (j['terms'] is List) ? (j['terms'] as List).map((e) => '$e').toList() : const [],
         account: BPayAccount.fromJson(j['account'] is Map ? Map<String, dynamic>.from(j['account']) : {}),
         balance: BPayBalance.fromJson(j['balance'] is Map ? Map<String, dynamic>.from(j['balance']) : {}),
+        stats: BPayStats.fromJson(j['stats'] is Map ? Map<String, dynamic>.from(j['stats']) : {}),
       );
 }
 
@@ -137,7 +168,10 @@ class BPayLedgerItem {
   final String sourceType, sourceId;
   final int gross, mdr, fee, net, refunded;
   final DateTime? createdAt, availableAt;
+  /// paid | processing | pending (kredit saja; kosong di backend lama).
+  final String settlement;
   const BPayLedgerItem({
+    this.settlement = '',
     this.refunded = 0,
     required this.id,
     this.direction = 'credit',
@@ -168,6 +202,7 @@ class BPayLedgerItem {
         refunded: _int(j['refunded']),
         createdAt: _dt(j['created_at']),
         availableAt: _dt(j['available_at']),
+        settlement: _s(j['settlement']),
       );
 }
 
