@@ -98,6 +98,10 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 		return Overview{}, err
 	}
 	view := toView(row)
+	st, err := s.repo.stats(ctx, tenantID)
+	if err != nil {
+		return Overview{}, err
+	}
 	online, kasir := true, true
 	if row != nil {
 		_ = s.db.QueryRowxContext(ctx, `SELECT online_enabled, kasir_enabled FROM tenant_bpay_accounts WHERE tenant_id = $1`, tenantID).Scan(&online, &kasir)
@@ -115,6 +119,7 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 		Terms:          termsFor(cfg),
 		Account:        view,
 		Balance:        bal,
+		Stats:          st,
 	}, nil
 }
 
@@ -221,9 +226,25 @@ func (s *Service) Ledger(ctx context.Context, tenantID uuid.UUID, limit, offset 
 	if err != nil {
 		return nil, err
 	}
-	settle := time.Duration(bpay.Load(ctx, s.db).SettleDays) * 24 * time.Hour
+	cfg := bpay.Load(ctx, s.db)
+	bal, err := s.repo.balance(ctx, tenantID, cfg)
+	if err != nil {
+		return nil, err
+	}
+	settle := time.Duration(cfg.SettleDays) * 24 * time.Hour
 	for i := range items {
 		items[i].AvailableAt = items[i].CreatedAt.Add(settle)
+		if items[i].Direction != "credit" {
+			continue
+		}
+		switch c := items[i].CumCredit; {
+		case c <= bal.TotalPayout:
+			items[i].Settlement = "paid"
+		case c <= bal.TotalPayout+bal.Reserved:
+			items[i].Settlement = "processing"
+		default:
+			items[i].Settlement = "pending"
+		}
 	}
 	return items, nil
 }

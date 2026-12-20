@@ -168,7 +168,7 @@ func (s *Service) MarkPayoutPaid(ctx context.Context, tenantID uuid.UUID, by str
 			bank_account_name, processed_by, processed_at, transfer_ref, proof_url, kind, payout_type, period_end)
 		VALUES ($1,$2,'paid',$3,$4,$5,$6,NOW(),$7,$8,$9,$10,$11) RETURNING id::text`,
 		tenantID, amount, acc.BankName, acc.BankAccountNumber, acc.BankAccountName, by,
-		strings.TrimSpace(req.TransferRef), strings.TrimSpace(req.ProofURL), kind, payoutTypeOr(acc.PayoutType), periodEnd); err != nil {
+		strings.TrimSpace(req.TransferRef), cleanProof(req.ProofURL), kind, payoutTypeOr(acc.PayoutType), periodEnd); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `

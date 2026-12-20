@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"sync"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -215,4 +216,46 @@ func (s *S3Client) AbortMultipartUpload(ctx context.Context, objectKey string, u
 		return fmt.Errorf("failed to abort multipart upload, %v", err)
 	}
 	return nil
+}
+
+// PrivateBucket = bucket R2 privat (tidak dilayani CDN publik) untuk dokumen
+// sensitif, mis. bukti transfer pencairan. Override lewat PRIVATE_BUCKET.
+func PrivateBucket() string {
+	if b := os.Getenv("PRIVATE_BUCKET"); b != "" {
+		return b
+	}
+	return "bookinaja-backup"
+}
+
+// UploadPrivate menyimpan file ke bucket privat dan mengembalikan object key
+// (bukan URL: file hanya bisa dibuka lewat PresignGet).
+func (s *S3Client) UploadPrivate(ctx context.Context, file *multipart.FileHeader, folder string) (string, error) {
+	f, err := file.Open()
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	key := fmt.Sprintf("%s/%s%s", folder, uuid.New().String(), filepath.Ext(file.Filename))
+	if _, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:       aws.String(PrivateBucket()),
+		Key:          aws.String(key),
+		Body:         f,
+		ContentType:  aws.String(file.Header.Get("Content-Type")),
+		CacheControl: aws.String("private, no-store"),
+	}); err != nil {
+		return "", fmt.Errorf("failed to upload to R2, %v", err)
+	}
+	return key, nil
+}
+
+// PresignGet = link sementara untuk membuka object di bucket privat.
+func (s *S3Client) PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error) {
+	req, err := s.presign.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(PrivateBucket()),
+		Key:    aws.String(key),
+	}, s3.WithPresignExpires(ttl))
+	if err != nil {
+		return "", err
+	}
+	return req.URL, nil
 }

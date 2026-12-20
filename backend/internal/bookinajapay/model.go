@@ -119,6 +119,24 @@ type LedgerItem struct {
 	AvailableAt time.Time `db:"-" json:"available_at"`
 	Label       string    `db:"label" json:"label"`
 	Refunded    int64     `db:"refunded" json:"refunded"` // utk kredit: total sudah di-refund
+	CumCredit   int64     `db:"cum_credit" json:"-"`
+	// Settlement (kredit saja): paid = sudah dicairkan, processing = masuk
+	// penarikan yg sedang ditransfer, pending = menunggu cair. Dihitung FIFO:
+	// pencairan menutup transaksi terlama lebih dulu.
+	Settlement string `db:"-" json:"settlement,omitempty"`
+}
+
+// Stats = ringkasan periode (WIB) untuk layar Bookinaja Pay tenant.
+type Stats struct {
+	TodayNet         int64      `db:"today_net" json:"today_net"`
+	TodayCount       int64      `db:"today_count" json:"today_count"`
+	MonthGross       int64      `db:"month_gross" json:"month_gross"`
+	MonthNet         int64      `db:"month_net" json:"month_net"`
+	MonthCount       int64      `db:"month_count" json:"month_count"`
+	MonthFee         int64      `db:"month_fee" json:"month_fee"`
+	MonthPaidOut     int64      `db:"month_paid_out" json:"month_paid_out"`
+	LastPayoutAt     *time.Time `db:"last_payout_at" json:"last_payout_at,omitempty"`
+	LastPayoutAmount int64      `db:"last_payout_amount" json:"last_payout_amount"`
 }
 
 // Overview = respons GET /admin/bookinaja-pay.
@@ -135,6 +153,7 @@ type Overview struct {
 	Terms          []string    `json:"terms"`
 	Account        AccountView `json:"account"`
 	Balance        Balance     `json:"balance"`
+	Stats          Stats       `json:"stats"`
 }
 
 // SaveAccountReq = simpan draft / ajukan verifikasi.

@@ -271,3 +271,11 @@ export const listQrisClaims = async (status = "") =>
   ((await api.get("/platform/bookinaja-pay/qris-claims", { params: { status } })).data?.items ?? []) as QrisClaim[];
 export const reviewQrisClaim = async (id: string, action: "approve" | "reject", reason = "") =>
   (await api.post(`/platform/bookinaja-pay/qris-claims/${id}/${action}`, { reason })).data as QrisClaim;
+
+/** Upload bukti transfer ke penyimpanan privat → object key untuk proof_url. */
+export async function uploadBPayProof(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("image", file);
+  const res = await api.post("/platform/bookinaja-pay/proof", form, { headers: { "Content-Type": "multipart/form-data" } });
+  return String(res.data?.proof_key || "");
+}
