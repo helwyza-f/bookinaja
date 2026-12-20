@@ -16,7 +16,7 @@ import '../widgets/adaptive_page.dart';
 import '../ui/adaptive_sheet.dart';
 import '../ui/responsive.dart';
 
-/// Layar admin: kelola metode pembayaran tenant. QRIS otomatis (rekomendasi)
+/// Layar admin: kelola metode pembayaran tenant. Bookinaja Pay (rekomendasi)
 /// di atas, lalu "Bayar di tempat" & "Transfer & QRIS manual" sebagai baris
 /// ringkas. Toggle tersimpan otomatis; detail metode manual diedit di sheet
 /// (Simpan/Hapus di sana) - tanpa tombol Simpan global. Paritas web.
@@ -134,7 +134,7 @@ class _View extends StatelessWidget {
               const SizedBox(height: 18),
               // Bookinaja Pay ditunda (2026-11) - kartu hanya utk tenant yg sudah aktif.
               if (c.bpayOpen) ...[
-                _section('QRIS otomatis', 'Lunas otomatis tanpa cek bukti'),
+                _section('Bookinaja Pay', 'Lunas otomatis tanpa cek bukti'),
                 _bpayCard(context, c),
                 const SizedBox(height: 18),
               ],
@@ -149,7 +149,7 @@ class _View extends StatelessWidget {
               _addButton(context, c),
               if (legacy.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                _section('Gateway lama', 'Akan dipensiunkan, beralih ke QRIS otomatis'),
+                _section('Gateway lama', 'Akan dipensiunkan, beralih ke Bookinaja Pay'),
                 _group(context, c, legacy),
               ],
             ]),
@@ -162,7 +162,7 @@ class _View extends StatelessWidget {
   /// Ringkasan: apa saja yang bisa dipakai pelanggan sekarang.
   Widget _summary(PaymentMethodsController c, List<PaymentMethod> active) {
     final names = [
-      if (c.bpayActive) 'QRIS otomatis',
+      if (c.bpayActive) 'Bookinaja Pay',
       for (final m in active) m.displayName.isNotEmpty ? m.displayName : m.code,
     ];
     final none = names.isEmpty;
@@ -371,7 +371,7 @@ class _View extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ready ? 'QRIS otomatis aktif' : 'Aktifkan QRIS otomatis', style: BKText.bodyStrong),
+                Text(ready ? 'Bookinaja Pay aktif' : 'Aktifkan Bookinaja Pay', style: BKText.bodyStrong),
                 const SizedBox(height: 2),
                 Text(
                   ready

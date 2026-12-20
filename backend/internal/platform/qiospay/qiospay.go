@@ -33,7 +33,7 @@ const baseURL = "https://my.qiospay.com/v1"
 // ExpiryMinutes = masa berlaku QR (selaras TTL reuse attempt pembayaran 30 mnt).
 const ExpiryMinutes = 30
 
-var ErrNotConfigured = errors.New("QRIS otomatis belum dikonfigurasi")
+var ErrNotConfigured = errors.New("Bookinaja Pay belum dikonfigurasi")
 
 // ErrNotFound = tagihan tidak dikenal QiosPay (HTTP 404).
 var ErrNotFound = errors.New("tagihan qiospay tidak ditemukan")

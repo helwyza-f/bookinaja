@@ -77,7 +77,7 @@ export function BookingRefundDialog({
                 : "Ditransfer dari rekening usaha - laci & shift tidak terpengaruh."}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
-              Bila dibayar QRIS otomatis, dananya tetap masuk saldo & ikut dicairkan.
+              Bila dibayar Bookinaja Pay, dananya tetap masuk saldo & ikut dicairkan.
             </p>
           </div>
           <div>

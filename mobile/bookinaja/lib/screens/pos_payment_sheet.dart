@@ -173,7 +173,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     }
   }
 
-  /// QRIS otomatis: buat QR → layar QR (polling) → lunas → tutup bon.
+  /// Bookinaja Pay: buat QR → layar QR (polling) → lunas → tutup bon.
   Future<void> _confirmAutoQris(PosController ctrl) async {
     setState(() => _busy = true);
     String id;
@@ -194,7 +194,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     final qr = DynamicQrisScreen(
       initial: co,
       amount: co.amount > 0 ? co.amount : widget.total,
-      title: 'QRIS otomatis',
+      title: 'Bookinaja Pay',
       statusProbe: () => ctrl.autoQrisProbe(id),
       regenerate: () async => (await ctrl.startAutoQris(orderId: id, closeOnPaid: !_keepOpen)).$2,
       kasirMode: true,

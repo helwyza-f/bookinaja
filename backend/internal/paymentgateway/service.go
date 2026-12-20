@@ -25,7 +25,7 @@ func (s *Service) Get(ctx context.Context, tenantID uuid.UUID) (*AdminView, erro
 }
 
 // errXenditRetired: Xendit dipensiunkan (2026-11) - tak bisa disimpan/diaktifkan lagi.
-var errXenditRetired = errors.New("Xendit tidak lagi didukung. Gunakan QRIS otomatis (Bookinaja Pay)")
+var errXenditRetired = errors.New("Xendit tidak lagi didukung. Gunakan Bookinaja Pay")
 
 func (s *Service) Save(ctx context.Context, tenantID uuid.UUID, in UpsertInput) (*AdminView, error) {
 	if strings.EqualFold(strings.TrimSpace(in.Provider), ProviderXendit) {

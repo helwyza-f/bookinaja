@@ -10,7 +10,7 @@ import '../ui/toast.dart';
 import 'ingredient_create_form.dart' show bkFieldLabel, bkInputDecoration;
 
 /// Sheet refund pesanan: uang dikembalikan tenant sendiri (tunai/transfer) -
-/// QRIS otomatis tak punya API refund, sistem mencatat. [cancel] = sekaligus
+/// Bookinaja Pay tak punya API refund, sistem mencatat. [cancel] = sekaligus
 /// batalkan pesanan (nominal terkunci = seluruh pembayaran). PIN manajer
 /// diminta otomatis oleh API client bila tenant mengaturnya.
 /// Hasil: true bila refund tercatat.
@@ -148,7 +148,7 @@ class _OrderRefundSheetState extends State<_OrderRefundSheet> {
                 style: BKText.hintN),
             if (o.paymentMethod == 'bookinaja_qris') ...[
               const SizedBox(height: 2),
-              Text('Dana QRIS otomatis tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
+              Text('Dana Bookinaja Pay tetap masuk saldo & ikut dicairkan.', style: BKText.hintN),
             ],
             const SizedBox(height: BK.s3),
             bkFieldLabel('Nominal', required: true),

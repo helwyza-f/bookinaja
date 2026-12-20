@@ -1,6 +1,6 @@
 "use client";
 
-// Kartu ringkas saldo QRIS otomatis (Bookinaja Pay) di Beranda - paritas
+// Kartu ringkas saldo Bookinaja Pay di Beranda - paritas
 // `widgets/qris_balance_card.dart` mobile. Tersembunyi bila tenant belum
 // terverifikasi, tak punya izin pembayaran, atau gagal memuat.
 import { useEffect, useState } from "react";
@@ -58,7 +58,7 @@ export function QrisBalanceCard({
   const sub = [
     off ? "Nonaktif" : "",
     count > 0 ? `Hari ini +${money(net)} · ${count} transaksi` : "Belum ada transaksi hari ini",
-    ov.balance.pending > 0 ? `Tertahan ${money(ov.balance.pending)}` : "",
+    ov.balance.pending > 0 ? `Menunggu cair ${money(ov.balance.pending)}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -73,9 +73,9 @@ export function QrisBalanceCard({
         <Wallet className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs text-slate-500 dark:text-slate-400">Saldo QRIS otomatis</span>
+        <span className="block text-xs text-slate-500 dark:text-slate-400">Saldo Bookinaja Pay</span>
         <span className="block text-lg font-extrabold leading-tight text-slate-950 dark:text-white">
-          {money(ov.balance.available)}
+          {money(ov.balance.available + ov.balance.pending)}
         </span>
         <span className={cn("mt-0.5 block text-xs", off ? "text-rose-600 dark:text-rose-400" : "text-slate-500 dark:text-slate-400")}>
           {sub}

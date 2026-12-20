@@ -83,6 +83,11 @@ func (s *Service) PayoutsDue(ctx context.Context) ([]PayoutDue, error) {
 		if bal.Available <= 0 && bal.Pending <= 0 {
 			continue
 		}
+		if bal.Available > 0 && bal.Available < cfg.MinWithdraw {
+			// Di bawah minimum: belum dicairkan, menunggu saldo cukup.
+			bal.Pending += bal.Available
+			bal.Available = 0
+		}
 		d := PayoutDue{TenantID: r.TenantID, TenantName: r.TenantName, TenantSlug: r.TenantSlug,
 			PayoutType: payoutTypeOr(r.PayoutType), BankName: r.BankName, AccountNumber: r.Number,
 			AccountName: r.Name, Due: bal.Available, Processing: bal.Pending}
@@ -153,6 +158,9 @@ func (s *Service) MarkPayoutPaid(ctx context.Context, tenantID uuid.UUID, by str
 	amount := bal.Available
 	if amount <= 0 {
 		return nil, invalid("tidak ada saldo yang perlu dicairkan")
+	}
+	if amount < cfg.MinWithdraw {
+		return nil, invalid(fmt.Sprintf("saldo Rp%s di bawah minimum pencairan Rp%s", rupiah(amount), rupiah(cfg.MinWithdraw)))
 	}
 	var id string
 	if err := tx.GetContext(ctx, &id, `
