@@ -734,6 +734,10 @@ class SettingsRepository {
     await _api.put('/admin/bookinaja-pay/channels', body: {'online_enabled': online, 'kasir_enabled': kasir});
   }
 
+  Future<void> bpayAcceptTerms() async {
+    await _api.post('/admin/bookinaja-pay/terms/accept', body: const {});
+  }
+
   Future<void> bpaySaveAccount(Map<String, dynamic> body) async {
     await _api.put('/admin/bookinaja-pay/account', body: body);
   }

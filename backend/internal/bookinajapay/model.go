@@ -8,14 +8,16 @@ import "time"
 
 // TermsVersion = versi S&K yang disetujui tenant (naikkan bila isi berubah →
 // tenant diminta setuju ulang).
-const TermsVersion = "2026-12-v1"
+const TermsVersion = "2026-12-v2"
 
 // Terms = ringkasan S&K yang ditampilkan & disetujui tenant. {fee} diganti
 // persentase biaya aktual dari setelan platform (lihat termsFor).
 var Terms = []string{
 	"Pembayaran pelanggan lewat QRIS Bookinaja Pay diterima di rekening Bookinaja, lalu dicatat sebagai saldo milik bisnismu.",
 	"Biaya {fee} per transaksi yang lunas. Tidak ada biaya daftar, bulanan, atau pencairan.",
-	"Uang cair H+1 (sehari setelah transaksi): transaksi hari ini dicairkan ke tujuan cairmu besok, paling lambat pukul 12.00 WIB.",
+	"Uang cair otomatis H+1 (sehari setelah transaksi): transaksi hari ini dicairkan ke tujuan cairmu besok, paling lambat pukul 12.00 WIB.",
+	"Kamu juga bisa menarik saldo kapan saja, termasuk transaksi hari ini, tanpa biaya. Satu penarikan diproses dulu sebelum bisa mengajukan lagi.",
+	"Minimal pencairan Rp10.000 (otomatis maupun tarik). Saldo di bawah itu tetap milikmu dan ikut pencairan berikutnya.",
 	"Pembatalan atau pengembalian dana ke pelanggan dilakukan langsung oleh bisnismu (tunai/transfer) dan dicatat dari detail pesanan. Biaya transaksi tidak dikembalikan.",
 	"Pastikan nomor tujuan cair benar. Setiap perubahan nomor dicek ulang tim Bookinaja sebelum pencairan berikutnya.",
 	"Bookinaja dapat menahan pencairan bila ada indikasi penipuan atau sengketa pembayaran.",

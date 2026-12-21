@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/platform/legal-page";
 
 // Versi lengkap dari ringkasan S&K yang disetujui tenant di aplikasi
-// (backend bookinajapay.Terms, versi 2026-12-v1). Ubah keduanya bersamaan.
+// (backend bookinajapay.Terms, versi 2026-12-v2). Ubah keduanya bersamaan.
 export const metadata: Metadata = {
   title: "Syarat & Ketentuan Bookinaja Pay (QRIS Otomatis)",
   description:
-    "Syarat dan ketentuan layanan Bookinaja Pay: penerimaan pembayaran QRIS otomatis, biaya, pencairan H+1, refund, dan penangguhan.",
+    "Syarat dan ketentuan layanan Bookinaja Pay: penerimaan pembayaran QRIS otomatis, biaya, pencairan otomatis H+1 atau tarik kapan saja, refund, dan penangguhan.",
   alternates: { canonical: "/terms/bookinaja-pay" },
 };
 
@@ -51,7 +51,10 @@ const sections: LegalSection[] = [
   {
     title: "Pencairan",
     body: [
-      "Dana cair H+1 (sehari setelah transaksi): seluruh transaksi lunas pada suatu hari dicairkan ke tujuan pencairan tenant pada hari berikutnya, paling lambat pukul 12.00 WIB.",
+      "Pencairan otomatis H+1 (sehari setelah transaksi): seluruh transaksi lunas pada suatu hari dicairkan ke tujuan pencairan tenant pada hari berikutnya, paling lambat pukul 12.00 WIB.",
+      "Tenant juga dapat menarik saldo kapan saja, termasuk transaksi pada hari yang sama, dengan nominal yang ditentukan sendiri. Penarikan diproses tim Bookinaja secepatnya, tanpa biaya. Selama satu penarikan masih diproses, penarikan berikutnya belum dapat diajukan.",
+      "Nominal minimal pencairan, baik otomatis maupun penarikan, adalah Rp10.000. Saldo di bawah nominal tersebut tetap menjadi hak tenant dan ikut dicairkan pada pencairan berikutnya setelah terkumpul.",
+      "Bukti transfer setiap pencairan dapat dilihat tenant di riwayat pencairan menu Bookinaja Pay.",
       "Keterlambatan dapat terjadi karena gangguan bank, e-wallet, atau jaringan pembayaran, maupun hari libur bank. Bookinaja akan memproses pencairan secepatnya setelah gangguan selesai.",
     ],
   },
@@ -96,7 +99,7 @@ export default function BookinajaPayTermsPage() {
       eyebrow="Bookinaja Pay"
       title="Syarat & Ketentuan Bookinaja Pay"
       subtitle="Ketentuan penerimaan pembayaran QRIS otomatis untuk bisnis yang memakai Bookinaja."
-      effectiveDate="18 Desember 2026"
+      effectiveDate="21 Desember 2026"
       introTitle="Pembayaran otomatis, aturan yang jelas."
       introBody="Halaman ini menjelaskan bagaimana dana pelanggan diterima, berapa biayanya, kapan dicairkan, dan apa yang terjadi saat ada refund atau masalah."
       sections={sections}
