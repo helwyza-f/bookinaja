@@ -8,6 +8,12 @@ name: Deploy Bookinaja STAGING (co-located) on develop
 on:
   push:
     branches: [develop]
+    paths-ignore:
+      # Tidak memengaruhi server → jangan habiskan menit GitHub Actions.
+      - "mobile/**"
+      - "docs/**"
+      - "**/*.md"
+      - "device-simulator/**"
   workflow_dispatch: {}   # bisa dipicu manual dari tab Actions
 
 # Deploy baru MENUNGGU deploy yang berjalan (bukan membatalkannya): pembatalan
