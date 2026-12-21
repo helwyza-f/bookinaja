@@ -2,25 +2,31 @@ package fonnte
 
 import (
 	"strings"
+
+	"github.com/helwiza/backend/internal/platform/wamsg"
 )
 
 // TenantPreSend: jalur kirim milik tenant (WhatsApp Business resmi / WABA,
 // lihat package wasender). true = sudah terkirim dari nomor tenant; false →
 // kirim dari nomor platform seperti biasa.
-var TenantPreSend func(tenantID, target, message string) bool
+var TenantPreSend func(tenantID, target string, msg wamsg.Message) bool
 
 // SendForTenant: notifikasi pelanggan milik tenant - dari nomor WABA tenant
 // bila tersambung, selain itu (atau bila gagal) dari nomor platform.
 func SendForTenant(tenantID, target, message string) (bool, error) {
+	return sendForTenant(tenantID, target, wamsg.Message{Text: message})
+}
+
+func sendForTenant(tenantID, target string, msg wamsg.Message) (bool, error) {
 	tenantID = strings.TrimSpace(tenantID)
 	// Tenant demo (/demos): jangan kirim WA sungguhan ke nomor pengunjung.
 	if tenantID != "" && TenantIsDemo != nil && TenantIsDemo(tenantID) {
 		return true, nil
 	}
-	if tenantID != "" && TenantPreSend != nil && TenantPreSend(tenantID, target, message) {
+	if tenantID != "" && TenantPreSend != nil && TenantPreSend(tenantID, target, msg) {
 		return true, nil
 	}
-	return SendMessage(target, message)
+	return sendMessage(target, msg.Text)
 }
 
 // SendPromoForTenant: blast/promosi ke pelanggan tenant. Selalu dari nomor
@@ -48,11 +54,11 @@ var TenantAutoMuted func(tenantID string) bool
 // sesi dimulai, pembayaran). Dilewati - dianggap terkirim agar tak di-retry -
 // bila tenant mematikannya. Aksi manual (kirim nota) pakai
 // SendForTenant; blast pakai SendPromoForTenant.
-func SendAutoForTenant(tenantID, target, message string) (bool, error) {
+func SendAutoForTenant(tenantID, target string, msg wamsg.Message) (bool, error) {
 	if TenantAutoMuted != nil && TenantAutoMuted(strings.TrimSpace(tenantID)) {
 		return true, nil
 	}
-	return SendForTenant(tenantID, target, message)
+	return sendForTenant(tenantID, target, msg)
 }
 
 // TenantHasOwnSender: true bila tenant punya pengirim WABA sendiri yang aktif

@@ -307,7 +307,7 @@ func (s *Service) sendBookingPaymentWhatsApp(ctx context.Context, info BookingNo
 	pay := wamsg.Payment{GrandTotal: info.GrandTotal, Deposit: info.DepositAmount, Paid: info.PaidAmount}
 	msg := wamsg.PaymentReceived(info.CustomerName, wamsg.PaymentNote(mode), info.BookingID.String(), info.ResourceName, pay, url)
 	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
-		fmt.Printf("[WA PAYMENT] event=booking_payment tenant=%s booking=%s phone=%s mode=%s message_len=%d url=%s\n", info.TenantSlug, info.BookingID.String(), info.CustomerPhone, mode, len(msg), url)
+		fmt.Printf("[WA PAYMENT] event=booking_payment tenant=%s booking=%s phone=%s mode=%s message_len=%d url=%s\n", info.TenantSlug, info.BookingID.String(), info.CustomerPhone, mode, len(msg.Text), url)
 	}
 	_, _ = fonnte.SendAutoForTenant(info.TenantID.String(), info.CustomerPhone, msg)
 	return nil

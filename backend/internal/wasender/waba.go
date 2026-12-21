@@ -14,35 +14,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/fonnte"
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"github.com/helwiza/backend/internal/platform/whatsapp"
 )
 
-// Template notifikasi generik yg dibuat di WABA tiap tenant. Pesan wamsg
-// (multi-baris) dipadatkan jadi satu parameter - Meta melarang baris baru di
-// parameter.
-const (
-	TemplateName = "bookinaja_info_booking"
-	templateLang = "id"
-)
-
-func templatePayload() map[string]any {
-	return map[string]any{
-		"name":     TemplateName,
-		"language": templateLang,
-		"category": "UTILITY",
-		"components": []map[string]any{{
-			"type": "BODY",
-			"text": "Halo, ada info terbaru untuk booking kamu di {{1}}:\n\n{{2}}\n\nSimpan nomor ini untuk menerima info booking berikutnya.",
-			"example": map[string]any{"body_text": [][]string{{
-				"Whitebox Studio",
-				"Booking STUDIO 1 pada 09 Nov 2026 08:00 WIB sudah dikonfirmasi. Detail booking: https://bookinaja.com/user/verify?code=abc123",
-			}}},
-		}},
-	}
-}
-
 type wabaCreds struct {
 	pnid, token, tenantName string
+	status                  map[string]string // status template
 	ok                      bool
 	at                      time.Time
 }
@@ -68,15 +46,14 @@ func (s *Service) wabaFor(ctx context.Context, tenantID string) wabaCreds {
 	wabaMu.Unlock()
 	c := wabaCreds{at: time.Now()}
 	if tid, err := uuid.Parse(tenantID); err == nil {
-		if x, err := s.Get(ctx, tid); err == nil && x.Provider == "waba" && x.Enabled && x.Status == "connected" &&
-			x.TemplateStat == "APPROVED" && x.WABAAccountID != nil {
+		if x, err := s.Get(ctx, tid); err == nil && x.Provider == "waba" && x.Enabled && x.Status == "connected" && x.WABAAccountID != nil {
 			var row struct {
 				PNID string `db:"phone_number_id"`
 				Tok  []byte `db:"access_token_enc"`
 			}
 			if s.db.GetContext(ctx, &row, `SELECT phone_number_id, access_token_enc FROM whatsapp_accounts WHERE id=$1`, *x.WABAAccountID) == nil {
 				if tok, err := whatsapp.DecryptToken(row.Tok); err == nil {
-					c.pnid, c.token, c.ok = row.PNID, tok, true
+					c.pnid, c.token, c.ok, c.status = row.PNID, tok, true, statuses(x)
 					_ = s.db.GetContext(ctx, &c.tenantName, `SELECT name FROM tenants WHERE id=$1`, tid)
 				}
 			}
@@ -105,7 +82,7 @@ func flatten(msg string) string {
 }
 
 // sendViaWABA: hook fonnte.TenantPreSend.
-func (s *Service) sendViaWABA(tenantID, target, message string) bool {
+func (s *Service) sendViaWABA(tenantID, target string, msg wamsg.Message) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	c := s.wabaFor(ctx, tenantID)
@@ -116,7 +93,11 @@ func (s *Service) sendViaWABA(tenantID, target, message string) bool {
 	if name == "" {
 		name = "kami"
 	}
-	err := whatsapp.SendTemplateParams(ctx, c.pnid, c.token, fonnte.NormalizeNumber(target), TemplateName, templateLang, []string{name, flatten(message)})
+	tpl, params, ok := pickTemplate(c.status, name, msg)
+	if !ok {
+		return false
+	}
+	err := whatsapp.SendTemplateParams(ctx, c.pnid, c.token, fonnte.NormalizeNumber(target), tpl, templateLang, params)
 	if err != nil {
 		log.Printf("[wasender] waba send tenant=%s gagal: %v", tenantID, err)
 		if tid, perr := uuid.Parse(tenantID); perr == nil {
@@ -186,7 +167,9 @@ func (s *Service) ConnectWABA(ctx context.Context, tid uuid.UUID, code, wabaID, 
 		log.Printf("[wasender] buat template tenant=%s gagal: %v", tid, terr)
 	}
 	if tstatus == "" {
-		tstatus, _ = whatsapp.TemplateStatus(ctx, wabaID, tok, TemplateName)
+		if st, serr := whatsapp.TemplateStatuses(ctx, wabaID, tok); serr == nil {
+			tstatus = st[TemplateName]
+		}
 	}
 	lastErr := ""
 	if terr != nil {
@@ -197,7 +180,17 @@ func (s *Service) ConnectWABA(ctx context.Context, tid uuid.UUID, code, wabaID, 
 		ON CONFLICT (tenant_id) DO UPDATE SET provider='waba', device_number=$2, token_enc=NULL, status='connected', enabled=true,
 		  last_error=$3, connected_at=NOW(), waba_account_id=$4, template_status=$5, coexist=$6, updated_at=NOW()`,
 		tid, fonnte.NormalizeNumber(display), lastErr, accID, strings.ToUpper(tstatus), coexist)
+	tplDrop(tid)
 	s.invalidateWABA(tid)
+	if err == nil {
+		go func() { // template per jenis pesan; tak menahan proses hubungkan
+			c, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			defer cancel()
+			if serr := s.Refresh(c, tid); serr != nil {
+				log.Printf("[wasender] sync template tenant=%s: %v", tid, serr)
+			}
+		}()
+	}
 	return err
 }
 
@@ -217,25 +210,15 @@ func (s *Service) accountToken(ctx context.Context, x *Sender) (wabaID, pnid, to
 	return row.WABA, row.PNID, tok, err
 }
 
-// refreshWABA: perbarui status template (PENDING → APPROVED/REJECTED).
+// refreshWABA: segarkan status template (paling sering sekali per menit).
 func (s *Service) refreshWABA(ctx context.Context, x *Sender) error {
-	if x.Status != "connected" || x.TemplateStat == "APPROVED" {
+	if x.Status != "connected" {
 		return nil
 	}
-	wabaID, _, tok, err := s.accountToken(ctx, x)
-	if err != nil {
-		return err
+	if st, ok := tplGet(x.TenantID); ok && (allApproved(st.status) || time.Since(st.at) < time.Minute) {
+		return nil
 	}
-	st, err := whatsapp.TemplateStatus(ctx, wabaID, tok, TemplateName)
-	if err != nil {
-		return err
-	}
-	if st == "" { // belum ada → coba buat lagi
-		st, _ = whatsapp.CreateTemplateRaw(ctx, wabaID, tok, templatePayload())
-	}
-	_, err = s.db.ExecContext(ctx, `UPDATE tenant_wa_sender SET template_status=$2, last_checked_at=NOW(), updated_at=NOW() WHERE tenant_id=$1`, x.TenantID, strings.ToUpper(st))
-	s.invalidateWABA(x.TenantID)
-	return err
+	return s.syncTemplates(ctx, x)
 }
 
 func (s *Service) testWABA(ctx context.Context, x *Sender, target, msg string) error {
@@ -256,5 +239,6 @@ func (s *Service) testWABA(ctx context.Context, x *Sender, target, msg string) e
 func (s *Service) hasOwnSender(tenantID string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return s.wabaFor(ctx, tenantID).ok
+	c := s.wabaFor(ctx, tenantID)
+	return c.ok && c.status[TemplateName] == approved // nota memakai template umum
 }

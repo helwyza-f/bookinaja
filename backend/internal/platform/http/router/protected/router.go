@@ -722,6 +722,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			if cfg.WASenderHandler != nil {
 				ws := adminArea.Group("/admin/wa-sender")
 				ws.GET("", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Status)
+				ws.GET("/templates", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Templates)
 				ws.PUT("/enabled", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.SetEnabled)
 				ws.POST("/test", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Test)
 				ws.POST("/disconnect", middleware.RequirePermission(tenant.PermissionSettingsContent), cfg.WASenderHandler.Disconnect)

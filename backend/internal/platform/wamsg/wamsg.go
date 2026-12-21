@@ -16,6 +16,38 @@ import (
 	"strings"
 )
 
+// Message = satu notifikasi. Text dipakai nomor Bookinaja; Template & Params
+// dipakai nomor WABA tenant (urutan Params = {{2}}, {{3}}, …; {{1}} = nama
+// tenant, diisi pengirim). Template kosong → dibungkus template umum.
+type Message struct {
+	Text     string
+	Template string
+	Params   []string
+}
+
+// Nama template Meta per jenis pesan (isi body: package wasender).
+const (
+	TplBookingCreated  = "bookinaja_booking_baru"
+	TplPaymentReceived = "bookinaja_pembayaran_diterima"
+	TplSessionReminder = "bookinaja_pengingat_sesi"
+	TplSessionStarted  = "bookinaja_sesi_dimulai"
+)
+
+func (p Payment) depositLabel() string {
+	if p.Deposit > 0 {
+		return Rupiah(p.Deposit)
+	}
+	return "Tidak wajib"
+}
+
+// remainingLabel = "LUNAS" atau nominal sisa.
+func (p Payment) remainingLabel() string {
+	if p.Settled() {
+		return "LUNAS"
+	}
+	return Rupiah(p.Remaining())
+}
+
 // Rupiah memformat nominal ke "Rp 1.234".
 func Rupiah(v float64) string {
 	raw := fmt.Sprintf("%d", int64(math.Round(v)))
@@ -106,8 +138,8 @@ func statusAtCreation(p Payment) string {
 
 // BookingCreated = pesan konfirmasi booking baru. window = rentang jadwal yang
 // sudah diformat; detailURL = tautan e-tiket.
-func BookingCreated(name, bookingID, window string, p Payment, detailURL string) string {
-	return fmt.Sprintf(
+func BookingCreated(name, bookingID, window string, p Payment, detailURL string) Message {
+	text := fmt.Sprintf(
 		"Booking Berhasil\n\n"+
 			"Halo *%s*, booking kamu sudah tercatat.\n\n"+
 			"Ref         : *%s*\n"+
@@ -122,12 +154,15 @@ func BookingCreated(name, bookingID, window string, p Payment, detailURL string)
 		statusAtCreation(p),
 		detailURL,
 	)
+	return Message{Text: text, Template: TplBookingCreated, Params: []string{
+		name, ShortRef(bookingID), window, Rupiah(p.GrandTotal), p.depositLabel(), p.remainingLabel(), statusAtCreation(p), detailURL,
+	}}
 }
 
 // PaymentReceived = pesan setelah pembayaran diterima/diverifikasi. note =
 // pembuka (lihat PaymentNote), detailURL = tautan detail booking.
-func PaymentReceived(name, note, bookingID, resourceName string, p Payment, detailURL string) string {
-	return fmt.Sprintf(
+func PaymentReceived(name, note, bookingID, resourceName string, p Payment, detailURL string) Message {
+	text := fmt.Sprintf(
 		"Pembayaran Diterima\n\n"+
 			"Halo *%s*, %s\n\n"+
 			"Ref         : *%s*\n"+
@@ -143,4 +178,38 @@ func PaymentReceived(name, note, bookingID, resourceName string, p Payment, deta
 		statusAfterPayment(p),
 		detailURL,
 	)
+	return Message{Text: text, Template: TplPaymentReceived, Params: []string{
+		name, note, ShortRef(bookingID), resourceName, Rupiah(p.GrandTotal), Rupiah(p.Paid), p.remainingLabel(), detailURL,
+	}}
+}
+
+// SessionReminder = pengingat sebelum sesi mulai. start = waktu terformat.
+func SessionReminder(name, tenantName, resourceName string, minutes int, start, detailURL string) Message {
+	text := fmt.Sprintf(
+		"Reminder: %d Menit Lagi\n\n"+
+			"Halo *%s*, sesi kamu di *%s* mulai %d menit lagi.\n\n"+
+			"Unit        : *%s*\n"+
+			"Mulai       : %s\n\n"+
+			"Buka detail booking:\n%s",
+		minutes, name, tenantName, minutes, resourceName, start, detailURL,
+	)
+	return Message{Text: text, Template: TplSessionReminder, Params: []string{
+		name, fmt.Sprint(minutes), resourceName, start, detailURL,
+	}}
+}
+
+// SessionStarted = pesan saat sesi diaktifkan. window = rentang terformat.
+func SessionStarted(name, tenantName, tenantSlug, resourceName, window, detailURL string) Message {
+	text := fmt.Sprintf(
+		"Sesi Dimulai\n\n"+
+			"Halo *%s*, sesi booking kamu sudah aktif.\n\n"+
+			"Lokasi      : *%s* (%s)\n"+
+			"Unit        : *%s*\n"+
+			"Jadwal      : %s\n\n"+
+			"Kontrol sesi, pesan menu, dan perpanjang waktu langsung di sini:\n%s",
+		name, tenantName, tenantSlug, resourceName, window, detailURL,
+	)
+	return Message{Text: text, Template: TplSessionStarted, Params: []string{
+		name, resourceName, window, detailURL,
+	}}
 }

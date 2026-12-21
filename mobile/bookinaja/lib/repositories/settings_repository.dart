@@ -803,8 +803,8 @@ class SettingsRepository {
   Future<Map<String, dynamic>> waSenderSetCustomerNotif(bool on) async =>
       _map(await _api.put('/admin/wa-sender/customer-notif', body: {'enabled': on}));
 
-  Future<void> waSenderTest() async {
-    await _api.post('/admin/wa-sender/test', body: const {});
+  Future<void> waSenderTest(String phone) async {
+    await _api.post('/admin/wa-sender/test', body: {'phone': phone});
   }
 
   /// Tiket utk halaman Embedded Signup tetap (bookinaja.com/connect/whatsapp):

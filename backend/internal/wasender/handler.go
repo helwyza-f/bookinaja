@@ -55,6 +55,20 @@ func (h *Handler) Status(c *gin.Context) {
 	})
 }
 
+// GET /admin/wa-sender/templates - template & contoh isi pesan (hanya baca).
+func (h *Handler) Templates(c *gin.Context) {
+	tid, ok := tenantID(c)
+	if !ok {
+		return
+	}
+	p, err := h.svc.TemplatePreview(c.Request.Context(), tid)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memuat template pesan"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"messages": p})
+}
+
 // PUT /admin/wa-sender/enabled {enabled}
 func (h *Handler) SetEnabled(c *gin.Context) {
 	tid, ok := tenantID(c)
@@ -75,7 +89,7 @@ func (h *Handler) SetEnabled(c *gin.Context) {
 	h.Status(c)
 }
 
-// POST /admin/wa-sender/test {phone?}
+// POST /admin/wa-sender/test {phone}
 func (h *Handler) Test(c *gin.Context) {
 	tid, ok := tenantID(c)
 	if !ok {

@@ -290,6 +290,7 @@ func main() {
 	gcalSvc.StartWorker(2 * time.Minute)
 	// Nomor WA pengirim per tenant - memasang resolver token di paket fonnte.
 	waSenderSvc := wasender.NewService(db)
+	waSenderSvc.StartTemplateWorker(10 * time.Minute)
 	// Scheduler: pengingat sesi (customer), overtime & tutup-buku (staff),
 	// booking kedaluwarsa (dua sisi).
 	scheduler.SetNotifiers(notificationSvc, notificationSvc)

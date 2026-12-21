@@ -611,7 +611,7 @@ func TestWaPaymentReceivedMessageUsesReadableSummary(t *testing.T) {
 		"VIP Room",
 		wamsg.Payment{GrandTotal: 300000, Deposit: 120000, Paid: 300000},
 		"https://bookinaja.test/detail",
-	)
+	).Text
 
 	for _, want := range []string{
 		"Ringkasan pembayaran",
