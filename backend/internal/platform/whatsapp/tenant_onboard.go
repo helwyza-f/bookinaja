@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -117,6 +118,46 @@ func PhoneInfo(ctx context.Context, phoneNumberID, token string) (display, name 
 	display, _ = out["display_phone_number"].(string)
 	name, _ = out["verified_name"].(string)
 	return display, name, nil
+}
+
+type wabaPhone struct {
+	ID       string `json:"id"`
+	Display  string `json:"display_phone_number"`
+	OnBizApp bool   `json:"is_on_biz_app"`
+}
+
+// FindBizAppPhone: cari phone_number_id nomor WhatsApp Business app di WABA.
+// Event selesai alur coexistence hanya membawa waba_id, tanpa phone_number_id.
+func FindBizAppPhone(ctx context.Context, wabaID, token string) (string, error) {
+	out, err := graphDo(ctx, http.MethodGet, wabaID+"/phone_numbers?fields=id,display_phone_number,is_on_biz_app&limit=100", token, nil)
+	if err != nil {
+		return "", err
+	}
+	raw, _ := json.Marshal(out["data"])
+	var list []wabaPhone
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return "", err
+	}
+	return pickBizAppPhone(list)
+}
+
+// pickBizAppPhone tidak menebak: bila ada lebih dari satu kandidat, gagal
+// daripada mengirim notifikasi dari nomor yang salah.
+func pickBizAppPhone(list []wabaPhone) (string, error) {
+	var found []string
+	for _, p := range list {
+		if p.OnBizApp && p.ID != "" {
+			found = append(found, p.ID)
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], nil
+	case 0:
+		return "", errors.New("nomor WhatsApp Business belum muncul di akun Meta, coba lagi beberapa menit lagi")
+	default:
+		return "", errors.New("ada lebih dari satu nomor WhatsApp Business di akun Meta ini, hubungi tim Bookinaja")
+	}
 }
 
 // CreateTemplateRaw: buat template; "sudah ada" dianggap sukses (status "").

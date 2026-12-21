@@ -138,12 +138,18 @@ func (s *Service) ConnectWABA(ctx context.Context, tid uuid.UUID, code, wabaID, 
 		return errors.New("WhatsApp Business belum dikonfigurasi di server")
 	}
 	code, wabaID, pnid = strings.TrimSpace(code), strings.TrimSpace(wabaID), strings.TrimSpace(pnid)
-	if code == "" || wabaID == "" || pnid == "" {
+	// Coexistence: Meta tidak mengirim phone_number_id, dicari setelah dapat token.
+	if code == "" || wabaID == "" || (pnid == "" && !coexist) {
 		return errors.New("data dari Meta tidak lengkap, ulangi proses hubungkan")
 	}
 	tok, err := whatsapp.ExchangeCode(ctx, code)
 	if err != nil {
 		return fmt.Errorf("tukar kode Meta gagal: %w", err)
+	}
+	if pnid == "" {
+		if pnid, err = whatsapp.FindBizAppPhone(ctx, wabaID, tok); err != nil {
+			return fmt.Errorf("gagal membaca nomor: %w", err)
+		}
 	}
 	if err := whatsapp.SubscribeApp(ctx, wabaID, tok); err != nil {
 		return fmt.Errorf("gagal menautkan WABA: %w", err)
