@@ -321,7 +321,7 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
           Text('YANG PERLU DIKETAHUI', style: BKText.small.copyWith(color: BK.ink3, letterSpacing: 1)),
           const SizedBox(height: 8),
           for (final t in const [
-            'Jalur resmi WhatsApp Business dari Meta, aman dari blokir.',
+            'Jalur resmi WhatsApp Business dari Meta. Meta tetap bisa meninjau atau memblokir nomor, jadi sebaiknya jangan pakai nomor utama usahamu.',
             'Nomor yang sudah dipakai di aplikasi WhatsApp Business tetap bisa dipakai chat di HP seperti biasa.',
             'Yang dikirim: konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.',
             'Biaya pesan dari Meta ditagih langsung ke akun bisnismu, tanpa biaya bulanan tambahan dari Bookinaja.',
