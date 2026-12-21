@@ -258,7 +258,7 @@ export default function WhatsAppSenderPage() {
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Yang perlu diketahui</p>
         <ul className="space-y-1.5">
           {[
-            "Jalur resmi WhatsApp Business dari Meta, aman dari blokir.",
+            "Jalur resmi WhatsApp Business dari Meta. Meta tetap bisa meninjau atau memblokir nomor, jadi sebaiknya jangan pakai nomor utama usahamu.",
             "Nomor yang sudah dipakai di aplikasi WhatsApp Business tetap bisa dipakai chat di HP seperti biasa.",
             "Yang dikirim dari nomor ini: konfirmasi booking, pengingat sesi, sesi dimulai, dan info pembayaran.",
             "Biaya pesan dari Meta ditagih langsung ke akun bisnismu, tanpa biaya bulanan tambahan dari Bookinaja.",
