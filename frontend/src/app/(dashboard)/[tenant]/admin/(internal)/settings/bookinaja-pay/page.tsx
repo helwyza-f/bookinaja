@@ -33,6 +33,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import { formatIDR } from "@/lib/pricing";
 import {
+  acceptBPayTerms,
   BANKS,
   EWALLETS,
   downloadBPayLedgerCSV,
@@ -194,7 +195,7 @@ function Intro({ ov, onStart }: { ov: BPayOverview; onStart: () => void }) {
           {[
             ["Pelanggan scan & bayar", "QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas."],
             [`Biaya ${pct(feeBps)} per transaksi`, "Tanpa biaya daftar, bulanan, atau pencairan."],
-            ["Uang cair H+1, sebelum 12.00", "H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok, paling lambat pukul 12.00 WIB."],
+            ["Cair H+1, atau tarik kapan saja", "H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok, paling lambat pukul 12.00 WIB. Butuh lebih cepat? Tarik saldo kapan saja, gratis (minimal Rp10.000)."],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold dark:bg-white/10">
@@ -363,6 +364,7 @@ function Home({
   const [detail, setDetail] = useState<BPayWithdrawal | null>(null);
   const [detailOf, setDetailOf] = useState<BPayLedgerItem | null>(null);
   const [termsOpen, setTermsOpen] = useState(false);
+  const [acceptingTerms, setAcceptingTerms] = useState(false);
   const router = useRouter();
   // Transaksi pesanan (atau refund-nya) → buka detail pesanan; refund &
   // pembatalan diurus di sana. Booking → rincian ringkas.
@@ -467,6 +469,42 @@ function Home({
 
   return (
     <div className="space-y-4">
+      {a.status === "verified" && !a.terms_current ? (
+        <Card className="space-y-3 border-blue-200 bg-blue-50 p-4 dark:border-blue-500/30 dark:bg-blue-500/10">
+          <div className="flex items-start gap-3">
+            <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
+            <div className="text-sm">
+              <div className="font-semibold">Syarat Bookinaja Pay diperbarui</div>
+              <p className="text-muted-foreground">
+                Kini saldo bisa ditarik kapan saja, dengan minimal pencairan Rp10.000. Baca dan setujui untuk melanjutkan.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setTermsOpen(true)}>
+              Baca
+            </Button>
+            <Button
+              size="sm"
+              disabled={acceptingTerms}
+              onClick={async () => {
+                setAcceptingTerms(true);
+                try {
+                  await acceptBPayTerms();
+                  toast.success("Syarat baru disetujui");
+                  await onReload();
+                } catch (e) {
+                  toast.error((e as ApiErr).response?.data?.error || "Gagal menyimpan");
+                } finally {
+                  setAcceptingTerms(false);
+                }
+              }}
+            >
+              {acceptingTerms ? "Menyimpan..." : "Setujui"}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
       {a.status === "suspended" ? (
         <Card className="flex items-start gap-3 border-red-200 bg-red-50 p-4 text-sm dark:border-red-500/30 dark:bg-red-500/10">
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
@@ -965,7 +1003,7 @@ function TermsDialog({ ov, open, onClose }: { ov: BPayOverview; open: boolean; o
   const steps: [string, string][] = [
     ["Pelanggan scan & bayar", "QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas, tanpa cek mutasi."],
     ["Uang masuk saldo", `Dana diterima di rekening Bookinaja lalu dicatat sebagai saldo bisnismu, dipotong biaya ${pct(bps)}.`],
-    ["Cair otomatis H+1", "H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB."],
+    ["Cair otomatis H+1", "H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB. Butuh lebih cepat? Tarik saldo kapan saja, gratis (minimal Rp10.000)."],
     [
       "Kalau perlu refund",
       "Kembalikan uang langsung ke pelanggan (tunai/transfer), lalu catat dari detail pesanan: Batalkan & refund, atau kembalikan kelebihan bayar. Biaya transaksi tidak dikembalikan.",

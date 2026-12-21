@@ -123,6 +123,21 @@ func (s *Service) Overview(ctx context.Context, tenantID uuid.UUID) (Overview, e
 	}, nil
 }
 
+// AcceptTerms mencatat persetujuan S&K versi terbaru (mis. setelah S&K
+// diperbarui) tanpa mengubah tujuan cair atau status verifikasi.
+func (s *Service) AcceptTerms(ctx context.Context, tenantID uuid.UUID, actor string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET terms_version = $2, terms_accepted_at = NOW(), updated_at = NOW()
+		WHERE tenant_id = $1`, tenantID, TermsVersion)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return invalid("daftar Bookinaja Pay dulu")
+	}
+	_ = audit(ctx, s.db, tenantID, actor, "terms.accepted", map[string]any{"terms_version": TermsVersion})
+	return nil
+}
+
 // SetChannels = toggle tenant: tampilkan QRIS otomatis di online / kasir.
 func (s *Service) SetChannels(ctx context.Context, tenantID uuid.UUID, actor string, online, kasir bool) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE tenant_bpay_accounts SET online_enabled = $2, kasir_enabled = $3, updated_at = NOW() WHERE tenant_id = $1`, tenantID, online, kasir)
@@ -176,6 +191,11 @@ func (s *Service) SaveAccount(ctx context.Context, tenantID uuid.UUID, actor *uu
 	tenantName, _, _ := s.repo.tenantMeta(ctx, tenantID)
 
 	if old != nil && old.Status == StatusVerified {
+		if req.AcceptTerms {
+			if err := s.AcceptTerms(ctx, tenantID, actorLabel); err != nil {
+				return AccountView{}, err
+			}
+		}
 		same := old.PayoutType == ptype && old.BankName == bank && old.BankAccountNumber == number
 		if same {
 			// Batal ganti nomor (kembali ke nomor terverifikasi).

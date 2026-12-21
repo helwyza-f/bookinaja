@@ -207,6 +207,9 @@ class PushService {
         refs: {'booking_id': bookingId},
       ));
     }
+    if ('${data['type'] ?? ''}' == 'bookinaja_pay') {
+      RealtimeBus.instance.publish(const RealtimeEvent(type: 'bpay.push'));
+    }
     if (orderId.isNotEmpty) {
       RealtimeBus.instance.publish(RealtimeEvent(
         type: 'order.push',

@@ -628,17 +628,19 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: "cara-kerja-qris-otomatis-bookinaja",
-    title: "Cara Kerja QRIS Otomatis Bookinaja: Lunas Tercatat Sendiri, Cair H+1",
+    title: "Cara Kerja QRIS Otomatis Bookinaja: Lunas Tercatat Sendiri, Cair Otomatis atau Tarik Kapan Saja",
     description:
-      "Penjelasan lengkap QRIS otomatis (Bookinaja Pay): cara pelanggan membayar, kenapa ada kode verifikasi, biaya 0,7%, pencairan H+1, refund, dan cara mengaktifkannya.",
+      "Penjelasan lengkap QRIS otomatis (Bookinaja Pay): cara pelanggan membayar, kenapa ada kode verifikasi, biaya 0,7%, pencairan otomatis atau tarik kapan saja, refund, dan cara mengaktifkannya.",
     keywords: [
       "qris otomatis",
       "qris dinamis umkm",
       "bookinaja pay",
       "qris lunas otomatis",
       "biaya qris 0,7%",
+      "tarik saldo qris",
     ],
     datePublished: "2026-12-18",
+    dateModified: "2026-12-21",
     readingMinutes: 6,
     excerpt:
       "Pelanggan scan, bayar, dan pesanan langsung lunas tanpa kasir mengecek mutasi. Begini cara kerja QRIS otomatis, biayanya, dan kapan uangnya cair.",
@@ -673,8 +675,16 @@ export const blogPosts: BlogPost[] = [
       },
       { type: "h2", text: "Kapan uangnya cair?" },
       {
+        type: "ul",
+        items: [
+          "Otomatis H+1: semua pembayaran hari ini dicairkan ke rekening bank atau e-wallet tujuanmu besok, paling lambat pukul 12.00 WIB.",
+          "Tarik kapan saja: butuh dana lebih cepat? Tekan \"Tarik sekarang\" di menu Bookinaja Pay, termasuk untuk transaksi hari ini. Gratis, nominalnya bisa kamu tentukan sendiri.",
+          "Minimal pencairan Rp10.000. Saldo di bawah itu tidak hilang, tetapi ikut pencairan berikutnya setelah terkumpul.",
+        ],
+      },
+      {
         type: "p",
-        text: "H+1, artinya sehari setelah transaksi. Semua pembayaran hari ini dicairkan ke rekening bank atau e-wallet tujuanmu besok, paling lambat pukul 12.00 WIB. Riwayat saldo dan pencairan bisa dilihat kapan saja di menu Bookinaja Pay, baik di web maupun aplikasi.",
+        text: "Di menu Bookinaja Pay (web maupun aplikasi) kamu bisa melihat saldo, uang masuk hari ini dan bulan ini, status setiap transaksi (sudah cair atau menunggu cair), serta riwayat pencairan lengkap dengan bukti transfernya.",
       },
       { type: "h2", text: "Kalau pelanggan sudah bayar tapi status belum berubah" },
       {
@@ -704,7 +714,15 @@ export const blogPosts: BlogPost[] = [
       },
       {
         q: "Uangnya masuk ke rekening siapa dulu?",
-        a: "Pembayaran diterima di rekening Bookinaja, langsung dicatat sebagai saldo milik bisnismu, lalu dicairkan H+1 ke tujuan cairmu.",
+        a: "Pembayaran diterima di rekening Bookinaja, langsung dicatat sebagai saldo milik bisnismu, lalu dicairkan otomatis H+1 ke tujuan cairmu, atau kapan saja saat kamu menarik saldo.",
+      },
+      {
+        q: "Bisa tarik saldo sebelum H+1?",
+        a: "Bisa. Tekan \"Tarik sekarang\" di menu Bookinaja Pay, isi nominal (minimal Rp10.000), dan tim Bookinaja mentransfer ke tujuan cairmu. Gratis.",
+      },
+      {
+        q: "Kenapa saldo kecil belum dicairkan?",
+        a: "Pencairan minimal Rp10.000. Saldo di bawah itu tetap aman dan ikut pencairan berikutnya setelah terkumpul.",
       },
       {
         q: "Apakah QRIS statis milikku masih bisa dipakai?",
