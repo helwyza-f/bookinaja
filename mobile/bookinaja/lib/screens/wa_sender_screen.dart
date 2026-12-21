@@ -69,10 +69,33 @@ class _WaSenderScreenState extends State<WaSenderScreen> with WidgetsBindingObse
   }
 
   Future<void> _test() async {
+    var phone = '';
+    final to = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: BK.card,
+        title: const Text('Kirim pesan tes', style: BKText.title),
+        content: TextField(
+          autofocus: true,
+          keyboardType: TextInputType.phone,
+          onChanged: (v) => phone = v,
+          onSubmitted: (v) => Navigator.pop(d, v),
+          decoration: const InputDecoration(labelText: 'Nomor WhatsApp tujuan', hintText: '08123456789'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d),
+              style: TextButton.styleFrom(foregroundColor: BK.ink3),
+              child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(d, phone), child: const Text('Kirim')),
+        ],
+      ),
+    );
+    if (to == null || to.trim().isEmpty || !mounted) return;
     setState(() => _busy = 'test');
     try {
-      await _repo.waSenderTest();
-      if (mounted) BkToast.success(context, 'Pesan tes terkirim', subtitle: 'Cek chat WhatsApp di nomor ini.');
+      await _repo.waSenderTest(to.trim());
+      if (mounted) BkToast.success(context, 'Pesan tes terkirim', subtitle: 'Cek WhatsApp di nomor tujuan.');
     } catch (e) {
       if (mounted) BkToast.error(context, 'Pesan tes gagal', subtitle: '$e');
     } finally {

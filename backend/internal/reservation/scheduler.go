@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
+	"github.com/helwiza/backend/internal/platform/wamsg"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -279,7 +280,7 @@ func (s *Scheduler) sendReminder(job sessionJob, minutes int) error {
 		tenantSlug = "tenant"
 	}
 	url := bookingVerifyURL(tenantSlug, job.AccessToken)
-	msg := waSessionReminderMessage(job.CustomerName, job.TenantName, job.ResourceName, minutes, job.StartTime, url, job.Timezone)
+	msg := wamsg.SessionReminder(job.CustomerName, job.TenantName, job.ResourceName, minutes, formatBookingTime(job.StartTime, job.Timezone), url)
 	_, sendErr := fonnte.SendAutoForTenant(job.TenantID, job.CustomerPhone, msg)
 	return sendErr
 }

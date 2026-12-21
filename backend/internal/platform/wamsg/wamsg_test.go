@@ -14,7 +14,7 @@ func TestBookingCreatedFullPaymentNotSettled(t *testing.T) {
 		"23 Oct 2026, 12:00 WIB - 13:00 WIB",
 		Payment{GrandTotal: 30000, Deposit: 30000, Paid: 0},
 		"https://dev.bookinaja.com/user/verify?code=x",
-	)
+	).Text
 	for _, want := range []string{
 		"Sudah bayar : Rp 0",
 		"Sisa bayar  : Rp 30.000",

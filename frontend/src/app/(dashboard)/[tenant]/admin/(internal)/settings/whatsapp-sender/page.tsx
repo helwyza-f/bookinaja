@@ -14,7 +14,9 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { WabaTemplatePreview } from "@/components/admin/waba-template-preview";
 import { WabaEmbeddedSignup } from "@/components/admin/waba-embedded-signup";
 
 type Status = {
@@ -35,6 +37,7 @@ const errMsg = (e: unknown, f: string) => (e as AxiosError<{ error?: string }>).
 export default function WhatsAppSenderPage() {
   const [st, setSt] = useState<Status | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [testPhone, setTestPhone] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -52,8 +55,8 @@ export default function WhatsAppSenderPage() {
   const test = async () => {
     setBusy("test");
     try {
-      await api.post("/admin/wa-sender/test", {});
-      toast.success("Pesan tes terkirim", { description: "Cek chat WhatsApp di nomor ini." });
+      await api.post("/admin/wa-sender/test", { phone: testPhone.trim() });
+      toast.success("Pesan tes terkirim", { description: "Cek WhatsApp di nomor tujuan. Bila tidak masuk dalam beberapa menit, periksa metode pembayaran di akun Meta kamu." });
     } catch (e) {
       toast.error(errMsg(e, "Pesan tes gagal"));
     } finally {
@@ -190,17 +193,39 @@ export default function WhatsAppSenderPage() {
                   <span className="text-sm text-slate-700 dark:text-slate-200">Pakai nomor ini untuk notifikasi</span>
                   <Switch checked={!!st.enabled} disabled={busy !== null} onCheckedChange={(v) => void toggle(v)} />
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-2"
-                    disabled={busy !== null || tmpl !== "APPROVED"}
-                    onClick={() => void test()}
-                  >
-                    {busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    Kirim pesan tes
-                  </Button>
+                <form
+                  className="mt-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void test();
+                  }}
+                >
+                  <label htmlFor="wa-test-phone" className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Kirim pesan tes ke nomor lain
+                  </label>
+                  <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      id="wa-test-phone"
+                      type="tel"
+                      inputMode="tel"
+                      placeholder="08123456789"
+                      value={testPhone}
+                      onChange={(e) => setTestPhone(e.target.value)}
+                      disabled={busy !== null || tmpl !== "APPROVED"}
+                      className="sm:max-w-56"
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="gap-2"
+                      disabled={busy !== null || tmpl !== "APPROVED" || !testPhone.trim()}
+                    >
+                      {busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      Kirim pesan tes
+                    </Button>
+                  </div>
+                </form>
+                <div className="mt-3">
                   <Button size="sm" variant="ghost" className="gap-2 text-rose-600" disabled={busy !== null} onClick={disconnect}>
                     <Unplug className="h-4 w-4" />
                     Putuskan
@@ -226,6 +251,8 @@ export default function WhatsAppSenderPage() {
           </div>
         </div>
       </Card>
+
+      <WabaTemplatePreview />
 
       <Card className="rounded-[1.75rem] border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-white/10 dark:bg-[#0f0f17] dark:text-slate-300">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Yang perlu diketahui</p>

@@ -169,18 +169,17 @@ func CreateTemplateRaw(ctx context.Context, wabaID, token string, payload any) (
 	return status, err
 }
 
-// TemplateStatus: status template bernama name di WABA ("" bila tidak ada).
-func TemplateStatus(ctx context.Context, wabaID, token, name string) (string, error) {
+// TemplateStatuses: nama template → status Meta (huruf besar) di WABA.
+func TemplateStatuses(ctx context.Context, wabaID, token string) (map[string]string, error) {
 	list, err := listTemplates(ctx, wabaID, token)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
+	out := make(map[string]string, len(list))
 	for _, t := range list {
-		if t.Name == name {
-			return t.Status, nil
-		}
+		out[t.Name] = strings.ToUpper(t.Status)
 	}
-	return "", nil
+	return out, nil
 }
 
 // SendTemplateParams: kirim template dgn parameter body berurutan.

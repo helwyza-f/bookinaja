@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -142,6 +143,7 @@ type inboundPayload struct {
 					Type   string `json:"type"` // "call" utk status panggilan
 					Status string `json:"status"`
 					Errors []struct {
+						Code  int    `json:"code"`
 						Title string `json:"title"`
 					} `json:"errors"`
 				} `json:"statuses"`
@@ -179,6 +181,20 @@ func (s *Service) HandleEvent(ctx context.Context, raw []byte) error {
 			// pelanggannya. Jangan disimpan, dijadikan lead, atau dibalas bot
 			// Bookinaja. Satu-satunya yang dicatat: BERHENTI/MULAI.
 			if !acc.isPlatform() {
+				// Meta bisa menerima pesan lalu menggagalkannya (mis. metode
+				// pembayaran tenant belum ada). Catat alasannya, tanpa nomor tujuan.
+				for _, st := range v.Statuses {
+					if st.Status == "failed" {
+						reason := ""
+						if len(st.Errors) > 0 {
+							reason = fmt.Sprintf("(#%d) %s", st.Errors[0].Code, st.Errors[0].Title)
+						}
+						log.Printf("[whatsapp] kirim dari nomor tenant gagal account=%s: %s", acc.ID, reason)
+						if err := s.repo.SetTenantSendError(ctx, acc.ID, reason); err != nil {
+							log.Printf("[whatsapp] simpan error tenant: %v", err)
+						}
+					}
+				}
 				for _, m := range v.Messages {
 					body := m.Text.Body
 					if body == "" && m.Button != nil {

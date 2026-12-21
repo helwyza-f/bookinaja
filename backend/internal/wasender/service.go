@@ -88,8 +88,15 @@ func (s *Service) Test(ctx context.Context, tid uuid.UUID, target string) error 
 	if err != nil {
 		return err
 	}
-	if target == "" {
-		target = x.DeviceNumber
+	target = fonnte.NormalizeNumber(target)
+	if target == "" { // aplikasi versi lama belum mengirim nomor tujuan
+		return errors.New("isi nomor tujuan lewat dashboard web, atau perbarui aplikasi")
+	}
+	if len(target) < 10 || len(target) > 15 {
+		return errors.New("isi nomor WhatsApp tujuan yang benar, contoh 08123456789")
+	}
+	if target == x.DeviceNumber { // Meta tak bisa mengirim ke nomor pengirim sendiri
+		return errors.New("nomor tujuan harus berbeda dari nomor pengirim")
 	}
 	return s.testWABA(ctx, x, target, "✅ Tes dari Bookinaja: nomor ini sudah tersambung. Notifikasi booking pelanggan akan dikirim dari nomor ini.")
 }
@@ -115,6 +122,7 @@ func (s *Service) Disconnect(ctx context.Context, tid uuid.UUID) error {
 		return err
 	}
 	err = tx.Commit()
+	tplDrop(tid)
 	s.invalidateWABA(tid)
 	return err
 }

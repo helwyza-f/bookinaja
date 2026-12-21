@@ -1773,12 +1773,13 @@ func (s *Service) SettleCash(ctx context.Context, id, tenantID string, actor Act
 	}
 
 	payCash := wamsg.Payment{GrandTotal: detail.GrandTotal, Deposit: detail.DepositAmount, Paid: detail.PaidAmount}
-	msg := wamsg.PaymentReceived(detail.CustomerName, "pelunasan cash", detail.ID.String(), detail.ResourceName, payCash, bookingVerifyURL(tenantSlug, detail.AccessToken.String()))
+	msg := wamsg.PaymentReceived(detail.CustomerName, wamsg.PaymentNote("settlement"), detail.ID.String(), detail.ResourceName, payCash, bookingVerifyURL(tenantSlug, detail.AccessToken.String()))
 	// Awareness loyalti via WhatsApp (menjangkau customer tanpa app). Earn sudah
 	// terbit di SettlePaymentCash, jadi WALine membaca state kartu terbaru.
+	// Hanya di teks nomor Bookinaja: template WABA berkategori UTILITY.
 	if s.loyaltyFlusher != nil && detail.CustomerID != uuid.Nil {
 		if line := s.loyaltyFlusher.WALine(ctx, detail.TenantID, detail.CustomerID); line != "" {
-			msg += "\n\n" + line
+			msg.Text += "\n\n" + line
 		}
 	}
 	_, _ = fonnte.SendAutoForTenant(detail.TenantID.String(), detail.CustomerPhone, msg)
@@ -2539,7 +2540,7 @@ func (s *Service) SendBookingConfirmation(ctx context.Context, booking *Booking,
 	pay := wamsg.Payment{GrandTotal: booking.GrandTotal, Deposit: booking.DepositAmount, Paid: 0}
 	msg := wamsg.BookingCreated(cust.Name, booking.ID.String(), formatBookingWindow(booking.StartTime, booking.EndTime, timezone), pay, detailURL)
 	if strings.ToLower(strings.TrimSpace(os.Getenv("GIN_MODE"))) != "release" {
-		fmt.Printf("[WA BOOKING] event=booking_created tenant=%s booking=%s phone=%s message_len=%d url=%s\n", tenantSlug, booking.ID.String(), cust.Phone, len(msg), detailURL)
+		fmt.Printf("[WA BOOKING] event=booking_created tenant=%s booking=%s phone=%s message_len=%d url=%s\n", tenantSlug, booking.ID.String(), cust.Phone, len(msg.Text), detailURL)
 	}
 	_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), cust.Phone, msg)
 	return nil
@@ -2598,39 +2599,10 @@ func (s *Service) sendSessionStarted(ctx context.Context, booking *BookingDetail
 	tenantSlug, _ := s.repo.GetTenantSlug(ctx, booking.TenantID)
 	timezone := s.resolveTenantTimezone(ctx, booking.TenantID)
 	url := bookingVerifyURL(tenantSlug, booking.AccessToken.String())
-	msg := fmt.Sprintf(
-		"Sesi Dimulai\n\n"+
-			"Halo *%s*, sesi booking kamu sudah aktif.\n\n"+
-			"Lokasi      : *%s* (%s)\n"+
-			"Unit        : *%s*\n"+
-			"Jadwal      : %s\n\n"+
-			"Kontrol sesi, pesan menu, dan perpanjang waktu langsung di sini:\n%s",
-		booking.CustomerName,
-		booking.TenantName,
-		booking.TenantSlug,
-		booking.ResourceName,
-		formatBookingWindow(booking.StartTime, booking.EndTime, timezone),
-		url,
-	)
+	msg := wamsg.SessionStarted(booking.CustomerName, booking.TenantName, booking.TenantSlug, booking.ResourceName,
+		formatBookingWindow(booking.StartTime, booking.EndTime, timezone), url)
 	_, _ = fonnte.SendAutoForTenant(booking.TenantID.String(), phone, msg)
 	return nil
-}
-
-func waSessionReminderMessage(name, tenantName, resourceName string, minutes int, startTime time.Time, detailURL, timezone string) string {
-	return fmt.Sprintf(
-		"Reminder: %d Menit Lagi\n\n"+
-			"Halo *%s*, sesi kamu di *%s* mulai %d menit lagi.\n\n"+
-			"Unit        : *%s*\n"+
-			"Mulai       : %s\n\n"+
-			"Buka detail booking:\n%s",
-		minutes,
-		name,
-		tenantName,
-		minutes,
-		resourceName,
-		formatBookingTime(startTime, timezone),
-		detailURL,
-	)
 }
 
 // reopenPaymentStatus menurunkan status pembayaran dari lunas ke 'partial_paid'

@@ -1,12 +1,16 @@
 package fonnte
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/helwiza/backend/internal/platform/wamsg"
+)
 
 func TestPromoNeverUsesTenantNumber(t *testing.T) {
 	oldPre, oldDemo, oldSend := TenantPreSend, TenantIsDemo, sendMessage
 	defer func() { TenantPreSend, TenantIsDemo, sendMessage = oldPre, oldDemo, oldSend }()
 	viaTenant, viaPlatform := 0, 0
-	TenantPreSend = func(_, _, _ string) bool { viaTenant++; return true }
+	TenantPreSend = func(_, _ string, _ wamsg.Message) bool { viaTenant++; return true }
 	TenantIsDemo = func(id string) bool { return id == "demo" }
 	sendMessage = func(_, _ string) (bool, error) { viaPlatform++; return true, nil }
 

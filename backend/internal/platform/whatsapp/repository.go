@@ -383,3 +383,12 @@ func (r *Repository) ListThreads(ctx context.Context, accountID uuid.UUID, f Thr
 	}
 	return out, rows.Err()
 }
+
+// SetTenantSendError menyimpan alasan gagal kirim terakhir dari nomor tenant.
+func (r *Repository) SetTenantSendError(ctx context.Context, accountID uuid.UUID, reason string) error {
+	if n := []rune(reason); len(n) > 300 {
+		reason = string(n[:300])
+	}
+	_, err := r.db.ExecContext(ctx, `UPDATE tenant_wa_sender SET last_error=$2, updated_at=now() WHERE waba_account_id=$1`, accountID, reason)
+	return err
+}
