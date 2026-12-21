@@ -195,3 +195,7 @@ export const pct = (bps: number) => `${(bps / 100).toLocaleString("id-ID", { max
 export async function setBPayChannels(online_enabled: boolean, kasir_enabled: boolean): Promise<void> {
   await api.put("/admin/bookinaja-pay/channels", { online_enabled, kasir_enabled });
 }
+
+export async function acceptBPayTerms(): Promise<void> {
+  await api.post("/admin/bookinaja-pay/terms/accept", {});
+}

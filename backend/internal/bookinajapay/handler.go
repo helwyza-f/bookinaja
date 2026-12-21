@@ -96,6 +96,21 @@ func (h *Handler) SetChannels(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// AcceptTerms POST /admin/bookinaja-pay/terms/accept
+func (h *Handler) AcceptTerms(c *gin.Context) {
+	tenantID, ok := tenantIDFrom(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sesi tidak valid"})
+		return
+	}
+	label, _ := h.actorOf(c)
+	if err := h.svc.AcceptTerms(c.Request.Context(), tenantID, label); err != nil {
+		fail(c, err, "gagal menyimpan persetujuan")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "terms_version": TermsVersion})
+}
+
 // Ledger GET /admin/bookinaja-pay/ledger?limit=&offset=
 func (h *Handler) Ledger(c *gin.Context) {
 	tenantID, ok := tenantIDFrom(c)

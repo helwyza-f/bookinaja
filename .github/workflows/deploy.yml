@@ -3,6 +3,12 @@ name: Fast Deploy Bookinaja Monorepo to IDCloudHost
 on:
   push:
     branches: [main]
+    paths-ignore:
+      # Tidak memengaruhi server → jangan habiskan menit GitHub Actions.
+      - "mobile/**"
+      - "docs/**"
+      - "**/*.md"
+      - "device-simulator/**"
 
 jobs:
   build-and-deploy:

@@ -1,3 +1,4 @@
+import '../realtime/bpay_refresh.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,7 +25,7 @@ class BookinajaPayScreen extends StatefulWidget {
   State<BookinajaPayScreen> createState() => _BookinajaPayScreenState();
 }
 
-class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
+class _BookinajaPayScreenState extends State<BookinajaPayScreen> with WidgetsBindingObserver, BpayAutoRefresh {
   SettingsRepository get _repo => context.read<SettingsRepository>();
   BPayOverview? _ov;
   List<BPayLedgerItem> _ledger = const [];
@@ -39,7 +40,17 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
   void initState() {
     super.initState();
     _load();
+    startBpayRefresh();
   }
+
+  @override
+  void dispose() {
+    stopBpayRefresh();
+    super.dispose();
+  }
+
+  @override
+  Future<void> bpayReload() => _load();
 
   Future<void> _load() async {
     try {
@@ -57,6 +68,21 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  bool _acceptingTerms = false;
+
+  Future<void> _acceptTerms() async {
+    setState(() => _acceptingTerms = true);
+    try {
+      await _repo.bpayAcceptTerms();
+      if (mounted) BkToast.success(context, 'Syarat baru disetujui');
+      await _load();
+    } catch (e) {
+      if (mounted) BkToast.error(context, 'Gagal menyimpan', subtitle: friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _acceptingTerms = false);
     }
   }
 
@@ -189,7 +215,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
     final steps = [
       ('Pelanggan scan & bayar', 'QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas.'),
       ('Biaya ${bpayPct(_feeBps)} per transaksi', 'Tanpa biaya daftar, bulanan, atau pencairan.'),
-      ('Uang cair H+1, sebelum 12.00', 'H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok, paling lambat pukul 12.00 WIB.'),
+      ('Cair H+1, atau tarik kapan saja', 'H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke rekening/e-wallet kamu besok, paling lambat pukul 12.00 WIB. Butuh lebih cepat? Tarik saldo kapan saja, gratis (minimal Rp10.000).'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (rejected) ...[
@@ -330,6 +356,34 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
                         'Cair otomatis ${b.available > 0 ? 'hari ini' : 'besok'} sebelum 12.00 ke $dest');
 
     return [
+      if (a.status == 'verified' && !a.termsCurrent) ...[
+        _card(
+          color: BK.accentSoft,
+          border: BK.accent.withValues(alpha: 0.25),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.description_outlined, size: 18, color: BK.accent),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Syarat Bookinaja Pay diperbarui', style: BKText.bodyStrong)),
+            ]),
+            const SizedBox(height: 4),
+            Text('Kini saldo bisa ditarik kapan saja, dengan minimal pencairan Rp10.000. Baca dan setujui untuk melanjutkan.',
+                style: BKText.bodySmN.copyWith(color: BK.ink2)),
+            const SizedBox(height: BK.s3),
+            Row(children: [
+              OutlinedButton(onPressed: () => _openTerms(ov), child: const Text('Baca')),
+              const SizedBox(width: BK.s2),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _acceptingTerms ? null : _acceptTerms,
+                  child: Text(_acceptingTerms ? 'Menyimpan...' : 'Setujui'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: BK.s3),
+      ],
       if (a.status == 'suspended') ...[
         _card(
           color: BK.critSoft,
@@ -713,7 +767,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> {
             const SizedBox(height: BK.s3),
             step(1, 'Pelanggan scan & bayar', 'QRIS muncul di HP pelanggan atau layar kasir. Pesanan langsung tercatat lunas, tanpa cek mutasi.'),
             step(2, 'Uang masuk saldo', 'Dana diterima di rekening Bookinaja lalu dicatat sebagai saldo bisnismu, dipotong biaya ${bpayPct(_feeBps)}.'),
-            step(3, 'Cair otomatis H+1', 'H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB.'),
+            step(3, 'Cair otomatis H+1', 'H+1 = sehari setelah transaksi. Total transaksi hari ini dikirim ke tujuan cairmu besok, paling lambat 12.00 WIB. Butuh lebih cepat? Tarik saldo kapan saja, gratis (minimal Rp10.000).'),
             step(4, 'Kalau perlu refund', 'Kembalikan uang langsung ke pelanggan (tunai/transfer), lalu catat dari detail pesanan: Batalkan & refund, atau kembalikan kelebihan bayar. Biaya transaksi tidak dikembalikan.'),
             Container(
               padding: const EdgeInsets.all(BK.s3),

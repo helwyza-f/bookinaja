@@ -1,3 +1,4 @@
+import '../realtime/bpay_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +21,7 @@ class QrisBalanceCard extends StatefulWidget {
   State<QrisBalanceCard> createState() => _QrisBalanceCardState();
 }
 
-class _QrisBalanceCardState extends State<QrisBalanceCard> {
+class _QrisBalanceCardState extends State<QrisBalanceCard> with WidgetsBindingObserver, BpayAutoRefresh {
   BPayOverview? _ov;
   int _todayNet = 0, _todayCount = 0;
 
@@ -28,7 +29,17 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    startBpayRefresh();
   }
+
+  @override
+  void dispose() {
+    stopBpayRefresh();
+    super.dispose();
+  }
+
+  @override
+  Future<void> bpayReload() => _load();
 
   Future<void> _load() async {
     if (!mounted) return;
