@@ -775,6 +775,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       selected: c.slot,
       spanMinutes: c.unitMinutes * c.duration,
       onSelect: c.selectSlot,
+      onNextDay: () => c.setDate(DateTime(c.date.year, c.date.month, c.date.day + 1)),
     );
   }
 

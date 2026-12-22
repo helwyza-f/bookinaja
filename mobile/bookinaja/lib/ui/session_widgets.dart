@@ -563,6 +563,13 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                   return null;
                 }(),
                 spanMinutes: _durationMin,
+                onNextDay: () {
+                  setState(() {
+                    _date = DateTime(_date.year, _date.month, _date.day + 1);
+                    _selectedStart = null;
+                  });
+                  _load();
+                },
                 onSelect: (label) {
                   final s = slots.firstWhere((x) => x.label == label);
                   setState(() => _selectedStart = s.startMin);

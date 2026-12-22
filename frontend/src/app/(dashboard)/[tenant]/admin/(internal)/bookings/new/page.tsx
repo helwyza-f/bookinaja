@@ -173,6 +173,8 @@ export default function NewManualBookingPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
+  // Resource + tanggal yang jadwalnya sudah termuat; beda = masih memuat.
+  const [busyLoadedFor, setBusyLoadedFor] = useState("");
   const [slotIntervalMin, setSlotIntervalMin] = useState<number>(0); // 0 = Auto
   const [isReturning, setIsReturning] = useState(false);
   // Step pilih unit (paritas mobile _resourceStep): pencarian + filter kategori.
@@ -402,11 +404,12 @@ export default function NewManualBookingPage() {
       if (isInterday) {
         setSelectedTime(tenantOpenTime);
       } else {
+        let alive = true; // jawaban tanggal lama tak boleh menimpa yang baru
+        const day = format(date, "yyyy-MM-dd");
         api
-          .get(
-            `/guest/availability/${selectedResourceId}?date=${format(date, "yyyy-MM-dd")}`,
-          )
+          .get(`/guest/availability/${selectedResourceId}?date=${day}`)
           .then((res) => {
+            if (!alive) return;
             const normalized = (
               (res.data.busy_slots || []) as AvailabilitySlot[]
             ).map((slot) => {
@@ -418,7 +421,15 @@ export default function NewManualBookingPage() {
             const iv = Number(res.data.slot_interval_minutes);
             setSlotIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
           })
-          .catch(() => setBusySlots([]));
+          .catch(() => {
+            if (alive) setBusySlots([]);
+          })
+          .finally(() => {
+            if (alive) setBusyLoadedFor(`${selectedResourceId}|${day}`);
+          });
+        return () => {
+          alive = false;
+        };
       }
     }
   }, [selectedResourceId, date, isInterday, tenantOpenTime]);
@@ -1291,6 +1302,17 @@ export default function NewManualBookingPage() {
                     </div>
 
                     <SlotPicker
+                      key={`${date ? format(date, "yyyy-MM-dd") : ""}-${selectedMainId}`}
+                      loading={!!date && busyLoadedFor !== `${selectedResourceId}|${format(date, "yyyy-MM-dd")}`}
+                      onNextDay={
+                        date
+                          ? () => {
+                              setDate(addDays(date, 1));
+                              setSelectedTime("");
+                              setIsCustomStart(false);
+                            }
+                          : undefined
+                      }
                       slots={pickerSlots}
                       selected={isCustomStart ? null : selectedTime || null}
                       spanMinutes={selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 0}

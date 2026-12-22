@@ -1887,6 +1887,7 @@ class _FlowState extends State<_Flow> {
           spanMinutes: c.unitMinutes * c.duration,
           onSelect: c.selectSlot,
           startMinOverride: c.customStartMin,
+          onNextDay: () => c.setDate(DateTime(c.date.year, c.date.month, c.date.day + 1)),
         ),
       ],
     );

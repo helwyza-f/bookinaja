@@ -706,6 +706,8 @@ export default function ResourceDetailPage() {
                     )}
                   </div>
                   <SlotPicker
+                    key={peekDateParam}
+                    onNextDay={() => setPeekDate(addDays(peekDate, 1))}
                     slots={peekPickerSlots}
                     selected={null}
                     onSelect={(t) => router.push(slotHref(t))}

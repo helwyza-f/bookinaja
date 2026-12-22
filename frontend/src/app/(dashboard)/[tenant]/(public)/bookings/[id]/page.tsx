@@ -11,6 +11,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
+  addDays,
   format,
   parse,
   isSameDay,
@@ -182,6 +183,8 @@ export default function ResourceBookingDetail() {
 
   const [resource, setResource] = useState<any>(null);
   const [busySlots, setBusySlots] = useState<any[]>([]);
+  // Tanggal yang jadwalnya sudah termuat; beda dari `date` = masih memuat.
+  const [busyLoadedFor, setBusyLoadedFor] = useState("");
   // Granularitas jam-mulai (menit) per resource dari server. Default 30.
   const [slotIntervalMin, setSlotIntervalMin] = useState<number>(0); // 0 = Auto
   const [loading, setLoading] = useState(true);
@@ -488,12 +491,14 @@ export default function ResourceBookingDetail() {
 
   useEffect(() => {
     if (date && params.id) {
+      let alive = true; // jawaban tanggal lama tak boleh menimpa yang baru
+      const formattedDate = format(date, "yyyy-MM-dd");
       const fetchBusy = async () => {
         try {
-          const formattedDate = format(date, "yyyy-MM-dd");
           const resBusy = await api.get(
             `/guest/availability/${params.id}?date=${formattedDate}`,
           );
+          if (!alive) return;
           const normalized = (resBusy.data.busy_slots || []).map(
             (slot: any) => {
               const [h, m] = slot.start_time.split(":").map(Number);
@@ -508,11 +513,16 @@ export default function ResourceBookingDetail() {
           const iv = Number(resBusy.data.slot_interval_minutes);
           setSlotIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
         } catch {
+          if (!alive) return;
           console.error("Gagal sinkron jadwal");
           setBusySlots([]);
         }
+        setBusyLoadedFor(formattedDate);
       };
       fetchBusy();
+      return () => {
+        alive = false;
+      };
     }
   }, [date, params.id]);
 
@@ -1323,6 +1333,9 @@ export default function ResourceBookingDetail() {
                   </div>
                 ) : (
                   <SlotPicker
+                    key={`${format(date, "yyyy-MM-dd")}-${selectedMainId}`}
+                    loading={busyLoadedFor !== format(date, "yyyy-MM-dd")}
+                    onNextDay={() => setDate(addDays(date, 1))}
                     slots={pickerSlots}
                     selected={selectedTime || null}
                     spanMinutes={

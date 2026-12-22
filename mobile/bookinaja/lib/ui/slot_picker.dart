@@ -33,6 +33,9 @@ class BkSlotPicker extends StatefulWidget {
   /// start diturunkan dari [selected] seperti biasa.
   final int? startMinOverride;
 
+  /// Tombol ke hari berikutnya saat tak ada slot tersisa. null = tak tampil.
+  final VoidCallback? onNextDay;
+
   const BkSlotPicker({
     super.key,
     required this.slots,
@@ -40,6 +43,7 @@ class BkSlotPicker extends StatefulWidget {
     required this.spanMinutes,
     required this.onSelect,
     this.startMinOverride,
+    this.onNextDay,
   });
 
   @override
@@ -61,17 +65,13 @@ String _periodOf(int startMin) {
 }
 
 class _BkSlotPickerState extends State<BkSlotPicker> {
-  final _page = PageController();
-  int _active = 0;
+  late int _active = _initialPage();
+  late final _page = PageController(initialPage: _active, keepPage: false);
 
   @override
   void initState() {
     super.initState();
-    _active = _initialPage();
     _page.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_active > 0 && _page.hasClients) _page.jumpToPage(_active);
-    });
   }
 
   @override
@@ -139,10 +139,15 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
     return null;
   }
 
-  // Halaman awal: ikuti slot terpilih; kalau belum ada, mulai dari periode awal (0).
-  // Tak lagi auto-loncat ke periode tersedia (bikin tab gerak sendiri) - kalau tab
-  // awal kosong, banner lompat manual yang menuntun user.
-  int _initialPage() => _pageOfSelected() ?? 0;
+  // Halaman awal: ikuti slot terpilih, lalu periode pertama yang masih ada
+  // slotnya. Hanya dihitung saat picker dibuat (pemanggil membuatnya ulang tiap
+  // jadwal dimuat), jadi tab tak bergerak sendiri saat user menjelajah.
+  int _initialPage() {
+    final selected = _pageOfSelected();
+    if (selected != null) return selected;
+    final first = _groups.indexWhere((g) => g.slots.any((s) => s.available));
+    return first < 0 ? 0 : first;
+  }
 
   int get _step {
     final all = widget.slots.map((s) => s.startMin).toList()..sort();
@@ -207,9 +212,30 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
                 ),
         ),
         if (!single) _jumpBanner(groups),
+        if (widget.onNextDay != null && !widget.slots.any((s) => s.available)) _nextDayButton(),
       ],
     );
   }
+
+  Widget _nextDayButton() => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: SizedBox(
+      width: double.infinity,
+      height: 46,
+      child: FilledButton.tonal(
+        style: FilledButton.styleFrom(
+          backgroundColor: BK.accentSoft,
+          foregroundColor: BK.accent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+        ),
+        onPressed: widget.onNextDay,
+        child: Text(
+          widget.slots.every((s) => s.past) ? 'Jam hari ini sudah lewat, lihat besok' : 'Slot habis, lihat hari berikutnya',
+          style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.accent),
+        ),
+      ),
+    ),
+  );
 
   // D - periode BERIKUTNYA (melingkar) yg masih punya slot tersedia, mulai dari
   // sesudah tab aktif. null bila tak ada sama sekali (hari penuh).
@@ -280,6 +306,7 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
   Widget _availLabel(List<({String name, List<PickSlot> slots})> groups) {
     final list = groups.length <= 1 ? widget.slots : groups[_active.clamp(0, groups.length - 1)].slots;
     final avail = list.where((s) => s.available).length;
+    final allPast = list.every((s) => s.past);
     return Row(
       children: [
         Text(
@@ -289,8 +316,9 @@ class _BkSlotPickerState extends State<BkSlotPicker> {
         const Spacer(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: avail > 0 ? BK.liveSoft : BK.critSoft, borderRadius: BorderRadius.circular(BK.r20)),
-          child: Text(avail > 0 ? '$avail tersedia' : 'penuh', style: BKText.small.copyWith(color: avail > 0 ? BK.live : BK.crit)),
+          decoration: BoxDecoration(color: avail > 0 ? BK.liveSoft : (allPast ? BK.card2 : BK.critSoft), borderRadius: BorderRadius.circular(BK.r20)),
+          child: Text(avail > 0 ? '$avail tersedia' : (allPast ? 'sudah lewat' : 'penuh'),
+              style: BKText.small.copyWith(color: avail > 0 ? BK.live : (allPast ? BK.ink3 : BK.crit))),
         ),
       ],
     );

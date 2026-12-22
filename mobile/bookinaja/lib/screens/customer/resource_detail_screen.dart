@@ -645,6 +645,13 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   slots: [for (final s in slots) (label: s.label, startMin: s.startMin, available: s.available, past: s.past)],
                   selected: null,
                   spanMinutes: 0,
+                  onNextDay: () {
+                    setState(() {
+                      _peekDate = DateTime(_peekDate.year, _peekDate.month, _peekDate.day + 1);
+                      _peekLoaded = false;
+                    });
+                    unawaited(_loadPeek(detail));
+                  },
                   // Tap slot → langsung lanjut booking membawa jam-mulai slot itu
                   // (bukan mulai dari awal). Peta label→startMin dari slots lokal.
                   onSelect: (label) {
