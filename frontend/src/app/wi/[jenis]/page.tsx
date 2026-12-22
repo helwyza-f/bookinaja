@@ -7,7 +7,7 @@ import { PackagePicker } from "./package-picker";
 export default async function WarnaIndonesiaPackagePage({ params }: { params: Promise<{ jenis: string }> }) {
   const { jenis } = await params;
   const category = CATEGORIES.find((c) => c.slug === jenis);
-  if (!category) notFound();
+  if (!category || category.href) notFound();
   const sections = category.sections ? await loadOffers(category) : [];
 
   return (
@@ -32,7 +32,7 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
             ))}
           </ul>
           <p className="mt-5 max-w-2xl text-sm text-[#5f6b68]">
-            Lokasi dan susunan acara dibahas dulu dengan tim, jadi paket ini belum bisa dibooking online.
+            {category.priceNote ?? "Lokasi dan susunan acara dibahas dulu dengan tim, jadi paket ini belum bisa dibooking online."}
           </p>
         </>
       ) : sections.length ? (

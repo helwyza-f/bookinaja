@@ -9,18 +9,24 @@ import { getTenantUrl } from "@/lib/tenant";
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
 
+/** Foto stok (Unsplash), bukan foto milik Warna Indonesia. */
+export const photo = (id: string, w: number, h: number) =>
+  `https://images.unsplash.com/photo-${id}?w=${w}&h=${h}&fit=crop&q=75&auto=format`;
+
 // Tenant demo hanya ada di staging, jadi halaman ini ditutup di tempat lain
 // (termasuk produksi) kecuali saat development.
 export const DEMO_ENABLED =
   process.env.NODE_ENV === "development" ||
   process.env.NEXT_PUBLIC_ROOT_DOMAIN === "dev.bookinaja.com";
 
+export const OFFICIAL = "https://warnaindonesiaphoto.com";
+
 export const BRANCHES = [
-  { slug: "wi-colombo", name: "Colombo", address: "Jl. Colombo, Ruko Tamara Kav. 2 & 3, Sleman" },
-  { slug: "wi-kadipiro", name: "Kadipiro", address: "Jl. Wates Km. 2, Kadipiro No. 253, Ngestiharjo" },
-  { slug: "wi-jcm", name: "Jogja City Mall", address: "Jogja City Mall, Lantai LG" },
-  { slug: "wi-sangaji", name: "AM Sangaji", address: "Jl. AM Sangaji, Cokrodiningratan, Jetis" },
-  { slug: "wi-solo", name: "Solo", address: "Jl. Wora Wari No. 5, Mangkubumen, Surakarta" },
+  { slug: "wi-colombo", name: "Colombo", address: "Jl. Colombo, Ruko Tamara Kav. 2 & 3, Sleman", photo: "1586023492125-27b2c045efd7" },
+  { slug: "wi-kadipiro", name: "Kadipiro", address: "Jl. Wates Km. 2, Kadipiro No. 253, Ngestiharjo", photo: "1513694203232-719a280e022f" },
+  { slug: "wi-jcm", name: "Jogja City Mall", address: "Jogja City Mall, Lantai LG", photo: "1555041469-a586c61ea9bc" },
+  { slug: "wi-sangaji", name: "AM Sangaji", address: "Jl. AM Sangaji, Cokrodiningratan, Jetis", photo: "1618221195710-dd6b41faaea6" },
+  { slug: "wi-solo", name: "Solo", address: "Jl. Wora Wari No. 5, Mangkubumen, Surakarta", photo: "1522673607200-164d1b6ce486" },
 ] as const;
 
 const ESSENTIAL = ["1 pose", "1 background", "1 foto diedit", "1 cetak 20x25"];
@@ -55,8 +61,12 @@ export type Category = {
   icon: string;
   people?: string;
   sections?: Section[];
-  /** Layanan yang dibahas dulu sebelum tanggal dikunci: daftar harga saja. */
+  /** Layanan tanpa booking sendiri: daftar harga saja. */
   priceList?: { name: string; detail: string; price: string }[];
+  /** Catatan di bawah daftar harga. */
+  priceNote?: string;
+  /** Halaman di situs resmi, untuk jenis yang tidak punya harga. */
+  href?: string;
 };
 
 const tiers = (prefix: string, normal: [number, number, number], bg: [number, number]): Pack[] => [
@@ -90,8 +100,27 @@ const photobox = (strip: number, max: number): Pack => ({
   points: ["Foto sepuasnya", `Maks. ${max} orang`, "File digital sesuai frame"],
 });
 
+const ADD_ON_NOTE = "Bisa ditambahkan saat memilih paket foto studio.";
+
+const PREWEDDING: Section[] = [
+  {
+    title: "Di studio",
+    packs: [
+      { label: "Silver", item: "PREWEDDING STUDIO - SILVER (1 JAM)", points: ["1 jam", "2 look", "4 dekorasi"] },
+      { label: "Gold", item: "PREWEDDING STUDIO - GOLD (3 JAM)", points: ["3 jam", "4 look", "8 dekorasi"] },
+    ],
+  },
+  {
+    title: "Outdoor", note: "Tim datang ke lokasi pilihan kamu. Luar Jogja kena biaya transport.", onsite: true,
+    packs: [
+      { label: "Foto", item: "PREWEDDING OUTDOOR - FOTO", points: ["10 jam", "4 look", "4 lokasi"] },
+      { label: "Foto dan sinematik", item: "PREWEDDING OUTDOOR - FOTO + SINEMATIK", points: ["10 jam", "4 look", "4 lokasi", "Video sinematik"] },
+    ],
+  },
+];
+
 export const CATEGORIES: Category[] = [
-  { slug: "personal", name: "Personal Branding", group: "Photo Studio Package", icon: "user", people: "1 orang", sections: [{ packs: tiers("PERSONAL", [197, 497, 697], [1, 2]) }] },
+  { slug: "personal", name: "Branding Personal", group: "Photo Studio Package", icon: "user", people: "1 orang", sections: [{ packs: tiers("PERSONAL", [197, 497, 697], [1, 2]) }] },
   { slug: "couple", name: "Couple", group: "Photo Studio Package", icon: "couple", people: "2 orang", sections: byStudio("COUPLE") },
   {
     slug: "group", name: "Group", group: "Photo Studio Package", icon: "group", people: "10 orang, bisa tambah",
@@ -130,31 +159,25 @@ export const CATEGORIES: Category[] = [
   { slug: "ulang-tahun", name: "Ulang Tahun", group: "Photo Studio Package", icon: "birthday", people: "10 orang, bisa tambah", sections: [{ packs: tiers("ULANG TAHUN", [197, 497, 697], [1, 2]) }] },
   { slug: "pet", name: "Pet & Owner", group: "Photo Studio Package", icon: "pet", people: "Pet dan pemilik", sections: [{ packs: tiers("PET & OWNER", [247, 497, 647], [1, 3]) }] },
   {
+    slug: "lebaran", name: "Lebaran Package", group: "Photo Studio Package", icon: "family",
+    priceList: [
+      { name: "Exclusive Essential", detail: "Studio Exclusive", price: "Rp197 ribu" },
+      { name: "Exclusive Signature", detail: "Studio Exclusive", price: "Rp897 ribu" },
+      { name: "Exclusive Complete", detail: "Studio Exclusive", price: "Rp1.197 ribu" },
+      { name: "Premium Essential", detail: "Studio Premium", price: "Rp2.650 ribu" },
+      { name: "Premium Signature", detail: "Studio Premium", price: "Rp3.550 ribu" },
+      { name: "Premium Complete", detail: "Studio Premium", price: "Rp4.550 ribu" },
+    ],
+    priceNote: "Paket musiman, booking dibuka menjelang Lebaran.",
+  },
+  {
     slug: "self-photo", name: "Self Photo", group: "Self Photo Package", icon: "camera",
     sections: [
       { title: "Self Photo Studio", packs: ["1", "2", "3", "4", "5", "6-10"].map(selfPhoto) },
       { title: "Photobox", packs: [photobox(2, 4), photobox(4, 4), photobox(6, 5)] },
     ],
   },
-  {
-    slug: "prewedding", name: "Prewedding", group: "Wedding Package", icon: "heart",
-    sections: [
-      {
-        title: "Di studio",
-        packs: [
-          { label: "Silver", item: "PREWEDDING STUDIO - SILVER (1 JAM)", points: ["1 jam", "2 look", "4 dekorasi"] },
-          { label: "Gold", item: "PREWEDDING STUDIO - GOLD (3 JAM)", points: ["3 jam", "4 look", "8 dekorasi"] },
-        ],
-      },
-      {
-        title: "Outdoor", note: "Tim datang ke lokasi pilihan kamu. Luar Jogja kena biaya transport.", onsite: true,
-        packs: [
-          { label: "Foto", item: "PREWEDDING OUTDOOR - FOTO", points: ["10 jam", "4 look", "4 lokasi"] },
-          { label: "Foto dan sinematik", item: "PREWEDDING OUTDOOR - FOTO + SINEMATIK", points: ["10 jam", "4 look", "4 lokasi", "Video sinematik"] },
-        ],
-      },
-    ],
-  },
+  { slug: "prewedding", name: "Prewedding", group: "Wedding Package", icon: "heart", sections: PREWEDDING },
   {
     slug: "engagement", name: "Engagement", group: "Wedding Package", icon: "rings",
     priceList: [
@@ -171,8 +194,9 @@ export const CATEGORIES: Category[] = [
       { name: "Wedding 2 hari", detail: "2 hari", price: "Rp18 juta" },
     ],
   },
+  { slug: "honeymoon", name: "Honeymoon", group: "Wedding Package", icon: "heart", sections: PREWEDDING },
   {
-    slug: "photobooth", name: "Photobooth Acara", group: "Wedding Package", icon: "party",
+    slug: "photobooth", name: "Photobooth your event", group: "Wedding Package", icon: "party",
     sections: [
       {
         note: "Booth dan tim datang ke lokasi acara kamu.", onsite: true,
@@ -198,6 +222,29 @@ export const CATEGORIES: Category[] = [
       },
     ],
   },
+  {
+    slug: "gaun", name: "Gaun Jas & Kebaya", group: "Others", icon: "gown",
+    priceList: [
+      { name: "Wardrobe", detail: "Pilihan baju di studio", price: "Rp250 ribu" },
+      { name: "Gaun maternity", detail: "Untuk foto maternity", price: "Rp250 ribu" },
+    ],
+    priceNote: ADD_ON_NOTE,
+  },
+  {
+    slug: "mua", name: "MUA", group: "Others", icon: "mua",
+    priceList: [{ name: "Makeup artist", detail: "Sebelum sesi foto", price: "Rp350 ribu" }],
+    priceNote: ADD_ON_NOTE,
+  },
+  {
+    slug: "frame", name: "Frame Print & others", group: "Others", icon: "frame",
+    priceList: [
+      { name: "Cetak foto", detail: "Per foto", price: "Rp25 ribu" },
+      { name: "Edit atau retouch", detail: "Per file", price: "Rp25 ribu" },
+      { name: "Photobook", detail: "20 halaman", price: "Rp800 ribu" },
+    ],
+    priceNote: ADD_ON_NOTE,
+  },
+  { slug: "kerjasama", name: "Kerjasama", group: "Others", icon: "deal", href: `${OFFICIAL}/hubungi-kami/` },
 ];
 
 type ApiItem = { id: string; name: string; price: number; item_type: string };
