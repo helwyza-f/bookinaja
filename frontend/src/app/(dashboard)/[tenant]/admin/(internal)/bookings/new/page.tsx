@@ -60,6 +60,14 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 import { interdayStartCopy, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
+import {
+  itemsInGroup,
+  packageGroupNames,
+  packageGroupOf,
+  shortPackageName,
+  UNGROUPED_LABEL,
+} from "@/lib/package-groups";
+import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
 
 type ResourceItem = {
   id: string;
@@ -72,6 +80,7 @@ type ResourceItem = {
   metadata?: {
     time_lock?: { enabled?: boolean; from?: string; to?: string };
     day_lock?: { enabled?: boolean; days?: number[] };
+    group?: string;
   } | null;
 };
 
@@ -199,6 +208,7 @@ export default function NewManualBookingPage() {
   const [customTimeInput, setCustomTimeInput] = useState("");
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
+  const [pickedGroup, setPickedGroup] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [promoCode, setPromoCode] = useState("");
   const [promoPreview, setPromoPreview] = useState<{
@@ -355,6 +365,17 @@ export default function NewManualBookingPage() {
       ) || [],
     [currentResource],
   );
+
+  // Kategori paket (opsional): kosong = daftar datar seperti biasa.
+  const packageGroups = packageGroupNames(mainServiceOptions);
+  const activeGroup =
+    pickedGroup ||
+    (selectedItem && (packageGroupOf(selectedItem) || UNGROUPED_LABEL)) ||
+    packageGroups[0] ||
+    "";
+  const visiblePackages = packageGroups.length
+    ? itemsInGroup(mainServiceOptions, activeGroup)
+    : mainServiceOptions;
 
   const addonOptions = useMemo(
     () =>
@@ -971,6 +992,7 @@ export default function NewManualBookingPage() {
                     onClick={() => {
                       setSelectedResourceId(r.id);
                       setSelectedMainId("");
+                      setPickedGroup("");
                       setSelectedTime("");
                       setSelectedAddons([]);
                     }}
@@ -1078,12 +1100,21 @@ export default function NewManualBookingPage() {
             {/* 02 PAKET */}
             <div className="space-y-2.5">
               <StepLabel n="02" title="Paket" />
+              {packageGroups.length ? (
+                <PackageGroupTabs
+                  groups={packageGroups}
+                  active={activeGroup}
+                  onChange={setPickedGroup}
+                  primaryColor="var(--bookinaja-600)"
+                  textClass="text-slate-800 dark:text-slate-100"
+                />
+              ) : null}
               {mainServiceOptions.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {mainServiceOptions.map((item) => (
+                  {visiblePackages.map((item) => (
                     <Choice
                       key={item.id}
-                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${unitWord(item.price_unit)}` : ""}`}
+                      label={`${packageGroups.length ? shortPackageName(item) : item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${unitWord(item.price_unit)}` : ""}`}
                       active={selectedMainId === item.id}
                       onClick={() => {
                         setSelectedMainId(item.id);

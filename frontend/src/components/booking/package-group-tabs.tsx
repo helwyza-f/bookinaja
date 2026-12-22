@@ -47,7 +47,7 @@ export function PackageGroupTabs({
               !on && "border-slate-200 dark:border-white/10",
               textClass,
             )}
-            style={on ? { borderColor: primaryColor, backgroundColor: `${primaryColor}1f` } : undefined}
+            style={on ? { borderColor: primaryColor, backgroundColor: `color-mix(in srgb, ${primaryColor} 12%, transparent)` } : undefined}
           >
             {group}
           </button>
