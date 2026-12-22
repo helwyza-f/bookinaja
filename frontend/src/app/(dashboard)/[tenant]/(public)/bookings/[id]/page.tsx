@@ -424,6 +424,12 @@ export default function ResourceBookingDetail() {
     const mains = items.filter(isMainBookingItem);
     const first = mains.find((i: any) => i?.id);
     if (!first) return;
+    // ?paket=<id item>: paket sudah dipilih di halaman sebelumnya.
+    const requested = mains.find((i: any) => i?.id && i.id === searchParams.get("paket"));
+    if (requested) {
+      setSelectedMainId(requested.id);
+      return;
+    }
     const hasContext = Boolean(searchParams.get("time") || searchParams.get("date"));
     if (hasContext || mains.length === 1) {
       setSelectedMainId(first.id);
