@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { BRANCHES, CATEGORIES, loadOffers } from "../data";
+import { ArrowLeft, Users } from "lucide-react";
+import { CategoryLink } from "../category-link";
+import { BRANCHES, CATEGORIES, COVERS, loadOffers, photo } from "../data";
 import { PackagePicker } from "./package-picker";
 
 export default async function WarnaIndonesiaPackagePage({ params }: { params: Promise<{ jenis: string }> }) {
@@ -10,36 +11,67 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
   if (!category || category.href) notFound();
   const sections = category.sections ? await loadOffers(category) : [];
 
-  return (
-    <div className="mx-auto max-w-5xl px-4 pb-16 pt-6">
-      <Link href="/wi#paket" className="inline-flex items-center gap-1.5 py-2 text-sm text-[#3f7f73] hover:underline">
-        <ArrowLeft size={16} aria-hidden /> Semua jenis foto
-      </Link>
-      <h1 className="mt-3 font-[family-name:var(--font-wi)] text-4xl font-bold text-[#0f0f0f]">{category.name}</h1>
-      {category.people ? <p className="mt-1 text-[#5f6b68]">{category.people}</p> : null}
+  const others = CATEGORIES.filter((c) => c.slug !== category.slug);
+  const related = [...others.filter((c) => c.group === category.group), ...others.filter((c) => c.group !== category.group)].slice(0, 6);
 
-      {category.priceList ? (
-        <>
-          <ul className="mt-8 max-w-2xl divide-y divide-[#dbe9e4] border-y border-[#dbe9e4]">
-            {category.priceList.map((p) => (
-              <li key={p.name + p.detail} className="flex items-baseline justify-between gap-4 py-4">
-                <div>
-                  <p className="font-bold">{p.name}</p>
-                  <p className="text-sm text-[#5f6b68]">{p.detail}</p>
-                </div>
-                <p className="shrink-0 font-bold text-[#3f7f73]">{p.price}</p>
-              </li>
-            ))}
+  return (
+    <>
+      <section className="bg-[#eaf3f1]">
+        <div className="mx-auto grid max-w-6xl sm:grid-cols-2">
+          <div className="flex flex-col justify-center px-5 py-7 sm:py-12">
+            <Link href="/wi#paket" className="inline-flex items-center gap-1.5 self-start py-2 text-sm text-[#2f6f64] hover:underline">
+              <ArrowLeft size={16} aria-hidden /> Semua jenis foto
+            </Link>
+            <h1 className="mt-2 font-[family-name:var(--font-wi)] text-4xl font-bold leading-tight text-[#0f0f0f] sm:text-5xl">{category.name}</h1>
+            {category.people ? (
+              <p className="mt-2 flex items-center gap-2 text-[#4c5f5a]"><Users size={18} aria-hidden /> {category.people}</p>
+            ) : null}
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo(COVERS[category.slug], 1100, 560)} alt="" className="order-first h-44 w-full bg-[#d5e4e0] object-cover sm:order-none sm:h-72" />
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:pt-12">
+        {category.priceList ? (
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-10">
+            <ul className="divide-y divide-[#dbe9e4] rounded-2xl border border-[#dbe9e4]">
+              {category.priceList.map((p) => (
+                <li key={p.name + p.detail} className="flex items-center justify-between gap-4 px-5 py-4 sm:px-7 sm:py-5">
+                  <div>
+                    <p className="font-[family-name:var(--font-wi)] text-lg font-bold">{p.name}</p>
+                    <p className="text-sm text-[#5f6b68]">{p.detail}</p>
+                  </div>
+                  <p className="shrink-0 text-lg font-bold text-[#2f6f64]">{p.price}</p>
+                </li>
+              ))}
+            </ul>
+            <aside className="rounded-2xl bg-[#eaf3f1] p-6 sm:p-7">
+              <p className="leading-relaxed text-[#33504a]">
+                {category.priceNote ?? "Lokasi dan susunan acara dibahas dulu dengan tim, jadi paket ini belum bisa dibooking online."}
+              </p>
+              {category.priceCta ? (
+                <Link href={category.priceCta.href} className="mt-5 flex h-12 items-center justify-center rounded-md bg-[#2f6f64] px-5 font-medium text-white hover:bg-[#25594f]">
+                  {category.priceCta.label}
+                </Link>
+              ) : null}
+            </aside>
+          </div>
+        ) : sections.length ? (
+          <PackagePicker sections={sections} branches={BRANCHES.map(({ slug, name, address }) => ({ slug, name, address }))} />
+        ) : (
+          <p className="text-[#5f6b68]">Paket belum bisa dimuat. Coba muat ulang halaman ini.</p>
+        )}
+      </div>
+
+      <section className="border-t border-[#e1ebe8] px-5 py-12">
+        <div className="mx-auto max-w-[1112px]">
+          <h2 className="font-[family-name:var(--font-wi)] text-[22px] font-bold">Jenis foto lain</h2>
+          <ul className="mt-7 grid grid-cols-3 gap-x-1 gap-y-6 sm:grid-cols-6">
+            {related.map((c) => <li key={c.slug}><CategoryLink category={c} /></li>)}
           </ul>
-          <p className="mt-5 max-w-2xl text-sm text-[#5f6b68]">
-            {category.priceNote ?? "Lokasi dan susunan acara dibahas dulu dengan tim, jadi paket ini belum bisa dibooking online."}
-          </p>
-        </>
-      ) : sections.length ? (
-        <PackagePicker sections={sections} branches={BRANCHES.map((b) => ({ ...b }))} />
-      ) : (
-        <p className="mt-8 text-[#5f6b68]">Paket belum bisa dimuat. Coba muat ulang halaman ini.</p>
-      )}
-    </div>
+        </div>
+      </section>
+    </>
   );
 }

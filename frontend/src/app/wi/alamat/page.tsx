@@ -5,29 +5,30 @@ import { BRANCHES, photo } from "../data";
 export default function WarnaIndonesiaBranchesPage() {
   return (
     <>
-      <section className="bg-gradient-to-b from-[#b1cbc8] to-[#cddfdc] px-5 pb-16 pt-24 sm:px-[136px] sm:pb-24 sm:pt-40">
-        <h1 className="max-w-3xl font-[family-name:var(--font-wi-head)] text-4xl font-bold leading-snug text-[#1a1a1a] sm:text-6xl sm:leading-[1.4]">Cabang Studio Foto Warna Indonesia</h1>
+      <section className="bg-gradient-to-b from-[#b1cbc8] to-[#d3e3e0]">
+        <div className="mx-auto max-w-6xl px-5 py-12 sm:py-20">
+          <h1 className="max-w-2xl font-[family-name:var(--font-wi-head)] text-[32px] font-bold leading-tight text-[#1a1a1a] sm:text-5xl sm:leading-[1.2]">Cabang Studio Foto Warna Indonesia</h1>
+          <p className="mt-3 text-[#2f4a45] sm:text-lg">{BRANCHES.length} cabang di Jogja dan Solo.</p>
+        </div>
       </section>
-      <ul className="mx-auto max-w-[762px] space-y-12 px-4 py-20 sm:py-24">
-        {BRANCHES.map((b) => (
-          <li key={b.slug} className="mx-auto max-w-[762px]">
-            <div className="relative overflow-hidden rounded-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo(b.photo, 1524, 600)} alt="" loading="lazy" className="h-[210px] w-full object-cover sm:h-[300px]" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/0" aria-hidden />
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Warna Indonesia ${b.name} ${b.address}`)}`}
-                target="_blank" rel="noopener noreferrer" aria-label={`Peta cabang ${b.name}`}
-                className="absolute right-4 top-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#d3eae3] text-[#3f8f8b] hover:bg-white"
-              >
-                <MapPin size={26} fill="currentColor" stroke="#d3eae3" aria-hidden />
-              </a>
-              <div className="absolute inset-x-5 bottom-5 flex flex-wrap items-end justify-between gap-3 text-white">
-                <div>
-                  <h2 className="text-xl font-medium uppercase">{b.name}</h2>
-                  <p className="text-sm text-white/90">{b.address}</p>
-                </div>
-                <a href={getTenantUrl(b.slug, "/")} className="flex h-11 items-center rounded-md bg-white px-5 text-sm font-bold text-[#2f6f64] hover:bg-[#eaf5f1]">Booking di sini</a>
+      <ul className="mx-auto grid max-w-6xl gap-5 px-5 py-10 sm:gap-6 sm:py-14 md:grid-cols-2 lg:grid-cols-6">
+        {BRANCHES.map((b, i) => (
+          <li key={b.slug} className={`flex flex-col overflow-hidden rounded-2xl border border-[#dbe9e4] bg-white ${i < 2 ? "lg:col-span-3" : "lg:col-span-2"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo(b.photo, 1100, 520)} alt="" className="h-44 w-full bg-[#d5e4e0] object-cover sm:h-56" />
+            <div className="flex flex-1 flex-col p-5 sm:p-6">
+              <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">{b.name}</h2>
+              <p className="mt-1 text-[#5f6b68]">{b.address}</p>
+              <p className="mb-6 mt-3 text-[15px] text-[#2f6f64]">{b.types.join(", ")}</p>
+              <div className="mt-auto flex gap-2.5">
+                <a href={getTenantUrl(b.slug, "/")} className="flex h-12 flex-1 items-center justify-center rounded-md bg-[#2f6f64] px-4 font-medium text-white hover:bg-[#25594f]">Booking di sini</a>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Warna Indonesia ${b.name} ${b.address}`)}`}
+                  target="_blank" rel="noopener noreferrer" aria-label={`Peta cabang ${b.name}`}
+                  className="flex h-12 items-center gap-2 rounded-md border border-[#3f8f83] px-4 text-[#2f6f64] hover:bg-[#eaf5f1]"
+                >
+                  <MapPin size={18} aria-hidden /> Peta
+                </a>
               </div>
             </div>
           </li>

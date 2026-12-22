@@ -13,6 +13,16 @@ const API_BASE =
 export const photo = (id: string, w: number, h: number) =>
   `https://images.unsplash.com/photo-${id}?w=${w}&h=${h}&fit=crop&q=75&auto=format`;
 
+export const COVERS: Record<string, string> = {
+  personal: "1488426862026-3ee34a7d66df", couple: "1516589178581-6cd7833ae3b2", group: "1529156069898-49953e39b3ac",
+  graduation: "1541339907198-e08756dedf3f", family: "1609220136736-443140cffec6", maternity: "1493894473891-10fc1e5dbd22",
+  kids: "1503454537195-1dcabb73ffb9", "photo-id": "1507003211169-0a1dd7228f2d", "ulang-tahun": "1530103862676-de8c9debad1d",
+  pet: "1587300003388-59208cc962cb", lebaran: "1511895426328-dc8714191300", "self-photo": "1471341971476-ae15ff5dd4ea",
+  prewedding: "1604017011826-d3b4c23f8914", engagement: "1515934751635-c81c6bc9a2d8", wedding: "1583939003579-730e3918a45a",
+  honeymoon: "1537633552985-df8429e8048b", photobooth: "1527529482837-4698179dc6ce", holiday: "1452587925148-ce544e77e70d",
+  gaun: "1519741497674-611481863552", mua: "1531746020798-e6953c6e8e04", frame: "1513519245088-0e12902e5a38",
+};
+
 // Tenant demo hanya ada di staging, jadi halaman ini ditutup di tempat lain
 // (termasuk produksi) kecuali saat development.
 export const DEMO_ENABLED =
@@ -22,11 +32,11 @@ export const DEMO_ENABLED =
 export const OFFICIAL = "https://warnaindonesiaphoto.com";
 
 export const BRANCHES = [
-  { slug: "wi-colombo", name: "Colombo", address: "Jl. Colombo, Ruko Tamara Kav. 2 & 3, Sleman", photo: "1586023492125-27b2c045efd7" },
-  { slug: "wi-kadipiro", name: "Kadipiro", address: "Jl. Wates Km. 2, Kadipiro No. 253, Ngestiharjo", photo: "1513694203232-719a280e022f" },
-  { slug: "wi-jcm", name: "Jogja City Mall", address: "Jogja City Mall, Lantai LG", photo: "1555041469-a586c61ea9bc" },
-  { slug: "wi-sangaji", name: "AM Sangaji", address: "Jl. AM Sangaji, Cokrodiningratan, Jetis", photo: "1618221195710-dd6b41faaea6" },
-  { slug: "wi-solo", name: "Solo", address: "Jl. Wora Wari No. 5, Mangkubumen, Surakarta", photo: "1522673607200-164d1b6ce486" },
+  { slug: "wi-colombo", name: "Colombo", address: "Jl. Colombo, Ruko Tamara Kav. 2 & 3, Sleman", photo: "1586023492125-27b2c045efd7", types: ["Studio Exclusive", "Photobooth", "Foto acara"] },
+  { slug: "wi-kadipiro", name: "Kadipiro", address: "Jl. Wates Km. 2, Kadipiro No. 253, Ngestiharjo", photo: "1513694203232-719a280e022f", types: ["Studio Premium", "Studio Priority"] },
+  { slug: "wi-jcm", name: "Jogja City Mall", address: "Jogja City Mall, Lantai LG", photo: "1555041469-a586c61ea9bc", types: ["Self Photo", "Photobox"] },
+  { slug: "wi-sangaji", name: "AM Sangaji", address: "Jl. AM Sangaji, Cokrodiningratan, Jetis", photo: "1618221195710-dd6b41faaea6", types: ["Studio Exclusive", "Studio Premium", "Studio Priority"] },
+  { slug: "wi-solo", name: "Solo", address: "Jl. Wora Wari No. 5, Mangkubumen, Surakarta", photo: "1616486338812-3dadae4b4ace", types: ["Studio Exclusive", "Studio Premium", "Studio Priority"] },
 ] as const;
 
 const ESSENTIAL = ["1 pose", "1 background", "1 foto diedit", "1 cetak 20x25"];
@@ -65,6 +75,8 @@ export type Category = {
   priceList?: { name: string; detail: string; price: string }[];
   /** Catatan di bawah daftar harga. */
   priceNote?: string;
+  /** Tombol lanjutan di halaman daftar harga. */
+  priceCta?: { label: string; href: string };
   /** Halaman di situs resmi, untuk jenis yang tidak punya harga. */
   href?: string;
 };
@@ -101,6 +113,7 @@ const photobox = (strip: number, max: number): Pack => ({
 });
 
 const ADD_ON_NOTE = "Bisa ditambahkan saat memilih paket foto studio.";
+const ADD_ON_CTA = { label: "Pilih paket foto studio", href: "/wi#paket" };
 
 const PREWEDDING: Section[] = [
   {
@@ -159,16 +172,17 @@ export const CATEGORIES: Category[] = [
   { slug: "ulang-tahun", name: "Ulang Tahun", group: "Photo Studio Package", icon: "birthday", people: "10 orang, bisa tambah", sections: [{ packs: tiers("ULANG TAHUN", [197, 497, 697], [1, 2]) }] },
   { slug: "pet", name: "Pet & Owner", group: "Photo Studio Package", icon: "pet", people: "Pet dan pemilik", sections: [{ packs: tiers("PET & OWNER", [247, 497, 647], [1, 3]) }] },
   {
-    slug: "lebaran", name: "Lebaran Package", group: "Photo Studio Package", icon: "family",
+    slug: "lebaran", name: "Lebaran Package", group: "Photo Studio Package", icon: "lebaran",
     priceList: [
-      { name: "Exclusive Essential", detail: "Studio Exclusive", price: "Rp197 ribu" },
-      { name: "Exclusive Signature", detail: "Studio Exclusive", price: "Rp897 ribu" },
-      { name: "Exclusive Complete", detail: "Studio Exclusive", price: "Rp1.197 ribu" },
-      { name: "Premium Essential", detail: "Studio Premium", price: "Rp2.650 ribu" },
-      { name: "Premium Signature", detail: "Studio Premium", price: "Rp3.550 ribu" },
-      { name: "Premium Complete", detail: "Studio Premium", price: "Rp4.550 ribu" },
+      { name: "Exclusive Essential", detail: "Studio Exclusive", price: "Rp197.000" },
+      { name: "Exclusive Signature", detail: "Studio Exclusive", price: "Rp897.000" },
+      { name: "Exclusive Complete", detail: "Studio Exclusive", price: "Rp1.197.000" },
+      { name: "Premium Essential", detail: "Studio Premium", price: "Rp2.650.000" },
+      { name: "Premium Signature", detail: "Studio Premium", price: "Rp3.550.000" },
+      { name: "Premium Complete", detail: "Studio Premium", price: "Rp4.550.000" },
     ],
     priceNote: "Paket musiman, booking dibuka menjelang Lebaran.",
+    priceCta: { label: "Lihat paket Family", href: "/wi/family" },
   },
   {
     slug: "self-photo", name: "Self Photo", group: "Self Photo Package", icon: "camera",
@@ -179,22 +193,24 @@ export const CATEGORIES: Category[] = [
   },
   { slug: "prewedding", name: "Prewedding", group: "Wedding Package", icon: "heart", sections: PREWEDDING },
   {
-    slug: "engagement", name: "Engagement", group: "Wedding Package", icon: "rings",
+    slug: "engagement", name: "Engagement", group: "Wedding Package", icon: "ring",
+    priceCta: { label: "Lihat paket Prewedding", href: "/wi/prewedding" },
     priceList: [
-      { name: "Foto", detail: "6 jam, 1 fotografer", price: "Rp4 juta" },
-      { name: "Foto dan sinematik", detail: "6 jam, 1 fotografer, 1 videografer", price: "Rp6 juta" },
+      { name: "Foto", detail: "6 jam, 1 fotografer", price: "Rp4.000.000" },
+      { name: "Foto dan sinematik", detail: "6 jam, 1 fotografer, 1 videografer", price: "Rp6.000.000" },
     ],
   },
   {
     slug: "wedding", name: "Wedding", group: "Wedding Package", icon: "rings",
+    priceCta: { label: "Lihat paket Prewedding", href: "/wi/prewedding" },
     priceList: [
-      { name: "Silver", detail: "10 jam", price: "Rp8 juta" },
-      { name: "Gold", detail: "10 jam", price: "Rp11 juta" },
-      { name: "Gold", detail: "16 jam", price: "Rp12 juta" },
-      { name: "Wedding 2 hari", detail: "2 hari", price: "Rp18 juta" },
+      { name: "Silver", detail: "10 jam", price: "Rp8.000.000" },
+      { name: "Gold", detail: "10 jam", price: "Rp11.000.000" },
+      { name: "Gold", detail: "16 jam", price: "Rp12.000.000" },
+      { name: "Wedding 2 hari", detail: "2 hari", price: "Rp18.000.000" },
     ],
   },
-  { slug: "honeymoon", name: "Honeymoon", group: "Wedding Package", icon: "heart", sections: PREWEDDING },
+  { slug: "honeymoon", name: "Honeymoon", group: "Wedding Package", icon: "honeymoon", sections: PREWEDDING },
   {
     slug: "photobooth", name: "Photobooth your event", group: "Wedding Package", icon: "party",
     sections: [
@@ -225,24 +241,27 @@ export const CATEGORIES: Category[] = [
   {
     slug: "gaun", name: "Gaun Jas & Kebaya", group: "Others", icon: "gown",
     priceList: [
-      { name: "Wardrobe", detail: "Pilihan baju di studio", price: "Rp250 ribu" },
-      { name: "Gaun maternity", detail: "Untuk foto maternity", price: "Rp250 ribu" },
+      { name: "Wardrobe", detail: "Pilihan baju di studio", price: "Rp250.000" },
+      { name: "Gaun maternity", detail: "Untuk foto maternity", price: "Rp250.000" },
     ],
     priceNote: ADD_ON_NOTE,
+    priceCta: ADD_ON_CTA,
   },
   {
     slug: "mua", name: "MUA", group: "Others", icon: "mua",
-    priceList: [{ name: "Makeup artist", detail: "Sebelum sesi foto", price: "Rp350 ribu" }],
+    priceList: [{ name: "Makeup artist", detail: "Sebelum sesi foto", price: "Rp350.000" }],
     priceNote: ADD_ON_NOTE,
+    priceCta: ADD_ON_CTA,
   },
   {
     slug: "frame", name: "Frame Print & others", group: "Others", icon: "frame",
     priceList: [
-      { name: "Cetak foto", detail: "Per foto", price: "Rp25 ribu" },
-      { name: "Edit atau retouch", detail: "Per file", price: "Rp25 ribu" },
-      { name: "Photobook", detail: "20 halaman", price: "Rp800 ribu" },
+      { name: "Cetak foto", detail: "Per foto", price: "Rp25.000" },
+      { name: "Edit atau retouch", detail: "Per file", price: "Rp25.000" },
+      { name: "Photobook", detail: "20 halaman", price: "Rp800.000" },
     ],
     priceNote: ADD_ON_NOTE,
+    priceCta: ADD_ON_CTA,
   },
   { slug: "kerjasama", name: "Kerjasama", group: "Others", icon: "deal", href: `${OFFICIAL}/hubungi-kami/` },
 ];

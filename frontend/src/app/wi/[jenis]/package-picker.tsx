@@ -8,91 +8,101 @@ const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
 type Branch = { slug: string; name: string; address: string };
 
+const COLS: Record<number, string> = { 1: "sm:max-w-sm", 2: "sm:grid-cols-2", 4: "sm:grid-cols-2 lg:grid-cols-4" };
+
 export function PackagePicker({ sections, branches }: { sections: SectionOffer[]; branches: Branch[] }) {
-  const [picked, setPicked] = useState<{ pack: PackOffer; studio?: string; onsite?: boolean } | null>(null);
+  const [tab, setTab] = useState(0);
+  const [picked, setPicked] = useState<PackOffer | null>(null);
   const branchRef = useRef<HTMLElement>(null);
+  const section = sections[tab] ?? sections[0];
 
   useEffect(() => {
     if (picked) branchRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [picked]);
 
+  const open = picked ? branches.filter((b) => picked.links[b.slug]) : [];
+  const closed = picked && !section.onsite ? branches.filter((b) => !picked.links[b.slug]) : [];
+
   return (
     <>
-      {sections.map((section, i) => (
-        <section key={section.title ?? i} className="mt-9">
-          {section.title ? (
-            <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">{section.title}</h2>
-          ) : null}
-          {section.note ? <p className="text-sm text-[#5f6b68]">{section.note}</p> : null}
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {section.packs.map((pack) => {
-              const active = picked?.pack.key === pack.key;
-              return (
-                <button
-                  key={pack.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setPicked({ pack, studio: section.title, onsite: section.onsite })}
-                  className={`flex flex-col rounded-lg border-2 p-5 text-left transition-colors ${
-                    active ? "border-[#4f9d8d] bg-[#eaf5f1]" : "border-[#e1ebe8] bg-white hover:border-[#9fcabf]"
-                  }`}
-                >
-                  <span className="font-[family-name:var(--font-wi)] text-xl font-bold">{pack.label}</span>
-                  <span className="mt-1 flex items-baseline gap-2">
-                    <span className="text-xl font-bold text-[#3f7f73]">{rupiah(pack.price)}</span>
-                    {pack.normal ? <s className="text-sm text-[#6f7a77]">{rupiah(pack.normal)}</s> : null}
-                  </span>
-                  <ul className="mt-4 space-y-1.5 text-sm text-[#4a4a4a]">
-                    {pack.points.map((p) => (
-                      <li key={p} className="flex gap-2">
-                        <Check size={16} className="mt-0.5 shrink-0 text-[#4f9d8d]" aria-hidden /> {p}
-                      </li>
-                    ))}
-                  </ul>
-                  <span className="mt-auto pt-5 text-sm font-bold text-[#3f7f73]">{active ? "Dipilih" : "Pilih paket ini"}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      {sections.length > 1 ? (
+        <div role="group" aria-label="Tipe studio" className="mb-7 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:gap-3 [&::-webkit-scrollbar]:hidden">
+          {sections.map((s, i) => (
+            <button
+              key={s.title ?? i}
+              type="button"
+              aria-pressed={i === tab}
+              onClick={() => { setTab(i); setPicked(null); }}
+              className={`shrink-0 rounded-xl border-2 px-4 py-2.5 text-left transition-colors sm:px-6 sm:py-3 ${
+                i === tab ? "border-[#2f6f64] bg-[#2f6f64] text-white" : "border-[#dbe9e4] bg-white text-[#2b2b2b] hover:border-[#9fcabf]"
+              }`}
+            >
+              <span className="block font-[family-name:var(--font-wi)] text-lg font-bold leading-tight">{s.title}</span>
+              <span className={`block text-xs sm:text-sm ${i === tab ? "text-white/90" : "text-[#5f6b68]"}`}>
+                {s.packs.length > 1 ? "mulai " : ""}{rupiah(Math.min(...s.packs.map((p) => p.price)))}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : section.title ? (
+        <h2 className="mb-1 font-[family-name:var(--font-wi)] text-2xl font-bold">{section.title}</h2>
+      ) : null}
+      {section.note ? <p className="mb-5 text-[#4c5f5a]">{section.note}</p> : null}
+
+      <div className={`grid gap-4 sm:gap-5 ${COLS[section.packs.length] ?? "sm:grid-cols-2 lg:grid-cols-3"}`}>
+        {section.packs.map((pack) => {
+          const active = picked?.key === pack.key;
+          return (
+            <button
+              key={pack.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setPicked(pack)}
+              className={`group flex flex-col rounded-2xl border-2 p-5 text-left transition-colors sm:p-6 ${
+                active ? "border-[#2f6f64] bg-[#eff8f5]" : "border-[#e1ebe8] bg-white hover:border-[#9fcabf]"
+              }`}
+            >
+              <span className="font-[family-name:var(--font-wi)] text-xl font-bold">{pack.label}</span>
+              <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-2xl font-bold text-[#2f6f64]">{rupiah(pack.price)}</span>
+                {pack.normal ? <s className="text-sm text-[#6f7a77]">{rupiah(pack.normal)}</s> : null}
+              </span>
+              <ul className="mb-6 mt-4 space-y-2 text-[15px] text-[#4a4a4a]">
+                {pack.points.map((p) => (
+                  <li key={p} className="flex gap-2">
+                    <Check size={17} className="mt-[3px] shrink-0 text-[#3f8f83]" aria-hidden /> {p}
+                  </li>
+                ))}
+              </ul>
+              <span className={`mt-auto flex h-11 items-center justify-center gap-1.5 rounded-md border font-medium transition-colors ${
+                active ? "border-[#2f6f64] bg-[#2f6f64] text-white" : "border-[#3f8f83] text-[#2f6f64] group-hover:bg-[#eaf5f1]"
+              }`}>
+                {active ? <><Check size={17} aria-hidden /> Dipilih</> : "Pilih paket ini"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
       {picked ? (
-        <section ref={branchRef} className="mt-10 scroll-mt-20 rounded-lg bg-[#f4f9f7] p-5 sm:p-7">
-          <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">{picked.onsite ? "Pilih jadwal" : "Pilih cabang"}</h2>
-          <p className="text-sm text-[#5f6b68]">
-            {[picked.studio, picked.pack.label, rupiah(picked.pack.price)].filter(Boolean).join(", ")}
-          </p>
-          <ul className="mt-4 grid gap-3 md:grid-cols-3">
-            {branches
-              .filter((b) => !picked.onsite || picked.pack.links[b.slug])
-              .sort((a, b) => Number(!!picked.pack.links[b.slug]) - Number(!!picked.pack.links[a.slug]))
-              .map((b) => {
-              const href = picked.pack.links[b.slug];
-              const body = (
-                <>
+        <section ref={branchRef} className="mt-10 scroll-mt-24 rounded-2xl bg-[#eaf3f1] p-5 sm:p-8">
+          <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">{section.onsite ? "Pilih jadwal" : "Pilih cabang"}</h2>
+          <p className="text-[#4c5f5a]">{[section.title, picked.label, rupiah(picked.price)].filter(Boolean).join(", ")}</p>
+          <ul className={`mt-5 grid gap-3 ${open.length > 1 ? "md:grid-cols-2 lg:grid-cols-3" : "max-w-md"}`}>
+            {open.map((b) => (
+              <li key={b.slug}>
+                <a href={picked.links[b.slug]} className="flex h-full items-center justify-between gap-3 rounded-xl border-2 border-transparent bg-white p-4 hover:border-[#3f8f83] sm:p-5">
                   <span>
-                    <span className="block font-bold">{picked.onsite ? `Tim ${b.name}` : b.name}</span>
-                    <span className="block text-sm text-[#5f6b68]">{picked.onsite ? "Datang ke lokasi kamu" : b.address}</span>
-                    <span className={`mt-2 block text-sm ${href ? "font-bold text-[#3f7f73]" : "text-[#6f7a77]"}`}>
-                      {href ? "Pilih jadwal" : "Paket ini tidak ada di cabang ini"}
-                    </span>
+                    <span className="block font-bold">{section.onsite ? `Tim ${b.name}` : b.name}</span>
+                    <span className="block text-sm text-[#5f6b68]">{section.onsite ? "Datang ke lokasi kamu" : b.address}</span>
+                    <span className="mt-2 block text-sm font-bold text-[#2f6f64]">Pilih jadwal</span>
                   </span>
-                  {href ? <ChevronRight size={20} className="shrink-0 text-[#4f9d8d]" aria-hidden /> : null}
-                </>
-              );
-              const box = "flex h-full items-center justify-between gap-3 rounded-lg border-2 p-4";
-              return (
-                <li key={b.slug}>
-                  {href ? (
-                    <a href={href} className={`${box} border-[#9fcabf] bg-white hover:border-[#4f9d8d]`}>{body}</a>
-                  ) : (
-                    <div className={`${box} border-dashed border-[#d5dfdc]`}>{body}</div>
-                  )}
-                </li>
-              );
-            })}
+                  <ChevronRight size={20} className="shrink-0 text-[#3f8f83]" aria-hidden />
+                </a>
+              </li>
+            ))}
           </ul>
+          {closed.length ? <p className="mt-4 text-sm text-[#4c5f5a]">Paket ini tidak ada di {closed.map((b) => b.name).join(", ")}.</p> : null}
         </section>
       ) : null}
     </>

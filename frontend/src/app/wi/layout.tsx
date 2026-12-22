@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Allura, Poppins, Roboto, Roboto_Condensed } from "next/font/google";
-import { CalendarDays } from "lucide-react";
 import { notFound } from "next/navigation";
-import { DEMO_ENABLED, OFFICIAL } from "./data";
+import { getTenantUrl } from "@/lib/tenant";
+import { BRANCHES, CATEGORIES, DEMO_ENABLED, OFFICIAL } from "./data";
 import { SiteHeader } from "./site-header";
 
 const condensed = Roboto_Condensed({ subsets: ["latin"], weight: ["300", "400", "700"], variable: "--font-wi" });
@@ -30,6 +29,21 @@ export const metadata: Metadata = {
   },
 };
 
+function FooterList({ title, items }: { title: string; items: { label: string; href: string }[] }) {
+  return (
+    <div>
+      <p className="font-bold">{title}</p>
+      <ul className="mt-2">
+        {items.map((i) => (
+          <li key={i.label}>
+            <a href={i.href} className="inline-block py-1.5 text-white/80 hover:text-white hover:underline">{i.label}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function WarnaIndonesiaDemoLayout({ children }: { children: React.ReactNode }) {
   if (!DEMO_ENABLED) notFound();
   return (
@@ -39,17 +53,20 @@ export default function WarnaIndonesiaDemoLayout({ children }: { children: React
       </p>
       <SiteHeader items={NAV} />
       <main className="flex-1">{children}</main>
-      <footer className="bg-[#2e4652] px-5 pb-32 pt-20 text-white sm:px-24">
-        <div className="font-[family-name:var(--font-wi-head)] text-sm font-semibold leading-7">
-          <p className="max-w-xl">Warna Indonesia adalah merek milik Warna Indonesia Photo Team.</p>
-          <p className="mt-8 max-w-xl font-normal text-white/85">
-            Contoh halaman dan alur booking, dibuat dengan Bookinaja. Paket dan harga mengikuti warnaindonesiaphoto.com. Foto di halaman ini foto stok.
-          </p>
+      <footer className="bg-[#2e4652] text-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-9 px-5 py-12 text-sm lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:py-14">
+          <div className="col-span-2 lg:col-span-1">
+            <p className="font-[family-name:var(--font-wi)] text-xl font-bold tracking-wide">WARNA INDONESIA</p>
+            <p className="mt-3 max-w-xs leading-relaxed text-white/80">Studio foto dan self photo. Pilih paket, pilih cabang, langsung ambil jam yang kosong.</p>
+          </div>
+          <FooterList title="Paket" items={["couple", "family", "graduation", "self-photo", "prewedding"].map((slug) => ({ label: CATEGORIES.find((c) => c.slug === slug)?.name ?? slug, href: `/wi/${slug}` }))} />
+          <FooterList title="Cabang" items={BRANCHES.map((b) => ({ label: b.name, href: getTenantUrl(b.slug, "/") }))} />
+          <FooterList title="Situs resmi" items={NAV.filter((n) => !n.href.startsWith("/"))} />
         </div>
+        <p className="border-t border-white/15 px-5 py-6 text-center text-xs leading-relaxed text-white/75">
+          Contoh halaman dan alur booking, dibuat dengan Bookinaja. Warna Indonesia adalah merek milik Warna Indonesia Photo Team. Paket dan harga mengikuti warnaindonesiaphoto.com, foto memakai foto stok.
+        </p>
       </footer>
-      <Link href="/wi#paket" className="fixed bottom-5 right-4 z-10 flex h-12 items-center gap-2 rounded-md bg-[#2f7d4f] px-5 text-[15px] font-medium text-white shadow-lg hover:bg-[#276a43]">
-        <CalendarDays size={18} aria-hidden /> Booking
-      </Link>
     </div>
   );
 }
