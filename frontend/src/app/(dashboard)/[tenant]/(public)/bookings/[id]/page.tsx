@@ -67,6 +67,14 @@ import {
   maxInterdayUnits,
   bookingEndDate,
 } from "@/lib/price-units";
+import {
+  itemsInGroup,
+  packageGroupNames,
+  packageGroupOf,
+  shortPackageName,
+  UNGROUPED_LABEL,
+} from "@/lib/package-groups";
+import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
 import {
   BogoExplainerContent,
@@ -201,6 +209,10 @@ export default function ResourceBookingDetail() {
   const [selectedTime, setSelectedTime] = useState("");
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
+  const [pickedGroup, setPickedGroup] = useState("");
+  // Paket sudah dipilih di halaman sebelumnya (?paket=): cukup tampilkan paket
+  // itu, daftar lengkap dibuka lewat "Ganti".
+  const [packageLocked, setPackageLocked] = useState(false);
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [promoCode, setPromoCode] = useState("");
   const [promoPreview, setPromoPreview] = useState<any | null>(null);
@@ -347,6 +359,19 @@ export default function ResourceBookingDetail() {
     [activeTheme],
   );
 
+  const mainPackages: any[] = (resource?.items || []).filter(isMainBookingItem);
+  const packageGroups = packageGroupNames(mainPackages);
+  const activeGroup =
+    pickedGroup ||
+    (selectedItem && (packageGroupOf(selectedItem) || UNGROUPED_LABEL)) ||
+    packageGroups[0] ||
+    "";
+  const visiblePackages = packageLocked
+    ? mainPackages.filter((item) => item.id === selectedMainId)
+    : packageGroups.length > 0
+      ? itemsInGroup(mainPackages, activeGroup)
+      : mainPackages;
+
   const isInterday = useMemo(() => {
     if (!selectedItem) return false;
     return isInterdayUnit(selectedItem.price_unit);
@@ -428,6 +453,8 @@ export default function ResourceBookingDetail() {
     const requested = mains.find((i: any) => i?.id && i.id === searchParams.get("paket"));
     if (requested) {
       setSelectedMainId(requested.id);
+      setPackageLocked(mains.length > 1);
+      didScrollStep2Ref.current = true;
       return;
     }
     const hasContext = Boolean(searchParams.get("time") || searchParams.get("date"));
@@ -1144,10 +1171,17 @@ export default function ResourceBookingDetail() {
                 Pilih Layanan
               </h2>
             </div>
+            {packageGroups.length > 0 && !packageLocked ? (
+              <PackageGroupTabs
+                groups={packageGroups}
+                active={activeGroup}
+                onChange={setPickedGroup}
+                primaryColor={activeTheme.primary_color}
+                textClass={themeVisuals.titleClass}
+              />
+            ) : null}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {resource.items
-                ?.filter(isMainBookingItem)
-                .map((item: any) => (
+              {visiblePackages.map((item: any) => (
                   <button
                     key={item.id}
                     onClick={() => {
@@ -1182,7 +1216,7 @@ export default function ResourceBookingDetail() {
                           : undefined
                       }
                     >
-                      {item.name}
+                      {packageGroups.length > 0 && !packageLocked ? shortPackageName(item) : item.name}
                     </p>
                     <p className={cn("mt-1.5 text-[10px] font-semibold uppercase leading-none tracking-normal", themeVisuals.mutedClass)}>
                       Rp {item.price.toLocaleString()} /{" "}
@@ -1197,6 +1231,16 @@ export default function ResourceBookingDetail() {
                   </button>
                 ))}
             </div>
+            {packageLocked ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPackageLocked(false)}
+                className="h-11 rounded-xl px-4 text-xs font-semibold"
+              >
+                Ganti paket
+              </Button>
+            ) : null}
           </section>
 
           {/* STEP 2: WAKTU / TANGGAL */}

@@ -23,6 +23,8 @@ import api from "@/lib/api";
 import { toast } from "sonner";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 import { defaultUnitMinutes, unitWord } from "@/lib/price-units";
+import { packageGroupOf } from "@/lib/package-groups";
+import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 
 // Pola jual - mirrors the onboarding resource step so both surfaces speak the
 // same language (per jam / per sesi / per hari), no raw minutes for the owner.
@@ -67,6 +69,8 @@ interface ManageItemDialogProps {
   onSuccess: () => void;
   // Tipe item default saat menambah (bukan edit): "main" paket, "addon" add-on.
   defaultType?: "main" | "addon";
+  // Kategori yang sudah dipakai paket lain di resource ini.
+  groupOptions?: string[];
 }
 
 export type ResourceItemConfig = {
@@ -80,6 +84,7 @@ export type ResourceItemConfig = {
   metadata?: {
     time_lock?: { enabled?: boolean; from?: string; to?: string };
     day_lock?: { enabled?: boolean; days?: number[] };
+    group?: string;
   } | null;
 };
 
@@ -103,6 +108,7 @@ export function ManageItemDialog({
   businessCategory,
   onSuccess,
   defaultType = "main",
+  groupOptions = [],
 }: ManageItemDialogProps) {
   // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) - item
   // sekarang cuma jual lewat Menu, bukan resource.
@@ -116,6 +122,7 @@ export function ManageItemDialog({
   const [unitDuration, setUnitDuration] = useState<number>(60);
   const [customDuration, setCustomDuration] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [group, setGroup] = useState("");
   // Penguncian jam paket (opsional). Default: tersedia semua jam.
   const [lockEnabled, setLockEnabled] = useState(false);
   const [lockFrom, setLockFrom] = useState("08:00");
@@ -127,6 +134,7 @@ export function ManageItemDialog({
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
   const resetForm = useCallback(() => {
     setName("");
+    setGroup("");
     setDisplayPrice("");
     setRawPrice(0);
     setIsDefault(false);
@@ -144,6 +152,7 @@ export function ManageItemDialog({
   useEffect(() => {
     if (editingItem) {
       setName(editingItem.name);
+      setGroup(packageGroupOf(editingItem));
       setRawPrice(editingItem.price);
       setDisplayPrice(formatIDR(editingItem.price));
       setIsDefault(Boolean(editingItem.is_default));
@@ -227,6 +236,7 @@ export function ManageItemDialog({
         ? {
             ...(timeLock ? { time_lock: timeLock } : {}),
             ...(dayLock ? { day_lock: dayLock } : {}),
+            group: group.trim(),
           }
         : undefined;
 
@@ -374,6 +384,25 @@ export function ManageItemDialog({
               required
             />
           </div>
+
+          {/* KATEGORI PAKET (opsional) */}
+          {itemType === "main" ? (
+            <div className="space-y-1.5">
+              <Label className="px-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Kategori (opsional)
+              </Label>
+              <CategoryChipPicker
+                key={editingItem?.id ?? "new"}
+                value={group}
+                onChange={setGroup}
+                options={groupOptions}
+                placeholder="MISAL: COUPLE / PAGI"
+              />
+              <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Kalau ada dua kategori atau lebih, paket di halaman booking tampil per kategori.
+              </p>
+            </div>
+          ) : null}
 
           {/* HARGA */}
           <div className="space-y-1.5">
