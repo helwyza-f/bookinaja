@@ -66,6 +66,7 @@ class BusinessEntryScreen extends StatelessWidget {
       context: context,
       backgroundColor: BK.card,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(BK.rLg))),
       builder: (_) => const _DemoPickerSheet(),
     );
@@ -208,21 +209,33 @@ class _DemoPickerSheetState extends State<_DemoPickerSheet> {
                         style: BKText.bodySm.copyWith(color: BK.ink2),
                       ),
                     )
-                  else if (kind == null)
-                    for (final k in _kinds)
-                      _KindCard(
-                        kind: k,
-                        enabled: all.any((d) => d['app_mode'] == k.mode),
-                        onTap: () => setState(() => _kind = k),
-                      )
                   else
-                    for (final d in all.where((d) => d['app_mode'] == kind.mode))
-                      _DemoBusinessCard(
-                        data: d,
-                        opening: _opening == d['slug'],
-                        busy: _opening != null,
-                        onTap: () => _open(d),
+                    // Hanya daftarnya yang bergulir; judul & catatan tetap terlihat.
+                    Flexible(
+                      child: SingleChildScrollView(
+                        key: ValueKey(kind?.mode),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (kind == null)
+                              for (final k in _kinds)
+                                _KindCard(
+                                  kind: k,
+                                  enabled: all.any((d) => d['app_mode'] == k.mode),
+                                  onTap: () => setState(() => _kind = k),
+                                )
+                            else
+                              for (final d in all.where((d) => d['app_mode'] == kind.mode))
+                                _DemoBusinessCard(
+                                  data: d,
+                                  opening: _opening == d['slug'],
+                                  busy: _opening != null,
+                                  onTap: () => _open(d),
+                                ),
+                          ],
+                        ),
                       ),
+                    ),
                   const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
