@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { BookingFab } from "./booking-fab";
-import { BRANCHES, CATEGORIES, COVERS, loadStartingPrices, photo, rupiah } from "./data";
+import { branchUrl, BRANCHES, CATEGORIES, COVERS, loadStartingPrices, photo, rupiah } from "./data";
 import { PhotoTile } from "./photo-tile";
-import { getTenantUrl } from "@/lib/tenant";
 
 const MAIN = ["personal", "couple", "family", "graduation", "self-photo", "prewedding"];
 
@@ -95,7 +94,7 @@ export default async function WarnaIndonesiaDemoPage() {
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-5">
           {BRANCHES.map((b) => (
             <li key={b.slug} className="max-md:last:odd:col-span-2">
-              <a href={getTenantUrl(b.slug, "/")} className="group relative block h-44 overflow-hidden rounded-2xl bg-[#cfe0dc] md:h-64">
+              <a href={branchUrl(b.slug, "/")} className="group relative block h-44 overflow-hidden rounded-2xl bg-[#cfe0dc] md:h-64">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo(b.photo, 700, 520)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />
                 <span className="absolute inset-0 bg-gradient-to-t from-[#12302b]/90 via-[#12302b]/25 to-transparent" aria-hidden />

@@ -1,13 +1,14 @@
-import { getTenantUrl } from "@/lib/tenant";
-
-// Demo untuk calon pelanggan Warna Indonesia: alur "jenis foto → paket →
-// cabang" seperti situs mereka, lalu masuk ke booking tenant demo wi-*.
+// Landing contoh untuk Warna Indonesia: alur "jenis foto → paket → cabang"
+// seperti situs mereka. Halamannya hanya ada di staging (domain asli milik
+// mereka), tetapi ruang, harga, dan booking memakai tenant wi-* PRODUKSI milik
+// akun owner Warna Indonesia, jadi booking masuk ke dashboard mereka.
 // Isi paket & harga coret dari warnaindonesiaphoto.com (lihat
-// docs/data-paket-warna-indonesia.md); harga jual dibaca dari tenant demo
-// supaya selalu sama dengan halaman booking.
+// docs/data-paket-warna-indonesia.md); harga jual dibaca dari tenant.
+const API_BASE = "https://api.bookinaja.com/api/v1";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
+/** Halaman tenant produksi, bukan getTenantUrl (itu mengarah ke staging). */
+export const branchUrl = (slug: string, path = "/", params?: Record<string, string>) =>
+  `https://${slug}.bookinaja.com${path}${params ? `?${new URLSearchParams(params)}` : ""}`;
 
 /** Foto stok (Unsplash), bukan foto milik Warna Indonesia. */
 export const photo = (id: string, w: number, h: number) =>
@@ -23,7 +24,7 @@ export const COVERS: Record<string, string> = {
   gaun: "1519741497674-611481863552", mua: "1531746020798-e6953c6e8e04", frame: "1513519245088-0e12902e5a38",
 };
 
-// Tenant demo hanya ada di staging, jadi halaman ini ditutup di tempat lain
+// Landing ini hanya untuk staging, jadi ditutup di tempat lain
 // (termasuk produksi) kecuali saat development.
 export const DEMO_ENABLED =
   process.env.NODE_ENV === "development" ||
@@ -49,7 +50,7 @@ const COMPLETE = (bg: number) => [
 
 type Pack = {
   label: string;
-  /** Nama persis item di tenant demo. */
+  /** Nama persis item di tenant. */
   item: string;
   /** Harga coret (rupiah). */
   normal?: number;
@@ -336,7 +337,7 @@ function offersFrom(rooms: Room[], category: Category): SectionOffer[] {
           const item = room.items.find((i) => i.item_type === "main_option" && i.name === pack.item);
           if (!item) continue;
           price = item.price;
-          links[room.branch] = getTenantUrl(room.branch, `/bookings/${room.id}`, { paket: item.id });
+          links[room.branch] = branchUrl(room.branch, `/bookings/${room.id}`, { paket: item.id });
         }
         if (!price) return [];
         return [{ key: `${s}-${pack.item}`, label: pack.label, price, normal: pack.normal, points: pack.points, links }];

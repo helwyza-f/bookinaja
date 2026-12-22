@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Poppins, Roboto, Roboto_Condensed } from "next/font/google";
 import { notFound } from "next/navigation";
-import { getTenantUrl } from "@/lib/tenant";
-import { BRANCHES, CATEGORIES, DEMO_ENABLED, OFFICIAL } from "./data";
+import { branchUrl, BRANCHES, CATEGORIES, DEMO_ENABLED, OFFICIAL } from "./data";
 import { SiteHeader } from "./site-header";
 
 const condensed = Roboto_Condensed({ subsets: ["latin"], weight: ["300", "400", "700"], variable: "--font-wi" });
@@ -48,7 +47,7 @@ export default function WarnaIndonesiaDemoLayout({ children }: { children: React
   return (
     <div className={`${condensed.variable} ${heading.variable} ${body.className} flex min-h-dvh flex-col bg-white text-[#2b2b2b]`} style={{ colorScheme: "light" }}>
       <p className="bg-[#16332d] px-4 py-2 text-center text-xs text-white">
-        Halaman contoh dari Bookinaja, bukan situs resmi Warna Indonesia. Booking di sini tidak diproses.
+        Halaman contoh dari Bookinaja, bukan situs resmi Warna Indonesia. Booking di sini masuk ke sistem booking cabang.
       </p>
       <SiteHeader items={NAV} />
       <main className="flex-1">{children}</main>
@@ -59,7 +58,7 @@ export default function WarnaIndonesiaDemoLayout({ children }: { children: React
             <p className="mt-3 max-w-xs leading-relaxed text-white/80">Studio foto dan self photo. Pilih paket, pilih cabang, langsung ambil jam yang kosong.</p>
           </div>
           <FooterList title="Paket" items={["couple", "family", "graduation", "self-photo", "prewedding"].map((slug) => ({ label: CATEGORIES.find((c) => c.slug === slug)?.name ?? slug, href: `/wi/${slug}` }))} />
-          <FooterList title="Cabang" items={BRANCHES.map((b) => ({ label: b.name, href: getTenantUrl(b.slug, "/") }))} />
+          <FooterList title="Cabang" items={BRANCHES.map((b) => ({ label: b.name, href: branchUrl(b.slug, "/") }))} />
           <FooterList title="Situs resmi" wide items={[...NAV.filter((n) => !n.href.startsWith("/")), { label: "Katalog background", href: `${OFFICIAL}/katalog-background` }, { label: "Kerja sama", href: `${OFFICIAL}/hubungi-kami/` }].filter((n) => n.label !== "Kontak")} />
         </div>
         <p className="border-t border-white/15 px-5 py-6 text-center text-xs leading-relaxed text-white/75">
