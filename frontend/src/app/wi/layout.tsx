@@ -29,11 +29,11 @@ export const metadata: Metadata = {
   },
 };
 
-function FooterList({ title, items }: { title: string; items: { label: string; href: string }[] }) {
+function FooterList({ title, items, wide }: { title: string; items: { label: string; href: string }[]; wide?: boolean }) {
   return (
-    <div>
+    <div className={wide ? "col-span-2 sm:col-span-1" : ""}>
       <p className="font-bold">{title}</p>
-      <ul className="mt-2">
+      <ul className={`mt-2 ${wide ? "grid grid-cols-2 gap-x-6 sm:block" : ""}`}>
         {items.map((i) => (
           <li key={i.label}>
             <a href={i.href} className="inline-block py-1.5 text-white/80 hover:text-white hover:underline">{i.label}</a>
@@ -54,14 +54,14 @@ export default function WarnaIndonesiaDemoLayout({ children }: { children: React
       <SiteHeader items={NAV} />
       <main className="flex-1">{children}</main>
       <footer className="bg-[#2e4652] text-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-9 px-5 py-12 text-sm lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:py-14">
-          <div className="col-span-2 lg:col-span-1">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-9 px-5 py-12 text-sm sm:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:py-14">
+          <div className="col-span-2 sm:col-span-3 lg:col-span-1">
             <p className="font-[family-name:var(--font-wi)] text-xl font-bold tracking-wide">WARNA INDONESIA</p>
             <p className="mt-3 max-w-xs leading-relaxed text-white/80">Studio foto dan self photo. Pilih paket, pilih cabang, langsung ambil jam yang kosong.</p>
           </div>
           <FooterList title="Paket" items={["couple", "family", "graduation", "self-photo", "prewedding"].map((slug) => ({ label: CATEGORIES.find((c) => c.slug === slug)?.name ?? slug, href: `/wi/${slug}` }))} />
           <FooterList title="Cabang" items={BRANCHES.map((b) => ({ label: b.name, href: getTenantUrl(b.slug, "/") }))} />
-          <FooterList title="Situs resmi" items={NAV.filter((n) => !n.href.startsWith("/"))} />
+          <FooterList title="Situs resmi" wide items={NAV.filter((n) => !n.href.startsWith("/"))} />
         </div>
         <p className="border-t border-white/15 px-5 py-6 text-center text-xs leading-relaxed text-white/75">
           Contoh halaman dan alur booking, dibuat dengan Bookinaja. Warna Indonesia adalah merek milik Warna Indonesia Photo Team. Paket dan harga mengikuti warnaindonesiaphoto.com, foto memakai foto stok.

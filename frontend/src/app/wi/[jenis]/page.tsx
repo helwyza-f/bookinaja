@@ -16,9 +16,9 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
 
   return (
     <>
-      <section className="bg-[#eaf3f1]">
-        <div className="mx-auto grid max-w-6xl sm:grid-cols-2">
-          <div className="flex flex-col justify-center px-5 py-7 sm:py-12">
+      <section className="relative flex flex-col bg-[#eaf3f1]">
+        <div className="mx-auto w-full max-w-6xl px-5">
+          <div className="flex flex-col justify-center py-7 sm:h-72 sm:w-1/2 sm:py-0 sm:pr-8">
             <Link href="/wi#paket" className="inline-flex items-center gap-1.5 self-start py-2 text-sm text-[#2f6f64] hover:underline">
               <ArrowLeft size={16} aria-hidden /> Semua jenis foto
             </Link>
@@ -27,9 +27,9 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
               <p className="mt-2 flex items-center gap-2 text-[#4c5f5a]"><Users size={18} aria-hidden /> {category.people}</p>
             ) : null}
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo(COVERS[category.slug], 1100, 560)} alt="" className="order-first h-44 w-full bg-[#d5e4e0] object-cover sm:order-none sm:h-72" />
         </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photo(COVERS[category.slug], 1400, 560)} alt="" className="order-first h-44 w-full bg-[#d5e4e0] object-cover sm:absolute sm:inset-y-0 sm:right-0 sm:h-full sm:w-1/2" />
       </section>
 
       <div className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:pt-12">

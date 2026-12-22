@@ -52,6 +52,8 @@ export function PackagePicker({ sections, branches }: { sections: SectionOffer[]
       <div className={`grid gap-4 sm:gap-5 ${COLS[section.packs.length] ?? "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {section.packs.map((pack) => {
           const active = picked?.key === pack.key;
+          // Durasi yang sudah jadi nama paket tidak diulang di daftar isi.
+          const points = pack.points.filter((p) => p.toLowerCase() !== pack.label.toLowerCase());
           return (
             <button
               key={pack.key}
@@ -67,8 +69,8 @@ export function PackagePicker({ sections, branches }: { sections: SectionOffer[]
                 <span className="text-2xl font-bold text-[#2f6f64]">{rupiah(pack.price)}</span>
                 {pack.normal ? <s className="text-sm text-[#6f7a77]">{rupiah(pack.normal)}</s> : null}
               </span>
-              <ul className="mb-6 mt-4 space-y-2 text-[15px] text-[#4a4a4a]">
-                {pack.points.map((p) => (
+              <ul className="mb-6 space-y-2 [&:not(:empty)]:mt-4 text-[15px] text-[#4a4a4a]">
+                {points.map((p) => (
                   <li key={p} className="flex gap-2">
                     <Check size={17} className="mt-[3px] shrink-0 text-[#3f8f83]" aria-hidden /> {p}
                   </li>

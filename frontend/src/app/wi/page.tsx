@@ -9,6 +9,9 @@ import { BRANCHES, CATEGORIES, COVERS, OFFICIAL, photo, type Category } from "./
 import { HeroCarousel, type Slide } from "./hero-carousel";
 
 const GROUPS: Category["group"][] = ["Photo Studio Package", "Self Photo Package", "Wedding Package", "Others"];
+const GROUP_NOTE: Partial<Record<Category["group"], string>> = {
+  "Self Photo Package": "Foto sendiri tanpa fotografer, di studio atau photobox.",
+};
 
 const slide = (kind: string, slug: string, title: string, text: string, cta: string, alt: string): Slide => ({
   kind, title, text, cta, alt, href: `/wi/${slug}`, image: photo(COVERS[slug], 480, 600),
@@ -57,8 +60,11 @@ export default function WarnaIndonesiaDemoPage() {
         {GROUPS.map((group) => (
           <section key={group} className="grid gap-6 border-t border-[#e1ebe8] py-9 lg:grid-cols-[230px_1fr] lg:py-10">
             <h2 className="font-[family-name:var(--font-wi)] text-[22px] font-bold leading-tight text-[#0f0f0f] lg:pt-6">{group}</h2>
-            <ul className="grid grid-cols-4 gap-x-1 gap-y-6 sm:grid-cols-6 sm:gap-y-8">
+            <ul className="grid grid-cols-3 gap-x-1 gap-y-7 sm:grid-cols-6 sm:gap-y-8">
               {CATEGORIES.filter((c) => c.group === group).map((c) => <li key={c.slug}><CategoryLink category={c} /></li>)}
+              {GROUP_NOTE[group] ? (
+                <li className="col-span-2 self-center pl-3 leading-relaxed text-[#5f6b68] sm:col-span-5 sm:pl-6">{GROUP_NOTE[group]}</li>
+              ) : null}
             </ul>
           </section>
         ))}

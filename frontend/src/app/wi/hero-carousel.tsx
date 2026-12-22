@@ -24,7 +24,7 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
   return (
     <section
       aria-label="Paket pilihan"
-      className="relative px-2.5 pt-10 sm:pt-14"
+      className="relative px-5 pt-8 sm:pt-14"
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -45,7 +45,7 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
                   <span className="font-[family-name:var(--font-wi-script)] text-2xl font-normal sm:text-5xl">Package</span>
                 </p>
                 <h2 className="mt-1 max-w-[340px] font-[family-name:var(--font-wi-head)] text-xl font-bold uppercase leading-[1.05] text-[#5d716b] sm:text-[44px]">{s.title}</h2>
-                <p className="mt-2 max-w-[330px] font-[family-name:var(--font-wi)] text-xs text-[#4a4a4a] sm:text-lg">{s.text}</p>
+                <p className="mt-2 max-w-[330px] font-[family-name:var(--font-wi)] text-sm leading-snug text-[#4a4a4a] sm:text-lg">{s.text}</p>
                 <Link href={s.href} className="mt-4 inline-flex h-10 items-center rounded-md bg-[#5d716b] px-4 font-[family-name:var(--font-wi)] text-sm font-bold uppercase text-white hover:bg-[#4b5d58] sm:mt-8 sm:h-11 sm:px-6">
                   {s.cta}
                 </Link>
