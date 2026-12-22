@@ -16,6 +16,9 @@ class ResourcePackage {
   final int? lockToMin;
   final List<int>? lockDays;
 
+  /// Kategori paket (metadata.group), kosong = tanpa kategori.
+  final String group;
+
   const ResourcePackage({
     required this.resourceId,
     required this.resourceName,
@@ -27,6 +30,7 @@ class ResourcePackage {
     this.lockFromMin,
     this.lockToMin,
     this.lockDays,
+    this.group = '',
   });
 
   bool get hasTimeLock => lockFromMin != null && lockToMin != null;

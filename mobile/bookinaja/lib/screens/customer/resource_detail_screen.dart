@@ -17,6 +17,8 @@ import '../../ui/error_text.dart';
 import '../../utils/slot_engine.dart';
 import 'customer_booking_flow.dart';
 import '../../ui/mascot.dart';
+import '../../widgets/package_group_view.dart';
+import '../../models/package_groups.dart';
 
 class ResourceDetailScreen extends StatefulWidget {
   const ResourceDetailScreen({
@@ -351,7 +353,16 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                         const SizedBox(height: 6),
                         _sectionTitle('Paket'),
                         const SizedBox(height: 10),
-                        ...detail.mainItems.map(_priceCard),
+                        PackageGroupView<_ResourceItemData>(
+                          packages: detail.mainItems,
+                          groupOf: (item) => item.group,
+                          nameOf: (item) => item.name,
+                          builder: (visible, label) => Column(
+                            children: [
+                              for (final item in visible) _priceCard(item, label(item)),
+                            ],
+                          ),
+                        ),
                       ],
                       if (detail.addonItems.isNotEmpty) ...[
                         const SizedBox(height: 6),
@@ -450,7 +461,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   );
   }
 
-  Widget _priceCard(_ResourceItemData item) {
+  Widget _priceCard(_ResourceItemData item, String name) {
     final unitLabel = item.priceUnitLabel;
     // Paket inter-hari: "1 bulan", bukan "720 jam" (paritas web resources/[id]).
     final durationLabel = isInterdayUnit(item.priceUnit)
@@ -468,7 +479,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.name,
+                    name,
                     style: BKText.t145,
                   ),
                   const SizedBox(height: 3),
@@ -790,6 +801,7 @@ class _ResourceDetailData {
                 price: pkg.price,
                 priceUnit: pkg.priceUnit,
                 unitDuration: pkg.unitDuration,
+                group: pkg.group,
               ),
             )
             .toList(growable: false),
@@ -865,6 +877,7 @@ class _ResourceDetailData {
       price: item.price,
       priceUnit: item.priceUnit,
       unitDuration: item.unitDuration,
+      group: item.group,
     );
     // Pisahkan add-on dari paket agar CustomerBookingController.addons terisi.
     // packages tetap berisi item non-add-on (bookablePackages menyaring lagi).
@@ -891,6 +904,7 @@ class _ResourceItemData {
   final String priceUnit;
   final int unitDuration;
   final String imageUrl;
+  final String group; // kategori paket (metadata.group), boleh kosong
 
   const _ResourceItemData({
     required this.id,
@@ -900,6 +914,7 @@ class _ResourceItemData {
     this.priceUnit = '',
     this.unitDuration = 60,
     this.imageUrl = '',
+    this.group = '',
   });
 
   factory _ResourceItemData.fromJson(Map<String, dynamic> j) =>
@@ -913,6 +928,7 @@ class _ResourceItemData {
             ? (j['unit_duration'] as num).toInt()
             : 60,
         imageUrl: '${j['image_url'] ?? ''}',
+        group: packageGroupFromMetadata(j['metadata']),
       );
 
   String get priceUnitLabel {

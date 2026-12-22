@@ -724,6 +724,7 @@ class _ViewState extends State<_View> {
         existing: existing,
         repo: context.read<ResourceAdminRepository>(),
         currentResourceId: c.resource?.id ?? '',
+        groupOptions: [for (final i in c.resource?.items ?? const <ResourceItem>[]) i.group],
       ),
     );
     if (result == null || !context.mounted) return;
@@ -783,7 +784,7 @@ extension on ResourceDetailController {
 
 /// Subjudul baris item: pola jual + durasi sesi + tanda batasan jam/hari.
 String _itemSubtitle(ResourceItem item) {
-  final parts = <String>[priceUnitLabel(item.priceUnit)];
+  final parts = <String>[if (item.group.isNotEmpty) item.group, priceUnitLabel(item.priceUnit)];
   if (item.priceUnit.toLowerCase() == 'session' && item.unitDuration > 0) {
     final h = item.unitDuration ~/ 60;
     final m = item.unitDuration % 60;
@@ -1014,11 +1015,13 @@ class _ItemFormSheet extends StatefulWidget {
   final ResourceItem? existing;
   final ResourceAdminRepository? repo; // untuk saran "salin addon"
   final String currentResourceId;
+  final List<String> groupOptions; // kategori paket yang sudah dipakai
   const _ItemFormSheet({
     required this.isMain,
     this.existing,
     this.repo,
     this.currentResourceId = '',
+    this.groupOptions = const [],
   });
 
   @override
@@ -1032,6 +1035,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   late final TextEditingController _price;
   late final TextEditingController _customDur; // menit, saat "Durasi lain"
   late String _unit;
+  late String _group;
   late bool _isDefault;
   late int _durationMinutes;
   late bool _customDuration;
@@ -1054,6 +1058,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     // Addon selalu per-pcs (mengikuti web); hanya paket utama yang punya pola jual.
     _unit = e?.priceUnit ?? (widget.isMain ? 'hour' : 'pcs');
     _isDefault = e?.isDefault ?? false;
+    _group = e?.group ?? '';
     _durationMinutes = (e != null && e.unitDuration > 0) ? e.unitDuration : defaultUnitMinutes(_unit);
     _customDuration = _unit == 'session' && !_sessionPresets.contains(_durationMinutes);
     _customDur = TextEditingController(text: _customDuration ? '$_durationMinutes' : '');
@@ -1146,6 +1151,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         isDefault: widget.isMain ? _isDefault : false,
         timeLock: ItemTimeLock(enabled: widget.isMain && _lockEnabled, from: _lockFrom, to: _lockTo),
         dayLock: ItemDayLock(enabled: widget.isMain && _dayLockEnabled, days: _lockDays),
+        group: widget.isMain ? _group : '',
       ),
     ));
   }
@@ -1211,6 +1217,19 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     controller: _name,
                     hint: widget.isMain ? 'mis. 1 Jam / Paket 3 Jam' : 'mis. Tambahan bola / Sewa stik'),
                 const SizedBox(height: 12),
+                if (widget.isMain) ...[
+                  CategoryChipPicker(
+                    label: 'Kategori (opsional)',
+                    value: _group,
+                    options: widget.groupOptions,
+                    onChanged: (v) => setState(() => _group = v),
+                    newHint: 'mis. COUPLE / FAMILY',
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Kalau ada dua kategori atau lebih, paket di halaman booking tampil per kategori.',
+                      style: BKText.smallN.copyWith(height: 1.3)),
+                  const SizedBox(height: 12),
+                ],
                 _LabeledField(
                   label: 'Harga',
                   controller: _price,
