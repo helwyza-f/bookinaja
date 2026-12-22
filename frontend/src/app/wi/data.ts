@@ -68,7 +68,6 @@ export type Category = {
   slug: string;
   name: string;
   group: "Photo Studio Package" | "Self Photo Package" | "Wedding Package" | "Others";
-  icon: string;
   people?: string;
   sections?: Section[];
   /** Layanan tanpa booking sendiri: daftar harga saja. */
@@ -77,8 +76,6 @@ export type Category = {
   priceNote?: string;
   /** Tombol lanjutan di halaman daftar harga. */
   priceCta?: { label: string; href: string };
-  /** Halaman di situs resmi, untuk jenis yang tidak punya harga. */
-  href?: string;
 };
 
 const tiers = (prefix: string, normal: [number, number, number], bg: [number, number]): Pack[] => [
@@ -133,10 +130,10 @@ const PREWEDDING: Section[] = [
 ];
 
 export const CATEGORIES: Category[] = [
-  { slug: "personal", name: "Branding Personal", group: "Photo Studio Package", icon: "user", people: "1 orang", sections: [{ packs: tiers("PERSONAL", [197, 497, 697], [1, 2]) }] },
-  { slug: "couple", name: "Couple", group: "Photo Studio Package", icon: "couple", people: "2 orang", sections: byStudio("COUPLE") },
+  { slug: "personal", name: "Branding Personal", group: "Photo Studio Package", people: "1 orang", sections: [{ packs: tiers("PERSONAL", [197, 497, 697], [1, 2]) }] },
+  { slug: "couple", name: "Couple", group: "Photo Studio Package", people: "2 orang", sections: byStudio("COUPLE") },
   {
-    slug: "group", name: "Group", group: "Photo Studio Package", icon: "group", people: "10 orang, bisa tambah",
+    slug: "group", name: "Group", group: "Photo Studio Package", people: "10 orang, bisa tambah",
     sections: [
       ...byStudio("FAMILY / GROUP"),
       {
@@ -145,12 +142,12 @@ export const CATEGORIES: Category[] = [
       },
     ],
   },
-  { slug: "graduation", name: "Graduation", group: "Photo Studio Package", icon: "graduation", people: "Maks. 11 orang", sections: [{ ...PREMIUM, packs: graduation }, { ...EXCLUSIVE, packs: graduation }] },
-  { slug: "family", name: "Family", group: "Photo Studio Package", icon: "family", people: "10 orang, bisa tambah", sections: byStudio("FAMILY / GROUP") },
-  { slug: "maternity", name: "Maternity", group: "Photo Studio Package", icon: "maternity", people: "Ibu, pasangan, dan anak", sections: [{ packs: tiers("MATERNITY", [247, 497, 697], [2, 3]) }] },
-  { slug: "kids", name: "Kids", group: "Photo Studio Package", icon: "kids", sections: [{ packs: tiers("KIDS", [197, 497, 697], [1, 2]) }] },
+  { slug: "graduation", name: "Graduation", group: "Photo Studio Package", people: "Maks. 11 orang", sections: [{ ...PREMIUM, packs: graduation }, { ...EXCLUSIVE, packs: graduation }] },
+  { slug: "family", name: "Family", group: "Photo Studio Package", people: "10 orang, bisa tambah", sections: byStudio("FAMILY / GROUP") },
+  { slug: "maternity", name: "Maternity", group: "Photo Studio Package", people: "Ibu, pasangan, dan anak", sections: [{ packs: tiers("MATERNITY", [247, 497, 697], [2, 3]) }] },
+  { slug: "kids", name: "Kids", group: "Photo Studio Package", sections: [{ packs: tiers("KIDS", [197, 497, 697], [1, 2]) }] },
   {
-    slug: "photo-id", name: "Photo ID", group: "Photo Studio Package", icon: "id",
+    slug: "photo-id", name: "Photo ID", group: "Photo Studio Package",
     sections: [
       {
         title: "Studio",
@@ -169,10 +166,10 @@ export const CATEGORIES: Category[] = [
       },
     ],
   },
-  { slug: "ulang-tahun", name: "Ulang Tahun", group: "Photo Studio Package", icon: "birthday", people: "10 orang, bisa tambah", sections: [{ packs: tiers("ULANG TAHUN", [197, 497, 697], [1, 2]) }] },
-  { slug: "pet", name: "Pet & Owner", group: "Photo Studio Package", icon: "pet", people: "Pet dan pemilik", sections: [{ packs: tiers("PET & OWNER", [247, 497, 647], [1, 3]) }] },
+  { slug: "ulang-tahun", name: "Ulang Tahun", group: "Photo Studio Package", people: "10 orang, bisa tambah", sections: [{ packs: tiers("ULANG TAHUN", [197, 497, 697], [1, 2]) }] },
+  { slug: "pet", name: "Pet & Owner", group: "Photo Studio Package", people: "Pet dan pemilik", sections: [{ packs: tiers("PET & OWNER", [247, 497, 647], [1, 3]) }] },
   {
-    slug: "lebaran", name: "Lebaran Package", group: "Photo Studio Package", icon: "lebaran",
+    slug: "lebaran", name: "Lebaran Package", group: "Photo Studio Package",
     priceList: [
       { name: "Exclusive Essential", detail: "Studio Exclusive", price: "Rp197.000" },
       { name: "Exclusive Signature", detail: "Studio Exclusive", price: "Rp897.000" },
@@ -185,15 +182,15 @@ export const CATEGORIES: Category[] = [
     priceCta: { label: "Lihat paket Family", href: "/wi/family" },
   },
   {
-    slug: "self-photo", name: "Self Photo", group: "Self Photo Package", icon: "camera",
+    slug: "self-photo", name: "Self Photo", group: "Self Photo Package",
     sections: [
       { title: "Self Photo Studio", packs: ["1", "2", "3", "4", "5", "6-10"].map(selfPhoto) },
       { title: "Photobox", packs: [photobox(2, 4), photobox(4, 4), photobox(6, 5)] },
     ],
   },
-  { slug: "prewedding", name: "Prewedding", group: "Wedding Package", icon: "heart", sections: PREWEDDING },
+  { slug: "prewedding", name: "Prewedding", group: "Wedding Package", sections: PREWEDDING },
   {
-    slug: "engagement", name: "Engagement", group: "Wedding Package", icon: "ring",
+    slug: "engagement", name: "Engagement", group: "Wedding Package",
     priceCta: { label: "Lihat paket Prewedding", href: "/wi/prewedding" },
     priceList: [
       { name: "Foto", detail: "6 jam, 1 fotografer", price: "Rp4.000.000" },
@@ -201,7 +198,7 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    slug: "wedding", name: "Wedding", group: "Wedding Package", icon: "rings",
+    slug: "wedding", name: "Wedding", group: "Wedding Package",
     priceCta: { label: "Lihat paket Prewedding", href: "/wi/prewedding" },
     priceList: [
       { name: "Silver", detail: "10 jam", price: "Rp8.000.000" },
@@ -210,9 +207,9 @@ export const CATEGORIES: Category[] = [
       { name: "Wedding 2 hari", detail: "2 hari", price: "Rp18.000.000" },
     ],
   },
-  { slug: "honeymoon", name: "Honeymoon", group: "Wedding Package", icon: "honeymoon", sections: PREWEDDING },
+  { slug: "honeymoon", name: "Honeymoon", group: "Wedding Package", sections: PREWEDDING },
   {
-    slug: "photobooth", name: "Photobooth your event", group: "Wedding Package", icon: "party",
+    slug: "photobooth", name: "Photobooth your event", group: "Wedding Package",
     sections: [
       {
         note: "Booth dan tim datang ke lokasi acara kamu.", onsite: true,
@@ -226,7 +223,7 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    slug: "holiday", name: "Holiday", group: "Others", icon: "holiday",
+    slug: "holiday", name: "Holiday", group: "Others",
     sections: [
       {
         note: "Tim menemani foto di lokasi liburan kamu.", onsite: true,
@@ -239,7 +236,7 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    slug: "gaun", name: "Gaun Jas & Kebaya", group: "Others", icon: "gown",
+    slug: "gaun", name: "Gaun Jas & Kebaya", group: "Others",
     priceList: [
       { name: "Wardrobe", detail: "Pilihan baju di studio", price: "Rp250.000" },
       { name: "Gaun maternity", detail: "Untuk foto maternity", price: "Rp250.000" },
@@ -248,13 +245,13 @@ export const CATEGORIES: Category[] = [
     priceCta: ADD_ON_CTA,
   },
   {
-    slug: "mua", name: "MUA", group: "Others", icon: "mua",
+    slug: "mua", name: "MUA", group: "Others",
     priceList: [{ name: "Makeup artist", detail: "Sebelum sesi foto", price: "Rp350.000" }],
     priceNote: ADD_ON_NOTE,
     priceCta: ADD_ON_CTA,
   },
   {
-    slug: "frame", name: "Frame Print & others", group: "Others", icon: "frame",
+    slug: "frame", name: "Frame Print & others", group: "Others",
     priceList: [
       { name: "Cetak foto", detail: "Per foto", price: "Rp25.000" },
       { name: "Edit atau retouch", detail: "Per file", price: "Rp25.000" },
@@ -263,7 +260,6 @@ export const CATEGORIES: Category[] = [
     priceNote: ADD_ON_NOTE,
     priceCta: ADD_ON_CTA,
   },
-  { slug: "kerjasama", name: "Kerjasama", group: "Others", icon: "deal", href: `${OFFICIAL}/hubungi-kami/` },
 ];
 
 type ApiItem = { id: string; name: string; price: number; item_type: string };
@@ -273,7 +269,7 @@ async function get<T>(path: string, slug: string): Promise<T | null> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       headers: { "X-Tenant-Slug": slug, Accept: "application/json" },
-      cache: "no-store",
+      next: { revalidate: 60 },
     });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
@@ -308,7 +304,25 @@ export type PackOffer = {
 export type SectionOffer = { title?: string; note?: string; onsite?: boolean; packs: PackOffer[] };
 
 export async function loadOffers(category: Category): Promise<SectionOffer[]> {
+  return offersFrom(await loadRooms(), category);
+}
+
+/** Harga termurah per jenis foto, untuk "mulai Rp…" di halaman depan. */
+export async function loadStartingPrices(): Promise<Record<string, number>> {
   const rooms = await loadRooms();
+  return Object.fromEntries(
+    CATEGORIES.flatMap((c) => {
+      const prices = c.priceList
+        ? c.priceList.map((p) => Number(p.price.replace(/\D/g, "")))
+        : offersFrom(rooms, c).flatMap((s) => s.packs.map((p) => p.price));
+      return prices.length ? [[c.slug, Math.min(...prices)]] : [];
+    }),
+  );
+}
+
+export const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+
+function offersFrom(rooms: Room[], category: Category): SectionOffer[] {
   return (category.sections ?? [])
     .map((section, s) => ({
       title: section.title,

@@ -23,13 +23,13 @@ export function SiteHeader({ items }: { items: Item[] }) {
           <span className="block text-base font-bold sm:text-lg">WARNA INDONESIA</span>
           <span className="mt-1 block text-[9px] tracking-[0.42em] text-[#7a8a86]">PHOTOGRAPHY</span>
         </Link>
-        <nav className="hidden gap-7 text-sm lg:gap-9 uppercase tracking-[0.08em] text-[#3f7f73] md:flex">{links("py-2 hover:text-[#2f6f64]")}</nav>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="wi-menu" className="flex h-11 items-center gap-3 text-[#3f7f73] md:hidden">
+        <nav className="hidden gap-7 text-sm lg:gap-9 uppercase tracking-[0.08em] text-[#1f5a4f] md:flex">{links("py-2 hover:text-[#1f5a4f]")}</nav>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="wi-menu" className="flex h-11 items-center gap-3 text-[#1f5a4f] md:hidden">
           MENU {open ? <X size={26} aria-hidden /> : <Menu size={26} aria-hidden />}
         </button>
       </div>
       {open ? (
-        <nav id="wi-menu" className="absolute inset-x-0 top-full flex flex-col border-t border-[#e6efec] bg-white px-5 pb-3 uppercase tracking-[0.08em] text-[#3f7f73] shadow-lg md:hidden">
+        <nav id="wi-menu" className="absolute inset-x-0 top-full flex flex-col border-t border-[#e6efec] bg-white px-5 pb-3 uppercase tracking-[0.08em] text-[#1f5a4f] shadow-lg md:hidden">
           {links("border-b border-[#eef4f2] py-3.5 last:border-0")}
         </nav>
       ) : null}

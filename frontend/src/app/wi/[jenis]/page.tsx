@@ -1,35 +1,38 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Users } from "lucide-react";
-import { CategoryLink } from "../category-link";
-import { BRANCHES, CATEGORIES, COVERS, loadOffers, photo } from "../data";
+import { BRANCHES, CATEGORIES, COVERS, loadOffers, photo, rupiah } from "../data";
+import { PhotoTile } from "../photo-tile";
 import { PackagePicker } from "./package-picker";
 
 export default async function WarnaIndonesiaPackagePage({ params }: { params: Promise<{ jenis: string }> }) {
   const { jenis } = await params;
   const category = CATEGORIES.find((c) => c.slug === jenis);
-  if (!category || category.href) notFound();
+  if (!category) notFound();
   const sections = category.sections ? await loadOffers(category) : [];
+
+  const prices = sections.flatMap((s) => s.packs.map((p) => p.price));
 
   const others = CATEGORIES.filter((c) => c.slug !== category.slug);
   const related = [...others.filter((c) => c.group === category.group), ...others.filter((c) => c.group !== category.group)].slice(0, 6);
 
   return (
     <>
-      <section className="relative flex flex-col bg-[#eaf3f1]">
+      <section className="relative flex flex-col bg-gradient-to-b from-[#a9cbc6] to-[#e4f0ed]">
         <div className="mx-auto w-full max-w-6xl px-5">
-          <div className="flex flex-col justify-center py-7 sm:h-72 sm:w-1/2 sm:py-0 sm:pr-8">
-            <Link href="/wi#paket" className="inline-flex items-center gap-1.5 self-start py-2 text-sm text-[#2f6f64] hover:underline">
+          <div className="flex flex-col justify-center py-7 sm:h-80 sm:w-1/2 sm:py-0 sm:pr-8">
+            <Link href="/wi#paket" className="inline-flex items-center gap-1.5 self-start py-2 text-sm text-[#1f5a4f] hover:underline">
               <ArrowLeft size={16} aria-hidden /> Semua jenis foto
             </Link>
-            <h1 className="mt-2 font-[family-name:var(--font-wi)] text-4xl font-bold leading-tight text-[#0f0f0f] sm:text-5xl">{category.name}</h1>
+            <h1 className="mt-2 font-[family-name:var(--font-wi-head)] text-[34px] font-bold leading-[1.1] text-[#12302b] sm:text-5xl">{category.name}</h1>
+            {prices.length ? <p className="mt-3 text-lg text-[#29483f]">Mulai <strong>{rupiah(Math.min(...prices))}</strong></p> : null}
             {category.people ? (
-              <p className="mt-2 flex items-center gap-2 text-[#4c5f5a]"><Users size={18} aria-hidden /> {category.people}</p>
+              <p className="mt-1 flex items-center gap-2 text-[#29483f]"><Users size={18} aria-hidden /> {category.people}</p>
             ) : null}
           </div>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo(COVERS[category.slug], 1400, 560)} alt="" className="order-first h-44 w-full bg-[#d5e4e0] object-cover sm:absolute sm:inset-y-0 sm:right-0 sm:h-full sm:w-1/2" />
+        <img src={photo(COVERS[category.slug], 1400, 700)} alt="" className="order-first h-52 w-full bg-[#d5e4e0] object-cover object-[50%_30%] sm:absolute sm:inset-y-0 sm:right-0 sm:h-full sm:w-1/2 sm:rounded-l-full" />
       </section>
 
       <div className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:pt-12">
@@ -42,7 +45,7 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
                     <p className="font-[family-name:var(--font-wi)] text-lg font-bold">{p.name}</p>
                     <p className="text-sm text-[#5f6b68]">{p.detail}</p>
                   </div>
-                  <p className="shrink-0 text-lg font-bold text-[#2f6f64]">{p.price}</p>
+                  <p className="shrink-0 text-lg font-bold text-[#1f5a4f]">{p.price}</p>
                 </li>
               ))}
             </ul>
@@ -51,7 +54,7 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
                 {category.priceNote ?? "Lokasi dan susunan acara dibahas dulu dengan tim, jadi paket ini belum bisa dibooking online."}
               </p>
               {category.priceCta ? (
-                <Link href={category.priceCta.href} className="mt-5 flex h-12 items-center justify-center rounded-md bg-[#2f6f64] px-5 font-medium text-white hover:bg-[#25594f]">
+                <Link href={category.priceCta.href} className="mt-5 flex h-12 items-center justify-center rounded-full bg-[#1f5a4f] px-5 font-medium text-white hover:bg-[#174840]">
                   {category.priceCta.label}
                 </Link>
               ) : null}
@@ -66,9 +69,9 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
 
       <section className="border-t border-[#e1ebe8] px-5 py-12">
         <div className="mx-auto max-w-[1112px]">
-          <h2 className="font-[family-name:var(--font-wi)] text-[22px] font-bold">Jenis foto lain</h2>
-          <ul className="mt-7 grid grid-cols-3 gap-x-1 gap-y-6 sm:grid-cols-6">
-            {related.map((c) => <li key={c.slug}><CategoryLink category={c} /></li>)}
+          <h2 className="font-[family-name:var(--font-wi-head)] text-2xl font-bold text-[#16332d]">Jenis foto lain</h2>
+          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+            {related.map((c) => <li key={c.slug}><PhotoTile category={c} className="aspect-[4/3] lg:aspect-square" /></li>)}
           </ul>
         </div>
       </section>

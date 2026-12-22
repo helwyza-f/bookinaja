@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Allura, Poppins, Roboto, Roboto_Condensed } from "next/font/google";
+import { Poppins, Roboto, Roboto_Condensed } from "next/font/google";
 import { notFound } from "next/navigation";
 import { getTenantUrl } from "@/lib/tenant";
 import { BRANCHES, CATEGORIES, DEMO_ENABLED, OFFICIAL } from "./data";
@@ -7,7 +7,6 @@ import { SiteHeader } from "./site-header";
 
 const condensed = Roboto_Condensed({ subsets: ["latin"], weight: ["300", "400", "700"], variable: "--font-wi" });
 const heading = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-wi-head" });
-const script = Allura({ subsets: ["latin"], weight: "400", variable: "--font-wi-script" });
 const body = Roboto({ subsets: ["latin"], weight: ["300", "400", "500", "700"] });
 
 const NAV = [
@@ -47,13 +46,13 @@ function FooterList({ title, items, wide }: { title: string; items: { label: str
 export default function WarnaIndonesiaDemoLayout({ children }: { children: React.ReactNode }) {
   if (!DEMO_ENABLED) notFound();
   return (
-    <div className={`${condensed.variable} ${heading.variable} ${script.variable} ${body.className} flex min-h-dvh flex-col bg-white text-[#2b2b2b]`} style={{ colorScheme: "light" }}>
-      <p className="bg-[#2f4f4f] px-4 py-2 text-center text-xs text-white">
+    <div className={`${condensed.variable} ${heading.variable} ${body.className} flex min-h-dvh flex-col bg-white text-[#2b2b2b]`} style={{ colorScheme: "light" }}>
+      <p className="bg-[#16332d] px-4 py-2 text-center text-xs text-white">
         Halaman contoh dari Bookinaja, bukan situs resmi Warna Indonesia. Booking di sini tidak diproses.
       </p>
       <SiteHeader items={NAV} />
       <main className="flex-1">{children}</main>
-      <footer className="bg-[#2e4652] text-white">
+      <footer className="bg-[#16332d] text-white">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-9 px-5 py-12 text-sm sm:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:py-14">
           <div className="col-span-2 sm:col-span-3 lg:col-span-1">
             <p className="font-[family-name:var(--font-wi)] text-xl font-bold tracking-wide">WARNA INDONESIA</p>
@@ -61,7 +60,7 @@ export default function WarnaIndonesiaDemoLayout({ children }: { children: React
           </div>
           <FooterList title="Paket" items={["couple", "family", "graduation", "self-photo", "prewedding"].map((slug) => ({ label: CATEGORIES.find((c) => c.slug === slug)?.name ?? slug, href: `/wi/${slug}` }))} />
           <FooterList title="Cabang" items={BRANCHES.map((b) => ({ label: b.name, href: getTenantUrl(b.slug, "/") }))} />
-          <FooterList title="Situs resmi" wide items={NAV.filter((n) => !n.href.startsWith("/"))} />
+          <FooterList title="Situs resmi" wide items={[...NAV.filter((n) => !n.href.startsWith("/")), { label: "Katalog background", href: `${OFFICIAL}/katalog-background` }, { label: "Kerja sama", href: `${OFFICIAL}/hubungi-kami/` }].filter((n) => n.label !== "Kontak")} />
         </div>
         <p className="border-t border-white/15 px-5 py-6 text-center text-xs leading-relaxed text-white/75">
           Contoh halaman dan alur booking, dibuat dengan Bookinaja. Warna Indonesia adalah merek milik Warna Indonesia Photo Team. Paket dan harga mengikuti warnaindonesiaphoto.com, foto memakai foto stok.

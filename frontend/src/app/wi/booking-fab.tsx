@@ -26,7 +26,7 @@ export function BookingFab() {
   }, []);
   if (!show) return null;
   return (
-    <Link href="/wi#paket" className="fixed bottom-5 right-4 z-10 flex h-12 items-center gap-2 rounded-full bg-[#2f7d4f] px-5 text-[15px] font-medium text-white shadow-lg hover:bg-[#276a43]">
+    <Link href="/wi#paket" className="fixed bottom-5 right-4 z-10 flex h-12 items-center gap-2 rounded-full bg-[#1f5a4f] px-5 text-[15px] font-medium text-white shadow-lg hover:bg-[#174840]">
       <CalendarDays size={18} aria-hidden /> Pilih paket
     </Link>
   );

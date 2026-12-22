@@ -5,9 +5,9 @@ import { BRANCHES, photo } from "../data";
 export default function WarnaIndonesiaBranchesPage() {
   return (
     <>
-      <section className="bg-gradient-to-b from-[#b1cbc8] to-[#d3e3e0]">
+      <section className="bg-gradient-to-b from-[#a9cbc6] to-[#e4f0ed]">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:py-20">
-          <h1 className="max-w-2xl font-[family-name:var(--font-wi-head)] text-[32px] font-bold leading-tight text-[#1a1a1a] sm:text-5xl sm:leading-[1.2]">Cabang Studio Foto Warna Indonesia</h1>
+          <h1 className="max-w-2xl font-[family-name:var(--font-wi-head)] text-[32px] font-bold leading-tight text-[#12302b] sm:text-5xl sm:leading-[1.2]">Cabang Studio Foto Warna Indonesia</h1>
           <p className="mt-3 text-[#2f4a45] sm:text-lg">{BRANCHES.length} cabang di Jogja dan Solo.</p>
         </div>
       </section>
@@ -19,13 +19,13 @@ export default function WarnaIndonesiaBranchesPage() {
             <div className="flex flex-1 flex-col p-5 sm:p-6">
               <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">{b.name}</h2>
               <p className="mt-1 text-[#5f6b68]">{b.address}</p>
-              <p className="mb-6 mt-3 text-[15px] text-[#2f6f64]">{b.types.join(", ")}</p>
+              <p className="mb-6 mt-3 text-[15px] text-[#1f5a4f]">{b.types.join(", ")}</p>
               <div className="mt-auto flex gap-2.5">
-                <a href={getTenantUrl(b.slug, "/")} className="flex h-12 flex-1 items-center justify-center rounded-md bg-[#2f6f64] px-4 font-medium text-white hover:bg-[#25594f]">Booking di sini</a>
+                <a href={getTenantUrl(b.slug, "/")} className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#1f5a4f] px-4 font-medium text-white hover:bg-[#174840]">Booking di sini</a>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Warna Indonesia ${b.name} ${b.address}`)}`}
                   target="_blank" rel="noopener noreferrer" aria-label={`Peta cabang ${b.name}`}
-                  className="flex h-12 items-center gap-2 rounded-md border border-[#3f8f83] px-4 text-[#2f6f64] hover:bg-[#eaf5f1]"
+                  className="flex h-12 items-center gap-2 rounded-full border border-[#3f8f83] px-4 text-[#1f5a4f] hover:bg-[#eaf5f1]"
                 >
                   <MapPin size={18} aria-hidden /> Peta
                 </a>
