@@ -32,7 +32,7 @@ export default async function WarnaIndonesiaPackagePage({ params }: { params: Pr
             ))}
           </ul>
           <p className="mt-5 max-w-2xl text-sm text-[#5f6b68]">
-            Di contoh ini, booking online baru tersedia untuk foto studio dan self photo.
+            Lokasi dan susunan acara dibahas dulu dengan tim, jadi paket ini belum bisa dibooking online.
           </p>
         </>
       ) : sections.length ? (

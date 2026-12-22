@@ -42,6 +42,8 @@ type Section = {
   note?: string;
   /** Batasi ke ruang bernama ini (harga beda per tipe studio). */
   room?: string;
+  /** Tim datang ke lokasi pelanggan: tidak perlu memilih cabang. */
+  onsite?: boolean;
   packs: Pack[];
 };
 export type Category = {
@@ -51,7 +53,7 @@ export type Category = {
   icon: string;
   people?: string;
   sections?: Section[];
-  /** Layanan tanpa booking online di demo: daftar harga saja. */
+  /** Layanan yang dibahas dulu sebelum tanggal dikunci: daftar harga saja. */
   priceList?: { name: string; detail: string; price: string }[];
 };
 
@@ -134,11 +136,21 @@ export const CATEGORIES: Category[] = [
   },
   {
     slug: "prewedding", name: "Prewedding", group: "Wedding Package", icon: "heart",
-    priceList: [
-      { name: "Studio Silver", detail: "1 jam, 2 look, 4 dekorasi", price: "Rp2,5 juta" },
-      { name: "Studio Gold", detail: "3 jam, 4 look, 8 dekorasi", price: "Rp3 juta" },
-      { name: "Outdoor, foto", detail: "10 jam, 4 look, 4 lokasi", price: "Rp5 juta" },
-      { name: "Outdoor, foto dan sinematik", detail: "10 jam, 4 look, 4 lokasi", price: "Rp7 juta" },
+    sections: [
+      {
+        title: "Di studio",
+        packs: [
+          { label: "Silver", item: "PREWEDDING STUDIO - SILVER (1 JAM)", points: ["1 jam", "2 look", "4 dekorasi"] },
+          { label: "Gold", item: "PREWEDDING STUDIO - GOLD (3 JAM)", points: ["3 jam", "4 look", "8 dekorasi"] },
+        ],
+      },
+      {
+        title: "Outdoor", note: "Tim datang ke lokasi pilihan kamu. Luar Jogja kena biaya transport.", onsite: true,
+        packs: [
+          { label: "Foto", item: "PREWEDDING OUTDOOR - FOTO", points: ["10 jam", "4 look", "4 lokasi"] },
+          { label: "Foto dan sinematik", item: "PREWEDDING OUTDOOR - FOTO + SINEMATIK", points: ["10 jam", "4 look", "4 lokasi", "Video sinematik"] },
+        ],
+      },
     ],
   },
   {
@@ -159,17 +171,29 @@ export const CATEGORIES: Category[] = [
   },
   {
     slug: "photobooth", name: "Photobooth Acara", group: "Wedding Package", icon: "party",
-    priceList: [
-      { name: "Photobooth", detail: "2 jam, tambah 1 jam Rp1 juta", price: "Rp2 juta" },
-      { name: "Guest Photobooth", detail: "Seharian", price: "Rp1 juta" },
+    sections: [
+      {
+        note: "Booth dan tim datang ke lokasi acara kamu.", onsite: true,
+        packs: [
+          { label: "Photobooth 2 jam", item: "PHOTOBOOTH 2 JAM", points: ["2 jam di lokasi acara"] },
+          { label: "Photobooth 3 jam", item: "PHOTOBOOTH 3 JAM", points: ["3 jam di lokasi acara"] },
+          { label: "Photobooth 4 jam", item: "PHOTOBOOTH 4 JAM", points: ["4 jam di lokasi acara"] },
+          { label: "Guest Photobooth", item: "GUEST PHOTOBOOTH (SEHARIAN)", points: ["Seharian"] },
+        ],
+      },
     ],
   },
   {
     slug: "holiday", name: "Holiday", group: "Others", icon: "holiday",
-    priceList: [
-      { name: "Holiday 1 jam", detail: "1 jam", price: "Rp1,5 juta" },
-      { name: "Holiday 3 jam", detail: "3 jam", price: "Rp2,5 juta" },
-      { name: "Holiday 4 jam", detail: "4 jam", price: "Rp3,5 juta" },
+    sections: [
+      {
+        note: "Tim menemani foto di lokasi liburan kamu.", onsite: true,
+        packs: [
+          { label: "1 jam", item: "HOLIDAY 1 JAM", points: ["1 jam"] },
+          { label: "3 jam", item: "HOLIDAY 3 JAM", points: ["3 jam"] },
+          { label: "4 jam", item: "HOLIDAY 4 JAM", points: ["4 jam"] },
+        ],
+      },
     ],
   },
 ];
@@ -213,7 +237,7 @@ export type PackOffer = {
   /** slug cabang → link booking dengan paket ini sudah terpilih. */
   links: Record<string, string>;
 };
-export type SectionOffer = { title?: string; note?: string; packs: PackOffer[] };
+export type SectionOffer = { title?: string; note?: string; onsite?: boolean; packs: PackOffer[] };
 
 export async function loadOffers(category: Category): Promise<SectionOffer[]> {
   const rooms = await loadRooms();
@@ -221,6 +245,7 @@ export async function loadOffers(category: Category): Promise<SectionOffer[]> {
     .map((section, s) => ({
       title: section.title,
       note: section.note,
+      onsite: section.onsite,
       packs: section.packs.flatMap((pack): PackOffer[] => {
         const links: Record<string, string> = {};
         let price = 0;

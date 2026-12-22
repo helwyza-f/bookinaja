@@ -9,7 +9,7 @@ const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 type Branch = { slug: string; name: string; address: string };
 
 export function PackagePicker({ sections, branches }: { sections: SectionOffer[]; branches: Branch[] }) {
-  const [picked, setPicked] = useState<{ pack: PackOffer; studio?: string } | null>(null);
+  const [picked, setPicked] = useState<{ pack: PackOffer; studio?: string; onsite?: boolean } | null>(null);
   const branchRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function PackagePicker({ sections, branches }: { sections: SectionOffer[]
                   key={pack.key}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setPicked({ pack, studio: section.title })}
+                  onClick={() => setPicked({ pack, studio: section.title, onsite: section.onsite })}
                   className={`flex flex-col rounded-lg border-2 p-5 text-left transition-colors ${
                     active ? "border-[#4f9d8d] bg-[#eaf5f1]" : "border-[#e1ebe8] bg-white hover:border-[#9fcabf]"
                   }`}
@@ -59,20 +59,21 @@ export function PackagePicker({ sections, branches }: { sections: SectionOffer[]
 
       {picked ? (
         <section ref={branchRef} className="mt-10 scroll-mt-20 rounded-lg bg-[#f4f9f7] p-5 sm:p-7">
-          <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">Pilih cabang</h2>
+          <h2 className="font-[family-name:var(--font-wi)] text-2xl font-bold">{picked.onsite ? "Pilih jadwal" : "Pilih cabang"}</h2>
           <p className="text-sm text-[#5f6b68]">
             {[picked.studio, picked.pack.label, rupiah(picked.pack.price)].filter(Boolean).join(", ")}
           </p>
           <ul className="mt-4 grid gap-3 md:grid-cols-3">
-            {[...branches]
+            {branches
+              .filter((b) => !picked.onsite || picked.pack.links[b.slug])
               .sort((a, b) => Number(!!picked.pack.links[b.slug]) - Number(!!picked.pack.links[a.slug]))
               .map((b) => {
               const href = picked.pack.links[b.slug];
               const body = (
                 <>
                   <span>
-                    <span className="block font-bold">{b.name}</span>
-                    <span className="block text-sm text-[#5f6b68]">{b.address}</span>
+                    <span className="block font-bold">{picked.onsite ? `Tim ${b.name}` : b.name}</span>
+                    <span className="block text-sm text-[#5f6b68]">{picked.onsite ? "Datang ke lokasi kamu" : b.address}</span>
                     <span className={`mt-2 block text-sm ${href ? "font-bold text-[#3f7f73]" : "text-[#6f7a77]"}`}>
                       {href ? "Pilih jadwal" : "Paket ini tidak ada di cabang ini"}
                     </span>
