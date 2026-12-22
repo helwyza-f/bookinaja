@@ -19,6 +19,8 @@ export const BRANCHES = [
   { slug: "wi-colombo", name: "Colombo", address: "Jl. Colombo, Ruko Tamara Kav. 2 & 3, Sleman" },
   { slug: "wi-kadipiro", name: "Kadipiro", address: "Jl. Wates Km. 2, Kadipiro No. 253, Ngestiharjo" },
   { slug: "wi-jcm", name: "Jogja City Mall", address: "Jogja City Mall, Lantai LG" },
+  { slug: "wi-sangaji", name: "AM Sangaji", address: "Jl. AM Sangaji, Cokrodiningratan, Jetis" },
+  { slug: "wi-solo", name: "Solo", address: "Jl. Wora Wari No. 5, Mangkubumen, Surakarta" },
 ] as const;
 
 const ESSENTIAL = ["1 pose", "1 background", "1 foto diedit", "1 cetak 20x25"];
