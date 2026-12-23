@@ -46,6 +46,11 @@ export function useWACall() {
   return c;
 }
 
+// Untuk layar yang juga dibuka tim outreach (tanpa provider telepon WhatsApp).
+export function useOptionalWACall() {
+  return useContext(WACallContext);
+}
+
 const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 
 // Meta menerima satu SDP utuh per request (tanpa trickle ICE) → tunggu

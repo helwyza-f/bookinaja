@@ -76,76 +76,11 @@ func (h *Handler) ensureInScope(c *gin.Context, id uuid.UUID) bool {
 	return true
 }
 
-// WorkLead = lead + catatan kontak terakhir, supaya tahu harus lanjut dari mana.
-type WorkLead struct {
-	Lead
-	LastRemark string `db:"last_remark" json:"last_remark"`
-}
-
-type Worklist struct {
-	Prospects     []WorkLead `json:"prospects"`
-	ProspectsLeft int        `json:"prospects_left"` // semua yang siap dihubungi, bukan cuma jatah hari ini
-	FollowUps     []WorkLead `json:"follow_ups"`
-	Interested    []WorkLead `json:"interested"`
-	MissingPhone  []WorkLead `json:"missing_phone"`
-	Quota         int        `json:"quota"`
-	DoneToday     int        `json:"done_today"`
-	Template      string     `json:"template"`
-}
-
-const workSelect = `
-	SELECT l.*, COALESCE((SELECT split_part(a.to_value,'|',2) FROM crm_lead_activities a
-		WHERE a.lead_id = l.id AND a.event_type = 'outreach'
-		ORDER BY a.created_at DESC LIMIT 1),'') AS last_remark
-	FROM leads l WHERE ` + outreachScopeSQL
-
 const readyProspectSQL = `
 	l.stage='new' AND l.contact_id IS NULL AND l.first_contacted_at IS NULL
-	AND l.next_follow_up_at IS NULL AND ` + validWASQL
+	AND ` + validWASQL
 
 const startOfTodaySQL = `date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'`
-
-func (r *Repository) Worklist(ctx context.Context, quota int) (*Worklist, error) {
-	out := &Worklist{Prospects: []WorkLead{}, FollowUps: []WorkLead{}, Interested: []WorkLead{}, MissingPhone: []WorkLead{}, Quota: quota}
-	if err := r.db.GetContext(ctx, &out.DoneToday, `
-		SELECT count(*) FROM leads WHERE contact_id IS NULL AND first_contacted_at >= `+startOfTodaySQL); err != nil {
-		return nil, err
-	}
-	if err := r.db.GetContext(ctx, &out.ProspectsLeft, `SELECT count(*) FROM leads l WHERE `+readyProspectSQL); err != nil {
-		return nil, err
-	}
-	if left := quota - out.DoneToday; left > 0 {
-		if err := r.db.SelectContext(ctx, &out.Prospects, workSelect+` AND `+readyProspectSQL+`
-			ORDER BY CASE l.priority WHEN 'prioritize' THEN 0 ELSE 1 END,
-				CASE l.fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
-				l.review_count DESC, l.created_at, l.name
-			LIMIT $1`, left); err != nil {
-			return nil, err
-		}
-	}
-	if err := r.db.SelectContext(ctx, &out.FollowUps, workSelect+`
-		AND l.stage <> 'lost' AND l.next_follow_up_at < `+startOfTodaySQL+` + interval '1 day'
-		ORDER BY l.next_follow_up_at LIMIT 200`); err != nil {
-		return nil, err
-	}
-	if err := r.db.SelectContext(ctx, &out.Interested, workSelect+`
-		AND l.stage <> 'lost' AND `+interestedSQL+`
-		ORDER BY l.last_contacted_at DESC LIMIT 200`); err != nil {
-		return nil, err
-	}
-	if err := r.db.SelectContext(ctx, &out.MissingPhone, workSelect+`
-		AND l.contact_id IS NULL AND l.stage <> 'lost'
-		AND (NOT (`+validWASQL+`) OR l.last_contact_outcome = 'wrong_number')
-		ORDER BY CASE l.priority WHEN 'prioritize' THEN 0 ELSE 1 END, l.city, l.name LIMIT 300`); err != nil {
-		return nil, err
-	}
-	tpl, err := r.OutreachTemplate(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out.Template = tpl
-	return out, nil
-}
 
 // OutreachTemplate mengembalikan template bersama; kosong = pakai bawaan panel.
 func (r *Repository) OutreachTemplate(ctx context.Context) (string, error) {
@@ -272,16 +207,6 @@ func (r *Repository) Summary(ctx context.Context, days int) (*Summary, error) {
 }
 
 // --- Handler ---
-
-// Worklist - GET /platform/leads/outreach.
-func (h *Handler) Worklist(c *gin.Context) {
-	out, err := h.repo.Worklist(c.Request.Context(), prospectQuota)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, out)
-}
 
 // SetPhone - POST /platform/leads/:id/phone.
 func (h *Handler) SetPhone(c *gin.Context) {

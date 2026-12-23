@@ -133,8 +133,8 @@ export function OutreachResultDialog({
           {closed ? (
             <p className="text-sm text-muted-foreground">
               {outcome === "wrong_number"
-                ? "Lead ini pindah ke daftar Lengkapi nomor."
-                : "Lead ini ditutup dan tidak muncul lagi di daftar."}
+                ? "Statusnya jadi Belum ada nomor, sampai nomor yang benar diisi."
+                : "Statusnya jadi Tidak tertarik dan tidak perlu dihubungi lagi."}
             </p>
           ) : (
             <div className="grid gap-1.5">

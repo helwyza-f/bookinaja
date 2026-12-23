@@ -252,7 +252,7 @@ export function ImportLeadsDialog({
     >
       <DialogTrigger asChild>
         <Button variant="outline">
-          <Upload className="mr-2 h-4 w-4" />
+          <Upload className="h-4 w-4" />
           Impor
         </Button>
       </DialogTrigger>
@@ -398,7 +398,7 @@ export function ImportLeadsDialog({
                 Ganti file
               </Button>
               <Button onClick={commit} disabled={busy || mappedCount === 0}>
-                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 Impor {mappedCount} baris
               </Button>
             </DialogFooter>

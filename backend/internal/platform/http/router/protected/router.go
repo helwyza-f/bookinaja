@@ -197,9 +197,8 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 				crmArea.GET("/crm/me", cfg.LeadsHandler.MeCRM)
 				crmArea.GET("/leads", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.List)
 				crmArea.GET("/leads/stats", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Stats)
-				crmArea.GET("/leads/today", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Today)
 				// Outreach: satu-satunya bagian lead yang terbuka untuk anggota terbatas.
-				crmArea.GET("/leads/outreach", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Worklist)
+				crmArea.GET("/leads/table", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Table)
 				crmArea.GET("/leads/outreach-template", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.GetTemplate)
 				crmArea.PUT("/leads/outreach-template", middleware.RequireCRMPermission("team.manage"), cfg.LeadsHandler.PutTemplate)
 				crmArea.GET("/leads/outreach-summary", middleware.RequireCRMPermission("reports.read"), cfg.LeadsHandler.Summary)
