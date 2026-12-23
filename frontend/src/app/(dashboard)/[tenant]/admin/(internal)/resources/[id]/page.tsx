@@ -865,7 +865,7 @@ export default function ResourceDetailPage() {
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Granularitas slot mulai</div>
                 <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  <b>Auto</b> = fleksibel: customer bisa mulai tiap 15 menit kapan pun slot kosong, lepas dari durasi. Set manual (30/60) kalau mau slot lebih sedikit.
+                  <b>Auto</b> = customer bisa mulai tiap 15 menit selama slot kosong. Paket di bawah 15 menit mengikuti durasinya. Pilih 30 atau 60 kalau mau pilihan jam lebih sedikit.
                 </p>
                 <div className="flex gap-2">
                   {[0, 15, 30, 60].map((v) => (
