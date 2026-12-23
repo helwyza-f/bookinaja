@@ -1,3 +1,5 @@
+import 'package_groups.dart';
+
 // Model resource sisi admin (tenant). Endpoints:
 //   GET  /admin/resources/list        → daftar ringkas + jumlah opsi/addon
 //   GET  /resources-all/:id           → detail + items
@@ -171,6 +173,7 @@ class ResourceItem {
   final bool isDefault;
   final ItemTimeLock timeLock;
   final ItemDayLock dayLock;
+  final String group; // kategori paket (metadata.group), boleh kosong
 
   const ResourceItem({
     this.id = '',
@@ -182,6 +185,7 @@ class ResourceItem {
     this.isDefault = false,
     this.timeLock = const ItemTimeLock(),
     this.dayLock = const ItemDayLock(),
+    this.group = '',
   });
 
   bool get isMain => itemType.toLowerCase() != kItemAddon;
@@ -204,6 +208,7 @@ class ResourceItem {
       isDefault: j['is_default'] == true,
       timeLock: tl is Map ? ItemTimeLock.fromJson(Map<String, dynamic>.from(tl)) : const ItemTimeLock(),
       dayLock: dl is Map ? ItemDayLock.fromJson(Map<String, dynamic>.from(dl)) : const ItemDayLock(),
+      group: packageGroupFromMetadata(metaMap),
     );
   }
 
@@ -222,6 +227,7 @@ class ResourceItem {
       map['metadata'] = {
         'time_lock': timeLock.toJson(),
         'day_lock': dayLock.toJson(),
+        'group': group,
       };
     }
     return map;
@@ -237,6 +243,7 @@ class ResourceItem {
     bool? isDefault,
     ItemTimeLock? timeLock,
     ItemDayLock? dayLock,
+    String? group,
   }) =>
       ResourceItem(
         id: id ?? this.id,
@@ -246,6 +253,7 @@ class ResourceItem {
         unitDuration: unitDuration ?? this.unitDuration,
         timeLock: timeLock ?? this.timeLock,
         dayLock: dayLock ?? this.dayLock,
+        group: group ?? this.group,
         itemType: itemType ?? this.itemType,
         isDefault: isDefault ?? this.isDefault,
       );

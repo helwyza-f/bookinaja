@@ -32,6 +32,8 @@ export function SlotPicker({
   spanMinutes = 0,
   onSelect,
   accentColor = "var(--bookinaja-600)",
+  loading = false,
+  onNextDay,
 }: {
   slots: PickerSlot[];
   selected: string | null;
@@ -40,6 +42,10 @@ export function SlotPicker({
   onSelect: (time: string) => void;
   /** Warna aksen (CSS color). Admin: var token; customer: warna tema tenant. */
   accentColor?: string;
+  /** Jadwal tanggal ini belum termuat: tampilkan kerangka, jangan pilih tab dulu. */
+  loading?: boolean;
+  /** Tampilkan tombol ke hari berikutnya saat tak ada slot tersisa. */
+  onNextDay?: () => void;
 }) {
   const groups: Group[] = useMemo(() => {
     const by = new Map<string, PickerSlot[]>();
@@ -58,13 +64,14 @@ export function SlotPicker({
     return out;
   }, [slots]);
 
-  // Tab awal = periode slot terpilih (reschedule) atau periode pertama. Dihitung
-  // sekali via initializer; navigasi tab selanjutnya murni dari klik user.
+  // Tab awal = periode slot terpilih, atau periode pertama yang masih ada slotnya.
+  // Begitu user menekan tab / memilih slot, tab tak lagi berpindah sendiri. Beri
+  // `key` per tanggal & paket supaya pilihan otomatis diulang saat itu berganti.
   const groupOfSelected = selected
     ? groups.findIndex((g) => g.slots.some((s) => s.time === selected))
     : -1;
 
-  const [active, setActive] = useState(groupOfSelected >= 0 ? groupOfSelected : 0);
+  const [pickedName, setPickedName] = useState<string | null>(null);
 
   // Ikut pindah ke periode slot terpilih saat `selected` berubah dari luar - mis.
   // prefill ?time= dari tap slot di PDP (di-set setelah slot termuat), atau
@@ -75,13 +82,27 @@ export function SlotPicker({
   const [syncedSelected, setSyncedSelected] = useState(selected);
   if (selected !== syncedSelected) {
     setSyncedSelected(selected);
-    if (groupOfSelected >= 0) setActive(groupOfSelected);
+    if (groupOfSelected >= 0) setPickedName(groups[groupOfSelected].name);
   }
 
-  // Clamp saat render (bukan effect) agar tetap valid ketika set periode menyusut
-  // (ganti tanggal) - tak perlu setState di effect.
-  const act = Math.min(Math.max(active, 0), Math.max(0, groups.length - 1));
+  if (loading) {
+    return (
+      <div className="animate-pulse space-y-2.5" role="status" aria-label="Memuat jadwal">
+        <div className="h-[46px] rounded-xl bg-slate-100 dark:bg-white/5" />
+        <div className="grid grid-cols-4 gap-2">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="h-10 rounded-lg bg-slate-100 dark:bg-white/5" />
+          ))}
+        </div>
+      </div>
+    );
+  }
   if (groups.length === 0) return null;
+
+  const pickedIndex = groups.findIndex((g) => g.name === pickedName);
+  const firstAvailable = groups.findIndex((g) => g.slots.some((s) => s.available));
+  const act =
+    [pickedIndex, groupOfSelected, firstAvailable].find((i) => i >= 0) ?? 0;
 
   const selStartMin =
     slots.find((s) => s.time === selected)?.startMin ?? null;
@@ -107,6 +128,7 @@ export function SlotPicker({
   // Semua jam mulai hari ini sudah lewat (mis. paket 08–17 dibuka jam 18:00) -
   // bukan "penuh"; arahkan pilih tanggal lain.
   const allPast = slots.length > 0 && slots.every((s) => s.past);
+  const noneLeft = firstAvailable < 0;
 
   return (
     <div className="space-y-2.5">
@@ -132,7 +154,7 @@ export function SlotPicker({
                   <button
                     key={g.name}
                     type="button"
-                    onClick={() => setActive(i)}
+                    onClick={() => setPickedName(g.name)}
                     className="flex flex-col items-center justify-center rounded-lg py-2 leading-none"
                   >
                     <span
@@ -229,11 +251,26 @@ export function SlotPicker({
         })}
       </div>
 
+      {noneLeft && onNextDay && (
+        <button
+          type="button"
+          onClick={onNextDay}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold transition-colors"
+          style={{
+            backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
+            color: accentColor,
+          }}
+        >
+          {allPast ? "Lihat besok" : "Slot tanggal ini habis, lihat hari berikutnya"}
+          <span aria-hidden>→</span>
+        </button>
+      )}
+
       {/* Banner lompat ke periode tersedia saat tab aktif kosong */}
       {!single && !allPast && activeAvail === 0 && nextAvailable >= 0 && (
         <button
           type="button"
-          onClick={() => setActive(nextAvailable)}
+          onClick={() => setPickedName(groups[nextAvailable].name)}
           className="flex w-full items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition-colors"
           style={{
             backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,

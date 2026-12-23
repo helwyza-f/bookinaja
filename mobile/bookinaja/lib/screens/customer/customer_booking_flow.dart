@@ -21,6 +21,7 @@ import '../../ui/analytics.dart';
 import '../../ui/active_pricing_banner.dart';
 import '../../ui/responsive.dart';
 import '../../widgets/booking_questions_fields.dart';
+import '../../widgets/package_group_view.dart';
 
 /// Alur booking customer untuk satu resource: paket → jadwal → slot → durasi →
 /// add-on → promo → ringkasan. Struktur & interaksi mengikuti sisi admin
@@ -491,17 +492,23 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
     ),
   );
 
-  Widget _packages(CustomerBookingController c) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final p in c.packages)
-        _choice(
-          '${p.name} · Rp${rupiah(p.price)}/${p.unitLabel}',
-          c.pkg?.id == p.id,
-          () => c.selectPackage(p),
-        ),
-    ],
+  Widget _packages(CustomerBookingController c) => PackageGroupView<TenantPackage>(
+    packages: c.packages,
+    selected: c.pkg,
+    groupOf: (p) => p.group,
+    nameOf: (p) => p.name,
+    builder: (visible, label) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final p in visible)
+          _choice(
+            '${label(p)} · Rp${rupiah(p.price)}/${p.unitLabel}',
+            c.pkg?.id == p.id,
+            () => c.selectPackage(p),
+          ),
+      ],
+    ),
   );
 
   Widget _addonsRow(CustomerBookingController c) => Wrap(
@@ -768,6 +775,7 @@ class _CustomerBookingFlowState extends State<CustomerBookingFlow> {
       selected: c.slot,
       spanMinutes: c.unitMinutes * c.duration,
       onSelect: c.selectSlot,
+      onNextDay: () => c.setDate(DateTime(c.date.year, c.date.month, c.date.day + 1)),
     );
   }
 

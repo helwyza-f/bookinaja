@@ -39,6 +39,8 @@ import {
 } from "@/components/tenant/public/landing/builder-renderer";
 import { normalizeThemeConfig } from "@/lib/page-builder";
 import { isInterdayUnit, unitWord } from "@/lib/price-units";
+import { itemsInGroup, packageGroupNames, shortPackageName } from "@/lib/package-groups";
+import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
 
 type ResourceItem = {
   id: string;
@@ -187,6 +189,7 @@ export default function ResourceDetailPage() {
 
   const aboutText = String(resource?.about || "").trim();
 
+  const [pickedGroup, setPickedGroup] = useState("");
   const mainItems = useMemo(
     () => (resource?.items || []).filter(isMainItem),
     [resource?.items],
@@ -379,6 +382,9 @@ export default function ResourceDetailPage() {
     return Array.from(new Set(images));
   }, [resource?.image_url, resource?.gallery]);
 
+  const packageGroups = packageGroupNames(mainItems);
+  const activeGroup = pickedGroup || packageGroups[0] || "";
+
   const peekDateParam = format(peekDate, "yyyy-MM-dd");
   const bookHref = isDirectSale
     ? `/orders/${params.id}`
@@ -539,8 +545,17 @@ export default function ResourceDetailPage() {
                 themeVisuals={themeVisuals}
                 title={isDirectSale ? "Pilihan produk" : "Pilihan paket"}
               />
+              {packageGroups.length ? (
+                <PackageGroupTabs
+                  groups={packageGroups}
+                  active={activeGroup}
+                  onChange={setPickedGroup}
+                  primaryColor={activeTheme.primary_color}
+                  textClass={themeVisuals.titleClass}
+                />
+              ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
-                {mainItems.map((item) => (
+                {(packageGroups.length ? itemsInGroup(mainItems, activeGroup) : mainItems).map((item) => (
                   <div
                     key={item.id}
                     className={cn(
@@ -551,7 +566,7 @@ export default function ResourceDetailPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className={cn("text-base font-semibold", themeVisuals.titleClass)}>
-                          {item.name}
+                          {packageGroups.length ? shortPackageName(item) : item.name}
                         </div>
                         {!isDirectSale && item.unit_duration ? (
                           <div className={cn("mt-1 flex items-center gap-1 text-xs", themeVisuals.mutedClass)}>
@@ -691,6 +706,8 @@ export default function ResourceDetailPage() {
                     )}
                   </div>
                   <SlotPicker
+                    key={peekDateParam}
+                    onNextDay={() => setPeekDate(addDays(peekDate, 1))}
                     slots={peekPickerSlots}
                     selected={null}
                     onSelect={(t) => router.push(slotHref(t))}

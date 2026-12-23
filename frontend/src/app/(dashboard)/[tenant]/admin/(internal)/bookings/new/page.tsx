@@ -60,6 +60,14 @@ import { useAdminSession } from "@/components/dashboard/admin-session-context";
 import { OperationsLockedWall, useOperationsLocked } from "@/components/dashboard/operations-locked-wall";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 import { interdayStartCopy, isInterdayUnit, maxInterdayUnits, unitWord } from "@/lib/price-units";
+import {
+  itemsInGroup,
+  packageGroupNames,
+  packageGroupOf,
+  shortPackageName,
+  UNGROUPED_LABEL,
+} from "@/lib/package-groups";
+import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
 
 type ResourceItem = {
   id: string;
@@ -72,6 +80,7 @@ type ResourceItem = {
   metadata?: {
     time_lock?: { enabled?: boolean; from?: string; to?: string };
     day_lock?: { enabled?: boolean; days?: number[] };
+    group?: string;
   } | null;
 };
 
@@ -164,6 +173,8 @@ export default function NewManualBookingPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
+  // Resource + tanggal yang jadwalnya sudah termuat; beda = masih memuat.
+  const [busyLoadedFor, setBusyLoadedFor] = useState("");
   const [slotIntervalMin, setSlotIntervalMin] = useState<number>(0); // 0 = Auto
   const [isReturning, setIsReturning] = useState(false);
   // Step pilih unit (paritas mobile _resourceStep): pencarian + filter kategori.
@@ -199,6 +210,7 @@ export default function NewManualBookingPage() {
   const [customTimeInput, setCustomTimeInput] = useState("");
   const [durationValue, setDurationValue] = useState(1);
   const [selectedMainId, setSelectedMainId] = useState("");
+  const [pickedGroup, setPickedGroup] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [promoCode, setPromoCode] = useState("");
   const [promoPreview, setPromoPreview] = useState<{
@@ -356,6 +368,17 @@ export default function NewManualBookingPage() {
     [currentResource],
   );
 
+  // Kategori paket (opsional): kosong = daftar datar seperti biasa.
+  const packageGroups = packageGroupNames(mainServiceOptions);
+  const activeGroup =
+    pickedGroup ||
+    (selectedItem && (packageGroupOf(selectedItem) || UNGROUPED_LABEL)) ||
+    packageGroups[0] ||
+    "";
+  const visiblePackages = packageGroups.length
+    ? itemsInGroup(mainServiceOptions, activeGroup)
+    : mainServiceOptions;
+
   const addonOptions = useMemo(
     () =>
       enableAddons
@@ -381,11 +404,12 @@ export default function NewManualBookingPage() {
       if (isInterday) {
         setSelectedTime(tenantOpenTime);
       } else {
+        let alive = true; // jawaban tanggal lama tak boleh menimpa yang baru
+        const day = format(date, "yyyy-MM-dd");
         api
-          .get(
-            `/guest/availability/${selectedResourceId}?date=${format(date, "yyyy-MM-dd")}`,
-          )
+          .get(`/guest/availability/${selectedResourceId}?date=${day}`)
           .then((res) => {
+            if (!alive) return;
             const normalized = (
               (res.data.busy_slots || []) as AvailabilitySlot[]
             ).map((slot) => {
@@ -397,7 +421,15 @@ export default function NewManualBookingPage() {
             const iv = Number(res.data.slot_interval_minutes);
             setSlotIntervalMin(Number.isFinite(iv) && iv >= 0 ? iv : 0);
           })
-          .catch(() => setBusySlots([]));
+          .catch(() => {
+            if (alive) setBusySlots([]);
+          })
+          .finally(() => {
+            if (alive) setBusyLoadedFor(`${selectedResourceId}|${day}`);
+          });
+        return () => {
+          alive = false;
+        };
       }
     }
   }, [selectedResourceId, date, isInterday, tenantOpenTime]);
@@ -971,6 +1003,7 @@ export default function NewManualBookingPage() {
                     onClick={() => {
                       setSelectedResourceId(r.id);
                       setSelectedMainId("");
+                      setPickedGroup("");
                       setSelectedTime("");
                       setSelectedAddons([]);
                     }}
@@ -1078,12 +1111,21 @@ export default function NewManualBookingPage() {
             {/* 02 PAKET */}
             <div className="space-y-2.5">
               <StepLabel n="02" title="Paket" />
+              {packageGroups.length ? (
+                <PackageGroupTabs
+                  groups={packageGroups}
+                  active={activeGroup}
+                  onChange={setPickedGroup}
+                  primaryColor="var(--bookinaja-600)"
+                  textClass="text-slate-800 dark:text-slate-100"
+                />
+              ) : null}
               {mainServiceOptions.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {mainServiceOptions.map((item) => (
+                  {visiblePackages.map((item) => (
                     <Choice
                       key={item.id}
-                      label={`${item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${unitWord(item.price_unit)}` : ""}`}
+                      label={`${packageGroups.length ? shortPackageName(item) : item.name} · Rp${item.price.toLocaleString("id-ID")}${item.price_unit ? `/${unitWord(item.price_unit)}` : ""}`}
                       active={selectedMainId === item.id}
                       onClick={() => {
                         setSelectedMainId(item.id);
@@ -1260,6 +1302,17 @@ export default function NewManualBookingPage() {
                     </div>
 
                     <SlotPicker
+                      key={`${date ? format(date, "yyyy-MM-dd") : ""}-${selectedMainId}`}
+                      loading={!!date && busyLoadedFor !== `${selectedResourceId}|${format(date, "yyyy-MM-dd")}`}
+                      onNextDay={
+                        date
+                          ? () => {
+                              setDate(addDays(date, 1));
+                              setSelectedTime("");
+                              setIsCustomStart(false);
+                            }
+                          : undefined
+                      }
                       slots={pickerSlots}
                       selected={isCustomStart ? null : selectedTime || null}
                       spanMinutes={selectedItem ? (selectedItem.unit_duration || 60) * durationValue : 0}

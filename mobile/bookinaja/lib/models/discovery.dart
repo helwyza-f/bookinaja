@@ -1,6 +1,7 @@
 import 'price_units.dart';
 import 'fnb_item.dart';
 import 'review.dart';
+import 'package_groups.dart';
 
 /// Ringkasan tenant untuk daftar Discover (GET /public/tenants → items[]).
 class TenantDirectoryItem {
@@ -419,6 +420,7 @@ class TenantPackage {
   final int price;
   final String priceUnit;
   final int unitDuration;
+  final String group; // kategori paket (metadata.group), boleh kosong
 
   const TenantPackage({
     required this.id,
@@ -427,6 +429,7 @@ class TenantPackage {
     this.price = 0,
     this.priceUnit = '',
     this.unitDuration = 60,
+    this.group = '',
   });
 
   factory TenantPackage.fromJson(Map<String, dynamic> j) => TenantPackage(
@@ -438,6 +441,7 @@ class TenantPackage {
     unitDuration: j['unit_duration'] is num
         ? (j['unit_duration'] as num).toInt()
         : 60,
+    group: packageGroupFromMetadata(j['metadata']),
   );
 
   bool get isInterday => isInterdayUnit(priceUnit);

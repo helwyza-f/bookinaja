@@ -57,9 +57,10 @@ BEGIN
 
   -- pelanggan contoh
   FOR i IN 1..array_length(names,1) LOOP
-    INSERT INTO customers (tenant_id, name, phone, account_status, registration_source)
-    VALUES (p_tenant, names[i], '62899' || lpad(t_idx::text,4,'0') || lpad(i::text,3,'0'), 'verified', 'demo')
-    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name
+    INSERT INTO customers (tenant_id, name, phone, account_status, account_stage, registration_source)
+    VALUES (p_tenant, names[i], '62899' || lpad(t_idx::text,4,'0') || lpad(i::text,3,'0'), 'verified', 'provisioned', 'demo')
+    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name,
+      account_stage = COALESCE(customers.account_stage, EXCLUDED.account_stage)
     RETURNING id INTO cid;
     cust := cust || cid;
   END LOOP;

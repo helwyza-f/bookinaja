@@ -13,6 +13,7 @@ import '../models/catalog.dart';
 import '../models/price_units.dart';
 import '../models/customer.dart';
 import '../widgets/booking_questions_fields.dart';
+import '../widgets/package_group_view.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
@@ -542,17 +543,24 @@ class _FlowState extends State<_Flow> {
 
         Container(key: _paketKey),
         _stepLabel('02', 'Paket'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final p in r.packages)
-              _choice(
-                '${p.name} · Rp${rupiah(p.price)}/${p.unitLabel}',
-                c.pkg?.itemId == p.itemId,
-                () => c.selectPackage(p),
-              ),
-          ],
+        PackageGroupView<ResourcePackage>(
+          key: ValueKey('paket-${r.resourceId}'),
+          packages: r.packages,
+          selected: c.pkg,
+          groupOf: (p) => p.group,
+          nameOf: (p) => p.name,
+          builder: (visible, label) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final p in visible)
+                _choice(
+                  '${label(p)} · Rp${rupiah(p.price)}/${p.unitLabel}',
+                  c.pkg?.itemId == p.itemId,
+                  () => c.selectPackage(p),
+                ),
+            ],
+          ),
         ),
 
         if (c.pkg != null) ...[
@@ -1879,6 +1887,7 @@ class _FlowState extends State<_Flow> {
           spanMinutes: c.unitMinutes * c.duration,
           onSelect: c.selectSlot,
           startMinOverride: c.customStartMin,
+          onNextDay: () => c.setDate(DateTime(c.date.year, c.date.month, c.date.day + 1)),
         ),
       ],
     );

@@ -49,6 +49,7 @@ import { uploadFileInChunks } from "@/lib/chunk-upload";
 import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import ResourceDetailLoading from "./loading";
 import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
+import { packageGroupOf } from "@/lib/package-groups";
 
 const STATUS_ACTIVE = "available";
 const STATUS_INACTIVE = "maintenance";
@@ -762,6 +763,7 @@ export default function ResourceDetailPage() {
                         ) : null}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {packageGroupOf(item) ? `${packageGroupOf(item)} · ` : ""}
                         Per {priceUnitLabel(item.price_unit)}
                         {(item.unit_duration || 0) > 0 ? ` · ${durationLabel(item.unit_duration)}` : ""}
                       </div>
@@ -966,6 +968,7 @@ export default function ResourceDetailPage() {
         resourceId={resourceId}
         resourceName={resource?.name || "Unit"}
         businessCategory={businessCategory}
+        groupOptions={[...new Set(mainItems.map(packageGroupOf).filter(Boolean))]}
         onSuccess={() => fetchData(false)}
       />
 

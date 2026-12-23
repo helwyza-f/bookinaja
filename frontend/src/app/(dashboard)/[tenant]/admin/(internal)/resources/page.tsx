@@ -295,7 +295,7 @@ export default function ResourcesPage() {
     <div className="mx-auto max-w-[900px] space-y-4 px-3 pb-24 pt-3 font-plus-jakarta md:px-4">
       {/* Header - judul + tombol buat (mirror appbar + FAB mobile). */}
       <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bookinaja-50)] text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.12)] dark:text-[var(--bookinaja-200)]">
               {labels.icon}

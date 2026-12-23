@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../config.dart';
 import '../models/catalog.dart';
+import '../models/package_groups.dart';
 import '../utils/slot_engine.dart';
 
 /// Katalog resource + ketersediaan slot, untuk flow buat booking.
@@ -63,6 +64,7 @@ class CatalogRepository {
           lockFromMin: _lockWindow(m['metadata'])?.$1,
           lockToMin: _lockWindow(m['metadata'])?.$2,
           lockDays: _lockDays(m['metadata']),
+          group: packageGroupFromMetadata(m['metadata']),
         ));
       }
       if (packages.isEmpty) continue; // resource tanpa paket tak bisa dibooking

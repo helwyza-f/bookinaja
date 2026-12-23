@@ -279,9 +279,7 @@ func (s *Service) UpdateItem(ctx context.Context, id string, item ResourceItem) 
 	if item.ResourceID == uuid.Nil {
 		item.ResourceID = existing.ResourceID
 	}
-	if item.Metadata == nil {
-		item.Metadata = existing.Metadata
-	}
+	item.Metadata = mergeItemMetadata(existing.Metadata, item.Metadata)
 
 	err = s.repo.UpdateItem(ctx, uID, item)
 	if err == nil {
