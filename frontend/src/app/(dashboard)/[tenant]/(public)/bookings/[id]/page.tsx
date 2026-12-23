@@ -964,6 +964,49 @@ export default function ResourceBookingDetail() {
     }
   };
 
+  // Yang masih kurang sebelum bisa lanjut, urut dari atas halaman. Tombol bawah
+  // menyebutkannya dan mengantar ke bagian itu, bukan sekadar pudar.
+  const blocker = ((): { label: string; hint: string; target: string } | null => {
+    if (!selectedMainId)
+      return { label: "Pilih layanan", hint: "Pilih layanan dulu untuk melihat jam yang kosong.", target: "bk-layanan" };
+    if (!selectedTime || !date)
+      return { label: "Pilih jam", hint: "Belum ada jam yang dipilih.", target: "bk-jadwal" };
+    if (selectedRangeState.isPast)
+      return { label: "Pilih jam lain", hint: `Jam ${selectedTime} sudah lewat.`, target: "bk-jadwal" };
+    if (selectedRangeState.isBusy)
+      return {
+        label: "Pilih jam lain",
+        hint:
+          durationValue > 1
+            ? `Jadwal mulai ${selectedTime} bentrok dengan booking lain. Ganti jam atau kurangi durasi.`
+            : `Jam ${selectedTime} sudah terisi.`,
+        target: "bk-jadwal",
+      };
+    if (phoneStatus === "invalid")
+      return { label: "Cek nomor WhatsApp", hint: "Nomor WhatsApp tidak valid.", target: "bk-wa" };
+    if (phoneStatus !== "valid")
+      return { label: "Isi nomor WhatsApp", hint: "Isi nomor WhatsApp untuk menerima e-ticket.", target: "bk-wa" };
+    if (needsOwnerOtp)
+      return { label: "Verifikasi nomor", hint: "Nomor ini sudah terdaftar. Masukkan kode dari WhatsApp.", target: "bk-otp" };
+    if (!isReturning && !custName.trim())
+      return { label: "Isi nama", hint: "Isi nama untuk membuat akun.", target: "bk-nama" };
+    const missingQ = missingRequired(bookingQuestions, qAnswers);
+    if (missingQ)
+      return { label: "Lengkapi formulir", hint: `Mohon isi: ${missingQ}`, target: "bk-tanya" };
+    return null;
+  })();
+  const checkingPhone = phoneStatus === "validating";
+
+  const goToBlocker = () => {
+    if (!blocker) return;
+    if (blocker.target === "bk-tanya") setQShowErrors(true);
+    const el = document.getElementById(blocker.target);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (blocker.target !== "bk-layanan" && blocker.target !== "bk-jadwal")
+      el.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true });
+  };
+
   const openConfirm = () => {
     if (phoneStatus !== "valid") return toast.error("Nomor WhatsApp tidak valid");
     if (needsOwnerOtp) return toast.error("Verifikasi nomor dengan kode OTP dulu");
@@ -1169,7 +1212,7 @@ export default function ResourceBookingDetail() {
           )}
         >
           {/* STEP 1: PAKET */}
-          <section className="space-y-4">
+          <section id="bk-layanan" className="scroll-mt-20 space-y-4">
             <div className="flex items-center gap-2 px-1">
               <span
                 className="flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-semibold text-white"
@@ -1255,6 +1298,7 @@ export default function ResourceBookingDetail() {
 
           {/* STEP 2: WAKTU / TANGGAL */}
           <section
+            id="bk-jadwal"
             ref={step2Ref}
             className="space-y-4 pt-4 border-t border-slate-100 dark:border-white/5 scroll-mt-20"
           >
@@ -1715,7 +1759,7 @@ export default function ResourceBookingDetail() {
                     </div>
                   ) : null}
 
-                  <div className="space-y-1.5">
+                  <div id="bk-wa" className="scroll-mt-20 space-y-1.5">
                     <Label className={cn("ml-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
                       WhatsApp Aktif
                     </Label>
@@ -1810,7 +1854,7 @@ export default function ResourceBookingDetail() {
                     </div>
                   ) : null}
                   {needsOwnerOtp ? (
-                    <div className="space-y-3">
+                    <div id="bk-otp" className="scroll-mt-20 space-y-3">
                         <div className="space-y-1.5">
                           <Label className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
                             Kode OTP
@@ -1860,7 +1904,7 @@ export default function ResourceBookingDetail() {
                     </div>
                   ) : null}
                   {phoneStatus === "valid" && !isReturning ? (
-                    <div className="space-y-1.5">
+                    <div id="bk-nama" className="scroll-mt-20 space-y-1.5">
                       <Label className={cn("px-1 text-[10px] font-semibold uppercase tracking-[0.08em]", themeVisuals.eyebrowMutedClass)}>
                         Nama
                       </Label>
@@ -1877,13 +1921,14 @@ export default function ResourceBookingDetail() {
                   ) : null}
                 </div>
                 {bookingQuestions.length > 0 ? (
-                  <BookingQuestionsFields
-                    className="mt-6"
-                    questions={bookingQuestions}
-                    value={qAnswers}
-                    onChange={setQAnswers}
-                    showErrors={qShowErrors}
-                  />
+                  <div id="bk-tanya" className="mt-6 scroll-mt-20">
+                    <BookingQuestionsFields
+                      questions={bookingQuestions}
+                      value={qAnswers}
+                      onChange={setQAnswers}
+                      showErrors={qShowErrors}
+                    />
+                  </div>
                 ) : null}
                 <div className="mt-6 space-y-2">
                   <div className="flex items-center justify-between px-1">
@@ -1986,33 +2031,50 @@ export default function ResourceBookingDetail() {
                 </>
               )}
             </div>
-            <Button
-              disabled={
-                phoneStatus !== "valid" ||
-                !selectedTime ||
-                isSubmitting ||
-                (!isReturning && !custName.trim()) ||
-                needsOwnerOtp ||
-                selectedRangeState.isPast ||
-                selectedRangeState.isBusy
-              }
-              onClick={openConfirm}
-              className="h-14 w-full gap-2 rounded-2xl text-sm font-semibold uppercase tracking-[0.08em] text-white shadow-xl transition-all active:scale-95 active:border-b-0 md:h-14 md:w-auto md:px-10"
-              style={{
-                backgroundColor: activeTheme.primary_color,
-                borderBottom: `4px solid ${activeTheme.accent_color}`,
-                boxShadow: `0 14px 28px -10px ${activeTheme.primary_color}80`,
-              }}
-            >
-              {isSubmitting ? (
-                <Loader2 className="animate-spin size-5" />
-              ) : (
-                <>
-                  SIMPAN & LANJUT{" "}
-                  <ChevronRight strokeWidth={4} size={18} />
-                </>
-              )}
-            </Button>
+            <div className="space-y-1.5">
+              {blocker && selectedMainId && !checkingPhone ? (
+                <p
+                  role="status"
+                  className={cn(
+                    "text-[11px] font-medium md:max-w-72 md:text-right",
+                    selectedRangeState.isPast || selectedRangeState.isBusy
+                      ? "text-red-600 dark:text-red-400"
+                      : themeVisuals.mutedClass,
+                  )}
+                >
+                  {blocker.hint}
+                </p>
+              ) : null}
+              <Button
+                disabled={isSubmitting || checkingPhone}
+                onClick={blocker ? goToBlocker : openConfirm}
+                className={cn(
+                  "h-14 w-full gap-2 rounded-2xl text-sm font-semibold uppercase tracking-[0.08em] transition-all active:scale-95 md:w-full md:px-10",
+                  blocker ? "border text-slate-900 shadow-none dark:text-white" : "text-white shadow-xl active:border-b-0",
+                )}
+                style={
+                  blocker
+                    ? {
+                        backgroundColor: `color-mix(in srgb, ${activeTheme.primary_color} 12%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${activeTheme.primary_color} 45%, transparent)`,
+                      }
+                    : {
+                        backgroundColor: activeTheme.primary_color,
+                        borderBottom: `4px solid ${activeTheme.accent_color}`,
+                        boxShadow: `0 14px 28px -10px ${activeTheme.primary_color}80`,
+                      }
+                }
+              >
+                {isSubmitting || checkingPhone ? (
+                  <Loader2 className="animate-spin size-5" />
+                ) : (
+                  <>
+                    {blocker ? blocker.label : "Simpan & lanjut"}{" "}
+                    <ChevronRight strokeWidth={4} size={18} />
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
