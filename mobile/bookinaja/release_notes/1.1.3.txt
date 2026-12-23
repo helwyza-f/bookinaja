@@ -1,0 +1,5 @@
+• Bookinaja Pay: tarik saldo kapan saja mulai Rp10.000, lengkap dengan ringkasan, status cair tiap transaksi, dan bukti transfer.
+• Paket kini tampil per kategori saat membuat booking, dan kategorinya bisa diatur di form paket.
+• Pilih jam lebih cepat: langsung ke jam yang masih kosong, ada tombol lihat besok bila hari itu habis.
+• Pesan WhatsApp dari nomor bisnis: lihat isi pesan dan kirim pesan tes.
+• Perbaikan tampilan lainnya.
