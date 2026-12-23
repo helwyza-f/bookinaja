@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/helwiza/backend/internal/platform/security"
 	"github.com/helwiza/backend/internal/tenant"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 )
 
 func AuthMiddleware(db *sqlx.DB) gin.HandlerFunc {
@@ -334,10 +336,33 @@ func PlatformOnly() gin.HandlerFunc {
 // CRMAccess mengizinkan platform admin (owner, akses penuh) ATAU anggota PIC CRM
 // (token role=crm_pic). Dipakai untuk rute modul CRM/leads di admin.bookinaja.com.
 // Rute platform lain tetap PlatformOnly sehingga PIC tak bisa menyentuhnya.
-func CRMAccess() gin.HandlerFunc {
+// Status & izin anggota dibaca langsung dari DB: akun yang dinonaktifkan atau
+// dikurangi izinnya langsung terkunci tanpa menunggu token kedaluwarsa.
+func CRMAccess(db *sqlx.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role := c.GetString("userRole")
-		if role == "platform_admin" || role == "crm_pic" {
+		if role == "platform_admin" {
+			c.Next()
+			return
+		}
+		if role == "crm_pic" && db != nil {
+			var member struct {
+				Email string         `db:"email"`
+				Perms pq.StringArray `db:"permission_keys"`
+			}
+			err := db.GetContext(c.Request.Context(), &member, `
+				SELECT email, permission_keys FROM crm_pic_members
+				WHERE id::text=$1 AND status='active' AND password_hash<>''`, c.GetString("picID"))
+			if errors.Is(err, sql.ErrNoRows) {
+				abortUnauthorized(c, "Akun tidak aktif, hubungi admin")
+				return
+			}
+			if err != nil {
+				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "gagal memeriksa akun"})
+				return
+			}
+			c.Set("userEmail", member.Email)
+			c.Set("picPermissions", []string(member.Perms))
 			c.Next()
 			return
 		}

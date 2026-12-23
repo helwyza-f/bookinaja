@@ -25,6 +25,9 @@ type TodayLead struct {
 }
 
 // Today = tiga daftar kerja.
+// prospectQuota = batas prospek baru per hari supaya nomor pengirim aman.
+const prospectQuota = 20
+
 type Today struct {
 	// Chat masuk yang belum dibalas manusia (balasan bot tidak dihitung).
 	Unanswered []TodayLead `json:"unanswered"`
@@ -32,6 +35,8 @@ type Today struct {
 	FollowUps []TodayLead `json:"follow_ups"`
 	// Lead panas (fit=high) yang belum disentuh >= 3 hari.
 	HotIdle []TodayLead `json:"hot_idle"`
+	// Sudah menyatakan tertarik, menunggu ditindaklanjuti.
+	Interested []TodayLead `json:"interested"`
 	// Jatah prospek baru hari ini (hasil import yg belum pernah dihubungi),
 	// panas & ulasan terbanyak dulu. Dibatasi agar kontak keluar bertahap.
 	Prospects     []TodayLead `json:"prospects"`
@@ -53,7 +58,7 @@ const todaySelect = `
 
 // Today menyusun daftar kerja harian (zona Asia/Jakarta utk "hari ini").
 func (r *Repository) Today(ctx context.Context, quota int) (*Today, error) {
-	out := &Today{Unanswered: []TodayLead{}, FollowUps: []TodayLead{}, HotIdle: []TodayLead{}, Prospects: []TodayLead{}, ProspectQuota: quota}
+	out := &Today{Unanswered: []TodayLead{}, FollowUps: []TodayLead{}, HotIdle: []TodayLead{}, Interested: []TodayLead{}, Prospects: []TodayLead{}, ProspectQuota: quota}
 	// Prospek yg sudah dihubungi pertama kali hari ini (WIB) mengurangi jatah.
 	if err := r.db.GetContext(ctx, &out.ProspectsDone, `
 		SELECT count(*) FROM leads WHERE contact_id IS NULL
@@ -63,7 +68,7 @@ func (r *Repository) Today(ctx context.Context, quota int) (*Today, error) {
 	if left := quota - out.ProspectsDone; left > 0 {
 		if err := r.db.SelectContext(ctx, &out.Prospects, todaySelect+`
 			WHERE l.stage='new' AND l.contact_id IS NULL AND l.first_contacted_at IS NULL
-			  AND l.phone_norm <> '' AND l.next_follow_up_at IS NULL
+			  AND `+validWASQL+` AND l.next_follow_up_at IS NULL
 			ORDER BY CASE l.fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN '' THEN 2 ELSE 3 END,
 				l.review_count DESC, l.rating DESC, l.created_at ASC
 			LIMIT $1`, left); err != nil {
@@ -87,12 +92,17 @@ func (r *Repository) Today(ctx context.Context, quota int) (*Today, error) {
 		return nil, err
 	}
 	if err := r.db.SelectContext(ctx, &out.HotIdle, todaySelect+`
-		WHERE l.stage NOT IN ('won','lost') AND l.fit='high'
+		WHERE l.stage NOT IN ('won','lost') AND l.fit='high' AND l.last_contact_outcome <> 'wrong_number' AND NOT (`+interestedSQL+`)
 		  AND (l.first_contacted_at IS NOT NULL OR l.contact_id IS NOT NULL)
 		  AND COALESCE(l.last_activity_at, l.created_at) < now() - interval '3 days'
 		  AND (l.next_follow_up_at IS NULL OR l.next_follow_up_at > now())
 		ORDER BY COALESCE(l.last_activity_at, l.created_at) ASC
 		LIMIT 20`); err != nil {
+		return nil, err
+	}
+	if err := r.db.SelectContext(ctx, &out.Interested, todaySelect+`
+		WHERE l.stage NOT IN ('trial','won','lost') AND `+interestedSQL+`
+		ORDER BY l.last_contacted_at DESC LIMIT 50`); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -102,7 +112,7 @@ func (r *Repository) Today(ctx context.Context, quota int) (*Today, error) {
 func (h *Handler) Today(c *gin.Context) {
 	quota, _ := strconv.Atoi(c.Query("quota"))
 	if quota <= 0 || quota > 200 {
-		quota = 20
+		quota = prospectQuota
 	}
 	t, err := h.repo.Today(c.Request.Context(), quota)
 	if err != nil {

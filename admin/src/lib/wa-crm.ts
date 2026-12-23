@@ -575,6 +575,7 @@ export type LeadsToday = {
   unanswered: TodayLead[];
   follow_ups: TodayLead[];
   hot_idle: TodayLead[];
+  interested: TodayLead[];
   prospects: TodayLead[];
   prospect_quota: number;
   prospects_done: number;
@@ -675,6 +676,61 @@ export async function recordLeadOutreach(
   },
 ): Promise<void> {
   await api.post(`/platform/leads/${leadId}/outreach`, payload);
+}
+
+// --- Outreach: daftar kerja, template bersama, ringkasan ---
+
+export type WorkLead = Lead & { last_remark: string };
+
+export type Worklist = {
+  prospects: WorkLead[];
+  prospects_left: number;
+  follow_ups: WorkLead[];
+  interested: WorkLead[];
+  missing_phone: WorkLead[];
+  quota: number;
+  done_today: number;
+  template: string;
+};
+
+export async function getWorklist(): Promise<Worklist> {
+  const { data } = await api.get("/platform/leads/outreach");
+  return data;
+}
+
+export async function setLeadPhone(id: string, phone: string): Promise<void> {
+  await api.post(`/platform/leads/${id}/phone`, { phone });
+}
+
+export async function getOutreachTemplate(): Promise<string> {
+  const { data } = await api.get("/platform/leads/outreach-template");
+  return data.template ?? "";
+}
+
+export async function saveOutreachTemplate(template: string): Promise<void> {
+  await api.put("/platform/leads/outreach-template", { template });
+}
+
+type SummaryCounts = {
+  contacted: number;
+  replied: number;
+  interested: number;
+  trial: number;
+};
+
+export type OutreachSummary = SummaryCounts & {
+  days: number;
+  ready_left: number;
+  members: (SummaryCounts & { email: string; name: string })[];
+};
+
+export async function getOutreachSummary(
+  days: number,
+): Promise<OutreachSummary> {
+  const { data } = await api.get("/platform/leads/outreach-summary", {
+    params: { days },
+  });
+  return data;
 }
 
 export async function convertLead(

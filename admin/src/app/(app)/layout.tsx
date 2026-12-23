@@ -11,6 +11,7 @@ import api, {
   PLATFORM_EMAIL_COOKIE,
 } from "@/lib/api";
 import { AppSidebar } from "@/components/app-sidebar";
+import { isLimitedMember } from "@/lib/role";
 import { WACallProvider } from "@/components/wa-call";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -42,7 +43,7 @@ const TITLES: Record<string, string> = {
   "/settings": "Pengaturan",
   "/activation": "Perlu dibantu",
   "/leads": "CRM Leads",
-  "/crm-team": "Tim CRM & PIC",
+  "/crm-team": "Tim Outreach",
 };
 
 function titleFor(pathname: string): string {
@@ -87,6 +88,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             sameSite: "lax",
           });
           setEmail(res.data?.email || "");
+          // Anggota tim hanya punya modul CRM; halaman lain diarahkan ke Leads.
+          if (!["/leads", "/crm-team"].includes(pathname)) {
+            router.replace("/leads");
+          }
           setReady(true);
         })
         .catch(clearAndLogin);
@@ -123,37 +128,37 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return (
-    <WACallProvider>
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-2 h-4" />
-            <h1 className="text-base font-semibold">{titleFor(pathname)}</h1>
-            <div className="ml-auto flex items-center gap-2">
-              {email && (
-                <span className="hidden text-sm text-muted-foreground sm:inline">
-                  {email}
-                </span>
-              )}
-              <ThemeToggle />
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={logout}
-                aria-label="Keluar"
-              >
-                <LogOut className="h-[1.2rem] w-[1.2rem]" />
-              </Button>
-            </div>
-          </header>
-          <main className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-            {children}
-          </main>
-        </SidebarInset>
-      </SidebarProvider>
-    </WACallProvider>
+  const shell = (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <h1 className="text-base font-semibold">{titleFor(pathname)}</h1>
+          <div className="ml-auto flex items-center gap-2">
+            {email && (
+              <span className="hidden text-sm text-muted-foreground sm:inline">
+                {email}
+              </span>
+            )}
+            <ThemeToggle />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={logout}
+              aria-label="Keluar"
+            >
+              <LogOut className="h-[1.2rem] w-[1.2rem]" />
+            </Button>
+          </div>
+        </header>
+        <main className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+          {children}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
   );
+  // Telepon WhatsApp Bookinaja bukan untuk anggota tim outreach.
+  return isLimitedMember() ? shell : <WACallProvider>{shell}</WACallProvider>;
 }

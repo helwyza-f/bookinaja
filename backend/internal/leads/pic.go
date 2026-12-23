@@ -166,8 +166,12 @@ func (r *Repository) UpdatePICMember(ctx context.Context, id uuid.UUID, in PICIn
 		}
 	}
 	// Email adalah identitas assignment kompatibel dengan sistem lama.
+	// Dua perintah terpisah: driver menolak beberapa statement berparameter.
+	if _, err = r.db.ExecContext(ctx, `
+		UPDATE leads SET owner_admin=$2, updated_at=now() WHERE owner_pic_id=$1`, id, in.Email); err != nil {
+		return err
+	}
 	_, err = r.db.ExecContext(ctx, `
-		UPDATE leads SET owner_admin=$2, updated_at=now() WHERE owner_pic_id=$1;
 		UPDATE whatsapp_contacts c SET assignee=$2, updated_at=now()
 		FROM leads l WHERE l.contact_id=c.id AND l.owner_pic_id=$1`, id, in.Email)
 	return err

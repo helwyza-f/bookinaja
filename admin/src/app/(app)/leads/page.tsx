@@ -19,23 +19,27 @@ import {
   CalendarClock,
   Inbox,
   Target,
+  ThumbsUp,
 } from "lucide-react";
 import { useWACall } from "@/components/wa-call";
 import { waSourceLabel } from "@/lib/wa-crm";
 import {
   DEFAULT_OUTREACH_TEMPLATE,
   fillTemplate,
-  getOutreachTemplate,
-  setOutreachTemplate,
+  outcomeLabel,
   waMeUrl,
 } from "./outreach";
+import { OutreachResultDialog } from "./result-dialog";
+import { OutreachSummaryCard, OutreachView } from "./outreach-view";
+import { isLimitedMember } from "@/lib/role";
 import {
   listLeadsPage,
   createLead,
   patchLead,
   getLeadStats,
   listLeadActivities,
-  recordLeadOutreach,
+  getOutreachTemplate,
+  saveOutreachTemplate,
   LEAD_STAGES,
   LEAD_FITS,
   type Lead,
@@ -43,7 +47,6 @@ import {
   type LeadFit,
   type LeadFilter,
   type LeadActivity,
-  type OutreachOutcome,
 } from "@/lib/wa-crm";
 import { getLeadsToday, type TodayLead } from "@/lib/wa-crm";
 import { ImportLeadsDialog } from "./import-dialog";
@@ -98,7 +101,7 @@ const TERMINAL: LeadStage[] = ["won", "lost"];
 export default function LeadsPage() {
   return (
     <Suspense fallback={null}>
-      <LeadsInner />
+      {isLimitedMember() ? <OutreachView /> : <LeadsInner />}
     </Suspense>
   );
 }
@@ -113,7 +116,7 @@ function LeadsInner() {
     return followUp === "due" ? { follow_up: "due" as const } : {};
   });
   // Tab: "today" = daftar kerja harian (bawaan), "all" = tabel semua lead.
-  const [tab, setTab] = useState<"today" | "all">(() =>
+  const [tab, setTab] = useState<"today" | "all" | "outreach">(() =>
     search.get("contact") || search.get("follow_up") ? "all" : "today",
   );
   const waCall = useWACall();
@@ -126,9 +129,11 @@ function LeadsInner() {
   } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [outreachTpl, setOutreachTpl] = useState(DEFAULT_OUTREACH_TEMPLATE);
-
-  useEffect(() => setOutreachTpl(getOutreachTemplate()), []);
+  const { data: savedTpl, mutate: mutateTpl } = useSWR(
+    "outreach-template",
+    getOutreachTemplate,
+  );
+  const outreachTpl = savedTpl || DEFAULT_OUTREACH_TEMPLATE;
 
   const effFilter = useMemo<LeadFilter>(
     () => (focusContact ? { contact_id: focusContact } : filter),
@@ -311,9 +316,9 @@ function LeadsInner() {
         <div className="flex flex-wrap items-center gap-2">
           <OutreachTemplateDialog
             value={outreachTpl}
-            onSave={(v) => {
-              setOutreachTemplate(v);
-              setOutreachTpl(getOutreachTemplate());
+            onSave={async (v) => {
+              await saveOutreachTemplate(v);
+              await mutateTpl();
             }}
           />
           <Button
@@ -419,6 +424,13 @@ function LeadsInner() {
         >
           Semua lead
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("outreach")}
+          className={`rounded-md px-3 py-1.5 ${tab === "outreach" ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}
+        >
+          Outreach
+        </button>
       </div>
 
       {tab === "today" ? (
@@ -428,6 +440,11 @@ function LeadsInner() {
           onCall={startCall}
           onDetail={setDetailTarget}
         />
+      ) : tab === "outreach" ? (
+        <>
+          <OutreachSummaryCard />
+          <OutreachView />
+        </>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
@@ -818,7 +835,7 @@ function LeadsInner() {
                             </div>
                             {l.last_contact_outcome && (
                               <div className="mt-1 text-[10px] text-muted-foreground">
-                                {outcomeLabel(l.last_contact_outcome)}
+                                {outcomeLabel(l.last_contact_outcome, l.last_contact_channel)}
                               </div>
                             )}
                             {l.next_follow_up_at && (
@@ -1062,9 +1079,10 @@ function OutreachTemplateDialog({
   onSave,
 }: {
   value: string;
-  onSave: (value: string) => void;
+  onSave: (value: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState(value);
 
   useEffect(() => setDraft(value), [value, open]);
@@ -1080,7 +1098,7 @@ function OutreachTemplateDialog({
         <DialogHeader>
           <DialogTitle>Template outreach WhatsApp</DialogTitle>
           <DialogDescription>
-            Berlaku untuk browser ini. Placeholder: {"{nama}"}, {"{usaha}"},{" "}
+            Dipakai bersama oleh kamu dan tim outreach. Placeholder: {"{nama}"}, {"{usaha}"},{" "}
             {"{kategori}"}, {"{kota}"}, dan {"{area}"}.
           </DialogDescription>
         </DialogHeader>
@@ -1106,127 +1124,21 @@ function OutreachTemplateDialog({
             Pakai default
           </Button>
           <Button
-            onClick={() => {
-              onSave(draft);
-              setOpen(false);
-              toast.success("Template WhatsApp disimpan");
+            disabled={saving}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await onSave(draft);
+                setOpen(false);
+                toast.success("Template WhatsApp disimpan");
+              } catch {
+                toast.error("Gagal menyimpan template");
+              } finally {
+                setSaving(false);
+              }
             }}
           >
             Simpan template
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const OUTREACH_OUTCOMES: { key: OutreachOutcome; label: string }[] = [
-  { key: "connected", label: "Tersambung" },
-  { key: "interested", label: "Tertarik" },
-  { key: "callback", label: "Minta dihubungi lagi" },
-  { key: "no_answer", label: "Tidak diangkat" },
-  { key: "busy", label: "Sibuk" },
-  { key: "not_interested", label: "Tidak tertarik" },
-  { key: "wrong_number", label: "Nomor salah" },
-];
-
-function outcomeLabel(value: string) {
-  return OUTREACH_OUTCOMES.find((item) => item.key === value)?.label ?? value;
-}
-
-function OutreachResultDialog({
-  target,
-  onClose,
-  onSaved,
-}: {
-  target: { lead: Lead; channel: "call" | "whatsapp" } | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [outcome, setOutcome] = useState<OutreachOutcome>("connected");
-  const [remark, setRemark] = useState("");
-  const [followUp, setFollowUp] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!target) return;
-    setOutcome("connected");
-    setRemark("");
-    setFollowUp("");
-  }, [target]);
-
-  async function save() {
-    if (!target) return;
-    setSaving(true);
-    try {
-      await recordLeadOutreach(target.lead.id, {
-        channel: target.channel,
-        outcome,
-        remark: remark.trim(),
-        next_follow_up_at: followUp
-          ? new Date(followUp).toISOString()
-          : undefined,
-      });
-      toast.success("Hasil kontak tersimpan");
-      onSaved();
-    } catch {
-      toast.error("Gagal menyimpan hasil kontak");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Dialog
-      open={Boolean(target)}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            Catat hasil {target?.channel === "call" ? "telepon" : "WhatsApp"}
-          </DialogTitle>
-          <DialogDescription>
-            {target?.lead.name || target?.lead.phone} · simpan hasil agar
-            riwayat dan follow-up tetap akurat.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <FormSelect
-            label="Hasil kontak"
-            value={outcome}
-            options={OUTREACH_OUTCOMES}
-            onChange={(value) => setOutcome(value as OutreachOutcome)}
-          />
-          <div className="grid gap-1">
-            <Label className="text-xs">Remarks singkat</Label>
-            <textarea
-              value={remark}
-              onChange={(event) => setRemark(event.target.value)}
-              rows={3}
-              autoFocus
-              placeholder="Contoh: owner tertarik, minta demo fitur kasir…"
-              className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-            />
-          </div>
-          <div className="grid gap-1">
-            <Label className="text-xs">Jadwal follow-up (opsional)</Label>
-            <Input
-              type="datetime-local"
-              value={followUp}
-              onChange={(event) => setFollowUp(event.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Lewati
-          </Button>
-          <Button onClick={save} disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan
-            hasil
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1367,7 +1279,10 @@ function LeadDetailDialog({
                   Hasil terakhir
                 </div>
                 <div className="font-medium">
-                  {outcomeLabel(lead.last_contact_outcome || "-")}
+                  {outcomeLabel(
+                    lead.last_contact_outcome || "-",
+                    lead.last_contact_channel,
+                  )}
                 </div>
               </div>
               <div>
@@ -1544,7 +1459,7 @@ function activityDetail(activity: LeadActivity) {
       const followUp = followUpRaw?.startsWith("followup:")
         ? ` · Follow-up ${formatActivityTime(followUpRaw.slice(9))}`
         : "";
-      return `${channel} · ${outcomeLabel(outcome)}${remark ? ` · ${remark}` : ""}${followUp}`;
+      return `${channel} · ${outcomeLabel(outcome, activity.from_value)}${remark ? ` · ${remark}` : ""}${followUp}`;
     }
     default:
       return activity.to_value;
@@ -1712,6 +1627,7 @@ function TodayView({
     unanswered: TodayLead[];
     follow_ups: TodayLead[];
     hot_idle: TodayLead[];
+    interested: TodayLead[];
     prospects: TodayLead[];
     prospect_quota: number;
     prospects_done: number;
@@ -1726,6 +1642,7 @@ function TodayView({
     !data.unanswered.length &&
     !data.follow_ups.length &&
     !data.hot_idle.length &&
+    !data.interested.length &&
     !data.prospects.length;
   if (empty) {
     return (
@@ -1791,8 +1708,23 @@ function TodayView({
               </span>
             )}
             {l.last_contact_outcome && (
-              <> · terakhir: {outcomeLabel(l.last_contact_outcome)}</>
+              <> · terakhir: {outcomeLabel(l.last_contact_outcome, l.last_contact_channel)}</>
             )}
+          </div>
+        )}
+        onChat={onChat}
+        onCall={onCall}
+        onDetail={onDetail}
+      />
+      <TodaySection
+        icon={<ThumbsUp className="h-4 w-4 text-violet-600" />}
+        title="Tertarik"
+        hint="Sudah bilang tertarik tapi belum trial. Tindak lanjuti selagi hangat."
+        items={data.interested}
+        render={(l) => (
+          <div className="text-[11px] text-muted-foreground">
+            Dihubungi {relTime(l.last_contacted_at)}
+            {l.business_category && <> · {l.business_category}</>}
           </div>
         )}
         onChat={onChat}

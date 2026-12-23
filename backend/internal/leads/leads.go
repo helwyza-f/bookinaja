@@ -77,12 +77,20 @@ func (r *Repository) RecordOutreach(ctx context.Context, id uuid.UUID, channel, 
 		return err
 	}
 	defer tx.Rollback()
+	// Tak tertarik / nomor salah tidak perlu di-follow-up lagi.
+	if outcome == "not_interested" || outcome == "wrong_number" {
+		nextFollowUp = nil
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE leads SET
-			stage = CASE WHEN stage='new' THEN 'contacted' ELSE stage END,
+			stage = CASE
+				WHEN $3::text='not_interested' AND stage NOT IN ('trial','won') THEN 'lost'
+				WHEN stage='new' THEN 'contacted'
+				WHEN stage='lost' AND $3::text IN ('connected','callback','interested') THEN 'contacted'
+				ELSE stage END,
 			first_contacted_at = COALESCE(first_contacted_at, now()),
 			last_contacted_at = now(), last_contact_channel=$2,
-			last_contact_outcome=$3, next_follow_up_at=$4,
+			last_contact_outcome=$3::text, next_follow_up_at=$4,
 			last_activity_at=now(), updated_at=now()
 		WHERE id=$1`, id, channel, outcome, nextFollowUp)
 	if err != nil {

@@ -46,6 +46,9 @@ func (h *Handler) ListActivities(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "id tidak valid"})
 		return
 	}
+	if !h.ensureInScope(c, id) {
+		return
+	}
 	out, err := h.repo.ListActivities(c.Request.Context(), id)
 	if err != nil {
 		c.JSON(500, gin.H{"error": err.Error()})
@@ -84,6 +87,9 @@ func (h *Handler) RecordOutreach(c *gin.Context) {
 			return
 		}
 		followUp = &parsed
+	}
+	if !h.ensureInScope(c, id) {
+		return
 	}
 	if err := h.repo.RecordOutreach(c.Request.Context(), id, req.Channel, req.Outcome, req.Remark, followUp, c.GetString("userEmail")); err != nil {
 		status := http.StatusInternalServerError
