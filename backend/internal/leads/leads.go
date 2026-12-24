@@ -505,11 +505,12 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *
 			continue
 		}
 
-		// Bisnis yang sudah ada tapi belum punya nomor: lengkapi, jangan buat baru.
-		if name != "" {
+		// Bisnis yang sudah ada tapi belum punya nomor HP (kosong / telepon
+		// kantor): lengkapi, jangan buat baru.
+		if name != "" && validWA.MatchString(norm) {
 			if _, err := tx.ExecContext(ctx, `
 				UPDATE leads SET phone=$1, phone_norm=$2, updated_at=now()
-				WHERE id = (SELECT id FROM leads WHERE phone_norm='' AND contact_id IS NULL
+				WHERE id = (SELECT l.id FROM leads l WHERE NOT (`+validWASQL+`) AND contact_id IS NULL
 						AND lower(trim(name)) = lower($3) AND lower(city) = lower($4)
 						ORDER BY created_at LIMIT 1)
 				  AND NOT EXISTS (SELECT 1 FROM leads WHERE phone_norm=$2)`, phone, norm, name, city); err != nil {
