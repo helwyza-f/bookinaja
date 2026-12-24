@@ -19,13 +19,13 @@ import (
 var errInvalidPICLogin = errors.New("email atau password salah")
 
 // hashPICPassword mengembalikan bcrypt hash untuk password non-kosong; string
-// kosong dilewatkan apa adanya (berarti PIC tanpa akses login). Minimal 6 char.
+// kosong dilewatkan apa adanya (berarti PIC tanpa akses login). Minimal 8 karakter.
 func hashPICPassword(password string) (string, error) {
 	if strings.TrimSpace(password) == "" {
 		return "", nil
 	}
-	if len([]rune(password)) < 6 {
-		return "", errors.New("password minimal 6 karakter")
+	if len([]rune(password)) < 8 {
+		return "", errors.New("password minimal 8 karakter")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {

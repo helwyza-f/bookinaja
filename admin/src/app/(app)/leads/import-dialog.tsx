@@ -10,7 +10,6 @@ import {
   type LeadImportResult,
 } from "@/lib/wa-crm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -28,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { CityField } from "./pick-fields";
 
 // Field tujuan + kata kunci header untuk auto-map.
 const TARGETS: { key: keyof LeadImportRow; label: string; hints: string[] }[] =
@@ -252,7 +252,7 @@ export function ImportLeadsDialog({
     >
       <DialogTrigger asChild>
         <Button variant="outline">
-          <Upload className="mr-2 h-4 w-4" />
+          <Upload className="h-4 w-4" />
           Impor
         </Button>
       </DialogTrigger>
@@ -260,9 +260,9 @@ export function ImportLeadsDialog({
         <DialogHeader>
           <DialogTitle>Impor leads dari file</DialogTitle>
           <DialogDescription>
-            Unggah .xlsx / .csv daftar riset atau hasil scraping Google Maps (mis. ekspor Apify: kolom title, phone, categoryName, city, state, totalScore, reviewsCount, url dikenali otomatis). Suhu dihitung otomatis bila file tak punya kolom fit. File besar dikirim bertahap. Baris di-dedup per nomor; nomor
-            yang sudah ada hanya diperbarui field kosongnya (progres sales tak
-            tertimpa).
+            Unggah file .xlsx atau .csv, termasuk hasil Google Maps. Kota dan
+            jenis usaha dirapikan otomatis. Bisnis yang sudah ada tidak dibuat
+            dobel, hanya dilengkapi data yang masih kosong.
           </DialogDescription>
         </DialogHeader>
 
@@ -351,17 +351,11 @@ export function ImportLeadsDialog({
               ))}
             </div>
 
-            <div className="grid gap-1">
-              <Label className="text-xs">
-                Kota default (dipakai bila kolom Kota kosong)
-              </Label>
-              <Input
-                value={defaultCity}
-                onChange={(e) => setDefaultCity(e.target.value)}
-                placeholder="mis. Batam"
-                className="h-8"
-              />
-            </div>
+            <CityField
+              label="Kota (dipakai bila kolom Kota di file kosong)"
+              value={defaultCity}
+              onChange={setDefaultCity}
+            />
 
             <div>
               <div className="mb-1 text-xs font-medium text-muted-foreground">
@@ -398,7 +392,7 @@ export function ImportLeadsDialog({
                 Ganti file
               </Button>
               <Button onClick={commit} disabled={busy || mappedCount === 0}>
-                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 Impor {mappedCount} baris
               </Button>
             </DialogFooter>

@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 
 	"github.com/helwiza/backend/internal/platform/whatsapp"
 )
@@ -77,12 +78,20 @@ func (r *Repository) RecordOutreach(ctx context.Context, id uuid.UUID, channel, 
 		return err
 	}
 	defer tx.Rollback()
+	// Tak tertarik / nomor salah tidak perlu di-follow-up lagi.
+	if outcome == "not_interested" || outcome == "wrong_number" {
+		nextFollowUp = nil
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE leads SET
-			stage = CASE WHEN stage='new' THEN 'contacted' ELSE stage END,
+			stage = CASE
+				WHEN $3::text='not_interested' AND stage NOT IN ('trial','won') THEN 'lost'
+				WHEN stage='new' THEN 'contacted'
+				WHEN stage='lost' AND $3::text IN ('connected','callback','interested') THEN 'contacted'
+				ELSE stage END,
 			first_contacted_at = COALESCE(first_contacted_at, now()),
 			last_contacted_at = now(), last_contact_channel=$2,
-			last_contact_outcome=$3, next_follow_up_at=$4,
+			last_contact_outcome=$3::text, next_follow_up_at=$4,
 			last_activity_at=now(), updated_at=now()
 		WHERE id=$1`, id, channel, outcome, nextFollowUp)
 	if err != nil {
@@ -164,8 +173,12 @@ func (r *Repository) Create(ctx context.Context, l *Lead) (uuid.UUID, error) {
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, now())
 		RETURNING id
 	`, l.Name, l.Phone, normalizePhone(l.Phone), orDefault(l.Source, "manual"),
-		orDefault(l.Stage, "new"), l.OwnerAdmin, l.Note, l.BusinessCategory, l.AppMode,
-		l.City, l.Area, l.Fit, l.Priority, l.UseCase, l.SourceURL).Scan(&id)
+		orDefault(l.Stage, "new"), l.OwnerAdmin, l.Note, canonCategory(l.BusinessCategory), l.AppMode,
+		canonCity(l.City), l.Area, l.Fit, l.Priority, l.UseCase, l.SourceURL).Scan(&id)
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		return id, errPhoneTaken
+	}
 	return id, err
 }
 
@@ -414,7 +427,7 @@ func canonPriority(v string) string {
 }
 
 // BulkImport meng-upsert baris hasil import berdasarkan nomor ternormalisasi.
-// Baru = INSERT (stage 'new'); nomor sudah ada = UPDATE field non-kosong saja
+// Baru = INSERT (stage 'new'); nomor sudah ada = lengkapi field yang kosong saja
 // (tak menimpa progres sales: stage/owner/note dibiarkan). Baris tanpa nomor
 // valid & tanpa nama dilewati.
 func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *uuid.UUID) (*ImportResult, error) {
@@ -448,6 +461,8 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *
 			seen[norm] = true
 		}
 
+		row.BusinessCategory = canonCategory(row.BusinessCategory)
+		city := canonCity(row.City)
 		fit := canonFit(row.Fit)
 		prio := canonPriority(row.Priority)
 		mode := normalizeAppMode(row.AppMode)
@@ -464,13 +479,22 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *
 		website := strings.TrimSpace(row.Website)
 
 		if norm == "" {
-			// Tanpa nomor: selalu insert (tak bisa dedup).
+			// Tanpa nomor: kenali dari nama + kota supaya impor ulang tidak dobel.
+			var exists bool
+			if err := tx.GetContext(ctx, &exists, `SELECT EXISTS (SELECT 1 FROM leads
+				WHERE lower(trim(name)) = lower($1) AND lower(city) = lower($2))`, name, city); err != nil {
+				return nil, err
+			}
+			if exists {
+				res.Skipped++
+				continue
+			}
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO leads (name, phone, phone_norm, source, stage, business_category,
 					app_mode, city, area, fit, priority, use_case, source_url, import_batch_id,
 					province, rating, review_count, maps_url, website, last_activity_at)
 				VALUES ($1,$2,'','import','new',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, now())
-			`, name, phone, row.BusinessCategory, mode, strings.TrimSpace(row.City),
+			`, name, phone, row.BusinessCategory, mode, city,
 				strings.TrimSpace(row.Area), fit, prio, strings.TrimSpace(row.UseCase),
 				strings.TrimSpace(row.SourceURL), batch,
 				province, rating, reviews, mapsURL, website); err != nil {
@@ -481,7 +505,21 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *
 			continue
 		}
 
-		// Upsert by phone_norm. COALESCE(NULLIF(...,''), kolom) = isi hanya bila baru non-kosong.
+		// Bisnis yang sudah ada tapi belum punya nomor HP (kosong / telepon
+		// kantor): lengkapi, jangan buat baru.
+		if name != "" && validWA.MatchString(norm) {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE leads SET phone=$1, phone_norm=$2, updated_at=now()
+				WHERE id = (SELECT l.id FROM leads l WHERE NOT (`+validWASQL+`) AND contact_id IS NULL
+						AND lower(trim(name)) = lower($3) AND lower(city) = lower($4)
+						ORDER BY created_at LIMIT 1)
+				  AND NOT EXISTS (SELECT 1 FROM leads WHERE phone_norm=$2)`, phone, norm, name, city); err != nil {
+				return nil, err
+			}
+		}
+
+		// Upsert by phone_norm. Data yang sudah ada menang: impor
+		// hanya mengisi kolom kosong, tidak menimpa perbaikan tim.
 		var inserted bool
 		err := tx.QueryRowxContext(ctx, `
 			INSERT INTO leads (name, phone, phone_norm, source, stage, business_category,
@@ -489,25 +527,25 @@ func (r *Repository) BulkImport(ctx context.Context, rows []ImportRow, batchID *
 				province, rating, review_count, maps_url, website, last_activity_at)
 			VALUES ($1,$2,$3,'import','new',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now())
 			ON CONFLICT (phone_norm) WHERE phone_norm <> '' DO UPDATE SET
-				name = COALESCE(NULLIF(EXCLUDED.name,''), leads.name),
-				business_category = COALESCE(NULLIF(EXCLUDED.business_category,''), leads.business_category),
-				app_mode = COALESCE(NULLIF(EXCLUDED.app_mode,''), leads.app_mode),
-				city = COALESCE(NULLIF(EXCLUDED.city,''), leads.city),
-				area = COALESCE(NULLIF(EXCLUDED.area,''), leads.area),
+				name = COALESCE(NULLIF(leads.name,''), EXCLUDED.name),
+				business_category = COALESCE(NULLIF(leads.business_category,''), EXCLUDED.business_category),
+				app_mode = COALESCE(NULLIF(leads.app_mode,''), EXCLUDED.app_mode),
+				city = COALESCE(NULLIF(leads.city,''), EXCLUDED.city),
+				area = COALESCE(NULLIF(leads.area,''), EXCLUDED.area),
 				fit = CASE WHEN $18 THEN COALESCE(NULLIF(EXCLUDED.fit,''), leads.fit)
 					WHEN leads.fit = '' THEN EXCLUDED.fit ELSE leads.fit END,
-				province = COALESCE(NULLIF(EXCLUDED.province,''), leads.province),
+				province = COALESCE(NULLIF(leads.province,''), EXCLUDED.province),
 				rating = CASE WHEN EXCLUDED.rating > 0 THEN EXCLUDED.rating ELSE leads.rating END,
 				review_count = CASE WHEN EXCLUDED.review_count > 0 THEN EXCLUDED.review_count ELSE leads.review_count END,
-				maps_url = COALESCE(NULLIF(EXCLUDED.maps_url,''), leads.maps_url),
-				website = COALESCE(NULLIF(EXCLUDED.website,''), leads.website),
+				maps_url = COALESCE(NULLIF(leads.maps_url,''), EXCLUDED.maps_url),
+				website = COALESCE(NULLIF(leads.website,''), EXCLUDED.website),
 				priority = COALESCE(NULLIF(EXCLUDED.priority,''), leads.priority),
-				use_case = COALESCE(NULLIF(EXCLUDED.use_case,''), leads.use_case),
-				source_url = COALESCE(NULLIF(EXCLUDED.source_url,''), leads.source_url),
+				use_case = COALESCE(NULLIF(leads.use_case,''), EXCLUDED.use_case),
+				source_url = COALESCE(NULLIF(leads.source_url,''), EXCLUDED.source_url),
 				import_batch_id = EXCLUDED.import_batch_id,
 				updated_at = now()
 			RETURNING (xmax = 0) AS inserted
-		`, name, phone, norm, row.BusinessCategory, mode, strings.TrimSpace(row.City),
+		`, name, phone, norm, row.BusinessCategory, mode, city,
 			strings.TrimSpace(row.Area), fit, prio, strings.TrimSpace(row.UseCase),
 			strings.TrimSpace(row.SourceURL), batch,
 			province, rating, reviews, mapsURL, website, explicitFit).Scan(&inserted)
@@ -543,10 +581,19 @@ type PatchInput struct {
 	SourceURL        *string
 	OwnerPICID       *uuid.UUID
 	OwnerPICIDSet    bool
+	ActorEmail       string // siapa yang mengubah, untuk riwayat
 }
 
 // Patch memutakhirkan sebagian field lead. Field nil = tak diubah.
 func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) error {
+	if in.BusinessCategory != nil {
+		v := canonCategory(*in.BusinessCategory)
+		in.BusinessCategory = &v
+	}
+	if in.City != nil {
+		v := canonCity(*in.City)
+		in.City = &v
+	}
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -597,13 +644,13 @@ func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) err
 		}
 	}
 	if in.Stage != nil && *in.Stage != before.Stage {
-		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'stage_changed',$2,$3 FROM leads WHERE id=$1`, id, before.Stage, *in.Stage)
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,from_value,to_value) SELECT id,owner_pic_id,$4,'stage_changed',$2,$3 FROM leads WHERE id=$1`, id, before.Stage, *in.Stage, in.ActorEmail)
 	}
 	if in.OwnerAdmin != nil && *in.OwnerAdmin != before.OwnerAdmin {
-		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'assigned',$2,$3 FROM leads WHERE id=$1`, id, before.OwnerAdmin, *in.OwnerAdmin)
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,from_value,to_value) SELECT id,owner_pic_id,$4,'assigned',$2,$3 FROM leads WHERE id=$1`, id, before.OwnerAdmin, *in.OwnerAdmin, in.ActorEmail)
 	}
 	if in.Note != nil && *in.Note != before.Note {
-		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value) SELECT id,owner_pic_id,'note',$2 FROM leads WHERE id=$1`, id, *in.Note)
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,to_value) SELECT id,owner_pic_id,$3,'note',$2 FROM leads WHERE id=$1`, id, *in.Note, in.ActorEmail)
 	}
 	return tx.Commit()
 }
@@ -761,6 +808,10 @@ func (h *Handler) Create(c *gin.Context) {
 		UseCase:          strings.TrimSpace(req.UseCase),
 		SourceURL:        strings.TrimSpace(req.SourceURL),
 	})
+	if errors.Is(err, errPhoneTaken) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -795,6 +846,10 @@ func (h *Handler) Patch(c *gin.Context) {
 	var req patchReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
+		return
+	}
+	if limitedMember(c) && (req.OwnerAdmin != nil || req.OwnerPICID != nil) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "hanya owner yang bisa membagi lead"})
 		return
 	}
 	if req.Stage != nil && !validStages[*req.Stage] {
@@ -850,6 +905,7 @@ func (h *Handler) Patch(c *gin.Context) {
 		AppMode: req.AppMode, City: req.City, Area: req.Area, UseCase: req.UseCase,
 		SourceURL:  req.SourceURL,
 		OwnerPICID: ownerPICID, OwnerPICIDSet: ownerPICIDSet,
+		ActorEmail: c.GetString("userEmail"),
 	}); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, errNotFound) {

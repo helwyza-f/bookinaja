@@ -180,12 +180,12 @@ export type Lead = {
 export type LeadStage = "new" | "contacted" | "demo" | "trial" | "won" | "lost";
 
 export const LEAD_STAGES: { key: LeadStage; label: string }[] = [
-  { key: "new", label: "Baru" },
-  { key: "contacted", label: "Dihubungi" },
-  { key: "demo", label: "Demo" },
+  { key: "new", label: "Belum dihubungi" },
+  { key: "contacted", label: "Sudah dihubungi" },
+  { key: "demo", label: "Tertarik / demo" },
   { key: "trial", label: "Trial" },
-  { key: "won", label: "Menang" },
-  { key: "lost", label: "Kalah" },
+  { key: "won", label: "Klien" },
+  { key: "lost", label: "Tidak tertarik" },
 ];
 
 export const LEAD_FITS: { key: LeadFit; label: string }[] = [
@@ -561,30 +561,6 @@ export async function getTenantLeads(tenantId: string): Promise<LinkedLead[]> {
   return data.leads ?? [];
 }
 
-// --- Leads: daftar kerja "Hari ini" ---
-
-export type TodayLead = Lead & {
-  wa_source: string;
-  wa_source_detail: string;
-  unread_in: number;
-  last_inbound_at?: string;
-  last_inbound_text: string;
-};
-
-export type LeadsToday = {
-  unanswered: TodayLead[];
-  follow_ups: TodayLead[];
-  hot_idle: TodayLead[];
-  prospects: TodayLead[];
-  prospect_quota: number;
-  prospects_done: number;
-};
-
-export async function getLeadsToday(): Promise<LeadsToday> {
-  const { data } = await api.get("/platform/leads/today");
-  return data;
-}
-
 export async function getLeadStats(): Promise<LeadStats> {
   const { data } = await api.get("/platform/leads/stats");
   return data;
@@ -675,6 +651,93 @@ export async function recordLeadOutreach(
   },
 ): Promise<void> {
   await api.post(`/platform/leads/${leadId}/outreach`, payload);
+}
+
+// --- Tabel leads: satu status per lead, dihitung server ---
+
+export type LeadStatus =
+  | "reply"
+  | "follow_up"
+  | "interested"
+  | "new"
+  | "contacted"
+  | "no_phone"
+  | "trial"
+  | "client"
+  | "lost";
+
+export type TableLead = Lead & {
+  status: LeadStatus;
+  category_group: string;
+  handler: string;
+  handler_name: string;
+  last_remark: string;
+  last_inbound_at?: string;
+  last_inbound_text: string;
+};
+
+export type LeadTableFilter = {
+  status?: LeadStatus;
+  q?: string;
+  city?: string;
+  group?: string;
+  handler?: string;
+  fit?: LeadFit;
+  batch_id?: string;
+  contact_id?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type LeadTable = {
+  leads: TableLead[];
+  total: number;
+  counts: Partial<Record<LeadStatus, number>>;
+  cities: string[];
+  groups: { name: string; types: string[] }[];
+  handlers: { key: string; name: string }[];
+  quota: number;
+  done_today: number;
+  ready_left: number;
+  template: string;
+};
+
+export async function getLeadTable(filter: LeadTableFilter): Promise<LeadTable> {
+  const params = Object.fromEntries(
+    Object.entries(filter).filter(([, v]) => v !== undefined && v !== ""),
+  );
+  const { data } = await api.get("/platform/leads/table", { params });
+  return data;
+}
+
+export async function setLeadPhone(id: string, phone: string): Promise<void> {
+  await api.post(`/platform/leads/${id}/phone`, { phone });
+}
+
+export async function saveOutreachTemplate(template: string): Promise<void> {
+  await api.put("/platform/leads/outreach-template", { template });
+}
+
+type SummaryCounts = {
+  contacted: number;
+  replied: number;
+  interested: number;
+  trial: number;
+};
+
+export type OutreachSummary = SummaryCounts & {
+  days: number;
+  ready_left: number;
+  members: (SummaryCounts & { email: string; name: string })[];
+};
+
+export async function getOutreachSummary(
+  days: number,
+): Promise<OutreachSummary> {
+  const { data } = await api.get("/platform/leads/outreach-summary", {
+    params: { days },
+  });
+  return data;
 }
 
 export async function convertLead(

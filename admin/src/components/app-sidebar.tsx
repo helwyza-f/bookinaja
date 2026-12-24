@@ -28,6 +28,7 @@ import {
   UserPlus,
   Settings,
   UserRound,
+  UsersRound,
   Server,
   Gift,
   LifeBuoy,
@@ -75,6 +76,7 @@ const groups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "Perlu dibantu", url: "/activation", icon: LifeBuoy },
       { title: "Leads", url: "/leads", icon: UserPlus, crm: true, perm: "leads.read" },
+      { title: "Tim Outreach", url: "/crm-team", icon: UsersRound, crm: true, perm: "team.manage" },
       { title: "WhatsApp Inbox", url: "/wa-inbox", icon: MessageCircle },
     ],
   },

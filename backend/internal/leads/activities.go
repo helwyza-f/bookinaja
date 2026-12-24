@@ -34,7 +34,8 @@ func (r *Repository) ListActivities(ctx context.Context, leadID uuid.UUID) ([]Le
 		SELECT a.id, a.event_type, a.from_value, a.to_value, a.actor_email,
 			COALESCE(p.name,'') pic_name, a.created_at::text
 		FROM crm_lead_activities a
-		LEFT JOIN crm_pic_members p ON p.id = a.pic_id
+		LEFT JOIN crm_pic_members p ON CASE WHEN a.actor_email <> ''
+			THEN lower(p.email) = lower(a.actor_email) ELSE p.id = a.pic_id END
 		WHERE a.lead_id=$1
 		ORDER BY a.created_at DESC`, leadID)
 	return out, err

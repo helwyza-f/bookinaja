@@ -1,27 +1,7 @@
-import type { Lead } from "@/lib/wa-crm";
-
-const TEMPLATE_KEY = "leads_outreach_template";
+import type { Lead, OutreachOutcome } from "@/lib/wa-crm";
 
 export const DEFAULT_OUTREACH_TEMPLATE =
   "Halo {nama} 👋 Saya dari Bookinaja. Kami bantu bisnis {usaha} kelola booking, kasir & pembayaran dalam satu aplikasi, rapi tanpa ribet. Boleh saya kirim info singkatnya?";
-
-// getOutreachTemplate membaca template pesan dari localStorage (fallback default).
-export function getOutreachTemplate(): string {
-  if (typeof window === "undefined") return DEFAULT_OUTREACH_TEMPLATE;
-  try {
-    return localStorage.getItem(TEMPLATE_KEY) || DEFAULT_OUTREACH_TEMPLATE;
-  } catch {
-    return DEFAULT_OUTREACH_TEMPLATE;
-  }
-}
-
-export function setOutreachTemplate(v: string) {
-  try {
-    localStorage.setItem(TEMPLATE_KEY, v.trim() || DEFAULT_OUTREACH_TEMPLATE);
-  } catch {
-    /* abaikan: mode privat / storage diblokir */
-  }
-}
 
 // fillTemplate mengisi placeholder dengan data lead (fallback wajar bila kosong).
 export function fillTemplate(tpl: string, lead: Lead): string {
@@ -49,10 +29,47 @@ export function waPhone(lead: Lead): string {
   return raw;
 }
 
-// waMeUrl membangun tautan wa.me dengan pesan terisi. Kosong bila tak ada nomor.
+// waMeUrl membangun tautan wa.me dengan pesan terisi (template kosong = buka
+// chat saja). Hasil kosong bila tak ada nomor.
 export function waMeUrl(lead: Lead, template: string): string {
   const phone = waPhone(lead);
   if (!phone) return "";
+  if (!template) return `https://wa.me/${phone}`;
   const text = fillTemplate(template, lead);
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+
+export type OutreachChannel = "call" | "whatsapp";
+
+// Hasil kontak yang masuk akal per saluran: di WhatsApp tak ada "tidak diangkat".
+const OUTCOMES: Record<
+  OutreachChannel,
+  { key: OutreachOutcome; label: string }[]
+> = {
+  whatsapp: [
+    { key: "no_answer", label: "Terkirim, belum dibalas" },
+    { key: "connected", label: "Dibalas" },
+    { key: "interested", label: "Tertarik" },
+    { key: "callback", label: "Minta dihubungi lagi" },
+    { key: "not_interested", label: "Tidak tertarik" },
+    { key: "wrong_number", label: "Nomor salah / tidak ada WA" },
+  ],
+  call: [
+    { key: "connected", label: "Tersambung" },
+    { key: "interested", label: "Tertarik" },
+    { key: "callback", label: "Minta dihubungi lagi" },
+    { key: "no_answer", label: "Tidak diangkat" },
+    { key: "busy", label: "Sibuk" },
+    { key: "not_interested", label: "Tidak tertarik" },
+    { key: "wrong_number", label: "Nomor salah" },
+  ],
+};
+
+export function outcomesFor(channel: OutreachChannel) {
+  return OUTCOMES[channel];
+}
+
+export function outcomeLabel(value: string, channel?: string) {
+  const list = channel === "whatsapp" ? OUTCOMES.whatsapp : OUTCOMES.call;
+  return list.find((item) => item.key === value)?.label ?? value;
 }
