@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BOOKINAJA_SOCIALS } from "@/lib/brand";
 import { fetchPlanPricing } from "@/lib/pricing";
 import LandingPage from "./page.client";
 
@@ -71,7 +72,7 @@ export default async function BisnisLandingPage() {
       },
       // Profil resmi lain → bantu Google mengenali bookinaja.com sbg situs resmi merek.
       sameAs: [
-        "https://instagram.com/bookinajacom",
+        ...BOOKINAJA_SOCIALS.map((social) => social.href),
         "https://play.google.com/store/apps/details?id=id.bookinaja.app",
       ],
     },

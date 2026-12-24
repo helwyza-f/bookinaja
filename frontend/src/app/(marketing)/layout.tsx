@@ -32,6 +32,8 @@ import { useCases } from "./_use-case/data";
 import {
   BOOKINAJA_LEGAL_NAME,
   BOOKINAJA_LOGO_NORMAL_SRC,
+  BOOKINAJA_PLAY_URL,
+  BOOKINAJA_SOCIALS,
   BOOKINAJA_WA_DISPLAY,
   bookinajaWaLink,
 } from "@/lib/brand";
@@ -40,6 +42,47 @@ import { getRootPortalUrl } from "@/lib/tenant";
 
 const apiBaseURL =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
+
+function SocialIcon({
+  name,
+}: {
+  name: (typeof BOOKINAJA_SOCIALS)[number]["key"];
+}) {
+  if (name === "instagram") {
+    return (
+      <svg
+        className="h-5 w-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      className="h-5 w-5"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden
+    >
+      {name === "tiktok" ? (
+        <path d="M16.5 2h-3.4v13.4a2.8 2.8 0 1 1-2.8-2.8c.3 0 .6 0 .8.1V9.2a6.3 6.3 0 1 0 5.4 6.2V8.6a7.6 7.6 0 0 0 4.5 1.5V6.7A4.5 4.5 0 0 1 16.5 2z" />
+      ) : name === "facebook" ? (
+        <path d="M14 22v-8.2h2.8l.5-3.4H14V8.3c0-1 .5-1.9 2-1.9h1.5V3.5S16.100 3.2 14.800 3.200c-2.800 0-4.600 1.700-4.600 4.700v2.500H7.100v3.400h3.100V22z" />
+      ) : (
+        <path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.8 12 4.8 12 4.8s-6.8 0-8.5.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 1 12a29 29 0 0 0 .5 4.8 2.8 2.8 0 0 0 2 2c1.7.4 8.5.4 8.5.4s6.8 0 8.5-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 23 12a29 29 0 0 0-.5-4.8zM9.8 15.3V8.7l5.7 3.3z" />
+      )}
+    </svg>
+  );
+}
 
 type MarketingAccount = {
   id: string;
@@ -183,17 +226,39 @@ export default function MarketingLayout({
     href: `/${u.slug}`,
   }));
 
-  const navLinks = [
-    // Home = landing bisnis (konteks marketing); root `/` kini feed customer.
-    { name: "Home", href: "/" },
-    { name: "Solusi", href: "/booking-kasir", children: solusiNavLinks },
-    { name: "Demo", href: "/demos", children: demoNavLinks },
-    { name: "Pricing", href: "/pricing" },
+  // Logo sudah menuju landing, jadi tanpa "Home". Menu utama dibuat pendek;
+  // halaman pendukung masuk "Lainnya".
+  const navLinks: {
+    name: string;
+    href?: string;
+    allLabel?: string;
+    children?: { name: string; href: string }[];
+  }[] = [
+    {
+      name: "Solusi",
+      href: "/booking-kasir",
+      allLabel: "Lihat semua solusi",
+      children: solusiNavLinks,
+    },
+    {
+      name: "Demo",
+      href: "/demos",
+      allLabel: "Lihat semua demo",
+      children: demoNavLinks,
+    },
+    { name: "Harga", href: "/pricing" },
     { name: "Blog", href: "/blog" },
-    // Jelajah = feed customer di /jelajah (root `/` = landing bisnis).
-    ...(DISCOVERY_PUBLIC_ENABLED
-      ? [{ name: "Jelajah", href: "/jelajah" }]
-      : []),
+    {
+      name: "Lainnya",
+      children: [
+        { name: "Tentang kami", href: "/tentang-kami" },
+        { name: "Pertanyaan umum", href: "/faq" },
+        // Jelajah = feed customer di /jelajah (root `/` = landing bisnis).
+        ...(DISCOVERY_PUBLIC_ENABLED
+          ? [{ name: "Jelajah bisnis", href: "/jelajah" }]
+          : []),
+      ],
+    },
   ];
 
   return (
@@ -212,7 +277,7 @@ export default function MarketingLayout({
         <div className="container mx-auto max-w-7xl">
           <div
             className={cn(
-              "flex h-[3.75rem] md:h-[4.5rem] items-center justify-between rounded-[1rem] border px-5 md:px-8 transition-all duration-500 backdrop-blur-xl",
+              "flex h-[3.75rem] md:h-[4.5rem] items-center justify-between rounded-[1rem] border px-4 md:px-6 xl:px-8 transition-all duration-500 backdrop-blur-xl",
               isScrolled
                 ? "border-border/70 bg-background/92 shadow-[0_18px_48px_rgba(15,23,42,0.10)] dark:border-white/10 dark:bg-[#07070d]/88"
                 : "border-border/55 bg-background/82 shadow-[0_12px_34px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-[#07070d]/72",
@@ -221,7 +286,7 @@ export default function MarketingLayout({
             {/* Logo → landing bisnis (root kini feed customer). */}
             <Link
               href="/"
-              className="group flex items-center gap-3 md:gap-4 shrink-0"
+              className="group flex items-center gap-2 sm:gap-3 shrink-0"
             >
               {/* Logo bare (sama seperti header root/discovery) - tanpa box gelap. */}
               <Image
@@ -232,55 +297,92 @@ export default function MarketingLayout({
                 priority
                 className="h-9 md:h-10 w-auto transition-transform group-hover:scale-105"
               />
-              <span className="text-xl md:text-2xl font-[850] tracking-tighter text-foreground italic uppercase">
+              <span className="text-lg sm:text-xl md:text-2xl lg:text-xl xl:text-2xl font-[850] tracking-tighter text-foreground italic uppercase">
                 <span className="text-blue-500">book</span>inaja
               </span>
             </Link>
 
             {/* Navigation - Desktop */}
-            <nav className="hidden lg:flex items-center gap-8">
-              {navLinks.map((link) =>
-                link.children ? (
-                  <div key={link.name} className="group relative">
+            <nav className="hidden lg:flex items-center gap-5 xl:gap-8">
+              {navLinks.map((link) => {
+                const cls =
+                  "flex h-10 items-center gap-1.5 whitespace-nowrap text-[13px] font-extrabold uppercase italic !tracking-[0.06em] text-foreground transition-colors hover:text-blue-600";
+                if (!link.children) {
+                  return (
                     <Link
-                      href={link.href}
-                      className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.2em] text-foreground/82 transition-colors hover:text-blue-500 italic"
+                      key={link.name}
+                      href={link.href ?? "/"}
+                      className={cls}
                     >
                       {link.name}
-                      <ChevronDown className="h-3.5 w-3.5 transition-transform group-hover:rotate-180" />
                     </Link>
-                    <div className="invisible absolute left-1/2 top-full z-[120] mt-4 w-72 -translate-x-1/2 translate-y-2 rounded-[1.5rem] border border-border bg-background/95 p-3 opacity-0 shadow-2xl backdrop-blur-xl transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-                      <Link
-                        href="/demos"
-                        className="mb-2 block rounded-2xl px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:bg-blue-500/10 hover:text-blue-500"
-                      >
-                        Semua demo
+                  );
+                }
+                const label = (
+                  <>
+                    {link.name}
+                    <ChevronDown className="h-3.5 w-3.5 transition-transform group-hover:rotate-180" />
+                  </>
+                );
+                return (
+                  <div key={link.name} className="group relative">
+                    {link.href ? (
+                      <Link href={link.href} className={cls}>
+                        {label}
                       </Link>
-                      {link.children.map((child) => (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          className="block rounded-2xl px-4 py-3 text-[11px] font-bold uppercase tracking-[0.12em] text-foreground/78 transition-colors hover:bg-blue-500/10 hover:text-blue-500"
+                    ) : (
+                      <button
+                        type="button"
+                        aria-haspopup="true"
+                        className={cls}
+                      >
+                        {label}
+                      </button>
+                    )}
+                    {/* pt-3 = jembatan kursor dari menu ke panel. */}
+                    <div className="invisible absolute left-1/2 top-full z-[120] -translate-x-1/2 translate-y-2 pt-3 opacity-0 transition-all duration-200 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                      <div
+                        className={cn(
+                          "rounded-2xl border border-border bg-background p-2 shadow-2xl",
+                          link.children.length > 8
+                            ? "w-[37rem]"
+                            : link.href
+                              ? "w-72"
+                              : "w-56",
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            link.children.length > 8 && "grid grid-cols-2",
+                          )}
                         >
-                          {child.name}
-                        </Link>
-                      ))}
+                          {link.children.map((child) => (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              className="block rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/80 transition-colors hover:bg-blue-500/10 hover:text-blue-600"
+                            >
+                              {child.name}
+                            </Link>
+                          ))}
+                        </div>
+                        {link.href && link.allLabel ? (
+                          <Link
+                            href={link.href}
+                            className="mt-1 block rounded-xl border-t border-border px-3 py-2.5 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-500/10"
+                          >
+                            {link.allLabel} →
+                          </Link>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
-                ) : (
-                  <Link
-                    key={link.name}
-                    href={link.href}
-                    className="text-[13px] font-bold uppercase tracking-[0.2em] text-foreground/82 hover:text-blue-500 transition-colors italic"
-                  >
-                    {link.name}
-                  </Link>
-                ),
-              )}
+                );
+              })}
             </nav>
 
             {/* Actions */}
-            <div className="flex items-center gap-2 md:gap-4">
+            <div className="flex items-center gap-2 md:gap-3 lg:gap-2 xl:gap-3">
               {mounted ? (
                 <Button
                   variant="ghost"
@@ -300,7 +402,7 @@ export default function MarketingLayout({
               {accountSession ? (
                 <div className="hidden sm:flex items-center gap-2">
                   <Link href={ownerEntryHref}>
-                    <Button className="rounded-xl md:rounded-2xl bg-blue-600 px-6 md:px-8 h-10 md:h-11 font-semibold text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20 active:scale-95 transition-all text-[10px] md:text-xs uppercase italic tracking-[0.12em] border-b-4 border-blue-800 active:border-b-0">
+                    <Button className="rounded-xl md:rounded-2xl bg-blue-600 px-5 md:px-6 h-10 md:h-11 font-bold text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20 active:scale-95 transition-all text-xs md:text-sm">
                       Dashboard
                     </Button>
                   </Link>
@@ -388,7 +490,10 @@ export default function MarketingLayout({
                 </div>
               ) : (
                 <>
-                  <Link href="/login" className="hidden px-2 text-sm font-semibold text-foreground/80 hover:text-foreground sm:block">
+                  <Link
+                    href="/login"
+                    className="hidden px-2 text-sm font-semibold text-foreground/80 hover:text-foreground sm:block"
+                  >
                     Masuk
                   </Link>
                   <Link href="/signup?trial=1" className="hidden sm:block">
@@ -396,12 +501,13 @@ export default function MarketingLayout({
                       Coba Gratis
                     </Button>
                   </Link>
-                  <Link href="/user/me" className="hidden sm:block">
+                  <Link href="/user/me" aria-label="Login pelanggan">
                     <Button
                       variant="outline"
-                      className="rounded-xl md:rounded-2xl px-4 md:px-5 h-10 md:h-11 font-semibold text-xs md:text-sm text-foreground"
+                      className="h-9 rounded-xl px-3 text-xs font-semibold text-foreground md:h-11 md:rounded-2xl md:px-4 md:text-sm"
                     >
-                      Pelanggan
+                      <span className="xl:hidden">Pelanggan</span>
+                      <span className="hidden xl:inline">Login pelanggan</span>
                     </Button>
                   </Link>
                 </>
@@ -436,7 +542,7 @@ export default function MarketingLayout({
                 return (
                   <Link
                     key={link.name}
-                    href={link.href}
+                    href={link.href ?? "/"}
                     onClick={closeMobileMenu}
                     className="flex h-12 items-center rounded-xl px-3 text-[15px] font-semibold text-foreground transition hover:bg-secondary"
                   >
@@ -463,7 +569,13 @@ export default function MarketingLayout({
                         .map((u) => ({ name: u.eyebrow, href: `/${u.slug}` })),
                     },
                   ]
-                : [{ title: "", icon: null, items: link.children }];
+                : [
+                    {
+                      title: "",
+                      icon: null,
+                      items: link.children,
+                    },
+                  ];
               return (
                 <div key={link.name}>
                   <button
@@ -511,13 +623,15 @@ export default function MarketingLayout({
                           </div>
                         </div>
                       ))}
-                      <Link
-                        href={link.href}
-                        onClick={closeMobileMenu}
-                        className="inline-flex items-center gap-1 pl-5 text-sm font-semibold text-blue-600 dark:text-blue-400"
-                      >
-                        {isSolusi ? "Lihat semua solusi" : "Lihat semua demo"} →
-                      </Link>
+                      {link.href && link.allLabel ? (
+                        <Link
+                          href={link.href}
+                          onClick={closeMobileMenu}
+                          className="inline-flex items-center gap-1 pl-5 text-sm font-semibold text-blue-600 dark:text-blue-400"
+                        >
+                          {link.allLabel} →
+                        </Link>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -526,7 +640,9 @@ export default function MarketingLayout({
             {mounted && (
               <button
                 type="button"
-                onClick={() => setTheme(currentTheme === "dark" ? "light" : "dark")}
+                onClick={() =>
+                  setTheme(currentTheme === "dark" ? "light" : "dark")
+                }
                 className="flex h-12 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-semibold text-foreground transition hover:bg-secondary"
               >
                 {currentTheme === "dark" ? "Mode terang" : "Mode gelap"}
@@ -545,16 +661,25 @@ export default function MarketingLayout({
                 <p className="truncate px-1 text-xs font-medium text-muted-foreground">
                   Masuk sebagai{" "}
                   <span className="font-semibold text-foreground">
-                    {accountSession.account.name || accountSession.account.email}
+                    {accountSession.account.name ||
+                      accountSession.account.email}
                   </span>
                 </p>
-                <Link href={ownerEntryHref} onClick={closeMobileMenu} className="block">
+                <Link
+                  href={ownerEntryHref}
+                  onClick={closeMobileMenu}
+                  className="block"
+                >
                   <Button className="h-12 w-full rounded-xl bg-blue-600 text-[15px] font-bold text-white hover:bg-blue-700">
                     Buka Dashboard
                   </Button>
                 </Link>
                 <div className="flex items-center justify-between px-1 pt-1 text-sm">
-                  <Link href="/user/me" onClick={closeMobileMenu} className="font-semibold text-muted-foreground hover:text-foreground">
+                  <Link
+                    href="/user/me"
+                    onClick={closeMobileMenu}
+                    className="font-semibold text-muted-foreground hover:text-foreground"
+                  >
                     Portal pelanggan
                   </Link>
                   <button
@@ -572,7 +697,11 @@ export default function MarketingLayout({
               </div>
             ) : (
               <div className="space-y-3">
-                <Link href="/signup?trial=1" onClick={closeMobileMenu} className="block">
+                <Link
+                  href="/signup?trial=1"
+                  onClick={closeMobileMenu}
+                  className="block"
+                >
                   <Button className="h-12 w-full rounded-xl bg-blue-600 text-[15px] font-bold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-700">
                     Coba Gratis 30 Hari
                   </Button>
@@ -580,11 +709,19 @@ export default function MarketingLayout({
                 <div className="flex items-center justify-between px-1 text-sm">
                   <span className="text-muted-foreground">
                     Sudah punya akun?{" "}
-                    <Link href="/login" onClick={closeMobileMenu} className="font-bold text-blue-600 dark:text-blue-400">
+                    <Link
+                      href="/login"
+                      onClick={closeMobileMenu}
+                      className="font-bold text-blue-600 dark:text-blue-400"
+                    >
                       Masuk
                     </Link>
                   </span>
-                  <Link href="/user/me" onClick={closeMobileMenu} className="font-semibold text-muted-foreground hover:text-foreground">
+                  <Link
+                    href="/user/me"
+                    onClick={closeMobileMenu}
+                    className="font-semibold text-muted-foreground hover:text-foreground"
+                  >
                     Login pelanggan
                   </Link>
                 </div>
@@ -651,7 +788,9 @@ export default function MarketingLayout({
                   <p className="flex items-center gap-4">
                     <Phone className="h-5 w-5 text-blue-500" />
                     <a
-                      href={bookinajaWaLink("Halo Bookinaja, saya mau tanya soal produk.")}
+                      href={bookinajaWaLink(
+                        "Halo Bookinaja, saya mau tanya soal produk.",
+                      )}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] font-bold uppercase tracking-[0.08em] hover:text-blue-500 transition-colors"
@@ -668,6 +807,14 @@ export default function MarketingLayout({
                   Layanan
                 </h4>
                 <ul className="space-y-3 text-foreground/70 font-bold text-[10px] uppercase tracking-[0.1em] italic">
+                  <li>
+                    <Link
+                      href="/tentang-kami"
+                      className="hover:text-blue-500 transition-colors"
+                    >
+                      Tentang Kami
+                    </Link>
+                  </li>
                   <li>
                     <Link
                       href="/pricing"
@@ -760,62 +907,51 @@ export default function MarketingLayout({
                   </li>
                   <li>
                     <Link
-                      href="/refund"
+                      href="/terms/bookinaja-pay"
                       className="hover:text-blue-500 transition-colors"
                     >
-                      Kebijakan Refund
+                      Syarat Bookinaja Pay
                     </Link>
                   </li>
                 </ul>
               </div>
 
               <div className="space-y-8">
-                <h4 className="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
-                  Connect
-                </h4>
-                <div className="flex gap-4">
-                  <Link
-                    href="https://instagram.com/bookinajacom"
+                <div>
+                  <h4 className="mb-5 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
+                    Ikuti kami
+                  </h4>
+                  <div className="flex flex-wrap gap-3 lg:gap-1.5 xl:gap-3">
+                    {BOOKINAJA_SOCIALS.map((social) => (
+                      <a
+                        key={social.key}
+                        href={social.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`${social.label} Bookinaja`}
+                        title={social.label}
+                        className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/50 lg:h-10 lg:w-10 xl:h-11 xl:w-11 bg-background transition-colors hover:border-blue-500 hover:bg-blue-500 hover:text-white"
+                      >
+                        <SocialIcon name={social.key} />
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs font-medium text-foreground/70">
+                    @bookinajacom
+                  </p>
+                </div>
+                <div>
+                  <h4 className="mb-3 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">
+                    Aplikasi Android
+                  </h4>
+                  <a
+                    href={BOOKINAJA_PLAY_URL}
                     target="_blank"
-                    aria-label="Instagram Bookinaja"
-                    className="p-3 rounded-2xl bg-background border border-border/50 hover:bg-blue-500 hover:text-white transition-all hover:-translate-y-1"
+                    rel="noreferrer"
+                    className="text-sm font-semibold text-foreground/80 transition-colors hover:text-blue-500"
                   >
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                    </svg>
-                  </Link>
-                  <Link
-                    href="https://linkedin.com"
-                    target="_blank"
-                    aria-label="LinkedIn Bookinaja"
-                    className="p-3 rounded-2xl bg-background border border-border/50 hover:bg-blue-500 hover:text-white transition-all hover:-translate-y-1"
-                  >
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-                      <rect width="4" height="12" x="2" y="9" />
-                      <circle cx="4" cy="4" r="2" />
-                    </svg>
-                  </Link>
+                    Unduh di Google Play
+                  </a>
                 </div>
               </div>
             </div>
@@ -823,10 +959,6 @@ export default function MarketingLayout({
             <div className="mt-10 border-t border-border/60 pt-6 flex flex-col md:flex-row justify-between items-center gap-5 text-center md:text-left">
               <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-foreground/75 italic">
                 © 2026 {BOOKINAJA_LEGAL_NAME} · Indonesia 🇮🇩
-              </div>
-              <div className="flex items-center gap-8 text-[9px] font-bold uppercase tracking-[0.14em] text-foreground/70 italic">
-                <span>Security Verified</span>
-                <span>IDCloudHost Infrastructure</span>
               </div>
             </div>
           </div>

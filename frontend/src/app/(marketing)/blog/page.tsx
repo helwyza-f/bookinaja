@@ -61,7 +61,7 @@ export default async function BlogIndexPage({
   const [lead, ...rest] = posts;
 
   return (
-    <main className="blog-scope min-h-screen bg-background pb-20 pt-32 md:pt-28">
+    <main className="blog-scope min-h-screen bg-background page-top pb-20">
       <div className="mx-auto max-w-6xl px-5 md:px-6">
         <header className="border-b border-border pb-6">
           <h1 className="[--fs:2.25rem] md:[--fs:2.75rem] text-foreground">

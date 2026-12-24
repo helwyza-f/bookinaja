@@ -38,10 +38,12 @@ export function WhatsAppFab({ hidden = false }: { hidden?: boolean }) {
   if (hidden) return null;
 
   return (
-    <div data-cta="wa_fab" className="fixed bottom-5 right-5 z-[200] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    // Pembungkusnya selebar balon walau balon tertutup: jangan ikut menangkap
+    // klik, dan tetap di bawah header (z-100) supaya menu akun tidak tertutup.
+    <div data-cta="wa_fab" className="pointer-events-none fixed bottom-5 right-5 z-[95] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
       <div
         className={`w-[min(300px,calc(100vw-2.5rem))] origin-bottom-right rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.35)] transition-all duration-300 dark:border-white/10 dark:bg-slate-900 ${
-          open ? "visible scale-100 opacity-100" : "invisible scale-90 opacity-0"
+          open ? "pointer-events-auto visible scale-100 opacity-100" : "invisible scale-90 opacity-0"
         }`}
         role="dialog"
         aria-label="Bantuan via WhatsApp"
@@ -79,7 +81,7 @@ export function WhatsAppFab({ hidden = false }: { hidden?: boolean }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Tutup bantuan" : "Butuh bantuan? Chat WhatsApp"}
-        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_30px_rgba(37,211,102,0.45)] transition active:scale-90 hover:bg-[#1ebe5a]"
+        className="pointer-events-auto relative flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_30px_rgba(37,211,102,0.45)] transition active:scale-90 hover:bg-[#1ebe5a]"
       >
         {!open && (
           <span className="absolute inset-0 animate-ping rounded-full bg-[#25D366] opacity-30" />

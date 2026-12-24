@@ -96,12 +96,10 @@ const sections: LegalSection[] = [
 export default function BookinajaPayTermsPage() {
   return (
     <LegalPage
-      eyebrow="Bookinaja Pay"
+      path="/terms/bookinaja-pay"
       title="Syarat & Ketentuan Bookinaja Pay"
       subtitle="Ketentuan penerimaan pembayaran QRIS otomatis untuk bisnis yang memakai Bookinaja."
       effectiveDate="21 Desember 2026"
-      introTitle="Pembayaran otomatis, aturan yang jelas."
-      introBody="Halaman ini menjelaskan bagaimana dana pelanggan diterima, berapa biayanya, kapan dicairkan, dan apa yang terjadi saat ada refund atau masalah."
       sections={sections}
     />
   );

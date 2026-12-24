@@ -70,6 +70,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.65,
     })),
     {
+      url: "https://bookinaja.com/tentang-kami",
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
       url: "https://bookinaja.com/faq",
       lastModified,
       changeFrequency: "monthly",

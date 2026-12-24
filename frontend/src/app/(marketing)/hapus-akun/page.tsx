@@ -59,12 +59,10 @@ const sections: LegalSection[] = [
 export default function DeleteAccountPage() {
   return (
     <LegalPage
-      eyebrow="Penghapusan Akun"
+      path="/hapus-akun"
       title="Hapus Akun Bookinaja"
       subtitle="Langkah menghapus akun Bookinaja beserta data terkait, dari dalam aplikasi maupun lewat permintaan email."
       effectiveDate="02 September 2026"
-      introTitle="Kontrol penuh atas akun dan datamu."
-      introBody="Kamu dapat menghapus akun Bookinaja kapan saja. Halaman ini menjelaskan langkah penghapusan, data apa yang dihapus, dan data apa yang tetap disimpan sesuai kewajiban hukum dan pencatatan transaksi."
       sections={sections}
     />
   );

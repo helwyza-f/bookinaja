@@ -2079,7 +2079,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
     }
   > = {
     starter: {
-      desc: "Untuk owner yang jalan sendiri, kasir & booking rapi tanpa catatan manual.",
+      desc: "Untuk owner yang jalan sendiri. Booking, DP, dan kasir sudah lengkap.",
       cta: "Pilih Starter",
       note: "Booking + Kasir",
       href: "/signup?plan=starter",

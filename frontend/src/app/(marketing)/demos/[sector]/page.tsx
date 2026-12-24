@@ -77,7 +77,7 @@ export default async function DemoSectorPage({
   if (!sector) notFound();
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background pb-16 pt-32 md:pt-24">
+    <main className="relative min-h-screen overflow-hidden bg-background page-top pb-16">
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute left-1/2 top-0 h-[760px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.2)_0%,transparent_66%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:48px_48px]" />
