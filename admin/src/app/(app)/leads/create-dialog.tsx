@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CategoryField, CityField } from "./pick-fields";
 
 export function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
@@ -46,8 +47,11 @@ export function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
       });
       setOpen(false);
       onCreated();
-    } catch {
-      toast.error("Gagal menambah lead");
+    } catch (err) {
+      toast.error(
+        (err as { response?: { data?: { error?: string } } })?.response?.data
+          ?.error || "Gagal menambah lead",
+      );
     } finally {
       setSaving(false);
     }
@@ -65,7 +69,7 @@ export function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
         <DialogHeader>
           <DialogTitle>Tambah lead manual</DialogTitle>
           <DialogDescription>
-            Untuk calon merchant dari sumber di luar WhatsApp.
+            Nomor yang sudah ada di daftar tidak bisa ditambahkan dua kali.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -86,25 +90,17 @@ export function CreateLeadDialog({ onCreated }: { onCreated: () => void }) {
                 }
               />
             </div>
-            <div className="grid gap-1">
-              <Label className="text-xs">Kota</Label>
-              <Input
-                value={form.city}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, city: e.target.value }))
-                }
-              />
-            </div>
-          </div>
-          <div className="grid gap-1">
-            <Label className="text-xs">Kategori</Label>
-            <Input
-              value={form.business_category}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, business_category: e.target.value }))
-              }
+            <CityField
+              value={form.city}
+              onChange={(city) => setForm((f) => ({ ...f, city }))}
             />
           </div>
+          <CategoryField
+            value={form.business_category}
+            onChange={(business_category) =>
+              setForm((f) => ({ ...f, business_category }))
+            }
+          />
           <div className="grid gap-1">
             <Label className="text-xs">Catatan</Label>
             <Input

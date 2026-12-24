@@ -98,6 +98,11 @@ function relativeDay(iso?: string) {
   return shortDate(iso);
 }
 
+// Siapa yang terakhir menghubungi. "admin" = akun owner.
+function handlerLabel(key: string, name: string) {
+  return key === "admin" ? "Admin" : name || key;
+}
+
 // Kontak terakhir: chat masuk atau hasil yang dicatat, mana yang terbaru.
 function lastContact(lead: TableLead) {
   const inbound = lead.last_inbound_at || "";
@@ -219,12 +224,13 @@ export function LeadsTable({
     try {
       const all = await getLeadTable({ ...filter, limit: 5000 });
       const head = [
-        "Nama", "Nomor", "Jenis usaha", "Kota", "Area", "Status",
+        "Nama", "Nomor", "Jenis usaha", "Kelompok", "Kota", "Area", "Status", "Ditangani",
         "Kontak terakhir", "Hasil terakhir", "Catatan kontak", "Follow-up", "Catatan",
       ];
       const rows = all.leads.map((l) => [
-        l.name, l.phone, l.business_category, l.city, l.area,
+        l.name, l.phone, l.business_category, l.category_group, l.city, l.area,
         statusLabel(l.status),
+        handlerLabel(l.handler, l.handler_name),
         l.last_contacted_at?.slice(0, 10),
         l.last_contact_outcome &&
           outcomeLabel(l.last_contact_outcome, l.last_contact_channel),
@@ -286,7 +292,7 @@ export function LeadsTable({
     (s) => (data.counts[s.key] ?? 0) > 0 || filter.status === s.key,
   );
   const filtered = Boolean(
-    filter.status || filter.city || filter.category || filter.fit ||
+    filter.status || filter.city || filter.group || filter.handler || filter.fit ||
       filter.q || filter.batch_id || filter.contact_id,
   );
   const quotaDone = data.done_today >= data.quota;
@@ -320,7 +326,8 @@ export function LeadsTable({
               }
               onClick={() => chat(lead)}
             >
-              <MessageCircle /> WhatsApp
+              <MessageCircle /> <span className="md:hidden">WhatsApp</span>
+              <span className="hidden md:inline">WA</span>
             </Button>
           )
         )}
@@ -494,9 +501,13 @@ export function LeadsTable({
         <FilterSelect
           all="Semua jenis usaha"
           label="Jenis usaha"
-          value={filter.category}
-          options={data.categories.map((c) => ({ key: c, label: c }))}
-          onChange={(category) => apply({ category })}
+          value={filter.group}
+          options={[
+            ...data.groups.map((g) => g.name),
+            "Lainnya",
+            "Belum diisi",
+          ].map((g) => ({ key: g, label: g }))}
+          onChange={(group) => apply({ group })}
         />
         <FilterSelect
           all="Semua suhu"
@@ -504,6 +515,16 @@ export function LeadsTable({
           value={filter.fit}
           options={LEAD_FITS}
           onChange={(v) => apply({ fit: v as LeadFit | undefined })}
+        />
+        <FilterSelect
+          all="Ditangani siapa saja"
+          label="Ditangani"
+          value={filter.handler}
+          options={data.handlers.map((h) => ({
+            key: h.key,
+            label: handlerLabel(h.key, h.name),
+          }))}
+          onChange={(handler) => apply({ handler })}
         />
         {filtered && (
           <Button variant="ghost" onClick={reset}>
@@ -577,6 +598,12 @@ export function LeadsTable({
                 {lastContact(lead) && (
                   <div className="text-sm">{contactInfo(lead)}</div>
                 )}
+                {lead.handler && (
+                  <div className="text-sm">
+                    <span className="text-muted-foreground">Ditangani: </span>
+                    {handlerLabel(lead.handler, lead.handler_name)}
+                  </div>
+                )}
                 {followUp(lead) && (
                   <div className="text-sm">
                     <span className="text-muted-foreground">Follow-up: </span>
@@ -613,7 +640,7 @@ export function LeadsTable({
                   <TableHead>Status</TableHead>
                   <TableHead>Jenis & kota</TableHead>
                   <TableHead>Kontak terakhir</TableHead>
-                  <TableHead>Follow-up</TableHead>
+                  <TableHead>Ditangani</TableHead>
                   <TableHead className="pr-4 text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
@@ -630,7 +657,7 @@ export function LeadsTable({
                       />
                     </TableCell>
                     <TableCell
-                      className="min-w-52 max-w-64 whitespace-normal"
+                      className="min-w-48 max-w-64 whitespace-normal"
                     >
                       {nameButton(lead)}
                       {lead.fit === "high" && (
@@ -642,18 +669,26 @@ export function LeadsTable({
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={lead.status} />
+                      {followUp(lead) && (
+                        <div className="mt-1 text-xs">
+                          <span className="text-muted-foreground">
+                            Follow-up{" "}
+                          </span>
+                          {followUp(lead)}
+                        </div>
+                      )}
                     </TableCell>
-                    <TableCell className="max-w-48 whitespace-normal">
+                    <TableCell className="min-w-36 max-w-52 whitespace-normal">
                       <div>{lead.business_category || "-"}</div>
                       <div className="text-xs text-muted-foreground">
-                        {[lead.area, lead.city].filter(Boolean).join(", ")}
+                        {lead.city}
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-64 whitespace-normal">
+                    <TableCell className="min-w-40 max-w-64 whitespace-normal">
                       {contactInfo(lead)}
                     </TableCell>
-                    <TableCell>
-                      {followUp(lead) ?? (
+                    <TableCell className="max-w-28 truncate">
+                      {handlerLabel(lead.handler, lead.handler_name) || (
                         <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>

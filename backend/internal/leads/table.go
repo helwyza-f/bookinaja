@@ -38,36 +38,52 @@ const tableStatusSQL = `CASE
 	WHEN l.contact_id IS NULL AND l.first_contacted_at IS NULL AND NOT (` + validWASQL + `) THEN 'no_phone'
 	ELSE 'contacted' END`
 
+// handlerSQL = siapa yang terakhir menghubungi: anggota tim (email) atau
+// "admin". Balasan lewat WA Inbox hanya bisa dari admin.
+const handlerSQL = `COALESCE((SELECT COALESCE(NULLIF(lower(h.actor_email),''),'admin') FROM crm_lead_activities h
+	WHERE h.lead_id = l.id AND h.event_type = 'outreach' ORDER BY h.created_at DESC LIMIT 1),
+	(SELECT 'admin' FROM whatsapp_messages hm WHERE hm.contact_id = l.contact_id
+		AND hm.direction = 'out' AND hm.auto_reply = '' LIMIT 1), '')`
+
 const prospectOrder = `CASE priority WHEN 'prioritize' THEN 0 ELSE 1 END,
 	CASE fit WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, review_count DESC, created_at, name, id`
 
 type TableFilter struct {
-	Status, Q, City, Category, Fit, BatchID, ContactID string
-	Limit, Offset                                      int
+	Status, Q, City, Group, Handler, Fit, BatchID, ContactID string
+	Limit, Offset                                            int
 }
 
 type TableLead struct {
 	Lead
 	Status          string     `db:"status" json:"status"`
+	CategoryGroup   string     `db:"category_group" json:"category_group"`
+	Handler         string     `db:"handler" json:"handler"`           // email anggota tim / "admin"
+	HandlerName     string     `db:"handler_name" json:"handler_name"` // kosong = admin atau belum ada
 	LastRemark      string     `db:"last_remark" json:"last_remark"`
 	LastInboundAt   *time.Time `db:"last_inbound_at" json:"last_inbound_at,omitempty"`
 	LastInboundText string     `db:"last_inbound_text" json:"last_inbound_text"`
 }
 
+type Handled struct {
+	Key  string `db:"handler" json:"key"`
+	Name string `db:"handler_name" json:"name"`
+}
+
 type LeadTable struct {
-	Leads      []TableLead    `json:"leads"`
-	Total      int            `json:"total"`
-	Counts     map[string]int `json:"counts"` // per status, mengikuti filter lain
-	Cities     []string       `json:"cities"`
-	Categories []string       `json:"categories"`
-	Quota      int            `json:"quota"`
-	DoneToday  int            `json:"done_today"`
-	ReadyLeft  int            `json:"ready_left"`
-	Template   string         `json:"template"`
+	Leads     []TableLead     `json:"leads"`
+	Total     int             `json:"total"`
+	Counts    map[string]int  `json:"counts"` // per status, mengikuti filter lain
+	Cities    []string        `json:"cities"`
+	Groups    []CategoryGroup `json:"groups"`   // daftar baku jenis usaha
+	Handlers  []Handled       `json:"handlers"` // yang pernah menghubungi lead
+	Quota     int             `json:"quota"`
+	DoneToday int             `json:"done_today"`
+	ReadyLeft int             `json:"ready_left"`
+	Template  string          `json:"template"`
 }
 
 func (r *Repository) Table(ctx context.Context, f TableFilter) (*LeadTable, error) {
-	out := &LeadTable{Leads: []TableLead{}, Counts: map[string]int{}, Cities: []string{}, Categories: []string{}, Quota: prospectQuota}
+	out := &LeadTable{Leads: []TableLead{}, Counts: map[string]int{}, Cities: []string{}, Groups: categoryGroups, Handlers: []Handled{}, Quota: prospectQuota}
 	if err := r.db.GetContext(ctx, &out.DoneToday, `
 		SELECT count(*) FROM leads WHERE contact_id IS NULL AND first_contacted_at >= `+startOfTodaySQL); err != nil {
 		return nil, err
@@ -77,7 +93,10 @@ func (r *Repository) Table(ctx context.Context, f TableFilter) (*LeadTable, erro
 	}
 
 	base := `WITH t AS (
-		SELECT l.*, ` + tableStatusSQL + ` AS status, c.last_inbound_at,
+		SELECT l.*, ` + tableStatusSQL + ` AS status, ` + categoryGroupSQL + ` AS category_group,
+			` + handlerSQL + ` AS handler,
+			COALESCE((SELECT p.name FROM crm_pic_members p WHERE lower(p.email) = ` + handlerSQL + ` LIMIT 1),'') AS handler_name,
+			c.last_inbound_at,
 			COALESCE((SELECT CASE WHEN split_part(a.to_value,'|',2) LIKE 'followup:%' THEN '' ELSE split_part(a.to_value,'|',2) END
 				FROM crm_lead_activities a
 				WHERE a.lead_id = l.id AND a.event_type = 'outreach'
@@ -96,7 +115,8 @@ func (r *Repository) Table(ctx context.Context, f TableFilter) (*LeadTable, erro
 		conds = append(conds, strings.ReplaceAll(cond, "?", fmt.Sprintf("$%d", len(args))))
 	}
 	add("city = ?", f.City)
-	add("business_category = ?", f.Category)
+	add("category_group = ?", f.Group)
+	add("handler = ?", f.Handler)
 	add("fit = ?", f.Fit)
 	add("import_batch_id::text = ?", f.BatchID)
 	add("contact_id::text = ?", f.ContactID)
@@ -141,7 +161,7 @@ func (r *Repository) Table(ctx context.Context, f TableFilter) (*LeadTable, erro
 	if err := r.db.SelectContext(ctx, &out.Cities, base+` SELECT DISTINCT city FROM t WHERE city <> '' ORDER BY 1`); err != nil {
 		return nil, err
 	}
-	if err := r.db.SelectContext(ctx, &out.Categories, base+` SELECT DISTINCT business_category FROM t WHERE business_category <> '' ORDER BY 1`); err != nil {
+	if err := r.db.SelectContext(ctx, &out.Handlers, base+` SELECT DISTINCT handler, handler_name FROM t WHERE handler <> '' ORDER BY 2, 1`); err != nil {
 		return nil, err
 	}
 	var err error
@@ -157,7 +177,8 @@ func (h *Handler) Table(c *gin.Context) {
 		Status:    c.Query("status"),
 		Q:         c.Query("q"),
 		City:      c.Query("city"),
-		Category:  c.Query("category"),
+		Group:     c.Query("group"),
+		Handler:   c.Query("handler"),
 		Fit:       canonFit(c.Query("fit")),
 		BatchID:   c.Query("batch_id"),
 		ContactID: c.Query("contact_id"),

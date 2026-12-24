@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import {
   getLeadStats,
-  getLeadTable,
   saveOutreachTemplate,
   type LeadTableFilter,
 } from "@/lib/wa-crm";
@@ -14,6 +13,7 @@ import { CreateLeadDialog } from "./create-dialog";
 import { ImportLeadsDialog } from "./import-dialog";
 import { LeadsTable } from "./leads-table";
 import { DEFAULT_OUTREACH_TEMPLATE } from "./outreach";
+import { useLeadOptions } from "./pick-fields";
 import { OutreachSummaryCard } from "./summary-card";
 import { OutreachTemplateDialog } from "./template-dialog";
 
@@ -32,9 +32,7 @@ function Leads({ limited }: { limited: boolean }) {
   const { mutate } = useSWRConfig();
   const [tab, setTab] = useState<"list" | "result">("list");
   const { data: stats } = useSWR("lead-stats", getLeadStats);
-  const { data: head } = useSWR(["lead-table", "template"], () =>
-    getLeadTable({ limit: 1 }),
-  );
+  const { data: head } = useLeadOptions();
 
   const contact = search.get("contact") || undefined;
   const initialFilter: LeadTableFilter = contact

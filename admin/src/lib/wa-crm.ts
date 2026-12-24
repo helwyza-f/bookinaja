@@ -668,6 +668,9 @@ export type LeadStatus =
 
 export type TableLead = Lead & {
   status: LeadStatus;
+  category_group: string;
+  handler: string;
+  handler_name: string;
   last_remark: string;
   last_inbound_at?: string;
   last_inbound_text: string;
@@ -677,7 +680,8 @@ export type LeadTableFilter = {
   status?: LeadStatus;
   q?: string;
   city?: string;
-  category?: string;
+  group?: string;
+  handler?: string;
   fit?: LeadFit;
   batch_id?: string;
   contact_id?: string;
@@ -690,7 +694,8 @@ export type LeadTable = {
   total: number;
   counts: Partial<Record<LeadStatus, number>>;
   cities: string[];
-  categories: string[];
+  groups: { name: string; types: string[] }[];
+  handlers: { key: string; name: string }[];
   quota: number;
   done_today: number;
   ready_left: number;

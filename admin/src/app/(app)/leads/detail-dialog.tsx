@@ -24,7 +24,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -34,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { outcomeLabel } from "./outreach";
+import { CategoryField, CityField } from "./pick-fields";
 
 const SOURCE_LABEL: Record<string, string> = {
   whatsapp: "WhatsApp",
@@ -219,15 +219,15 @@ export function LeadDetailDialog({
                 }))
               }
             />
-            <Field
-              label="Jenis bisnis"
+            <CategoryField
+              key={`jenis-${lead?.id}`}
               value={form.business_category}
               onChange={(business_category) =>
                 setForm((old) => ({ ...old, business_category }))
               }
             />
-            <Field
-              label="Kota"
+            <CityField
+              key={`kota-${lead?.id}`}
               value={form.city}
               onChange={(city) => setForm((old) => ({ ...old, city }))}
             />
@@ -270,29 +270,6 @@ export function LeadDetailDialog({
   );
 }
 
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-}) {
-  return (
-    <div className="grid gap-1">
-      <Label className="text-xs">{label}</Label>
-      <Input
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
-  );
-}
-
 function FormSelect({
   label,
   value,
@@ -308,7 +285,7 @@ function FormSelect({
     <div className="grid gap-1">
       <Label className="text-xs">{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
+        <SelectTrigger className="w-full" aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
