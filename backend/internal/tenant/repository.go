@@ -379,7 +379,7 @@ func (r *Repository) GetPublicProfileBySlug(ctx context.Context, slug string) (*
 			COALESCE(t.business_email, '') AS business_email,
 			COALESCE(t.instagram_url, '') AS instagram_url,
 			COALESCE(t.tiktok_url, '') AS tiktok_url,
-			COALESCE(t.socials, '[]'::jsonb) AS socials,
+			CASE WHEN jsonb_typeof(t.socials) = 'array' THEN t.socials ELSE '[]'::jsonb END AS socials,
 			COALESCE(t.map_iframe_url, '') AS map_iframe_url,
 			COALESCE(t.google_place_id, '') AS google_place_id,
 			COALESCE(t.google_place_name, '') AS google_place_name,
@@ -1373,7 +1373,15 @@ func (r *Repository) Update(ctx context.Context, t Tenant) error {
             landing_page_config=:landing_page_config, landing_theme_config=:landing_theme_config, booking_form_config=:booking_form_config,
             whatsapp_number=:whatsapp_number, phone=:phone, business_email=:business_email,
             location_note=:location_note, instagram_url=:instagram_url,
-            tiktok_url=:tiktok_url, socials=:socials, map_iframe_url=:map_iframe_url,
+            tiktok_url=:tiktok_url,
+            -- socials harus array. Klien lama tak mengirimnya (jadi objek kosong),
+            -- maka isi lama dipertahankan, jangan terhapus atau berubah jadi objek.
+            socials=CASE
+                WHEN jsonb_typeof(CAST(:socials AS jsonb)) = 'array' THEN CAST(:socials AS jsonb)
+                WHEN jsonb_typeof(socials) = 'array' THEN socials
+                ELSE '[]'
+            END,
+            map_iframe_url=:map_iframe_url,
             latitude=:latitude, longitude=:longitude,
             meta_title=:meta_title, meta_description=:meta_description,
             discovery_headline=:discovery_headline, discovery_subheadline=:discovery_subheadline,
