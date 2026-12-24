@@ -196,17 +196,17 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 			{
 				crmArea.GET("/crm/me", cfg.LeadsHandler.MeCRM)
 				crmArea.GET("/leads", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.List)
-				crmArea.GET("/leads/stats", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Stats)
-				// Outreach: satu-satunya bagian lead yang terbuka untuk anggota terbatas.
+				crmArea.GET("/leads/stats", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Stats)
+				// Tim outreach: lihat & kelola semua lead. Ekspor, tenant, dan tim milik owner.
 				crmArea.GET("/leads/table", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Table)
 				crmArea.GET("/leads/outreach-template", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.GetTemplate)
 				crmArea.PUT("/leads/outreach-template", middleware.RequireCRMPermission("team.manage"), cfg.LeadsHandler.PutTemplate)
-				crmArea.GET("/leads/outreach-summary", middleware.RequireCRMPermission("reports.read"), cfg.LeadsHandler.Summary)
+				crmArea.GET("/leads/outreach-summary", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.Summary)
 				crmArea.POST("/leads/:id/phone", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.SetPhone)
 				crmArea.GET("/leads/links", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Links)
-				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Create)
-				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Import)
-				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Patch)
+				crmArea.POST("/leads", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Create)
+				crmArea.POST("/leads/import", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Import)
+				crmArea.PATCH("/leads/:id", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.Patch)
 				crmArea.POST("/leads/:id/outreach", middleware.RequireCRMPermission("leads.update"), cfg.LeadsHandler.RecordOutreach)
 				crmArea.POST("/leads/:id/convert", middleware.RequireCRMPermission("leads.assign"), cfg.LeadsHandler.Convert)
 				crmArea.GET("/leads/:id/activities", middleware.RequireCRMPermission("leads.read"), cfg.LeadsHandler.ListActivities)

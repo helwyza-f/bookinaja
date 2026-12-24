@@ -31,16 +31,6 @@ var (
 	errPhoneTaken   = errors.New("nomor ini sudah dipakai lead lain")
 )
 
-// outreachScopeSQL = lead yang boleh dilihat & dicatat anggota terbatas: calon
-// klien di luar chat WhatsApp Bookinaja, atau yang memang pernah dihubungi tim.
-// Klien (trial/won) tidak termasuk.
-const outreachScopeSQL = `
-	l.converted_tenant_id IS NULL AND l.stage NOT IN ('trial','won')
-	AND (l.contact_id IS NULL OR EXISTS (
-		SELECT 1 FROM crm_lead_activities a
-		JOIN crm_pic_members m ON lower(m.email) = lower(a.actor_email)
-		WHERE a.lead_id = l.id AND a.event_type = 'outreach'))`
-
 // interestedSQL = pernah menyatakan tertarik dan belum menolak. Pesan lanjutan
 // yang belum dibalas tidak menghapusnya dari daftar.
 const interestedSQL = `
@@ -48,32 +38,13 @@ const interestedSQL = `
 		SELECT 1 FROM crm_lead_activities i WHERE i.lead_id = l.id
 		AND i.event_type = 'outreach' AND split_part(i.to_value,'|',1) = 'interested')`
 
-// limitedMember: anggota tim tanpa izin mengatur lead (hanya outreach).
+// limitedMember: anggota tim biasa. Boleh melihat dan mengelola semua lead, tapi
+// tidak membagi lead ke orang lain.
 func limitedMember(c *gin.Context) bool {
 	if c.GetString("userRole") != "crm_pic" {
 		return false
 	}
 	return !slices.Contains(c.GetStringSlice("picPermissions"), "leads.assign")
-}
-
-// ensureInScope menolak anggota terbatas yang membuka lead di luar jatahnya.
-// Mengembalikan false bila respons sudah dikirim.
-func (h *Handler) ensureInScope(c *gin.Context, id uuid.UUID) bool {
-	if !limitedMember(c) {
-		return true
-	}
-	var ok bool
-	err := h.repo.db.GetContext(c.Request.Context(), &ok,
-		`SELECT EXISTS (SELECT 1 FROM leads l WHERE l.id=$1 AND `+outreachScopeSQL+`)`, id)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "gagal memeriksa akses lead"})
-		return false
-	}
-	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"error": errNotFound.Error()})
-		return false
-	}
-	return true
 }
 
 const readyProspectSQL = `
@@ -220,9 +191,6 @@ func (h *Handler) SetPhone(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
-		return
-	}
-	if !h.ensureInScope(c, id) {
 		return
 	}
 	switch err := h.repo.SetPhone(c.Request.Context(), id, req.Phone, c.GetString("userEmail")); {

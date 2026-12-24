@@ -34,7 +34,8 @@ func (r *Repository) ListActivities(ctx context.Context, leadID uuid.UUID) ([]Le
 		SELECT a.id, a.event_type, a.from_value, a.to_value, a.actor_email,
 			COALESCE(p.name,'') pic_name, a.created_at::text
 		FROM crm_lead_activities a
-		LEFT JOIN crm_pic_members p ON p.id = a.pic_id
+		LEFT JOIN crm_pic_members p ON CASE WHEN a.actor_email <> ''
+			THEN lower(p.email) = lower(a.actor_email) ELSE p.id = a.pic_id END
 		WHERE a.lead_id=$1
 		ORDER BY a.created_at DESC`, leadID)
 	return out, err
@@ -44,9 +45,6 @@ func (h *Handler) ListActivities(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(400, gin.H{"error": "id tidak valid"})
-		return
-	}
-	if !h.ensureInScope(c, id) {
 		return
 	}
 	out, err := h.repo.ListActivities(c.Request.Context(), id)
@@ -87,9 +85,6 @@ func (h *Handler) RecordOutreach(c *gin.Context) {
 			return
 		}
 		followUp = &parsed
-	}
-	if !h.ensureInScope(c, id) {
-		return
 	}
 	if err := h.repo.RecordOutreach(c.Request.Context(), id, req.Channel, req.Outcome, req.Remark, followUp, c.GetString("userEmail")); err != nil {
 		status := http.StatusInternalServerError

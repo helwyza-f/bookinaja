@@ -551,6 +551,7 @@ type PatchInput struct {
 	SourceURL        *string
 	OwnerPICID       *uuid.UUID
 	OwnerPICIDSet    bool
+	ActorEmail       string // siapa yang mengubah, untuk riwayat
 }
 
 // Patch memutakhirkan sebagian field lead. Field nil = tak diubah.
@@ -605,13 +606,13 @@ func (r *Repository) Patch(ctx context.Context, id uuid.UUID, in PatchInput) err
 		}
 	}
 	if in.Stage != nil && *in.Stage != before.Stage {
-		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'stage_changed',$2,$3 FROM leads WHERE id=$1`, id, before.Stage, *in.Stage)
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,from_value,to_value) SELECT id,owner_pic_id,$4,'stage_changed',$2,$3 FROM leads WHERE id=$1`, id, before.Stage, *in.Stage, in.ActorEmail)
 	}
 	if in.OwnerAdmin != nil && *in.OwnerAdmin != before.OwnerAdmin {
-		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,from_value,to_value) SELECT id,owner_pic_id,'assigned',$2,$3 FROM leads WHERE id=$1`, id, before.OwnerAdmin, *in.OwnerAdmin)
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,from_value,to_value) SELECT id,owner_pic_id,$4,'assigned',$2,$3 FROM leads WHERE id=$1`, id, before.OwnerAdmin, *in.OwnerAdmin, in.ActorEmail)
 	}
 	if in.Note != nil && *in.Note != before.Note {
-		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,event_type,to_value) SELECT id,owner_pic_id,'note',$2 FROM leads WHERE id=$1`, id, *in.Note)
+		_, _ = tx.ExecContext(ctx, `INSERT INTO crm_lead_activities(lead_id,pic_id,actor_email,event_type,to_value) SELECT id,owner_pic_id,$3,'note',$2 FROM leads WHERE id=$1`, id, *in.Note, in.ActorEmail)
 	}
 	return tx.Commit()
 }
@@ -805,6 +806,10 @@ func (h *Handler) Patch(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "payload tidak valid"})
 		return
 	}
+	if limitedMember(c) && (req.OwnerAdmin != nil || req.OwnerPICID != nil) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "hanya owner yang bisa membagi lead"})
+		return
+	}
 	if req.Stage != nil && !validStages[*req.Stage] {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "stage tidak valid"})
 		return
@@ -858,6 +863,7 @@ func (h *Handler) Patch(c *gin.Context) {
 		AppMode: req.AppMode, City: req.City, Area: req.Area, UseCase: req.UseCase,
 		SourceURL:  req.SourceURL,
 		OwnerPICID: ownerPICID, OwnerPICIDSet: ownerPICIDSet,
+		ActorEmail: c.GetString("userEmail"),
 	}); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, errNotFound) {

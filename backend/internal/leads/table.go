@@ -44,8 +44,6 @@ const prospectOrder = `CASE priority WHEN 'prioritize' THEN 0 ELSE 1 END,
 type TableFilter struct {
 	Status, Q, City, Category, Fit, BatchID, ContactID string
 	Limit, Offset                                      int
-	// Limited = anggota outreach: hanya cakupannya, prospek baru sebatas jatah.
-	Limited bool
 }
 
 type TableLead struct {
@@ -78,12 +76,6 @@ func (r *Repository) Table(ctx context.Context, f TableFilter) (*LeadTable, erro
 		return nil, err
 	}
 
-	scope := ""
-	if f.Limited {
-		scope = fmt.Sprintf(` WHERE %s AND (NOT (%s) OR l.id IN (
-			SELECT id FROM leads l WHERE %s ORDER BY %s LIMIT %d))`,
-			outreachScopeSQL, readyProspectSQL, readyProspectSQL, prospectOrder, max(0, prospectQuota-out.DoneToday))
-	}
 	base := `WITH t AS (
 		SELECT l.*, ` + tableStatusSQL + ` AS status, c.last_inbound_at,
 			COALESCE((SELECT CASE WHEN split_part(a.to_value,'|',2) LIKE 'followup:%' THEN '' ELSE split_part(a.to_value,'|',2) END
@@ -93,7 +85,7 @@ func (r *Repository) Table(ctx context.Context, f TableFilter) (*LeadTable, erro
 			COALESCE((SELECT left(m.body,160) FROM whatsapp_messages m
 				WHERE m.contact_id = c.id AND m.direction = 'in'
 				ORDER BY m.created_at DESC LIMIT 1),'') AS last_inbound_text
-		FROM leads l LEFT JOIN whatsapp_contacts c ON c.id = l.contact_id` + scope + `)`
+		FROM leads l LEFT JOIN whatsapp_contacts c ON c.id = l.contact_id)`
 
 	conds, args := []string{"TRUE"}, []any{}
 	add := func(cond, val string) {
@@ -171,7 +163,6 @@ func (h *Handler) Table(c *gin.Context) {
 		ContactID: c.Query("contact_id"),
 		Limit:     limit,
 		Offset:    offset,
-		Limited:   limitedMember(c),
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

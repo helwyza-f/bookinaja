@@ -48,13 +48,13 @@ export function LeadDetailDialog({
   lead,
   onClose,
   onSaved,
-  readOnly = false,
+  limited = false,
 }: {
   lead: Lead | null;
   onClose: () => void;
   onSaved: () => void;
-  // Anggota tim outreach: lihat data & riwayat, tanpa mengubah.
-  readOnly?: boolean;
+  // Tim outreach tidak punya halaman tenant.
+  limited?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -157,7 +157,7 @@ export function LeadDetailDialog({
                 )}
               </div>
             )}
-          {lead?.converted_tenant_id && (
+          {lead?.converted_tenant_id && !limited && (
             <Link
               href={`/tenants/${lead.converted_tenant_id}`}
               className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm font-medium text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
@@ -196,66 +196,56 @@ export function LeadDetailDialog({
               </div>
             </div>
           )}
-          {readOnly ? (
-            lead?.note && (
-              <p className="whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">
-                {lead.note}
-              </p>
-            )
-          ) : (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FormSelect
-                  label="Tahap"
-                  value={form.stage}
-                  options={LEAD_STAGES}
-                  onChange={(stage) =>
-                    setForm((old) => ({ ...old, stage: stage as LeadStage }))
-                  }
-                />
-                <FormSelect
-                  label="Suhu"
-                  value={form.fit || "__empty__"}
-                  options={[
-                    { key: "__empty__", label: "Belum dinilai" },
-                    ...LEAD_FITS,
-                  ]}
-                  onChange={(fit) =>
-                    setForm((old) => ({
-                      ...old,
-                      fit: fit === "__empty__" ? "" : (fit as LeadFit),
-                    }))
-                  }
-                />
-                <Field
-                  label="Jenis bisnis"
-                  value={form.business_category}
-                  onChange={(business_category) =>
-                    setForm((old) => ({ ...old, business_category }))
-                  }
-                />
-                <Field
-                  label="Kota"
-                  value={form.city}
-                  onChange={(city) => setForm((old) => ({ ...old, city }))}
-                />
-              </div>
-              <div className="grid gap-1">
-                <Label className="text-xs">
-                  Catatan (kebutuhan, keberatan, konteks)
-                </Label>
-                <textarea
-                  value={form.note}
-                  onChange={(event) =>
-                    setForm((old) => ({ ...old, note: event.target.value }))
-                  }
-                  rows={4}
-                  placeholder="Hasil kontak, keberatan, waktu follow-up, dan konteks lain…"
-                  className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-            </>
-          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormSelect
+              label="Status"
+              value={form.stage}
+              options={LEAD_STAGES}
+              onChange={(stage) =>
+                setForm((old) => ({ ...old, stage: stage as LeadStage }))
+              }
+            />
+            <FormSelect
+              label="Suhu"
+              value={form.fit || "__empty__"}
+              options={[
+                { key: "__empty__", label: "Belum dinilai" },
+                ...LEAD_FITS,
+              ]}
+              onChange={(fit) =>
+                setForm((old) => ({
+                  ...old,
+                  fit: fit === "__empty__" ? "" : (fit as LeadFit),
+                }))
+              }
+            />
+            <Field
+              label="Jenis bisnis"
+              value={form.business_category}
+              onChange={(business_category) =>
+                setForm((old) => ({ ...old, business_category }))
+              }
+            />
+            <Field
+              label="Kota"
+              value={form.city}
+              onChange={(city) => setForm((old) => ({ ...old, city }))}
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-xs">
+              Catatan (kebutuhan, keberatan, konteks)
+            </Label>
+            <textarea
+              value={form.note}
+              onChange={(event) =>
+                setForm((old) => ({ ...old, note: event.target.value }))
+              }
+              rows={4}
+              placeholder="Hasil kontak, keberatan, waktu follow-up, dan konteks lain…"
+              className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
           {lead && (
             <div className="grid gap-2 border-t pt-4">
               <div className="flex items-center gap-2 text-sm font-medium">
@@ -268,14 +258,12 @@ export function LeadDetailDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            {readOnly ? "Tutup" : "Batal"}
+            Batal
           </Button>
-          {!readOnly && (
-            <Button onClick={save} disabled={saving}>
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Simpan
-            </Button>
-          )}
+          <Button onClick={save} disabled={saving}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            Simpan
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

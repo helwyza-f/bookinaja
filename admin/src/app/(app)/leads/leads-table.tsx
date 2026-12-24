@@ -123,7 +123,7 @@ export function LeadsTable({
   limited,
   initialFilter,
 }: {
-  // Anggota tim outreach: tanpa pilih massal, ubah data, dan ekspor.
+  // Tim outreach: tanpa ekspor, WA Inbox, dan urusan tenant.
   limited: boolean;
   initialFilter?: LeadTableFilter;
 }) {
@@ -312,6 +312,7 @@ export function LeadsTable({
           (isMobileNumber(lead) || (lead.contact_id && !limited)) && (
             <Button
               size="sm"
+              disabled={limited && quotaDone && lead.status === "new"}
               variant={
                 ["reply", "follow_up", "interested", "new"].includes(lead.status)
                   ? "default"
@@ -346,7 +347,7 @@ export function LeadsTable({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setDetail(lead)}>
-              {limited ? "Lihat riwayat" : "Detail & ubah"}
+              Detail & riwayat
             </DropdownMenuItem>
             {!noPhone && !lead.contact_id && (
               <DropdownMenuItem onSelect={() => setPhoneTarget(lead)}>
@@ -435,8 +436,8 @@ export function LeadsTable({
         </span>
         {quotaDone && (
           <span className="text-amber-700 dark:text-amber-300">
-            Jatah hari ini selesai. Lanjut besok supaya nomor WhatsApp tidak
-            diblokir.
+            Batas hari ini tercapai. Prospek baru lanjut besok supaya nomor
+            WhatsApp tidak diblokir; follow-up tetap bisa.
           </span>
         )}
       </div>
@@ -497,15 +498,13 @@ export function LeadsTable({
           options={data.categories.map((c) => ({ key: c, label: c }))}
           onChange={(category) => apply({ category })}
         />
-        {!limited && (
-          <FilterSelect
-            all="Semua suhu"
-            label="Suhu"
-            value={filter.fit}
-            options={LEAD_FITS}
-            onChange={(v) => apply({ fit: v as LeadFit | undefined })}
-          />
-        )}
+        <FilterSelect
+          all="Semua suhu"
+          label="Suhu"
+          value={filter.fit}
+          options={LEAD_FITS}
+          onChange={(v) => apply({ fit: v as LeadFit | undefined })}
+        />
         {filtered && (
           <Button variant="ghost" onClick={reset}>
             <X /> Hapus filter
@@ -595,24 +594,22 @@ export function LeadsTable({
             <Table>
               <TableHeader>
                 <TableRow>
-                  {!limited && (
-                    <TableHead className="w-10 pl-4">
-                      <input
-                        type="checkbox"
-                        aria-label="Pilih semua lead di halaman ini"
-                        checked={leads.every((l) => selected.has(l.id))}
-                        onChange={(e) =>
-                          setSelected(
-                            new Set(
-                              e.target.checked ? leads.map((l) => l.id) : [],
-                            ),
-                          )
-                        }
-                        className="h-4 w-4 accent-primary"
-                      />
-                    </TableHead>
-                  )}
-                  <TableHead className={limited ? "pl-4" : ""}>Bisnis</TableHead>
+                  <TableHead className="w-10 pl-4">
+                    <input
+                      type="checkbox"
+                      aria-label="Pilih semua lead di halaman ini"
+                      checked={leads.every((l) => selected.has(l.id))}
+                      onChange={(e) =>
+                        setSelected(
+                          new Set(
+                            e.target.checked ? leads.map((l) => l.id) : [],
+                          ),
+                        )
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </TableHead>
+                  <TableHead>Bisnis</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Jenis & kota</TableHead>
                   <TableHead>Kontak terakhir</TableHead>
@@ -623,22 +620,20 @@ export function LeadsTable({
               <TableBody>
                 {leads.map((lead) => (
                   <TableRow key={lead.id}>
-                    {!limited && (
-                      <TableCell className="pl-4">
-                        <input
-                          type="checkbox"
-                          aria-label={`Pilih ${lead.name || lead.phone}`}
-                          checked={selected.has(lead.id)}
-                          onChange={(e) => toggle(lead.id, e.target.checked)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                      </TableCell>
-                    )}
+                    <TableCell className="pl-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Pilih ${lead.name || lead.phone}`}
+                        checked={selected.has(lead.id)}
+                        onChange={(e) => toggle(lead.id, e.target.checked)}
+                        className="h-4 w-4 accent-primary"
+                      />
+                    </TableCell>
                     <TableCell
-                      className={`max-w-64 whitespace-normal ${limited ? "pl-4" : ""}`}
+                      className="max-w-64 whitespace-normal"
                     >
                       {nameButton(lead)}
-                      {!limited && lead.fit === "high" && (
+                      {lead.fit === "high" && (
                         <span title="Panas"> 🔥</span>
                       )}
                       <div className="text-xs tabular-nums text-muted-foreground">
@@ -729,7 +724,7 @@ export function LeadsTable({
       />
       <LeadDetailDialog
         lead={detail}
-        readOnly={limited}
+        limited={limited}
         onClose={() => setDetail(null)}
         onSaved={() => {
           setDetail(null);

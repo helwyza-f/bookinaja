@@ -95,8 +95,8 @@ export default function OutreachTeamPage() {
         <div>
           <h1 className="text-xl font-semibold">Tim Outreach</h1>
           <p className="text-sm text-muted-foreground">
-            Mereka login di halaman yang sama denganmu, tapi hanya bisa
-            menghubungi prospek dan mencatat hasilnya.
+            Mereka login di halaman yang sama denganmu, dan bisa
+            melihat serta mengelola semua lead. Tenant dan keuangan tidak terlihat.
           </p>
         </div>
         <Button onClick={() => setForm({ member: null })}>

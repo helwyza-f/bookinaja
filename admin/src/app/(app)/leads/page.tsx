@@ -20,12 +20,14 @@ import { OutreachTemplateDialog } from "./template-dialog";
 export default function LeadsPage() {
   return (
     <Suspense fallback={null}>
-      {isLimitedMember() ? <LeadsTable limited /> : <OwnerLeads />}
+      <Leads limited={isLimitedMember()} />
     </Suspense>
   );
 }
 
-function OwnerLeads() {
+// limited = tim outreach: semua lead bisa dilihat dan dikelola; template pesan,
+// ekspor, dan urusan tenant tetap milik owner.
+function Leads({ limited }: { limited: boolean }) {
   const search = useSearchParams();
   const { mutate } = useSWRConfig();
   const [tab, setTab] = useState<"list" | "result">("list");
@@ -78,13 +80,15 @@ function OwnerLeads() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <OutreachTemplateDialog
-            value={head?.template || DEFAULT_OUTREACH_TEMPLATE}
-            onSave={async (text) => {
-              await saveOutreachTemplate(text);
-              refresh();
-            }}
-          />
+          {!limited && (
+            <OutreachTemplateDialog
+              value={head?.template || DEFAULT_OUTREACH_TEMPLATE}
+              onSave={async (text) => {
+                await saveOutreachTemplate(text);
+                refresh();
+              }}
+            />
+          )}
           <ImportLeadsDialog onDone={refresh} defaultCities={cities} />
           <CreateLeadDialog onCreated={refresh} />
         </div>
@@ -92,7 +96,7 @@ function OwnerLeads() {
       {tab === "list" ? (
         <LeadsTable
           key={contact ?? "all"}
-          limited={false}
+          limited={limited}
           initialFilter={initialFilter}
         />
       ) : (
