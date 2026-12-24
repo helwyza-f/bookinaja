@@ -630,7 +630,7 @@ export function LeadsTable({
                       />
                     </TableCell>
                     <TableCell
-                      className="max-w-64 whitespace-normal"
+                      className="min-w-52 max-w-64 whitespace-normal"
                     >
                       {nameButton(lead)}
                       {lead.fit === "high" && (

@@ -325,7 +325,7 @@ function FormSelect({
 
 const ACTIVITY_LABEL: Record<LeadActivity["event_type"], string> = {
   assigned: "Assign PIC",
-  stage_changed: "Ubah tahap",
+  stage_changed: "Ubah status",
   outreach: "Outreach WA",
   note: "Catatan",
   converted: "Konversi ke tenant",
