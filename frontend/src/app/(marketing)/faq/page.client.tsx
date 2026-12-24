@@ -51,7 +51,7 @@ export default function FAQPage() {
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_85%_80%_at_50%_40%,#000_100%,transparent_100%)]" />
       </div>
 
-      <div className="container relative z-10 mx-auto max-w-5xl px-6 pt-24 md:pt-32 pb-24">
+      <div className="container relative z-10 mx-auto max-w-5xl page-top px-6 pb-24">
         <div className="text-center space-y-6">
           <div className="flex justify-center">
             <Badge

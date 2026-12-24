@@ -28,6 +28,7 @@ export function GET() {
     `- [Harga & paket](${BASE}/pricing): Starter, Pro, Lifetime`,
     `- [Demo per jenis bisnis](${BASE}/demos)`,
     `- [FAQ](${BASE}/faq)`,
+    `- [Tentang kami](${BASE}/tentang-kami)`,
     "",
     "## Solusi per jenis bisnis",
     ...useCases.map((u) => `- [${u.seoTitle}](${BASE}/${u.slug}): ${u.seoDescription}`),

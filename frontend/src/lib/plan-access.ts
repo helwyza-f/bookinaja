@@ -42,7 +42,12 @@ type FeatureMeta = {
 const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
   free: [],
   trial: [],
-  starter: [],
+  starter: [
+    "pos_workflow",
+    "payment_method_management",
+    "manual_payment_verification",
+    "crm_basic",
+  ],
   pro: [
     "pricing_rules_flexible",
     "advanced_receipt_branding",
@@ -54,6 +59,7 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
     "crm_basic",
     "advanced_analytics",
     "inventory",
+    "membership_enabled",
   ],
   scale: [
     "pricing_rules_flexible",
@@ -87,12 +93,12 @@ const FEATURE_META: Record<TenantFeatureKey, FeatureMeta> = {
     description: "Hapus wordmark \"Dibuat dengan Bookinaja\" di bawah nota/struk.",
   },
   staff_accounts: {
-    label: "Staff Accounts",
+    label: "Akun staf",
     shortLabel: "Staff",
     description: "Akun staff tambahan untuk operasional harian.",
   },
   role_permissions: {
-    label: "Role Permissions",
+    label: "Hak akses per staf",
     shortLabel: "RBAC",
     description: "Role custom dan kontrol izin yang lebih rapi.",
   },
@@ -122,7 +128,7 @@ const FEATURE_META: Record<TenantFeatureKey, FeatureMeta> = {
     description: "Workspace CRM dasar untuk pelanggan dan campaign.",
   },
   pricing_rules_flexible: {
-    label: "Flexible Pricing Rules",
+    label: "Harga jam sibuk & happy hour",
     shortLabel: "Pricing",
     description: "Aturan harga yang lebih fleksibel untuk operasional.",
   },

@@ -32,3 +32,15 @@ func TestUpdateQueryNamedParamsBind(t *testing.T) {
 		t.Fatalf("named param Update tak cocok dgn struct Tenant: %s", msg)
 	}
 }
+
+// Regresi: klien yang tidak mengirim socials membuat kolom terisi objek kosong,
+// lalu tab Kontak & sosial crash. Update tidak boleh menulis socials mentah.
+func TestUpdateQueryKeepsSocialsArray(t *testing.T) {
+	src, err := os.ReadFile("repository.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if regexp.MustCompile(`socials\s*=\s*:socials`).Match(src) {
+		t.Fatal("socials ditulis mentah, pakai CASE jsonb_typeof agar tetap array")
+	}
+}

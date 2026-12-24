@@ -106,7 +106,7 @@ export default async function BlogArticlePage({
     post.body[0]?.type === "p" ? post.body : [null, ...post.body];
 
   return (
-    <main className="blog-scope min-h-screen bg-background pb-20 pt-32 md:pt-28">
+    <main className="blog-scope min-h-screen bg-background page-top pb-20">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

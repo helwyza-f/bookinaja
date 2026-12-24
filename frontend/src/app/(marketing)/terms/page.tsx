@@ -93,12 +93,10 @@ const sections: LegalSection[] = [
 export default function TermsPage() {
   return (
     <LegalPage
-      eyebrow="Syarat & Ketentuan"
+      path="/terms"
       title="Syarat dan Ketentuan Bookinaja"
       subtitle="Aturan dasar penggunaan Bookinaja untuk pelanggan, tenant, admin tenant, dan pengunjung website."
       effectiveDate="08 Mei 2026"
-      introTitle="Platform operasional butuh aturan yang jelas."
-      introBody="Syarat ini membantu menjelaskan bagaimana Bookinaja dipakai secara wajar, bagaimana tanggung jawab dibagi antara platform dan tenant, serta batasan yang perlu dipahami saat menggunakan layanan kami."
       sections={sections}
     />
   );

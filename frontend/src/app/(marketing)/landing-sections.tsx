@@ -1,6 +1,7 @@
 "use client";
 
 import { trackDemoComplete } from "@/lib/tracking";
+import { TestimonialList } from "@/components/platform/testimonial-list";
 import { applyPlanPricing, type PlanPricingOverrides } from "@/lib/pricing";
 
 // Section landing v2 (revamp konversi): hero berbasis hasil, selektor niche,
@@ -92,7 +93,7 @@ export function HeroV2({ overrides }: { overrides?: PlanPricingOverrides }) {
             semuanya, atau cuma booking atau kasir saja.
           </p>
 
-          <div className="flex flex-col items-center gap-4 sm:flex-row lg:justify-start">
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center lg:justify-start">
             <PrimaryTrialCta />
             <DemoTextLink />
           </div>
@@ -456,9 +457,6 @@ export function InteractiveBookingDemo() {
 }
 
 // ---------- Bukti sosial ----------
-// Testimoni ASLI saja (kutipan + nama/bisnis dgn izin tertulis tenant).
-// null = blok tidak tampil. Jangan isi dgn kutipan karangan.
-const TESTIMONIAL: { quote: string; by: string } | null = null;
 export function SocialProofStrip() {
   const jobs: { icon: LucideIcon; title: string; solves: string; points: string[] }[] = [
     {
@@ -527,16 +525,7 @@ export function SocialProofStrip() {
           </div>
         ))}
       </div>
-      {TESTIMONIAL && (
-        <figure className="mx-auto mt-6 max-w-3xl rounded-[2rem] bg-slate-950 p-7 text-white sm:p-9">
-          <blockquote className="text-lg font-semibold leading-8 sm:text-xl">
-            &ldquo;{TESTIMONIAL.quote}&rdquo;
-          </blockquote>
-          <figcaption className="mt-5 text-sm font-bold text-blue-200">
-            {TESTIMONIAL.by}
-          </figcaption>
-        </figure>
-      )}
+      <TestimonialList className="mt-6" />
     </section>
   );
 }

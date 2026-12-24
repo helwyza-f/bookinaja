@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ShieldCheck, FileText, ArrowRight, Circle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type LegalSection = {
   id?: string;
@@ -10,146 +9,160 @@ type LegalSection = {
   bullets?: string[];
 };
 
+const LEGAL_PAGES = [
+  { href: "/terms", label: "Syarat & Ketentuan" },
+  { href: "/privacy", label: "Kebijakan Privasi" },
+  { href: "/terms/bookinaja-pay", label: "Syarat Bookinaja Pay" },
+  { href: "/hapus-akun", label: "Hapus Akun" },
+] as const;
+
 type LegalPageProps = {
-  eyebrow: string;
+  path: (typeof LEGAL_PAGES)[number]["href"];
   title: string;
   subtitle: string;
   effectiveDate: string;
-  introTitle: string;
-  introBody: string;
   sections: LegalSection[];
 };
 
+const SUPPORT_EMAIL = "support@bookinaja.com";
+
+function sectionId(section: LegalSection) {
+  return (
+    section.id ??
+    section.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+  );
+}
+
+/** Alamat email di dalam kalimat dibuat bisa diklik. */
+function RichText({ text }: { text: string }) {
+  const parts = text.split(SUPPORT_EMAIL);
+  return parts.map((part, index) => (
+    <span key={index}>
+      {part}
+      {index < parts.length - 1 ? (
+        <a
+          href={`mailto:${SUPPORT_EMAIL}`}
+          className="text-blue-600 underline underline-offset-4 dark:text-blue-400"
+        >
+          {SUPPORT_EMAIL}
+        </a>
+      ) : null}
+    </span>
+  ));
+}
+
+function TableOfContents({ sections }: { sections: LegalSection[] }) {
+  return (
+    <ol className="space-y-2.5 text-sm leading-snug">
+      {sections.map((section, index) => (
+        <li key={section.title} className="flex gap-2 text-muted-foreground">
+          <span className="w-5 shrink-0 tabular-nums">{index + 1}.</span>
+          <a
+            href={`#${sectionId(section)}`}
+            className="transition-colors hover:text-foreground"
+          >
+            {section.title}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Halaman kebijakan: teks dulu, tanpa kartu dan hiasan. */
 export function LegalPage({
-  eyebrow,
+  path,
   title,
   subtitle,
   effectiveDate,
-  introTitle,
-  introBody,
   sections,
 }: LegalPageProps) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background selection:bg-blue-600/30">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute top-0 left-1/2 h-[960px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.14)_0%,transparent_70%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_85%_80%_at_50%_40%,#000_100%,transparent_100%)]" />
-      </div>
-
-      <div className="container relative z-10 mx-auto max-w-5xl px-6 pt-24 md:pt-32 pb-24">
-        <div className="space-y-6 text-center">
-          <div className="flex justify-center">
-            <Badge
-              variant="outline"
-              className="rounded-full border-blue-500/20 bg-blue-500/5 px-5 py-1.5 text-[10px] font-black uppercase tracking-[0.25em] text-blue-600"
-            >
-              <FileText className="mr-2 h-3.5 w-3.5" />
-              {eyebrow}
-            </Badge>
-          </div>
-          <h1 className="text-4xl md:text-6xl font-black tracking-tighter leading-[0.95]">
+    <div className="blog-scope page-top bg-background pb-20">
+      <div className="mx-auto w-full max-w-5xl px-6">
+        <header className="max-w-2xl">
+          <h1 className="text-foreground [--fs:2rem] md:[--fs:2.5rem]">
             {title}
           </h1>
-          <p className="mx-auto max-w-3xl text-base md:text-xl font-semibold text-muted-foreground leading-relaxed">
+          <p className="mt-4 text-base leading-7 text-muted-foreground">
             {subtitle}
           </p>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+          <p className="mt-3 text-sm text-muted-foreground">
             Berlaku sejak {effectiveDate}
-          </div>
-        </div>
+          </p>
+        </header>
 
-        <div className="mt-12 rounded-[2.5rem] border border-border bg-card/40 p-6 md:p-8 backdrop-blur-sm shadow-sm">
-          <div className="space-y-3">
-            <div className="text-[11px] font-black uppercase tracking-[0.24em] text-blue-600">
-              Ringkasan
-            </div>
-            <h2 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
-              {introTitle}
-            </h2>
-            <p className="text-sm md:text-base font-medium leading-relaxed text-muted-foreground">
-              {introBody}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-10 space-y-6">
-          {sections.map((section, index) => (
-            <section
-              key={section.title}
-              id={section.id}
-              className="scroll-mt-24 rounded-[2rem] border border-border bg-card/40 p-6 md:p-8 backdrop-blur-sm shadow-sm"
+        <nav
+          aria-label="Halaman kebijakan"
+          className="mt-8 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]"
+        >
+          {LEGAL_PAGES.map((page) => (
+            <Link
+              key={page.href}
+              href={page.href}
+              aria-current={page.href === path ? "page" : undefined}
+              className={cn(
+                "-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors",
+                page.href === path
+                  ? "border-blue-600 text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
             >
-              <div className="flex items-start gap-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-600/20">
-                  {String(index + 1).padStart(2, "0")}
-                </div>
-                <div className="min-w-0 flex-1 space-y-4">
-                  <h2 className="text-xl md:text-2xl font-black tracking-tight text-foreground">
-                    {section.title}
-                  </h2>
-                  <div className="space-y-3">
-                    {section.body.map((paragraph) => (
-                      <p
-                        key={paragraph}
-                        className="text-sm md:text-[15px] font-medium leading-relaxed text-muted-foreground"
-                      >
-                        {paragraph}
-                      </p>
-                    ))}
-                  </div>
+              {page.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="mt-8 grid gap-10 lg:mt-12 lg:grid-cols-[14rem_minmax(0,42rem)] lg:gap-16">
+          <aside>
+            <details className="group rounded-xl border border-border px-4 lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+                Daftar isi
+                <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="pb-4">
+                <TableOfContents sections={sections} />
+              </div>
+            </details>
+            <nav
+              aria-label="Daftar isi"
+              className="sticky top-32 hidden max-h-[calc(100vh-10rem)] overflow-y-auto lg:block"
+            >
+              <p className="mb-3 text-sm font-medium text-foreground">
+                Daftar isi
+              </p>
+              <TableOfContents sections={sections} />
+            </nav>
+          </aside>
+
+          <article className="space-y-10">
+            {sections.map((section, index) => (
+              <section key={section.title} id={sectionId(section)}>
+                <h2 className="text-foreground [--fs:1.25rem]">
+                  {index + 1}. {section.title}
+                </h2>
+                <div className="mt-3 space-y-3 text-base leading-7 text-foreground/80">
+                  {section.body.map((paragraph) => (
+                    <p key={paragraph}>
+                      <RichText text={paragraph} />
+                    </p>
+                  ))}
                   {section.bullets?.length ? (
-                    <div className="grid gap-3">
+                    <ul className="list-disc space-y-2 pl-5 marker:text-muted-foreground">
                       {section.bullets.map((bullet) => (
-                        <div
-                          key={bullet}
-                          className="flex items-start gap-3 rounded-[1.4rem] border border-border/80 bg-background/70 px-4 py-3"
-                        >
-                          <Circle className="mt-1 h-2.5 w-2.5 shrink-0 fill-blue-600 text-blue-600" />
-                          <p className="text-sm font-semibold leading-relaxed text-foreground/85">
-                            {bullet}
-                          </p>
-                        </div>
+                        <li key={bullet}>
+                          <RichText text={bullet} />
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   ) : null}
                 </div>
-              </div>
-            </section>
-          ))}
-        </div>
-
-        <div className="mt-10 rounded-[2.5rem] border border-border bg-blue-600/5 p-6 md:p-8">
-          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-2">
-              <div className="text-sm font-black uppercase tracking-widest text-foreground">
-                Butuh bantuan atau klarifikasi?
-              </div>
-              <p className="max-w-2xl text-sm font-semibold leading-relaxed text-muted-foreground">
-                Jika ada pertanyaan tentang kebijakan ini, hubungi tim Bookinaja di{" "}
-                <a className="text-blue-600 underline underline-offset-4" href="mailto:support@bookinaja.com">
-                  support@bookinaja.com
-                </a>
-                .
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href="/faq">
-                <Button
-                  variant="secondary"
-                  className="w-full rounded-2xl px-6 font-black uppercase tracking-widest sm:w-auto"
-                >
-                  Lihat FAQ
-                </Button>
-              </Link>
-              <Link href="/signup">
-                <Button className="w-full rounded-2xl bg-blue-600 px-6 font-black uppercase tracking-widest text-white hover:bg-blue-700 sm:w-auto">
-                  Mulai dengan Bookinaja
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </div>
+              </section>
+            ))}
+          </article>
         </div>
       </div>
     </div>

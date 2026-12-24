@@ -118,12 +118,10 @@ const sections: LegalSection[] = [
 export default function PrivacyPage() {
   return (
     <LegalPage
-      eyebrow="Kebijakan Privasi"
+      path="/privacy"
       title="Kebijakan Privasi Bookinaja"
       subtitle="Penjelasan tentang bagaimana Bookinaja mengelola data pelanggan, tenant, transaksi, dan penggunaan platform."
       effectiveDate="19 Desember 2026"
-      introTitle="Privasi penting untuk operasional yang sehat."
-      introBody="Bookinaja dibangun untuk membantu bisnis mengelola booking dan operasional secara lebih rapi. Karena itu, kami juga perlu menjelaskan dengan jelas bagaimana data dikumpulkan, digunakan, dilindungi, dan dibagikan dalam batas yang diperlukan."
       sections={sections}
     />
   );

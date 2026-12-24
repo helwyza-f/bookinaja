@@ -143,7 +143,7 @@ export default function DocumentationPage() {
       </div>
 
       {/* --- HERO SECTION --- */}
-      <header className="container relative z-10 mx-auto max-w-7xl px-6 pt-24 md:pt-32 pb-10">
+      <header className="container relative z-10 mx-auto max-w-7xl page-top px-6 pb-10">
         <div className="space-y-4 max-w-4xl">
           <Badge
             variant="outline"

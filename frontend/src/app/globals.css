@@ -273,6 +273,19 @@
     padding-top: var(--marketing-page-pad-y) !important;
   }
 
+  /* Jarak atas halaman: selalu lewat dari menu melayang (tinggi menu 72px di HP,
+     92px di laptop). Pakai kelas ini di pembungkus teratas tiap halaman
+     marketing, jangan pt-24/28/32 karena dipaksa mengecil oleh aturan di atas. */
+  .marketing-calm .page-top {
+    padding-top: 7rem !important;
+  }
+
+  @media (min-width: 768px) {
+    .marketing-calm .page-top {
+      padding-top: 9rem !important;
+    }
+  }
+
   .marketing-calm .pb-20,
   .marketing-calm .pb-24,
   .marketing-calm .pb-32 {
@@ -293,7 +306,7 @@
 
   .marketing-calm button,
   .marketing-calm a[role="button"] {
-    letter-spacing: 0.08em !important;
+    letter-spacing: normal;
   }
 
   @media (max-width: 767px) {

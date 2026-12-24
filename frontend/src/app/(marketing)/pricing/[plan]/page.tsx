@@ -22,6 +22,8 @@ import {
 } from "@/lib/plan-access";
 import {
   annualMonthlyEquivalent,
+  applyPlanPricing,
+  fetchPlanPricing,
   formatIDR,
   getBillingPlan,
   type BillingPlanKey,
@@ -77,9 +79,9 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
       "Belum perlu banyak akun staff atau aturan akses terpisah.",
     ],
     notYet: [
-      "Belum ada staff yang butuh akun masing-masing.",
-      "Belum perlu pengaturan akses yang lebih detail.",
-      "Belum butuh pengelolaan customer dan promosi yang lebih serius.",
+      "Sudah ada staf yang butuh akun masing-masing.",
+      "Butuh catatan stok, resep, atau program loyalti.",
+      "Unit yang disewakan lebih dari 10.",
     ],
     workdayWins: [
       {
@@ -252,16 +254,19 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
 
 const BASE_INCLUDED_BY_PLAN: Record<PlanKey, string[]> = {
   starter: [
-    "Landing tenant dan portal customer dasar",
-    "Halaman booking inti untuk customer dan owner",
-    "Dashboard admin dasar untuk memantau bisnis harian",
-    "Pengaturan jadwal dan unit utama",
+    "Halaman bisnis dan link booking online",
+    "DP dan pembayaran, termasuk QRIS otomatis",
+    "Kasir untuk booking, produk, dan menu",
+    "Pesan dari meja lewat QR",
+    "Pengingat jadwal ke pelanggan",
+    "Kode promo dan sinkron Google Calendar",
+    "Data pelanggan, laporan penjualan, dan pengeluaran",
   ],
   pro: [
     "Semua kemampuan Starter",
     "Kerja tim dengan akun staff dan akses terpisah",
-    "Pembayaran, kasir, dan verifikasi manual yang lebih rapi",
-    "Pengelolaan customer dan laporan yang lebih berguna",
+    "Stok, resep, dan program loyalti",
+    "Harga jam sibuk, analitik lanjutan, dan unit tanpa batas",
   ],
   scale: [
     "Semua kemampuan Pro",
@@ -353,7 +358,9 @@ async function PricingPlanDetailContent({
     notFound();
   }
 
-  const billingPlan = getBillingPlan(normalizedPlan);
+  // Harga dari server (sama dengan yang ditagih), bukan angka cadangan lokal.
+  const catalog = applyPlanPricing(await fetchPlanPricing());
+  const billingPlan = getBillingPlan(normalizedPlan, catalog);
   if (!billingPlan) {
     notFound();
   }
@@ -367,13 +374,13 @@ async function PricingPlanDetailContent({
   const nextPlanHighlights = getNextPlanHighlights(normalizedPlan);
 
   return (
-    <section className="relative overflow-hidden pb-20 pt-32 md:py-24">
+    <section className="relative overflow-hidden page-top pb-20">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-1/2 top-0 h-[720px] w-full -translate-x-1/2 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.12)_0%,transparent_72%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808010_1px,transparent_1px),linear-gradient(to_bottom,#80808010_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_78%_76%_at_50%_35%,#000_100%,transparent_100%)]" />
       </div>
 
-      <div className="container relative z-10 px-6">
+      <div className="container relative z-10 mx-auto px-6">
         <div className="mx-auto max-w-6xl space-y-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Button asChild variant="ghost" className="rounded-lg px-0">
@@ -455,7 +462,7 @@ async function PricingPlanDetailContent({
               <div className="mt-5 rounded-2xl border border-border/70 bg-background/70 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Sparkles className="h-4 w-4 text-blue-600" />
-                  Kenapa banyak bisnis pilih paket ini
+                  Kenapa pilih paket ini
                 </div>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   {story.summary}
@@ -571,7 +578,7 @@ async function PricingPlanDetailContent({
 
                 <div>
                   <div className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-                    Belum perlu paket ini kalau
+                    Kurang cocok kalau
                   </div>
                   <div className="mt-4 space-y-3">
                     {story.notYet.map((item) => (
@@ -624,7 +631,7 @@ async function PricingPlanDetailContent({
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-border/70 bg-background/60 px-5 py-5 text-sm leading-6 text-muted-foreground">
-                    Starter fokus ke kebutuhan dasar bisnis. Kamu sudah bisa mulai rapi dari sisi halaman booking, jadwal, unit, dan admin harian. Saat tim mulai bertambah atau kebutuhan bisnis mulai lebih kompleks, biasanya orang naik ke Pro.
+                    Starter sudah lengkap untuk owner yang jalan sendiri: pelanggan booking dan bayar DP sendiri, kasir jalan, dan laporannya tercatat. Naik ke Pro saat kamu mulai punya staf, butuh stok dan loyalti, atau unitmu lebih dari 10.
                   </div>
                 )}
               </div>

@@ -29,7 +29,7 @@ const plans: Plan[] = [
     cta: "Pilih Starter",
     href: "/signup?plan=starter",
     detailHref: "/pricing/starter",
-    bestFor: "Owner yang ingin booking & jadwal lebih rapi.",
+    bestFor: "Owner yang mengurus bisnisnya sendiri.",
   },
   {
     key: "pro",
@@ -69,20 +69,20 @@ export default function PricingPage({
   const annualDiscount = starterPlan ? annualSavingsPercent(starterPlan.monthly, starterPlan.annualTotal) : 0;
 
   return (
-    <section className="flex-1 pb-20 pt-36 md:pb-24 md:pt-40">
-      <div className="container px-6">
+    <section className="flex-1 page-top pb-20">
+      <div className="mx-auto w-full max-w-6xl px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="text-4xl font-semibold tracking-[-0.04em] text-foreground sm:text-5xl">
-            Harga yang sederhana.
+            Pilih paket sesuai bisnismu.
           </h1>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
-            Coba gratis 30 hari, tanpa kartu kredit. Satu harga untuk booking, kasir, atau keduanya.
+            Coba gratis 30 hari, tanpa kartu kredit. Booking dan kasir sudah termasuk di semua paket.
           </p>
         </div>
 
         {/* Toggle bulanan / tahunan */}
         <div className="mt-8 flex justify-center">
-          <div className="inline-flex items-center rounded-full border border-border p-1">
+          <div className="inline-flex items-center rounded-full border border-border bg-card p-1">
             {[
               { annual: false, label: "Bulanan" },
               { annual: true, label: "Tahunan" },
@@ -93,13 +93,13 @@ export default function PricingPage({
                 onClick={() => setIsAnnual(opt.annual)}
                 className={cn(
                   "rounded-full px-5 py-2 text-sm font-semibold transition-colors",
-                  isAnnual === opt.annual ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                  isAnnual === opt.annual ? "bg-blue-600 text-white shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {opt.label}
                 {opt.annual && annualDiscount > 0 ? (
-                  <span className={cn("ml-1.5 text-xs", isAnnual ? "text-emerald-300 dark:text-emerald-600" : "text-emerald-600")}>
-                    -{annualDiscount}%
+                  <span className={cn("ml-1.5 text-xs", isAnnual ? "text-white" : "text-emerald-600 dark:text-emerald-400")}>
+                    Hemat {annualDiscount}%
                   </span>
                 ) : null}
               </button>
@@ -144,8 +144,8 @@ export default function PricingPage({
                     </>
                   ) : (
                     <>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-4xl font-semibold tracking-tight text-foreground">Rp{price}</span>
+                      <div className="flex flex-wrap items-baseline gap-x-1">
+                        <span className="text-4xl font-semibold md:text-3xl lg:text-4xl tracking-tight text-foreground">Rp{price}</span>
                         <span className="text-sm text-muted-foreground">/bln</span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -174,7 +174,7 @@ export default function PricingPage({
                 )}
 
                 <ul className="mt-6 flex-1 space-y-2.5 border-t border-border pt-6">
-                  {billingPlan.publicFeatures.slice(0, 6).map((feature) => (
+                  {billingPlan.publicFeatures.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm text-foreground/80">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
                       <span>{feature}</span>

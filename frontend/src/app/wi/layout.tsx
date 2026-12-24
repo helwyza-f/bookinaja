@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
-import { Poppins, Roboto, Roboto_Condensed } from "next/font/google";
+import localFont from "next/font/local";
 import { notFound } from "next/navigation";
 import { branchUrl, BRANCHES, CATEGORIES, DEMO_ENABLED, OFFICIAL } from "./data";
 import { SiteHeader } from "./site-header";
 
-const condensed = Roboto_Condensed({ subsets: ["latin"], weight: ["300", "400", "700"], variable: "--font-wi" });
-const heading = Poppins({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-wi-head" });
-const body = Roboto({ subsets: ["latin"], weight: ["300", "400", "500", "700"] });
+// Font disimpan di repo, bukan next/font/google: unduhan dari Google saat build
+// kadang gagal ("queries have exactly one entry") dan menggagalkan deploy.
+const condensed = localFont({ src: "./fonts/roboto-condensed-latin.woff2", weight: "300 700", variable: "--font-wi" });
+const heading = localFont({
+  src: [
+    { path: "./fonts/poppins-400-latin.woff2", weight: "400" },
+    { path: "./fonts/poppins-600-latin.woff2", weight: "600" },
+    { path: "./fonts/poppins-700-latin.woff2", weight: "700" },
+  ],
+  variable: "--font-wi-head",
+});
+const body = localFont({ src: "./fonts/roboto-latin.woff2", weight: "300 700" });
 
 const NAV = [
   { label: "Paket", href: "/wi#paket" },

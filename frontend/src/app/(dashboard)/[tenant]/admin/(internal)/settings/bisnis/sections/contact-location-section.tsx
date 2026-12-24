@@ -32,6 +32,10 @@ const PLATFORMS = [
 const platformLabel = (v?: string) => PLATFORMS.find((p) => p.value === v)?.label ?? "Lainnya";
 
 export function ContactLocationSection({ profile, saving, onSave }: SectionProps) {
+  // Data lama bisa berupa objek kosong, bukan daftar.
+  const savedSocials = (Array.isArray(profile.socials) ? profile.socials : []).filter(
+    (x) => (x?.handle || "").trim(),
+  );
   const fromProfile = (): Draft => ({
     whatsapp_number: profile.whatsapp_number || "",
     phone: profile.phone || "",
@@ -39,9 +43,7 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
     instagram_url: profile.instagram_url || "",
     tiktok_url: profile.tiktok_url || "",
     map_iframe_url: profile.map_iframe_url || "",
-    socials: (profile.socials || [])
-      .filter((x) => (x.handle || "").trim())
-      .map((x) => ({ platform: x.platform || "facebook", handle: x.handle || "" })),
+    socials: savedSocials.map((x) => ({ platform: x.platform || "facebook", handle: x.handle || "" })),
   });
   const [draft, setDraft] = useState<Draft>(fromProfile);
   const [editing, setEditing] = useState(false);
@@ -81,11 +83,9 @@ export function ContactLocationSection({ profile, saving, onSave }: SectionProps
             <Row label="Email bisnis" value={profile.business_email} />
             <Row label="Instagram" value={profile.instagram_url} />
             <Row label="TikTok" value={profile.tiktok_url} />
-            {(profile.socials || [])
-              .filter((x) => (x.handle || "").trim())
-              .map((x, i) => (
-                <Row key={i} label={platformLabel(x.platform)} value={x.handle} />
-              ))}
+            {savedSocials.map((x, i) => (
+              <Row key={i} label={platformLabel(x.platform)} value={x.handle} />
+            ))}
             <Row label="Google Maps embed" value={profile.map_iframe_url ? "Terpasang" : ""} />
           </div>
         </div>

@@ -25,3 +25,28 @@ export function bookinajaWaLink(
 // Aplikasi Android di Google Play (package id = id.bookinaja.app).
 export const BOOKINAJA_ANDROID_PACKAGE = "id.bookinaja.app";
 export const BOOKINAJA_PLAY_URL = `https://play.google.com/store/apps/details?id=${BOOKINAJA_ANDROID_PACKAGE}`;
+
+// Akun resmi yang tampil di footer dan JSON-LD (sameAs). Isi hanya dengan akun
+// yang benar-benar ada; jangan tautan umum seperti "https://linkedin.com".
+export const BOOKINAJA_SOCIALS = [
+  {
+    key: "instagram",
+    label: "Instagram",
+    href: "https://instagram.com/bookinajacom",
+  },
+  {
+    key: "tiktok",
+    label: "TikTok",
+    href: "https://www.tiktok.com/@bookinajacom",
+  },
+  {
+    key: "youtube",
+    label: "YouTube",
+    href: "https://www.youtube.com/@bookinajacom",
+  },
+  {
+    key: "facebook",
+    label: "Facebook",
+    href: "https://www.facebook.com/profile.php?id=61589890246405",
+  },
+] as const;
