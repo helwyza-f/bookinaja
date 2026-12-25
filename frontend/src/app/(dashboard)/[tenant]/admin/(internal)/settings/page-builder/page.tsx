@@ -209,6 +209,11 @@ const SECTION_VARIANTS: Record<
       label: "Compact",
       description: "Lebih rapat untuk landing yang cepat ke katalog.",
     },
+    {
+      value: "banner",
+      label: "Foto ringkas",
+      description: "Foto, nama, alamat, dan jam buka. Katalog langsung terlihat.",
+    },
   ],
   highlights: [
     {

@@ -1,48 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import api from "@/lib/api";
-import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { packageOffers, type PackageResource } from "@/lib/package-offers";
+import { packageGroupsOf, type PackageResource } from "@/lib/package-offers";
 import { type BuilderResource } from "@/lib/page-builder";
 import { unitWord } from "@/lib/price-units";
 import { cn } from "@/lib/utils";
 
-type Visuals = { cardClass: string; titleClass: string; mutedClass: string };
-
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
 /**
- * Katalog "paket dulu": customer memilih paket, ruangnya ikut paket itu.
- * Paket yang ada di beberapa ruang tampil sekali dengan pilihan ruang & harganya.
+ * Katalog "paket dulu": pilih kategori, tipe ruang bila lebih dari satu, lalu
+ * paketnya. Ruang yang dibooking ikut paket yang dipilih.
  */
 export function CatalogPackages({
   resources,
+  title,
+  description,
   primaryColor,
-  themeVisuals,
   singleColumn,
   renderResources,
 }: {
   resources: BuilderResource[];
+  title: string;
+  description?: string;
   primaryColor: string;
-  themeVisuals: Visuals;
   singleColumn: boolean;
   /** Tampilan biasa: dipakai bila paket gagal dimuat, dan untuk ruang tanpa paket. */
   renderResources: (resources: BuilderResource[]) => ReactNode;
 }) {
   const [pickedGroup, setPickedGroup] = useState("");
+  const [pickedRoom, setPickedRoom] = useState("");
+  const tabsRef = useRef<HTMLDivElement>(null);
   const { data, error } = useSWR(
     ["landing-packages", ...resources.map((r) => r.id)],
     ([, ...ids]) =>
       Promise.all(ids.map((id) => api.get<PackageResource>(`/public/resources/${id}`).then((res) => res.data))),
     { revalidateOnFocus: false },
   );
-  const { groups, withoutPackages } = useMemo(() => packageOffers(data ?? []), [data]);
+  const { groups, withoutPackages } = useMemo(() => packageGroupsOf(data ?? []), [data]);
 
   // Tautan …/#catalog dibuka sebelum daftar ini ada, jadi gulir setelah siap.
   const ready = Boolean(data);
@@ -50,71 +50,121 @@ export function CatalogPackages({
     if (ready && window.location.hash === "#catalog") document.getElementById("catalog")?.scrollIntoView();
   }, [ready]);
 
-  if (error || (data && !groups.length)) return <>{renderResources(resources)}</>;
-  if (!data) {
-    return (
-      <div className={cn("grid gap-4", !singleColumn && "sm:grid-cols-2 xl:grid-cols-3")}>
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
-      </div>
-    );
-  }
-
-  const active = groups.find((g) => g.name === pickedGroup) ?? groups[0];
+  const failed = Boolean(error) || (ready && !groups.length);
+  const group = groups.find((g) => g.name === pickedGroup) ?? groups[0];
+  const room = group?.rooms.find((r) => r.id === pickedRoom) ?? group?.rooms[0];
   const leftover = resources.filter((r) => withoutPackages.includes(r.id));
+  // Digelapkan supaya teks putih tetap terbaca di warna brand yang muda.
+  const strong = `color-mix(in srgb, ${primaryColor} 68%, black)`;
+
+  const pickGroup = (name: string, tab: HTMLElement) => {
+    setPickedGroup(name);
+    const row = tabsRef.current;
+    row?.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.clientWidth) / 2, behavior: "smooth" });
+  };
 
   return (
-    <div className="w-full">
-      {groups.length > 1 ? (
-        <div className="mb-6">
-          <PackageGroupTabs
-            groups={groups.map((g) => g.name)}
-            active={active.name}
-            onChange={setPickedGroup}
-            primaryColor={primaryColor}
-            textClass={themeVisuals.titleClass}
-          />
+    <div className="w-full text-slate-900 dark:text-white">
+      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">{title}</h2>
+      {description ? <p className="mt-2 max-w-2xl text-base text-slate-600 dark:text-slate-300">{description}</p> : null}
+
+      {failed ? <div className="mt-8">{renderResources(resources)}</div> : null}
+      {!failed && !ready ? (
+        <div className={cn("mt-8 grid gap-4", !singleColumn && "sm:grid-cols-2 lg:grid-cols-3")}>
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-2xl sm:h-52" />)}
         </div>
       ) : null}
-      <div className={cn("grid items-stretch gap-4", !singleColumn && "sm:grid-cols-2 xl:grid-cols-3")}>
-        {active.packages.map((pack) => (
-          <Card key={pack.name} className={cn(themeVisuals.cardClass, "flex h-full flex-col gap-0 p-5")}>
-            <h3 className={cn("text-lg font-bold leading-snug", themeVisuals.titleClass)}>{pack.name}</h3>
-            <p className={cn("mt-1 text-sm", themeVisuals.mutedClass)}>
-              {pack.offers.length > 1 ? `Tersedia di ${pack.offers.length} ruang` : pack.offers[0].resourceName}
-            </p>
-            <div className="mt-auto space-y-2 pt-5">
-              {pack.offers.map((offer) => {
-                const unit = unitWord(offer.priceUnit);
+
+      {!failed && group && room ? (
+        <>
+          {groups.length > 1 ? (
+            <div
+              ref={tabsRef}
+              role="group"
+              aria-label="Jenis paket"
+              className="relative -mx-6 mt-6 flex gap-2 overflow-x-auto px-6 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden"
+            >
+              {groups.map((g) => {
+                const on = g === group;
                 return (
-                  <Link
-                    key={offer.itemId}
-                    href={`/bookings/${offer.resourceId}?paket=${offer.itemId}`}
-                    className="flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 px-4 py-2 transition-opacity hover:opacity-80"
-                    style={{
-                      borderColor: primaryColor,
-                      backgroundColor: `color-mix(in srgb, ${primaryColor} 8%, transparent)`,
-                    }}
+                  <button
+                    key={g.name}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={(e) => pickGroup(g.name, e.currentTarget)}
+                    className={cn(
+                      "h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-[15px] font-medium transition-colors",
+                      on
+                        ? "text-white"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15",
+                    )}
+                    style={on ? { backgroundColor: strong } : undefined}
                   >
-                    <span className="min-w-0">
-                      {pack.offers.length > 1 ? (
-                        <span className={cn("block text-xs font-semibold", themeVisuals.mutedClass)}>{offer.resourceName}</span>
-                      ) : null}
-                      <span className={cn("block text-lg font-bold", themeVisuals.titleClass)}>
-                        {rupiah(offer.price)}
-                        {unit !== "sesi" ? <span className="text-sm font-medium">/{unit}</span> : null}
-                      </span>
-                    </span>
-                    <span className={cn("flex shrink-0 items-center gap-1 text-sm font-semibold", themeVisuals.titleClass)}>
-                      Pilih jadwal <ChevronRight size={16} aria-hidden />
-                    </span>
-                  </Link>
+                    {g.name}
+                  </button>
                 );
               })}
             </div>
-          </Card>
-        ))}
-      </div>
-      {leftover.length ? <div className="mt-10">{renderResources(leftover)}</div> : null}
+          ) : null}
+
+          {group.rooms.length > 1 ? (
+            <div role="group" aria-label="Tipe ruang" className="mt-6 grid auto-cols-fr grid-flow-col border-b border-slate-200 sm:inline-grid sm:auto-cols-max sm:gap-8 dark:border-white/15">
+              {group.rooms.map((r) => {
+                const on = r === room;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPickedRoom(r.id)}
+                    className={cn("-mb-px border-b-[3px] pb-3 pt-1 text-left transition-colors", !on && "border-transparent")}
+                    style={on ? { borderColor: strong } : undefined}
+                  >
+                    <span className={cn("block text-base font-semibold", !on && "text-slate-500 dark:text-slate-400")}>{r.name}</span>
+                    <span className="block text-sm text-slate-500 dark:text-slate-400">mulai {rupiah(r.from)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : room.name !== group.name ? (
+            <p className="mt-6 text-[15px] text-slate-600 dark:text-slate-300">{room.name}</p>
+          ) : null}
+
+          <ul className={cn("mt-5 grid gap-3 sm:gap-4", !singleColumn && "sm:grid-cols-2 lg:grid-cols-3")}>
+            {room.packages.map((pack) => {
+              const unit = unitWord(pack.priceUnit);
+              return (
+                <li key={pack.id}>
+                  <Link
+                    href={`/bookings/${room.id}?paket=${pack.id}`}
+                    className={cn(
+                      "group flex h-full items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:shadow-[0_10px_30px_rgba(15,23,42,0.10)] dark:border-white/15 dark:bg-white/5",
+                      !singleColumn && "sm:flex-col sm:items-stretch sm:gap-6 sm:p-6",
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-lg font-semibold leading-snug sm:text-xl">{pack.name}</span>
+                      {pack.detail ? <span className="block text-sm text-slate-500 dark:text-slate-400">{pack.detail}</span> : null}
+                      <span className={cn("mt-1.5 block text-xl font-bold tabular-nums", !singleColumn && "sm:mt-4 sm:text-3xl")}>
+                        {rupiah(pack.price)}
+                        {unit !== "sesi" ? <span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{unit}</span> : null}
+                      </span>
+                    </span>
+                    <span
+                      className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold text-white"
+                      style={{ backgroundColor: strong }}
+                    >
+                      Pilih
+                      <ArrowRight size={17} aria-hidden className={cn("hidden transition-transform group-hover:translate-x-0.5", !singleColumn && "sm:block")} />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {leftover.length ? <div className="mt-10">{renderResources(leftover)}</div> : null}
+        </>
+      ) : null}
     </div>
   );
 }

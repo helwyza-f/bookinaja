@@ -11,47 +11,61 @@ type PackageItem = {
 
 export type PackageResource = { id: string; name: string; items?: PackageItem[] | null };
 
-export type PackageOffer = {
-  itemId: string;
-  resourceId: string;
-  resourceName: string;
-  price: number;
-  priceUnit?: string;
+export type PackageRoom = {
+  id: string;
+  name: string;
+  from: number;
+  packages: { id: string; name: string; detail: string; price: number; priceUnit?: string }[];
 };
 
-export type PackageGroup = { name: string; packages: { name: string; offers: PackageOffer[] }[] };
+export type PackageGroup = { name: string; rooms: PackageRoom[] };
+
+const KEEP_UPPER = new Set(["ID", "WI", "VIP", "VVIP", "PS4", "PS5", "HD", "AC"]);
+
+/** "PET & OWNER" → "Pet & Owner". Nama yang sudah campuran huruf dibiarkan. */
+export function readableName(name: string): string {
+  const text = name.trim();
+  if (text !== text.toUpperCase()) return text;
+  return text.replace(/[A-Z][A-Z0-9]*/g, (word) =>
+    KEEP_UPPER.has(word) ? word : word[0] + word.slice(1).toLowerCase(),
+  );
+}
+
+/** "SIGNATURE (20 MENIT)" → nama "Signature", keterangan "20 menit". */
+function splitDetail(name: string): { name: string; detail: string } {
+  const match = name.trim().match(/^(.+?)\s*\(([^()]+)\)$/);
+  if (!match) return { name: readableName(name), detail: "" };
+  const detail = match[2].trim();
+  return { name: readableName(match[1]), detail: detail === detail.toUpperCase() ? detail.toLowerCase() : detail };
+}
 
 /**
- * Susun paket dari semua ruang jadi satu daftar per kategori. Paket bernama sama
- * di beberapa ruang digabung; paket tanpa kategori memakai nama ruangnya.
+ * Susun paket semua ruang per kategori, lalu per ruang (termurah dulu). Paket
+ * tanpa kategori memakai nama ruangnya sebagai kategori.
  */
-export function packageOffers(resources: PackageResource[]): { groups: PackageGroup[]; withoutPackages: string[] } {
-  const groups = new Map<string, Map<string, PackageOffer[]>>();
+export function packageGroupsOf(resources: PackageResource[]): { groups: PackageGroup[]; withoutPackages: string[] } {
+  const groups = new Map<string, PackageRoom[]>();
   const withoutPackages: string[] = [];
 
   for (const resource of resources) {
     const mains = (resource.items ?? []).filter((i) => i.item_type === "main_option" || i.item_type === "main");
     if (!mains.length) withoutPackages.push(resource.id);
     for (const item of mains) {
-      const groupName = packageGroupOf(item) || resource.name.trim().toUpperCase();
-      const packages = groups.get(groupName) ?? new Map<string, PackageOffer[]>();
-      groups.set(groupName, packages);
-      const name = shortPackageName(item);
-      packages.set(name, [
-        ...(packages.get(name) ?? []),
-        { itemId: item.id, resourceId: resource.id, resourceName: resource.name, price: item.price, priceUnit: item.price_unit },
-      ]);
+      const key = packageGroupOf(item) || resource.name.trim().toUpperCase();
+      const rooms = groups.get(key) ?? [];
+      groups.set(key, rooms);
+      let room = rooms.find((r) => r.id === resource.id);
+      if (!room) {
+        room = { id: resource.id, name: readableName(resource.name), from: item.price, packages: [] };
+        rooms.push(room);
+      }
+      room.from = Math.min(room.from, item.price);
+      room.packages.push({ id: item.id, ...splitDetail(shortPackageName(item)), price: item.price, priceUnit: item.price_unit });
     }
   }
 
   return {
-    groups: [...groups].map(([name, packages]) => ({
-      name,
-      packages: [...packages].map(([packName, offers]) => ({
-        name: packName,
-        offers: offers.sort((a, b) => a.price - b.price),
-      })),
-    })),
+    groups: [...groups].map(([name, rooms]) => ({ name: readableName(name), rooms: rooms.sort((a, b) => a.from - b.from) })),
     withoutPackages,
   };
 }

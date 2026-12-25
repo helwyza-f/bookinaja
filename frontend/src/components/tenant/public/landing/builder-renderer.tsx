@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TenantNavbar } from "./navbar";
 import { TenantHero } from "./hero";
+import { HeroBanner } from "./hero-banner";
 import { GallerySection } from "./gallery-section";
 import { GalleryStaticImages } from "./gallery-static";
 import { TenantFooter } from "./footer";
@@ -321,6 +322,20 @@ function renderSection({
   const faqs = readObjectArray(section.props?.items);
   switch (section.type) {
     case "hero": {
+      if (sectionVariant === "banner") {
+        return (
+          <div key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type}>
+            <HeroBanner
+              name={profile.name}
+              tagline={String(section.props?.tagline || content.tagline)}
+              banner={content.banner}
+              address={profile.address}
+              hours={profile.open_time && profile.close_time ? `Buka ${profile.open_time}-${profile.close_time}` : undefined}
+              primaryColor={theme.primary_color}
+            />
+          </div>
+        );
+      }
       // Bisnis katalog-only (non-F&B & tak bisa self-order: bengkel/cuci/retail):
       // default badge & CTA jangan booking-sentris. Tetap bisa di-override tenant.
       const heroCat = profile.business_category;
@@ -461,29 +476,41 @@ function renderSection({
           previewMode={previewMode}
         />
       );
+      if (sectionVariant === "packages" && resources.length) {
+        return (
+          <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="pb-20 pt-10 md:pb-28 md:pt-14">
+            {/* scroll-mt: judul tidak tertutup navbar saat dibuka lewat #catalog. */}
+            <div id="catalog" className="mx-auto max-w-6xl scroll-mt-28 px-6 md:scroll-mt-36 md:px-8">
+              <CatalogPackages
+                resources={resources}
+                title={isDefaultCatalogText("title", section) ? "Pilih paket" : String(section.props?.title)}
+                description={isDefaultCatalogText("description", section) ? undefined : String(section.props?.description)}
+                primaryColor={theme.primary_color}
+                singleColumn={previewMode === "mobile"}
+                renderResources={catalogGrid}
+              />
+            </div>
+          </section>
+        );
+      }
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
             id="catalog"
             className={cn(
-              // Judul tidak tertutup navbar saat dibuka lewat #catalog.
-              "mx-auto scroll-mt-28 px-6 md:scroll-mt-36 md:px-8",
+              "mx-auto px-6 md:px-8",
               previewMode === "desktop" ? "max-w-[1180px]" : "max-w-6xl",
             )}
           >
             <div className="mb-10 space-y-4 text-center">
               <h2 className={cn("text-4xl font-[1000] uppercase italic tracking-tighter md:text-6xl", themeVisuals.heroTitleClass)}>
-                {sectionVariant === "packages" && isDefaultCatalogText("title", section)
-                  ? "Pilih paket"
-                  : String(section.props?.title || "Pilih Layanan")}
+                {String(section.props?.title || "Pilih Layanan")}
               </h2>
               <p className={cn("mx-auto max-w-2xl text-sm font-medium md:text-base", themeVisuals.bodyClass)}>
-                {sectionVariant === "packages" && isDefaultCatalogText("description", section)
-                  ? "Pilih paketnya, lalu tentukan jadwal."
-                  : String(
-                      section.props?.description ||
-                        "Tampilkan resource, paket, atau unit yang paling relevan untuk customer.",
-                    )}
+                {String(
+                  section.props?.description ||
+                    "Tampilkan resource, paket, atau unit yang paling relevan untuk customer.",
+                )}
               </p>
             </div>
             <div
@@ -493,15 +520,7 @@ function renderSection({
               )}
             >
               {resources.length ? (
-                sectionVariant === "packages" ? (
-                  <CatalogPackages
-                    resources={resources}
-                    primaryColor={theme.primary_color}
-                    themeVisuals={themeVisuals}
-                    singleColumn={previewMode === "mobile"}
-                    renderResources={catalogGrid}
-                  />
-                ) : sectionVariant === "list" ? (
+                sectionVariant === "list" ? (
                   resources.map((resource) => {
                     const bestPrice = getBestPrice(resource);
                     const isTimed = String(resource.operating_mode || "timed").toLowerCase() === "timed";
