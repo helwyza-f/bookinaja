@@ -17,7 +17,7 @@ export function HeroBanner({
   primaryColor: string;
 }) {
   return (
-    <section className="relative flex min-h-[220px] items-end overflow-hidden md:min-h-[226px]" style={{ backgroundColor: `color-mix(in srgb, ${primaryColor} 45%, black)` }}>
+    <section className="relative flex min-h-[clamp(270px,38svh,330px)] items-end overflow-hidden md:min-h-[clamp(280px,40svh,380px)]" style={{ backgroundColor: `color-mix(in srgb, ${primaryColor} 45%, black)` }}>
       {banner?.trim() ? (
         <Image src={banner} alt="" fill priority sizes="100vw" placeholder="blur" blurDataURL={BLUR_DATA_URL} className="object-cover object-center" />
       ) : null}
