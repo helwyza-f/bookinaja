@@ -181,12 +181,10 @@ export default function NewManualBookingPage() {
   // Step pilih unit (paritas mobile _resourceStep): pencarian + filter kategori.
   const [resQuery, setResQuery] = useState("");
   const [resCat, setResCat] = useState("Semua");
-  // Tenant yang halaman depannya bergaya "Paket dulu" juga mulai dari paket di sini.
+  // Ikut setelan "Alur booking" (Resources > titik tiga), sama dengan halaman pelanggan.
   const packageFirst = Boolean(
     profile?.landing_page_config?.sections?.some((s) => s.id === "catalog" && s.variant === "packages"),
   );
-  const [startByRoom, setStartByRoom] = useState(false);
-  const pickPackage = packageFirst && !startByRoom;
 
   // Form State
   const [selectedResourceId, setSelectedResourceId] = useState("");
@@ -954,7 +952,7 @@ export default function NewManualBookingPage() {
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">
               {currentResource
                 ? (currentResource.category || "Pilih paket, jadwal & pelanggan")
-                : pickPackage
+                : packageFirst
                   ? "Pilih paket, ruangnya terisi otomatis"
                   : "Pilih unit yang mau dibooking"}
             </p>
@@ -965,26 +963,6 @@ export default function NewManualBookingPage() {
           /* ===== STEP 1: PILIH UNIT/RESOURCE (grid + cari + kategori) ===== */
           <div className="space-y-3">
             {packageFirst ? (
-              <div role="group" aria-label="Mulai dari" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-white/10">
-                {[false, true].map((byRoom) => (
-                  <button
-                    key={String(byRoom)}
-                    type="button"
-                    aria-pressed={startByRoom === byRoom}
-                    onClick={() => setStartByRoom(byRoom)}
-                    className={cn(
-                      "h-10 rounded-lg text-sm font-semibold transition-colors",
-                      startByRoom === byRoom
-                        ? "bg-white text-slate-900 shadow-sm dark:bg-[#0c0c0c] dark:text-white"
-                        : "text-slate-600 dark:text-slate-300",
-                    )}
-                  >
-                    {byRoom ? "Pilih ruang" : "Pilih paket"}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {pickPackage ? (
               <PackageFirstPicker
                 resources={resources}
                 onPick={({ resourceId, itemId }) => {
