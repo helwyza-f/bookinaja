@@ -466,7 +466,8 @@ function renderSection({
           <div
             id="catalog"
             className={cn(
-              "mx-auto px-6 md:px-8",
+              // Judul tidak tertutup navbar saat dibuka lewat #catalog.
+              "mx-auto scroll-mt-28 px-6 md:scroll-mt-36 md:px-8",
               previewMode === "desktop" ? "max-w-[1180px]" : "max-w-6xl",
             )}
           >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { ChevronRight } from "lucide-react";
@@ -35,7 +35,6 @@ export function CatalogPackages({
   /** Tampilan biasa: dipakai bila paket gagal dimuat, dan untuk ruang tanpa paket. */
   renderResources: (resources: BuilderResource[]) => ReactNode;
 }) {
-  const rootRef = useRef<HTMLDivElement>(null);
   const [pickedGroup, setPickedGroup] = useState("");
   const { data, error } = useSWR(
     ["landing-packages", ...resources.map((r) => r.id)],
@@ -48,7 +47,7 @@ export function CatalogPackages({
   // Tautan …/#catalog dibuka sebelum daftar ini ada, jadi gulir setelah siap.
   const ready = Boolean(data);
   useEffect(() => {
-    if (ready && window.location.hash === "#catalog") rootRef.current?.closest("section")?.scrollIntoView();
+    if (ready && window.location.hash === "#catalog") document.getElementById("catalog")?.scrollIntoView();
   }, [ready]);
 
   if (error || (data && !groups.length)) return <>{renderResources(resources)}</>;
@@ -64,7 +63,7 @@ export function CatalogPackages({
   const leftover = resources.filter((r) => withoutPackages.includes(r.id));
 
   return (
-    <div ref={rootRef} className="w-full">
+    <div className="w-full">
       {groups.length > 1 ? (
         <div className="mb-6">
           <PackageGroupTabs
