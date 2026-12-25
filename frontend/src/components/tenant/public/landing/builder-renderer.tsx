@@ -486,6 +486,7 @@ function renderSection({
                 title={isDefaultCatalogText("title", section) ? "Pilih paket" : String(section.props?.title)}
                 description={isDefaultCatalogText("description", section) ? undefined : String(section.props?.description)}
                 primaryColor={theme.primary_color}
+                groupImages={section.props?.group_images as Record<string, string> | undefined}
                 singleColumn={previewMode === "mobile"}
                 renderResources={catalogGrid}
               />

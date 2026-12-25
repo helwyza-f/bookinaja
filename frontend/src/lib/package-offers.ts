@@ -18,7 +18,8 @@ export type PackageRoom = {
   packages: { id: string; name: string; detail: string; price: number; priceUnit?: string }[];
 };
 
-export type PackageGroup = { name: string; rooms: PackageRoom[] };
+/** `key`: nama kategori persis seperti tersimpan (huruf besar). */
+export type PackageGroup = { key: string; name: string; rooms: PackageRoom[] };
 
 const KEEP_UPPER = new Set(["ID", "WI", "VIP", "VVIP", "PS4", "PS5", "HD", "AC"]);
 
@@ -65,7 +66,7 @@ export function packageGroupsOf(resources: PackageResource[]): { groups: Package
   }
 
   return {
-    groups: [...groups].map(([name, rooms]) => ({ name: readableName(name), rooms: rooms.sort((a, b) => a.from - b.from) })),
+    groups: [...groups].map(([key, rooms]) => ({ key, name: readableName(key), rooms: rooms.sort((a, b) => a.from - b.from) })),
     withoutPackages,
   };
 }

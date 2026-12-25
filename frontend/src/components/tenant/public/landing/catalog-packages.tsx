@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
 import { ArrowRight } from "lucide-react";
@@ -22,6 +23,7 @@ export function CatalogPackages({
   title,
   description,
   primaryColor,
+  groupImages,
   singleColumn,
   renderResources,
 }: {
@@ -29,6 +31,8 @@ export function CatalogPackages({
   title: string;
   description?: string;
   primaryColor: string;
+  /** Foto per kategori (kunci huruf besar). Tanpa ini dipakai foto ruangnya. */
+  groupImages?: Record<string, string>;
   singleColumn: boolean;
   /** Tampilan biasa: dipakai bila paket gagal dimuat, dan untuk ruang tanpa paket. */
   renderResources: (resources: BuilderResource[]) => ReactNode;
@@ -53,6 +57,9 @@ export function CatalogPackages({
   const failed = Boolean(error) || (ready && !groups.length);
   const group = groups.find((g) => g.name === pickedGroup) ?? groups[0];
   const room = group?.rooms.find((r) => r.id === pickedRoom) ?? group?.rooms[0];
+  const photo = group && room ? groupImages?.[group.key] || resources.find((r) => r.id === room.id)?.image_url : undefined;
+  // Dengan foto di samping, paket jadi daftar; tanpa foto jadi kisi kartu.
+  const asGrid = !singleColumn && !photo;
   const leftover = resources.filter((r) => withoutPackages.includes(r.id));
   // Digelapkan supaya teks putih tetap terbaca di warna brand yang muda.
   const strong = `color-mix(in srgb, ${primaryColor} 68%, black)`;
@@ -107,61 +114,75 @@ export function CatalogPackages({
             </div>
           ) : null}
 
-          {group.rooms.length > 1 ? (
-            <div role="group" aria-label="Tipe ruang" className="mt-6 grid auto-cols-fr grid-flow-col border-b border-slate-200 sm:inline-grid sm:auto-cols-max sm:gap-8 dark:border-white/15">
-              {group.rooms.map((r) => {
-                const on = r === room;
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setPickedRoom(r.id)}
-                    className={cn("-mb-px border-b-[3px] pb-3 pt-1 text-left transition-colors", !on && "border-transparent")}
-                    style={on ? { borderColor: strong } : undefined}
-                  >
-                    <span className={cn("block text-base font-semibold", !on && "text-slate-500 dark:text-slate-400")}>{r.name}</span>
-                    <span className="block text-sm text-slate-500 dark:text-slate-400">mulai {rupiah(r.from)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : room.name !== group.name ? (
-            <p className="mt-6 text-[15px] text-slate-600 dark:text-slate-300">{room.name}</p>
-          ) : null}
+          <div className={cn("mt-6", photo && !singleColumn && "md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 lg:gap-10")}>
+            {photo ? (
+              <div className={cn(
+                "relative mb-6 aspect-[16/10] overflow-hidden rounded-2xl bg-slate-100 dark:bg-white/10",
+                !singleColumn && "sm:aspect-[21/9] md:mb-0 md:aspect-auto md:min-h-[440px]",
+              )}>
+                <Image key={photo} src={photo} alt={`Contoh foto ${group.name}`} fill unoptimized sizes="(min-width: 768px) 440px, 100vw" className="object-cover" />
+              </div>
+            ) : null}
+            <div className="min-w-0">
+              {group.rooms.length > 1 ? (
+                <div role="group" aria-label="Tipe ruang" className="grid auto-cols-fr grid-flow-col border-b border-slate-200 sm:inline-grid sm:auto-cols-max sm:gap-8 dark:border-white/15">
+                  {group.rooms.map((r) => {
+                    const on = r === room;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setPickedRoom(r.id)}
+                        className={cn("-mb-px border-b-[3px] pb-3 pt-1 text-left transition-colors", !on && "border-transparent")}
+                        style={on ? { borderColor: strong } : undefined}
+                      >
+                        <span className={cn("block text-base font-semibold", !on && "text-slate-500 dark:text-slate-400")}>{r.name}</span>
+                        <span className="block text-sm text-slate-500 dark:text-slate-400">mulai {rupiah(r.from)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : room.name !== group.name ? (
+                <p className="text-[15px] text-slate-600 dark:text-slate-300">{room.name}</p>
+              ) : null}
 
-          <ul className={cn("mt-5 grid gap-3 sm:gap-4", !singleColumn && "sm:grid-cols-2 lg:grid-cols-3")}>
-            {room.packages.map((pack) => {
-              const unit = unitWord(pack.priceUnit);
-              return (
-                <li key={pack.id}>
-                  <Link
-                    href={`/bookings/${room.id}?paket=${pack.id}`}
-                    className={cn(
-                      "group flex h-full items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:shadow-[0_10px_30px_rgba(15,23,42,0.10)] dark:border-white/15 dark:bg-white/5",
-                      !singleColumn && "sm:flex-col sm:items-stretch sm:gap-6 sm:p-6",
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-lg font-semibold leading-snug sm:text-xl">{pack.name}</span>
-                      {pack.detail ? <span className="block text-sm text-slate-500 dark:text-slate-400">{pack.detail}</span> : null}
-                      <span className={cn("mt-1.5 block text-xl font-bold tabular-nums", !singleColumn && "sm:mt-4 sm:text-3xl")}>
-                        {rupiah(pack.price)}
-                        {unit !== "sesi" ? <span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{unit}</span> : null}
-                      </span>
-                    </span>
-                    <span
-                      className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold text-white"
-                      style={{ backgroundColor: strong }}
-                    >
-                      Pilih
-                      <ArrowRight size={17} aria-hidden className={cn("hidden transition-transform group-hover:translate-x-0.5", !singleColumn && "sm:block")} />
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+              <ul className={cn("mt-5 grid gap-3 first:mt-0 sm:gap-4", asGrid && "sm:grid-cols-2 lg:grid-cols-3")}>
+                {room.packages.map((pack) => {
+                  const unit = unitWord(pack.priceUnit);
+                  return (
+                    <li key={pack.id}>
+                      <Link
+                        href={`/bookings/${room.id}?paket=${pack.id}`}
+                        className={cn(
+                          "group flex h-full items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:shadow-[0_10px_30px_rgba(15,23,42,0.10)] dark:border-white/15 dark:bg-white/5",
+                          asGrid && "sm:flex-col sm:items-stretch sm:gap-6 sm:p-6",
+                        )}
+                      >
+                        <span className={cn("min-w-0 flex-1", !asGrid && !singleColumn && "sm:flex sm:items-center sm:justify-between sm:gap-4")}>
+                          <span className="block min-w-0">
+                          <span className="block text-lg font-semibold leading-snug sm:text-xl">{pack.name}</span>
+                          {pack.detail ? <span className="block text-sm text-slate-500 dark:text-slate-400">{pack.detail}</span> : null}
+                          </span>
+                          <span className={cn("mt-1.5 block shrink-0 text-xl font-bold tabular-nums", asGrid ? "sm:mt-4 sm:text-3xl" : !singleColumn && "sm:mt-0")}>
+                            {rupiah(pack.price)}
+                            {unit !== "sesi" ? <span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{unit}</span> : null}
+                          </span>
+                        </span>
+                        <span
+                          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold text-white"
+                          style={{ backgroundColor: strong }}
+                        >
+                          Pilih
+                          <ArrowRight size={17} aria-hidden className={cn("hidden transition-transform group-hover:translate-x-0.5", asGrid && "sm:block")} />
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
           {leftover.length ? <div className="mt-10">{renderResources(leftover)}</div> : null}
         </>
       ) : null}
