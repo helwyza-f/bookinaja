@@ -11,6 +11,7 @@ import { TenantHero } from "./hero";
 import { GallerySection } from "./gallery-section";
 import { GalleryStaticImages } from "./gallery-static";
 import { TenantFooter } from "./footer";
+import { CatalogPackages } from "./catalog-packages";
 import { ResourceCard } from "./resource-card";
 import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
@@ -20,6 +21,7 @@ import { getLandingPresetTone } from "./theme-preset";
 import { catalogLabels, isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import {
+  isDefaultCatalogText,
   type BookingFormConfig,
   type BuilderMenuItem,
   type BuilderProfile,
@@ -445,8 +447,20 @@ function renderSection({
           </div>
         </section>
       );
-    case "catalog":
+    case "catalog": {
       if (!resources.length && !showEmpty) return null;
+      const catalogGrid = (items: BuilderResource[]) => (
+        <CatalogGrid
+          resources={items}
+          primaryColor={theme.primary_color}
+          accentColor={theme.accent_color}
+          preset={theme.preset}
+          radiusStyle={theme.radius_style}
+          getBestPrice={getBestPrice}
+          themeVisuals={themeVisuals}
+          previewMode={previewMode}
+        />
+      );
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
@@ -458,13 +472,17 @@ function renderSection({
           >
             <div className="mb-10 space-y-4 text-center">
               <h2 className={cn("text-4xl font-[1000] uppercase italic tracking-tighter md:text-6xl", themeVisuals.heroTitleClass)}>
-                {String(section.props?.title || "Pilih Layanan")}
+                {sectionVariant === "packages" && isDefaultCatalogText("title", section)
+                  ? "Pilih paket"
+                  : String(section.props?.title || "Pilih Layanan")}
               </h2>
               <p className={cn("mx-auto max-w-2xl text-sm font-medium md:text-base", themeVisuals.bodyClass)}>
-                {String(
-                  section.props?.description ||
-                    "Tampilkan resource, paket, atau unit yang paling relevan untuk customer.",
-                )}
+                {sectionVariant === "packages" && isDefaultCatalogText("description", section)
+                  ? "Pilih paketnya, lalu tentukan jadwal."
+                  : String(
+                      section.props?.description ||
+                        "Tampilkan resource, paket, atau unit yang paling relevan untuk customer.",
+                    )}
               </p>
             </div>
             <div
@@ -474,7 +492,15 @@ function renderSection({
               )}
             >
               {resources.length ? (
-                sectionVariant === "list" ? (
+                sectionVariant === "packages" ? (
+                  <CatalogPackages
+                    resources={resources}
+                    primaryColor={theme.primary_color}
+                    themeVisuals={themeVisuals}
+                    singleColumn={previewMode === "mobile"}
+                    renderResources={catalogGrid}
+                  />
+                ) : sectionVariant === "list" ? (
                   resources.map((resource) => {
                     const bestPrice = getBestPrice(resource);
                     const isTimed = String(resource.operating_mode || "timed").toLowerCase() === "timed";
@@ -553,16 +579,7 @@ function renderSection({
                     );
                   })
                 ) : (
-                  <CatalogGrid
-                    resources={resources}
-                    primaryColor={theme.primary_color}
-                    accentColor={theme.accent_color}
-                    preset={theme.preset}
-                    radiusStyle={theme.radius_style}
-                    getBestPrice={getBestPrice}
-                    themeVisuals={themeVisuals}
-                    previewMode={previewMode}
-                  />
+                  catalogGrid(resources)
                 )
               ) : (
                 <Card className={cn(themeVisuals.emptyStateClass, "col-span-full p-8 text-center text-sm")}>
@@ -573,6 +590,7 @@ function renderSection({
           </div>
         </section>
       );
+    }
     case "menu": {
       if (!menuItems.length && !showEmpty) return null;
       // Default adaptif jenis bisnis: F&B → "Menu/Pilih menu favoritmu";

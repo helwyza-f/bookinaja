@@ -238,6 +238,11 @@ const SECTION_VARIANTS: Record<
       label: "List",
       description: "Tampilan katalog lebih rapat seperti daftar.",
     },
+    {
+      value: "packages",
+      label: "Paket dulu",
+      description: "Customer memilih paket, ruangnya ikut paket itu.",
+    },
   ],
   menu: [
     {

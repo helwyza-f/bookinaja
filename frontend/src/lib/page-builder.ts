@@ -277,6 +277,12 @@ const CATALOG_SECTION: BuilderSection = {
   },
 };
 
+/** Judul/deskripsi katalog belum diubah owner, jadi boleh mengikuti gaya tampilannya. */
+export function isDefaultCatalogText(key: "title" | "description", section: BuilderSection): boolean {
+  const value = section.props?.[key];
+  return !value || value === CATALOG_SECTION.props?.[key];
+}
+
 const MENU_SECTION: BuilderSection = {
   id: "menu",
   type: "menu",
