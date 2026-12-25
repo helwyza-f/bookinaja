@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { AxiosError } from "axios";
@@ -175,9 +176,7 @@ function TablesAdminInner() {
 
   const rotate = async (t: TenantTable) => {
     if (
-      !window.confirm(
-        `Putar QR ${spot} "${t.label}"?\n\nQR lama akan berhenti bekerja. Cetak & tempel QR baru di ${spot}.`,
-      )
+      !(await confirmAction({ title: `Ganti QR ${spot} "${t.label}"?`, description: `QR lama akan berhenti bekerja. Cetak dan tempel QR baru di ${spot}.`, confirmLabel: "Ganti QR", destructive: true }))
     )
       return;
     try {
@@ -192,7 +191,7 @@ function TablesAdminInner() {
   };
 
   const remove = async (t: TenantTable) => {
-    if (!window.confirm(`Hapus ${spot} "${t.label}"?\n\nTindakan ini tidak bisa dibatalkan.`)) return;
+    if (!(await confirmAction({ title: `Hapus ${spot} "${t.label}"?`, description: "Tindakan ini tidak bisa dibatalkan.", confirmLabel: "Hapus", destructive: true }))) return;
     try {
       await api.delete(`/tables/${t.id}`);
       setTables((cur) => cur.filter((x) => x.id !== t.id));

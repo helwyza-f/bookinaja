@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { MetaPixel } from "@/components/analytics/meta-pixel";
@@ -121,6 +122,7 @@ export default function RootLayout({
         >
           {children}
           <Toaster position="top-center" richColors />
+          <ConfirmHost />
         </ThemeProvider>
         <Suspense fallback={null}>
           <MetaPixel />

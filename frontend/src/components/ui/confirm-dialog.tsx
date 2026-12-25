@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -69,4 +69,27 @@ export function useConfirm(): [(opts: ConfirmOptions) => Promise<boolean>, React
   );
 
   return [confirm, dialog];
+}
+
+let ask: ((opts: ConfirmOptions) => Promise<boolean>) | null = null;
+
+/**
+ * Konfirmasi dari mana saja, tanpa memasang dialog di tiap halaman:
+ *
+ *   if (!(await confirmAction({ title: "Hapus paket ini?", destructive: true }))) return;
+ */
+export function confirmAction(opts: ConfirmOptions): Promise<boolean> {
+  return ask ? ask(opts) : Promise.resolve(false);
+}
+
+/** Dipasang sekali di root layout. */
+export function ConfirmHost() {
+  const [confirm, dialog] = useConfirm();
+  useEffect(() => {
+    ask = confirm;
+    return () => {
+      ask = null;
+    };
+  }, [confirm]);
+  return dialog;
 }

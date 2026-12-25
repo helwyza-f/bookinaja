@@ -6,6 +6,7 @@
 // (buy+get) lapangan sebanyak `get`. Kontrak: GET/POST /admin/bogo-promos,
 // PUT/DELETE /admin/bogo-promos/:id. Gated Pro (pricing_rules_flexible).
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Gift, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -124,7 +125,7 @@ export default function BogoPromosPage() {
   };
 
   const deletePromo = async (p: BogoPromo) => {
-    if (!window.confirm(`Hapus promo "${p.name}"? Transaksi lama tetap tersimpan.`))
+    if (!(await confirmAction({ title: `Hapus promo "${p.name}"?`, description: "Transaksi lama tetap tersimpan.", confirmLabel: "Hapus", destructive: true })))
       return;
     try {
       await api.delete(`/admin/bogo-promos/${p.id}`);

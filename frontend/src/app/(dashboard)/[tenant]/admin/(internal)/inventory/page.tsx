@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -342,9 +343,7 @@ export default function InventoryPage() {
           }}
           onUntrack={async () => {
             if (
-              !window.confirm(
-                `Berhenti lacak ${detailItem.name}? Stok tidak lagi dihitung & tidak muncul di daftar Stok. Riwayat tetap tersimpan.`,
-              )
+              !(await confirmAction({ title: `Berhenti lacak ${detailItem.name}?`, description: "Stoknya tidak lagi dihitung dan tidak muncul di daftar Stok. Riwayat tetap tersimpan.", confirmLabel: "Berhenti lacak", destructive: true }))
             )
               return;
             try {
@@ -1071,9 +1070,7 @@ function EditIngredientDialog({
 
   async function remove() {
     if (
-      !window.confirm(
-        `Hapus ${item.name}? Bahan hilang dari daftar stok; riwayat mutasi & HPP penjualan lama tetap tersimpan.`,
-      )
+      !(await confirmAction({ title: `Hapus ${item.name}?`, description: "Bahan hilang dari daftar stok. Riwayat mutasi dan HPP penjualan lama tetap tersimpan.", confirmLabel: "Hapus", destructive: true }))
     )
       return;
     setSaving(true);

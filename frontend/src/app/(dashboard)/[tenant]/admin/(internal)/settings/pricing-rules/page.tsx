@@ -5,6 +5,7 @@
 // cakupan semua/per-unit, efek persen/nominal, prioritas, aktif/nonaktif.
 // Kontrak: GET/POST /admin/pricing-rules, PUT/DELETE /admin/pricing-rules/:id.
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Clock, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -165,9 +166,7 @@ export default function PricingRulesPage() {
 
   const deleteRule = async (r: PricingRule) => {
     if (
-      !window.confirm(
-        `Hapus aturan "${r.name}"? Transaksi lama tetap menyimpan harga saat dibuat.`,
-      )
+      !(await confirmAction({ title: `Hapus aturan "${r.name}"?`, description: "Transaksi lama tetap menyimpan harga saat dibuat.", confirmLabel: "Hapus", destructive: true }))
     )
       return;
     try {

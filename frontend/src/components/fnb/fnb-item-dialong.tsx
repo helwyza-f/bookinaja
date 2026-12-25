@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useMemo, useState, useEffect } from "react";
 import {
   Dialog,
@@ -246,9 +247,7 @@ export function FnbItemDialog({
   const handleDeleteClick = async () => {
     if (!editingItem || !onDelete) return;
     if (
-      !window.confirm(
-        `Hapus "${editingItem.name}" dari ${noun} secara permanen?`,
-      )
+      !(await confirmAction({ title: `Hapus "${editingItem.name}"?`, description: `Dihapus permanen dari ${noun}.`, confirmLabel: "Hapus", destructive: true }))
     )
       return;
     await onDelete(editingItem.id);

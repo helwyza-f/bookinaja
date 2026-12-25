@@ -7,6 +7,7 @@
 // "Pengaturan lanjutan" mirror mobile: Fasilitas/Tentang, granularitas slot &
 // override DP (simpan langsung), edit info dasar, hapus. Smart Point dihapus
 // dari surface ini (kelola device di menu Smart Point tersendiri).
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -420,7 +421,7 @@ export default function ResourceDetailPage() {
   };
 
   const handleRemoveGallery = async (url: string) => {
-    if (!confirm("Hapus foto ini dari galeri resource?")) return;
+    if (!(await confirmAction({ title: "Hapus foto ini dari galeri?", confirmLabel: "Hapus", destructive: true }))) return;
     try {
       await putResource({ gallery: gallery.filter((g) => g !== url) });
       toast.success("Foto dihapus");
@@ -505,7 +506,8 @@ export default function ResourceDetailPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Hapus item ini secara permanen?")) return;
+    const name = [...mainItems, ...addonItems].find((i) => i.id === id)?.name || "item ini";
+    if (!(await confirmAction({ title: `Hapus ${name}?`, description: "Tindakan ini tidak bisa dibatalkan.", confirmLabel: "Hapus", destructive: true }))) return;
     try {
       await api.delete(`/resources-all/items/${id}`);
       toast.success("Item berhasil dihapus");
@@ -519,9 +521,7 @@ export default function ResourceDetailPage() {
   // mobile) - tidak bisa dibatalkan.
   const handleDeleteResource = async () => {
     if (
-      !confirm(
-        `Hapus resource "${resource?.name || ""}" secara permanen? Tindakan ini tidak bisa dibatalkan.`,
-      )
+      !(await confirmAction({ title: `Hapus ${resource?.name || "resource ini"}?`, description: "Resource ini dihapus permanen dan tidak bisa dikembalikan.", confirmLabel: "Hapus", destructive: true }))
     )
       return;
     try {

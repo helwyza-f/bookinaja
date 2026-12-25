@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { format, isValid, parseISO } from "date-fns";
@@ -75,7 +76,7 @@ export default function ExpenseDetailPage() {
   const handleDelete = async () => {
     if (!canDeleteExpenses) return;
     if (!expense) return;
-    if (!confirm(`Hapus pengeluaran "${expense.title}"?`)) return;
+    if (!(await confirmAction({ title: `Hapus pengeluaran "${expense.title}"?`, confirmLabel: "Hapus", destructive: true }))) return;
 
     setDeleting(true);
     try {

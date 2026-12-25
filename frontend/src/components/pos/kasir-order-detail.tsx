@@ -3,6 +3,7 @@
 // Detail satu bon kasir - mirror `kasir_order_detail.dart` mobile. SATU komponen
 // utk halaman /admin/kasir/pesanan/[id] dan laci di /admin/pos (embedded), agar
 // bentuk & aksinya tak pernah beda lagi. GET/POST /sales-orders/:id/*.
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -639,8 +640,8 @@ export function KasirOrderDetail({
     }
   };
 
-  const removeItem = (it: OrderItem) => {
-    if (!window.confirm(`Hapus ${it.quantity}× ${it.item_name} dari pesanan?`)) return;
+  const removeItem = async (it: OrderItem) => {
+    if (!(await confirmAction({ title: `Hapus ${it.quantity}× ${it.item_name}?`, description: "Item ini dikeluarkan dari pesanan.", confirmLabel: "Hapus", destructive: true }))) return;
     void putItem(it, 0);
   };
 
@@ -680,7 +681,7 @@ export function KasirOrderDetail({
 
   const cancelOrder = async () => {
     if (!order) return;
-    if (!window.confirm(`Batalkan pesanan ${order.order_number}?`)) return;
+    if (!(await confirmAction({ title: `Batalkan pesanan ${order.order_number}?`, cancelLabel: "Kembali", confirmLabel: "Ya, batalkan", destructive: true }))) return;
     setBusy("cancel");
     try {
       await api.post(`/sales-orders/${order.id}/cancel`);
