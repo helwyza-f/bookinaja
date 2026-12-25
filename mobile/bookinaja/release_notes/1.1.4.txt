@@ -1,0 +1,6 @@
+• Buat booking bisa mulai dari paket dulu, ruangnya dipilih setelah itu.
+• Kelola paket per kategori, lengkap dengan foto kategori. Perubahan paket bisa diterapkan juga ke ruang lain.
+• Laporan: kartu Laba kotor tampil untuk semua jenis bisnis, dan perbandingan dengan periode lalu lebih tepat.
+• Pop-up pesanan masuk bisa dimatikan di Umpan balik & suara.
+• Unggah gambar PNG tidak lagi ditolak.
+• Aturan harga dan promo Beli X Gratis Y dihentikan.
