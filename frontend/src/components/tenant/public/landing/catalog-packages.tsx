@@ -23,7 +23,6 @@ export function CatalogPackages({
   title,
   description,
   primaryColor,
-  groupImages,
   singleColumn,
   renderResources,
 }: {
@@ -31,8 +30,6 @@ export function CatalogPackages({
   title: string;
   description?: string;
   primaryColor: string;
-  /** Foto per kategori (kunci huruf besar). Tanpa ini dipakai foto ruangnya. */
-  groupImages?: Record<string, string>;
   singleColumn: boolean;
   /** Tampilan biasa: dipakai bila paket gagal dimuat, dan untuk ruang tanpa paket. */
   renderResources: (resources: BuilderResource[]) => ReactNode;
@@ -57,7 +54,12 @@ export function CatalogPackages({
   const failed = Boolean(error) || (ready && !groups.length);
   const group = groups.find((g) => g.name === pickedGroup) ?? groups[0];
   const room = group?.rooms.find((r) => r.id === pickedRoom) ?? group?.rooms[0];
-  const photo = group && room ? groupImages?.[group.key] || resources.find((r) => r.id === room.id)?.image_url : undefined;
+  // Foto kategori milik ruang ini, lalu dari ruang lain, lalu foto ruangnya.
+  const ownPhoto = (id?: string) => (group ? data?.find((r) => r.id === id)?.metadata?.group_images?.[group.key] : undefined);
+  const photo =
+    ownPhoto(room?.id) ||
+    group?.rooms.map((r) => ownPhoto(r.id)).find(Boolean) ||
+    resources.find((r) => r.id === room?.id)?.image_url;
   // Dengan foto di samping, paket jadi daftar; tanpa foto jadi kisi kartu.
   const asGrid = !singleColumn && !photo;
   const leftover = resources.filter((r) => withoutPackages.includes(r.id));

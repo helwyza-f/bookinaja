@@ -24,6 +24,8 @@ import { toast } from "sonner";
 import { TimePickerField } from "@/components/bk/time-picker-field";
 import { defaultUnitMinutes, unitWord } from "@/lib/price-units";
 import { packageGroupOf } from "@/lib/package-groups";
+import { packagePoints } from "@/lib/package-offers";
+import { Textarea } from "@/components/ui/textarea";
 import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 
 // Pola jual - mirrors the onboarding resource step so both surfaces speak the
@@ -71,6 +73,8 @@ interface ManageItemDialogProps {
   defaultType?: "main" | "addon";
   // Kategori yang sudah dipakai paket lain di resource ini.
   groupOptions?: string[];
+  // Kategori awal saat menambah paket dari dalam sebuah kategori.
+  defaultGroup?: string;
 }
 
 export type ResourceItemConfig = {
@@ -85,6 +89,7 @@ export type ResourceItemConfig = {
     time_lock?: { enabled?: boolean; from?: string; to?: string };
     day_lock?: { enabled?: boolean; days?: number[] };
     group?: string;
+    points?: string[];
   } | null;
 };
 
@@ -109,6 +114,7 @@ export function ManageItemDialog({
   onSuccess,
   defaultType = "main",
   groupOptions = [],
+  defaultGroup = "",
 }: ManageItemDialogProps) {
   // Resource selalu "timed" (mode direct_sale/hybrid sudah dihapus) - item
   // sekarang cuma jual lewat Menu, bukan resource.
@@ -123,6 +129,8 @@ export function ManageItemDialog({
   const [customDuration, setCustomDuration] = useState(false);
   const [loading, setLoading] = useState(false);
   const [group, setGroup] = useState("");
+  // Isi paket, satu baris satu poin.
+  const [points, setPoints] = useState("");
   // Penguncian jam paket (opsional). Default: tersedia semua jam.
   const [lockEnabled, setLockEnabled] = useState(false);
   const [lockFrom, setLockFrom] = useState("08:00");
@@ -135,6 +143,7 @@ export function ManageItemDialog({
   const resetForm = useCallback(() => {
     setName("");
     setGroup("");
+    setPoints("");
     setDisplayPrice("");
     setRawPrice(0);
     setIsDefault(false);
@@ -153,6 +162,7 @@ export function ManageItemDialog({
     if (editingItem) {
       setName(editingItem.name);
       setGroup(packageGroupOf(editingItem));
+      setPoints(packagePoints(editingItem).join("\n"));
       setRawPrice(editingItem.price);
       setDisplayPrice(formatIDR(editingItem.price));
       setIsDefault(Boolean(editingItem.is_default));
@@ -180,8 +190,9 @@ export function ManageItemDialog({
     } else {
       resetForm();
       setItemType(defaultType === "addon" ? "addon" : "main");
+      setGroup(defaultGroup);
     }
-  }, [editingItem, open, resetForm, defaultType]);
+  }, [editingItem, open, resetForm, defaultType, defaultGroup]);
 
   function selectPriceUnit(nextUnit: string) {
     setPriceUnit(nextUnit);
@@ -237,6 +248,8 @@ export function ManageItemDialog({
             ...(timeLock ? { time_lock: timeLock } : {}),
             ...(dayLock ? { day_lock: dayLock } : {}),
             group: group.trim(),
+            // Buang tanda daftar yang ikut tersalin ("- ", "• ", "✓ ").
+            points: points.split("\n").map((p) => p.replace(/^\s*[-•*✓✔]\s*/, "").trim()).filter(Boolean),
           }
         : undefined;
 
@@ -400,6 +413,26 @@ export function ManageItemDialog({
               />
               <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 Kalau ada dua kategori atau lebih, paket di halaman booking tampil per kategori.
+              </p>
+            </div>
+          ) : null}
+
+          {/* ISI PAKET (opsional) */}
+          {itemType === "main" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="package-points" className="px-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Isi paket (opsional)
+              </Label>
+              <Textarea
+                id="package-points"
+                value={points}
+                onChange={(e) => setPoints(e.target.value)}
+                rows={4}
+                placeholder={"1 background\n5 foto diedit\n3 cetak 20x25"}
+                className="rounded-xl text-sm leading-relaxed"
+              />
+              <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Tulis satu isi per baris. Tampil di halaman depan bergaya &quot;Paket dulu&quot;.
               </p>
             </div>
           ) : null}

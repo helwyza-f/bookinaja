@@ -11,7 +11,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useParams, useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -49,6 +48,7 @@ import { uploadFileInChunks } from "@/lib/chunk-upload";
 import { prepareImageForUpload } from "@/lib/image-upload-prep";
 import ResourceDetailLoading from "./loading";
 import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
+import { PackageList } from "@/components/resources/package-list";
 import { packageGroupOf } from "@/lib/package-groups";
 
 const STATUS_ACTIVE = "available";
@@ -67,6 +67,7 @@ type ResourceDetail = {
   slot_interval_minutes?: number;
   dp_enabled?: boolean;
   dp_percentage?: number;
+  metadata?: { group_images?: Record<string, string>; [key: string]: unknown } | null;
 };
 
 export default function ResourceDetailPage() {
@@ -89,6 +90,7 @@ export default function ResourceDetailPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ResourceItemConfig | null>(null);
   const [addItemType, setAddItemType] = useState<"main" | "addon">("main");
+  const [addGroup, setAddGroup] = useState("");
   const [togglingActive, setTogglingActive] = useState(false);
   const [description, setDescription] = useState("");
   const [about, setAbout] = useState("");
@@ -389,6 +391,34 @@ export default function ResourceDetailPage() {
     }
   };
 
+  // Foto kategori paket (metadata.group_images). URL kosong = hapus.
+  const saveGroupPhoto = async (group: string, url: string) => {
+    const images = { ...resource?.metadata?.group_images };
+    if (url) images[group] = url;
+    else delete images[group];
+    try {
+      await putResource({ metadata: { ...resource?.metadata, group_images: images } });
+      toast.success(url ? "Foto kategori tersimpan" : "Foto kategori dihapus");
+    } catch {
+      toast.error("Gagal menyimpan foto kategori");
+    }
+  };
+
+  const handlePickGroupPhoto = async (group: string, file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("File harus berupa gambar");
+      return;
+    }
+    let url: string;
+    try {
+      url = await uploadImage(file, "/resources-all/upload-cover");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message.includes("5MB") ? err.message : "Gagal upload foto");
+      return;
+    }
+    await saveGroupPhoto(group, url);
+  };
+
   const handleRemoveGallery = async (url: string) => {
     if (!confirm("Hapus foto ini dari galeri resource?")) return;
     try {
@@ -503,9 +533,10 @@ export default function ResourceDetailPage() {
     }
   };
 
-  const openAdd = (type: "main" | "addon") => {
+  const openAdd = (type: "main" | "addon", group = "") => {
     setEditingItem(null);
     setAddItemType(type);
+    setAddGroup(group);
     setDialogOpen(true);
   };
   const openEdit = (item: ResourceItemConfig) => {
@@ -675,7 +706,11 @@ export default function ResourceDetailPage() {
           <Section
             title="OPSI HARGA"
             count={mainItems.length}
-            desc="Paket/tarif yang bisa dibooking customer."
+            desc={
+              mainItems.some(packageGroupOf)
+                ? 'Paket yang bisa dibooking customer, per kategori. Foto kategori tampil di halaman depan bergaya "Paket dulu".'
+                : "Paket/tarif yang bisa dibooking customer."
+            }
             onAdd={() => openAdd("main")}
             extra={
               mainItems.length > 1 ? (
@@ -744,47 +779,18 @@ export default function ResourceDetailPage() {
                 </div>
               </div>
             ) : mainItems.length > 0 ? (
-              <div className="divide-y divide-slate-100 dark:divide-white/5">
-                {mainItems.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => openEdit(item)}
-                    className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-white/[0.03]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                          {item.name}
-                        </span>
-                        {item.is_default ? (
-                          <Badge className="rounded-full border-0 bg-[var(--bookinaja-50)] px-2 py-0.5 text-[10px] font-semibold text-[var(--bookinaja-700)] dark:bg-[rgba(74,141,255,0.15)] dark:text-[var(--bookinaja-200)]">
-                            Default
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {packageGroupOf(item) ? `${packageGroupOf(item)} · ` : ""}
-                        Per {priceUnitLabel(item.price_unit)}
-                        {(item.unit_duration || 0) > 0 ? ` · ${durationLabel(item.unit_duration)}` : ""}
-                      </div>
-                    </div>
-                    <div className="text-sm font-semibold text-[var(--bookinaja-700)] dark:text-[var(--bookinaja-200)]">
-                      Rp {formatIDR(item.price)}
-                    </div>
-                    <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item.id)}
-                        title="Hapus"
-                        className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                    <ChevronRight size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
-                  </div>
-                ))}
-              </div>
+              <PackageList
+                items={mainItems}
+                groupImages={resource?.metadata?.group_images ?? {}}
+                describe={(item) =>
+                  `Per ${priceUnitLabel(item.price_unit)}${(item.unit_duration || 0) > 0 ? ` · ${durationLabel(item.unit_duration)}` : ""}`
+                }
+                onEdit={openEdit}
+                onDelete={(id) => void handleDelete(id)}
+                onAddToGroup={(group) => openAdd("main", group)}
+                onPickPhoto={handlePickGroupPhoto}
+                onRemovePhoto={(group) => saveGroupPhoto(group, "")}
+              />
             ) : (
               <EmptyRow
                 icon={<Plus className="h-5 w-5" />}
@@ -965,6 +971,7 @@ export default function ResourceDetailPage() {
         onOpenChange={setDialogOpen}
         editingItem={editingItem}
         defaultType={addItemType}
+        defaultGroup={addGroup}
         resourceId={resourceId}
         resourceName={resource?.name || "Unit"}
         businessCategory={businessCategory}

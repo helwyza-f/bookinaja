@@ -9,7 +9,13 @@ type PackageItem = {
   metadata?: { group?: string; points?: unknown } | null;
 };
 
-export type PackageResource = { id: string; name: string; items?: PackageItem[] | null };
+export type PackageResource = {
+  id: string;
+  name: string;
+  items?: PackageItem[] | null;
+  /** Foto per kategori paket, kuncinya nama kategori huruf besar. */
+  metadata?: { group_images?: Record<string, string> } | null;
+};
 
 export type PackageRoom = {
   id: string;
@@ -40,13 +46,17 @@ function splitDetail(name: string): { name: string; detail: string } {
   return { name: readableName(match[1]), detail: detail === detail.toUpperCase() ? detail.toLowerCase() : detail };
 }
 
-/** Isi paket (metadata.points), tanpa yang sudah tertulis di nama/keterangannya. */
+/** Isi paket seperti yang ditulis pemilik (metadata.points). */
+export function packagePoints(item?: { metadata?: { points?: unknown } | null } | null): string[] {
+  const raw = item?.metadata?.points;
+  return Array.isArray(raw) ? raw.filter((p): p is string => typeof p === "string" && p.trim() !== "") : [];
+}
+
+/** Isi paket untuk customer, tanpa yang sudah tertulis di nama/keterangannya. */
 function pointsOf(item: PackageItem): string[] {
-  const raw = item.metadata?.points;
-  if (!Array.isArray(raw)) return [];
   const plain = (text: string) => text.toLowerCase().replace(/\./g, "");
   const title = ` ${plain(item.name).replace(/[()]/g, " ")} `;
-  return raw.filter((p): p is string => typeof p === "string" && p.trim() !== "" && !title.includes(` ${plain(p.trim())} `));
+  return packagePoints(item).filter((p) => !title.includes(` ${plain(p.trim())} `));
 }
 
 /**
