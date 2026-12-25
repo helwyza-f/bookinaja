@@ -51,6 +51,8 @@ import ResourceDetailLoading from "./loading";
 import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 import { PackageList } from "@/components/resources/package-list";
 import { packageGroupOf } from "@/lib/package-groups";
+import { readableName } from "@/lib/package-offers";
+import { fetchOtherRooms, joinNames, roomsWithGroup } from "@/lib/package-twins";
 
 const STATUS_ACTIVE = "available";
 const STATUS_INACTIVE = "maintenance";
@@ -400,8 +402,10 @@ export default function ResourceDetailPage() {
     try {
       await putResource({ metadata: { ...resource?.metadata, group_images: images } });
       toast.success(url ? "Foto kategori tersimpan" : "Foto kategori dihapus");
+      return true;
     } catch {
       toast.error("Gagal menyimpan foto kategori");
+      return false;
     }
   };
 
@@ -417,7 +421,33 @@ export default function ResourceDetailPage() {
       toast.error(err instanceof Error && err.message.includes("5MB") ? err.message : "Gagal upload foto");
       return;
     }
-    await saveGroupPhoto(group, url);
+    // Tidak ditunggu: tanda "mengunggah" di kategori ini sudah selesai.
+    if (await saveGroupPhoto(group, url)) void offerPhotoToOtherRooms(group, url);
+  };
+
+  // Kategori yang sama di ruang lain biasanya memakai foto yang sama.
+  const offerPhotoToOtherRooms = async (group: string, url: string) => {
+    const rooms = roomsWithGroup(await fetchOtherRooms(resourceId).catch(() => []), group);
+    if (rooms.length === 0) return;
+    const names = joinNames(rooms.map((r) => readableName(r.name)));
+    const ok = await confirmAction({
+      title: `Pakai foto ini di ${names} juga?`,
+      description: `Kategori ${readableName(group)} juga ada di sana.`,
+      confirmLabel: "Pakai juga",
+      cancelLabel: "Di sini saja",
+    });
+    if (!ok) return;
+    try {
+      for (const room of rooms) {
+        // Ambil yang terbaru: PUT menimpa seluruh data ruang.
+        const { data } = await api.get(`/resources-all/${room.id}`);
+        const images = { ...data.metadata?.group_images, [group]: url };
+        await api.put(`/resources-all/${room.id}`, { ...data, metadata: { ...data.metadata, group_images: images } });
+      }
+      toast.success(`Foto dipasang di ${names} juga`);
+    } catch {
+      toast.error(`Gagal memasang foto di ${names}`);
+    }
   };
 
   const handleRemoveGallery = async (url: string) => {
@@ -789,7 +819,7 @@ export default function ResourceDetailPage() {
                 onDelete={(id) => void handleDelete(id)}
                 onAddToGroup={(group) => openAdd("main", group)}
                 onPickPhoto={handlePickGroupPhoto}
-                onRemovePhoto={(group) => saveGroupPhoto(group, "")}
+                onRemovePhoto={async (group) => void (await saveGroupPhoto(group, ""))}
               />
             ) : (
               <EmptyRow

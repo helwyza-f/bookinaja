@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import '../models/package_groups.dart';
+import '../models/package_twins.dart';
 import '../widgets/category_chip_picker.dart';
 import '../widgets/package_category_list.dart';
 import '../utils/money_input.dart';
@@ -659,19 +660,51 @@ class _ViewState extends State<_View> {
       t = BkToast.loading(context, 'Mengunggah foto…');
       final url = await c.uploadCover(x.path);
       t.dismiss();
-      if (context.mounted) await _saveGroupPhoto(context, c, group, url);
+      if (!context.mounted || !await _saveGroupPhoto(context, c, group, url)) return;
+      if (context.mounted) await _offerPhotoToOtherRooms(context, c, group, url);
     } catch (e) {
       t?.dismiss();
       if (context.mounted) BkToast.error(context, 'Gagal upload foto', subtitle: '$e');
     }
   }
 
-  Future<void> _saveGroupPhoto(BuildContext context, ResourceDetailController c, String group, String url) async {
-    final ok = await c.setGroupImage(group, url);
+  /// Kategori yang sama di ruang lain biasanya memakai foto yang sama.
+  Future<void> _offerPhotoToOtherRooms(
+      BuildContext context, ResourceDetailController c, String group, String url) async {
+    final rooms = await c.otherRoomsWithGroup(group);
+    if (rooms.isEmpty || !context.mounted) return;
+    final names = joinNames(rooms.map((r) => readableName(r.name)));
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: BK.card,
+        title: Text('Pakai foto ini di $names juga?', style: BKText.title),
+        content: Text('Kategori ${readableName(group)} juga ada di sana.', style: BKText.bodyN),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Di sini saja')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: BK.accent),
+            onPressed: () => Navigator.pop(dctx, true),
+            child: const Text('Pakai juga'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final ok = await c.setGroupImageIn(rooms, group, url);
     if (!context.mounted) return;
+    ok
+        ? BkToast.success(context, 'Foto dipasang di $names juga')
+        : BkToast.error(context, 'Gagal memasang foto di $names');
+  }
+
+  Future<bool> _saveGroupPhoto(BuildContext context, ResourceDetailController c, String group, String url) async {
+    final ok = await c.setGroupImage(group, url);
+    if (!context.mounted) return false;
     ok
         ? BkToast.success(context, url.isEmpty ? 'Foto kategori dihapus' : 'Foto kategori tersimpan')
         : BkToast.error(context, 'Gagal menyimpan foto kategori');
+    return ok;
   }
 
   Future<void> _addGallery(BuildContext context, ResourceDetailController c) async {
@@ -778,7 +811,12 @@ class _ViewState extends State<_View> {
       return;
     }
     final ok = await c.saveItem(result.item!);
+    final failed = ok ? await c.saveTwins(result.twins) : const <String>[];
     if (!context.mounted) return;
+    if (failed.isNotEmpty) {
+      BkToast.warning(context, 'Tersimpan di sini, tapi gagal diterapkan ke ${joinNames(failed)}');
+      return;
+    }
     ok
         ? BkToast.success(context, existing == null ? 'Item ditambahkan' : 'Item disimpan')
         : BkToast.error(context, c.error ?? 'Gagal menyimpan');
@@ -1066,7 +1104,8 @@ class _BasicsSheetState extends State<_BasicsSheet> {
 class _ItemResult {
   final ResourceItem? item;
   final bool deleted;
-  const _ItemResult({this.item, this.deleted = false});
+  final List<PackageTwin> twins; // paket kembar di ruang lain, sudah disamakan
+  const _ItemResult({this.item, this.deleted = false, this.twins = const []});
 }
 
 class _ItemFormSheet extends StatefulWidget {
@@ -1138,7 +1177,89 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     if (!widget.isMain && !_isEdit && widget.repo != null) {
       _loadSuggestions();
     }
+    if (widget.isMain && _isEdit && widget.repo != null) _loadTwins();
   }
+
+  // Paket yang sama di ruang lain: perubahannya bisa ikut diterapkan ke sana.
+  List<PackageTwin> _twins = const [];
+  bool _copyContent = false;
+  bool _copyPrice = false;
+
+  Future<void> _loadTwins() async {
+    try {
+      final found = packageTwinsOf(await widget.repo!.otherRooms(widget.currentResourceId), widget.existing!);
+      if (!mounted) return;
+      setState(() {
+        _twins = found;
+        // Isi yang memang sengaja beda jangan tertimpa tanpa diminta.
+        _copyContent = found.every((t) => samePoints(t.item, widget.existing!));
+      });
+    } catch (_) {
+      // Tanpa daftar ruang lain, paket tetap bisa disimpan seperti biasa.
+    }
+  }
+
+  Widget _twinCard() {
+    final differs = _twins.any((t) => !samePoints(t.item, widget.existing!));
+    final prices = _twins.map((t) => '${_twins.length > 1 ? '${t.roomName} ' : ''}Rp ${rupiah(t.item.price)}').join(', ');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 12, 12, 6),
+      decoration: BoxDecoration(
+        color: BK.card,
+        borderRadius: BorderRadius.circular(BK.r14),
+        border: Border.all(color: BK.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 10, bottom: 4),
+            child: Text('Paket ini juga ada di ${joinNames(_twins.map((t) => t.roomName))}',
+                style: BKText.bodyMd.copyWith(fontWeight: FontWeight.w800)),
+          ),
+          _twinOption(
+            'Terapkan nama, kategori, dan isi paket ke sana',
+            differs ? 'Isi paket di sana sekarang berbeda, akan ditimpa kalau dicentang.' : '',
+            _copyContent,
+            (v) => setState(() => _copyContent = v),
+          ),
+          _twinOption(
+            'Samakan harga dan durasinya juga',
+            'Sekarang $prices',
+            _copyPrice,
+            (v) => setState(() => _copyPrice = v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _twinOption(String label, String hint, bool value, ValueChanged<bool> onChanged) => MergeSemantics(
+        child: InkWell(
+          onTap: () => onChanged(!value),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(value: value, activeColor: BK.accent, onChanged: (v) => onChanged(v ?? false)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: BKText.bodyMdN),
+                      if (hint.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(hint, style: BKText.smallN.copyWith(height: 1.3)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   List<AddonSuggestion> _suggestions = const [];
   bool _loadingSuggestions = false;
@@ -1205,8 +1326,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       return;
     }
     final base = widget.existing ?? ResourceItem(itemType: widget.isMain ? kItemMain : kItemAddon);
-    Navigator.of(context).pop(_ItemResult(
-      item: base.copyWith(
+    final item = base.copyWith(
         name: name,
         price: price,
         priceUnit: _unit,
@@ -1217,7 +1337,14 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         dayLock: ItemDayLock(enabled: widget.isMain && _dayLockEnabled, days: _lockDays),
         group: widget.isMain ? _group : '',
         points: widget.isMain ? parsePackagePoints(_points.text) : const [],
-      ),
+    );
+    Navigator.of(context).pop(_ItemResult(
+      item: item,
+      twins: [
+        if (_copyContent || _copyPrice)
+          for (final t in _twins)
+            PackageTwin(t.roomName, t.matched(item, content: _copyContent, price: _copyPrice)),
+      ],
     ));
   }
 
@@ -1347,6 +1474,10 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                     onChanged: (v) => setState(() => _dayLockEnabled = v),
                     child: _dayLockBody(),
                   ),
+                ],
+                if (_twins.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _twinCard(),
                 ],
                 const SizedBox(height: 18),
                 Row(children: [

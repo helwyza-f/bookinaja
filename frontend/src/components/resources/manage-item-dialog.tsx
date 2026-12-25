@@ -25,6 +25,14 @@ import { TimePickerField } from "@/components/bk/time-picker-field";
 import { defaultUnitMinutes, unitWord } from "@/lib/price-units";
 import { packageGroupOf } from "@/lib/package-groups";
 import { packagePoints } from "@/lib/package-offers";
+import {
+  fetchOtherRooms,
+  joinNames,
+  packageTwinsOf,
+  samePoints,
+  twinPayload,
+  type PackageTwin,
+} from "@/lib/package-twins";
 import { Textarea } from "@/components/ui/textarea";
 import { CategoryChipPicker } from "@/components/resources/category-chip-picker";
 
@@ -138,6 +146,29 @@ export function ManageItemDialog({
   // Penguncian hari paket (opsional). Default: tersedia semua hari.
   const [dayLockEnabled, setDayLockEnabled] = useState(false);
   const [lockDays, setLockDays] = useState<number[]>([]);
+
+  // Paket yang sama di ruang lain: perubahannya bisa ikut diterapkan ke sana.
+  const [twins, setTwins] = useState<PackageTwin[]>([]);
+  const [copyContent, setCopyContent] = useState(false);
+  const [copyPrice, setCopyPrice] = useState(false);
+  useEffect(() => {
+    setTwins([]);
+    setCopyPrice(false);
+    if (!open || !editingItem || editingItem.item_type !== "main_option") return;
+    let active = true;
+    fetchOtherRooms(resourceId)
+      .then((rooms) => {
+        if (!active) return;
+        const found = packageTwinsOf(rooms, editingItem);
+        setTwins(found);
+        // Isi yang memang sengaja beda jangan tertimpa tanpa diminta.
+        setCopyContent(found.every((t) => samePoints(t.item, editingItem)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open, editingItem, resourceId]);
 
   const formatIDR = (val: number) => new Intl.NumberFormat("id-ID").format(val);
   const resetForm = useCallback(() => {
@@ -271,7 +302,22 @@ export function ManageItemDialog({
     try {
       if (editingItem) {
         await api.put(`/resources-all/items/${editingItem.id}`, payload);
-        toast.success("Konfigurasi berhasil diperbarui");
+        const failed: string[] = [];
+        if (metadata && (copyContent || copyPrice)) {
+          for (const twin of twins) {
+            const body = twinPayload(
+              twin.item,
+              { ...payload, group: metadata.group, points: metadata.points },
+              { content: copyContent, price: copyPrice },
+            );
+            await api.put(`/resources-all/items/${twin.item.id}`, body).catch(() => failed.push(twin.roomName));
+          }
+        }
+        if (failed.length > 0) {
+          toast.warning(`Tersimpan di sini, tapi gagal diterapkan ke ${joinNames(failed)}`);
+        } else {
+          toast.success("Konfigurasi berhasil diperbarui");
+        }
       } else {
         await api.post(`/resources-all/${resourceId}/items`, payload);
         toast.success("Item baru berhasil ditambahkan");
@@ -685,6 +731,17 @@ export function ManageItemDialog({
             </div>
           )}
 
+          {twins.length > 0 ? (
+            <TwinOptions
+              twins={twins}
+              editingItem={editingItem}
+              content={copyContent}
+              onContent={setCopyContent}
+              price={copyPrice}
+              onPrice={setCopyPrice}
+            />
+          ) : null}
+
           <Button
             type="submit"
             disabled={loading}
@@ -701,6 +758,60 @@ export function ManageItemDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function TwinOptions({
+  twins,
+  editingItem,
+  content,
+  onContent,
+  price,
+  onPrice,
+}: {
+  twins: PackageTwin[];
+  editingItem: ResourceItemConfig | null;
+  content: boolean;
+  onContent: (v: boolean) => void;
+  price: boolean;
+  onPrice: (v: boolean) => void;
+}) {
+  const rupiah = (value: number) => `Rp ${new Intl.NumberFormat("id-ID").format(value)}`;
+  const differs = editingItem ? twins.some((t) => !samePoints(t.item, editingItem)) : false;
+  const options = [
+    {
+      label: "Terapkan nama, kategori, dan isi paket ke sana",
+      hint: differs ? "Isi paket di sana sekarang berbeda, akan ditimpa kalau dicentang." : "",
+      checked: content,
+      onChange: onContent,
+    },
+    {
+      label: "Samakan harga dan durasinya juga",
+      hint: `Sekarang ${twins.map((t) => (twins.length > 1 ? `${t.roomName} ${rupiah(t.item.price)}` : rupiah(t.item.price))).join(", ")}`,
+      checked: price,
+      onChange: onPrice,
+    },
+  ];
+  return (
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-white/5">
+      <p className="text-sm font-semibold text-slate-900 dark:text-white">
+        Paket ini juga ada di {joinNames(twins.map((t) => t.roomName))}
+      </p>
+      {options.map((o) => (
+        <label key={o.label} className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={o.checked}
+            onChange={(e) => o.onChange(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded-md border-slate-300 text-blue-600 focus:ring-blue-600"
+          />
+          <span className="min-w-0 text-sm leading-snug text-slate-700 dark:text-slate-200">
+            {o.label}
+            {o.hint ? <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{o.hint}</span> : null}
+          </span>
+        </label>
+      ))}
+    </div>
   );
 }
 

@@ -25,6 +25,17 @@ class ResourceAdminRepository {
     return AdminResource.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  /// Ruang lain di bisnis yang sama, lengkap dengan paketnya.
+  Future<List<AdminResource>> otherRooms(String id) async {
+    final res = await _api.get('/resources-all');
+    final rooms = res is Map && res['resources'] is List ? res['resources'] as List : const [];
+    return rooms
+        .whereType<Map>()
+        .map((e) => AdminResource.fromJson(Map<String, dynamic>.from(e)))
+        .where((r) => r.id != id)
+        .toList();
+  }
+
   /// Buat resource baru - hanya butuh nama; sisanya opsional.
   Future<AdminResource> create({
     required String name,

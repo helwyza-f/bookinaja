@@ -3,6 +3,7 @@ import 'package:bookinaja/models/booking_flow.dart';
 import 'package:bookinaja/models/catalog.dart';
 import 'package:bookinaja/models/package_groups.dart';
 import 'package:bookinaja/models/package_offers.dart';
+import 'package:bookinaja/models/package_twins.dart';
 import 'package:bookinaja/widgets/package_category_list.dart';
 import 'package:bookinaja/widgets/package_first_picker.dart';
 import 'package:bookinaja/widgets/package_group_view.dart';
@@ -93,6 +94,33 @@ void main() {
     final hit = searchPackageOffers(offers, 'kids premium');
     expect(hit.single.rooms.single.packages.single.itemId, 'b1');
     expect(searchPackageOffers(offers, 'tidak ada'), isEmpty);
+  });
+
+  test('paket kembar: hanya bagian yang dipilih yang disamakan', () {
+    const mine = ResourceItem(id: 'a1', name: 'KIDS - A', group: 'KIDS', price: 100, points: ['x']);
+    const rooms = [
+      AdminResource(id: 'b', name: 'STUDIO PREMIUM', items: [
+        ResourceItem(
+          id: 'b1', name: 'Kids -  A ', group: 'KIDS', price: 300, points: ['x'], isDefault: true,
+          dayLock: ItemDayLock(enabled: true, days: [6]),
+        ),
+        ResourceItem(id: 'b2', name: 'KIDS - A', group: 'COUPLE', price: 1),
+        ResourceItem(id: 'b3', name: 'KIDS - A', group: 'KIDS', itemType: kItemAddon),
+      ]),
+    ];
+    final twin = packageTwinsOf(rooms, mine).single;
+    expect((twin.roomName, twin.item.id), ('Studio Premium', 'b1'));
+    expect(samePoints(twin.item, mine), isTrue);
+
+    final saved = mine.copyWith(name: 'KIDS - B', price: 150, unitDuration: 20, points: ['x', 'y']);
+    final content = twin.matched(saved, content: true, price: false);
+    expect((content.id, content.name, content.price, content.points.length), ('b1', 'KIDS - B', 300, 2));
+    expect((content.isDefault, content.dayLock.enabled), (true, true));
+    final price = twin.matched(saved, content: false, price: true);
+    expect((price.name, price.price, price.unitDuration, price.points.length), ('Kids -  A ', 150, 20, 1));
+
+    expect(roomsWithGroup(rooms, 'KIDS').length, 1);
+    expect(joinNames(['A', 'B', 'C']), 'A, B, dan C');
   });
 
   test('alur booking: gaya lama kembali persis, bagian lain utuh', () {

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/admin_resource.dart';
 import '../models/booking_flow.dart';
+import '../models/package_twins.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/resource_admin_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -350,6 +351,40 @@ class ResourceDetailController extends ChangeNotifier {
     } catch (e) {
       error = e.toString();
       notifyListeners();
+      return false;
+    }
+  }
+
+  /// Terapkan perubahan ke paket kembar di ruang lain. Mengembalikan nama ruang
+  /// yang gagal.
+  Future<List<String>> saveTwins(List<PackageTwin> twins) async {
+    final failed = <String>[];
+    for (final t in twins) {
+      try {
+        await _repo.updateItem(t.item);
+      } catch (_) {
+        failed.add(t.roomName);
+      }
+    }
+    return failed;
+  }
+
+  /// Ruang lain yang punya kategori paket yang sama.
+  Future<List<AdminResource>> otherRoomsWithGroup(String group) async {
+    try {
+      return roomsWithGroup(await _repo.otherRooms(_id), group);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> setGroupImageIn(List<AdminResource> rooms, String group, String url) async {
+    try {
+      for (final r in rooms) {
+        await _repo.setGroupImage(r.id, group, url);
+      }
+      return true;
+    } catch (_) {
       return false;
     }
   }
