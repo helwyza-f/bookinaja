@@ -48,6 +48,21 @@ class ResourceAdminRepository {
     await _api.put('/resources-all/${resource.id}', body: resource.toUpdateJson());
   }
 
+  /// Pasang/hapus foto kategori paket ([url] kosong = hapus). Mengambil data
+  /// terbaru dulu supaya perubahan dari perangkat lain tidak tertimpa.
+  Future<AdminResource> setGroupImage(String id, String group, String url) async {
+    final fresh = await detail(id);
+    final images = {...fresh.groupImages};
+    if (url.isEmpty) {
+      images.remove(group);
+    } else {
+      images[group] = url;
+    }
+    final metadata = {...fresh.metadata, 'group_images': images};
+    await _api.put('/resources-all/$id', body: {...fresh.toUpdateJson(), 'metadata': metadata});
+    return fresh.copyWith(metadata: metadata);
+  }
+
   /// Simpan urutan tampil (dipakai juga di halaman booking publik).
   Future<void> reorder(List<String> ids) async {
     await _api.put('/resources-all/reorder', body: {'ids': ids});

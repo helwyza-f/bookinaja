@@ -46,6 +46,9 @@ class CreateBookingController extends ChangeNotifier {
   int _closeMin = 24 * 60;
   String _tenantId = ''; // untuk preview promo
 
+  /// Alur booking tenant: mulai dari paket (true) atau dari ruang.
+  bool packageFirst = false;
+
   /// Pelanggan terdeteksi dari nomor WA (CRM). Null kalau baru.
   ({String id, String name, String tier})? foundCustomer;
 
@@ -382,10 +385,12 @@ class CreateBookingController extends ChangeNotifier {
         _catalog.operatingHours(),
       ]);
       _allAddons = r[1] as List<Addon>;
-      final hours = r[2] as ({int openMin, int closeMin, String tenantId});
+      final hours = r[2]
+          as ({int openMin, int closeMin, String tenantId, bool packageFirst});
       _openMin = hours.openMin;
       _closeMin = hours.closeMin;
       _tenantId = hours.tenantId;
+      packageFirst = hours.packageFirst;
       final list = r[0] as List<ResourceEntry>;
       resources = AsyncValue.data(list);
       notifyListeners();
@@ -583,7 +588,8 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   /// Langkah 1: pilih resource → masuk builder.
-  Future<void> selectResource(ResourceEntry r) async {
+  /// [package] diisi bila paketnya sudah dipilih lebih dulu (alur Paket dulu).
+  Future<void> selectResource(ResourceEntry r, {ResourcePackage? package}) async {
     _previewVersion++;
     _previewDebounce?.cancel();
     preview = null;
@@ -597,8 +603,9 @@ class CreateBookingController extends ChangeNotifier {
     selectedAddonIds.clear();
     date = DateTime.now();
     // Auto-pilih kalau paketnya cuma satu.
-    if (r.packages.length == 1) {
-      await selectPackage(r.packages.first);
+    final first = package ?? (r.packages.length == 1 ? r.packages.first : null);
+    if (first != null) {
+      await selectPackage(first);
     } else {
       notifyListeners();
     }

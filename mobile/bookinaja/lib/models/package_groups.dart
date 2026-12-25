@@ -29,3 +29,40 @@ String shortPackageName(String name, String group) {
   final rest = RegExp(r'^\s*[-–:|]\s*(.+)$').firstMatch(full.substring(group.length));
   return rest?.group(1) ?? full;
 }
+
+const _keepUpper = {'ID', 'WI', 'VIP', 'VVIP', 'PS4', 'PS5', 'HD', 'AC'};
+
+/// "PET & OWNER" → "Pet & Owner". Nama yang sudah campuran huruf dibiarkan.
+/// Paritas web: frontend/src/lib/package-offers.ts.
+String readableName(String name) {
+  final text = name.trim();
+  if (text != text.toUpperCase()) return text;
+  return text.replaceAllMapped(RegExp('[A-Z][A-Z0-9]*'), (m) {
+    final word = m[0]!;
+    return _keepUpper.contains(word) ? word : word[0] + word.substring(1).toLowerCase();
+  });
+}
+
+/// "SIGNATURE (20 MENIT)" → nama "Signature", keterangan "20 menit".
+({String name, String detail}) splitPackageDetail(String name) {
+  final match = RegExp(r'^(.+?)\s*\(([^()]+)\)$').firstMatch(name.trim());
+  if (match == null) return (name: readableName(name), detail: '');
+  final detail = match[2]!.trim();
+  return (
+    name: readableName(match[1]!),
+    detail: detail == detail.toUpperCase() ? detail.toLowerCase() : detail,
+  );
+}
+
+/// Isi paket seperti yang ditulis pemilik (metadata.points).
+List<String> packagePointsFromMetadata(dynamic metadata) {
+  final raw = metadata is Map ? metadata['points'] : null;
+  return raw is List ? raw.whereType<String>().where((p) => p.trim().isNotEmpty).toList() : const [];
+}
+
+/// Teks bebas "satu isi per baris" → daftar isi, tanpa tanda daftar di depan.
+List<String> parsePackagePoints(String text) => text
+    .split('\n')
+    .map((line) => line.replaceFirst(RegExp(r'^\s*[-•*✓✔]\s*'), '').trim())
+    .where((line) => line.isNotEmpty)
+    .toList();

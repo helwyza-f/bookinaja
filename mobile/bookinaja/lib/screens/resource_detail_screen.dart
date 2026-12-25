@@ -8,7 +8,9 @@ import '../state/resource_admin_controller.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import '../models/package_groups.dart';
 import '../widgets/category_chip_picker.dart';
+import '../widgets/package_category_list.dart';
 import '../utils/money_input.dart';
 import '../ui/toast.dart';
 import '../ui/haptics.dart';
@@ -102,7 +104,9 @@ class _ViewState extends State<_View> {
         _itemsSection(
           context, c,
           title: 'OPSI HARGA',
-          hint: 'Paket/tarif yang bisa dibooking customer.',
+          hint: r.mainOptions.any((i) => i.group.isNotEmpty)
+              ? 'Paket yang bisa dibooking customer, per kategori. Foto kategori tampil di halaman depan bergaya "Paket dulu".'
+              : 'Paket/tarif yang bisa dibooking customer.',
           items: r.mainOptions,
           isMain: true,
         ),
@@ -325,6 +329,20 @@ class _ViewState extends State<_View> {
           _itemReorderList(context, c)
         else if (items.isEmpty)
           _emptyItem(context, c, isMain)
+        else if (isMain && items.any((i) => i.group.isNotEmpty))
+          PackageCategoryList(
+            items: items,
+            images: c.resource?.groupImages ?? const {},
+            busy: c.saving,
+            rowBuilder: (item) => _ItemRow(
+              item: item,
+              grouped: true,
+              onTap: () => _openItemForm(context, c, isMain: true, existing: item),
+            ),
+            onAdd: (group) => _openItemForm(context, c, isMain: true, group: group),
+            onPickPhoto: (group) => _pickGroupPhoto(context, c, group),
+            onRemovePhoto: (group) => _saveGroupPhoto(context, c, group, ''),
+          )
         else
           BKCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -512,7 +530,7 @@ class _ViewState extends State<_View> {
       children: [
         Text('Granularitas slot mulai',
             style: BKText.bodySm.copyWith(fontWeight: FontWeight.w700, color: BK.ink)),
-        const Text('Auto = fleksibel (mulai tiap 15 mnt, bisa 09:15/09:30 kapan pun kosong). Set manual 30/60 untuk slot lebih sedikit.',
+        const Text('Auto = customer bisa mulai tiap 15 menit selama slot kosong. Paket di bawah 15 menit mengikuti durasinya. Pilih 30 atau 60 kalau mau pilihan jam lebih sedikit.',
             style: BKText.smallN),
         const SizedBox(height: 8),
         Row(
@@ -632,6 +650,30 @@ class _ViewState extends State<_View> {
     }
   }
 
+  /// Foto kategori paket (metadata.group_images).
+  Future<void> _pickGroupPhoto(BuildContext context, ResourceDetailController c, String group) async {
+    ToastHandle? t;
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1080);
+      if (x == null || !context.mounted) return;
+      t = BkToast.loading(context, 'Mengunggah foto…');
+      final url = await c.uploadCover(x.path);
+      t.dismiss();
+      if (context.mounted) await _saveGroupPhoto(context, c, group, url);
+    } catch (e) {
+      t?.dismiss();
+      if (context.mounted) BkToast.error(context, 'Gagal upload foto', subtitle: '$e');
+    }
+  }
+
+  Future<void> _saveGroupPhoto(BuildContext context, ResourceDetailController c, String group, String url) async {
+    final ok = await c.setGroupImage(group, url);
+    if (!context.mounted) return;
+    ok
+        ? BkToast.success(context, url.isEmpty ? 'Foto kategori dihapus' : 'Foto kategori tersimpan')
+        : BkToast.error(context, 'Gagal menyimpan foto kategori');
+  }
+
   Future<void> _addGallery(BuildContext context, ResourceDetailController c) async {
     final source = await showModalBottomSheet<String>(
       context: context,
@@ -714,7 +756,7 @@ class _ViewState extends State<_View> {
   }
 
   Future<void> _openItemForm(BuildContext context, ResourceDetailController c,
-      {required bool isMain, ResourceItem? existing}) async {
+      {required bool isMain, ResourceItem? existing, String group = ''}) async {
     final result = await showModalBottomSheet<_ItemResult>(
       context: context,
       isScrollControlled: true,
@@ -722,6 +764,7 @@ class _ViewState extends State<_View> {
       builder: (_) => _ItemFormSheet(
         isMain: isMain,
         existing: existing,
+        initialGroup: group,
         repo: context.read<ResourceAdminRepository>(),
         currentResourceId: c.resource?.id ?? '',
         groupOptions: [for (final i in c.resource?.items ?? const <ResourceItem>[]) i.group],
@@ -784,7 +827,7 @@ extension on ResourceDetailController {
 
 /// Subjudul baris item: pola jual + durasi sesi + tanda batasan jam/hari.
 String _itemSubtitle(ResourceItem item) {
-  final parts = <String>[if (item.group.isNotEmpty) item.group, priceUnitLabel(item.priceUnit)];
+  final parts = <String>[priceUnitLabel(item.priceUnit)];
   if (item.priceUnit.toLowerCase() == 'session' && item.unitDuration > 0) {
     final h = item.unitDuration ~/ 60;
     final m = item.unitDuration % 60;
@@ -797,7 +840,10 @@ String _itemSubtitle(ResourceItem item) {
 class _ItemRow extends StatelessWidget {
   final ResourceItem item;
   final VoidCallback onTap;
-  const _ItemRow({required this.item, required this.onTap});
+
+  /// Di dalam kategorinya: nama tanpa awalan kategori + isi paket.
+  final bool grouped;
+  const _ItemRow({required this.item, required this.onTap, this.grouped = false});
 
   @override
   Widget build(BuildContext context) {
@@ -808,7 +854,12 @@ class _ItemRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.name.isEmpty ? 'Tanpa nama' : item.name,
+              Text(
+                  item.name.isEmpty
+                      ? 'Tanpa nama'
+                      : grouped
+                          ? readableName(shortPackageName(item.name, item.group))
+                          : item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: BKText.bodyLg.copyWith(fontWeight: FontWeight.w700)),
@@ -825,6 +876,14 @@ class _ItemRow extends StatelessWidget {
                   Pill.acc('Default'),
                 ],
               ]),
+              if (item.points.isNotEmpty || grouped) ...[
+                const SizedBox(height: 4),
+                Text(
+                  item.points.isEmpty ? 'Isi paket belum ditulis' : item.points.join(' · '),
+                  style: BKText.hintN.copyWith(
+                      color: item.points.isEmpty ? BK.ink3 : BK.ink2, height: 1.35),
+                ),
+              ],
             ]),
           ),
           const SizedBox(width: 8),
@@ -1016,12 +1075,14 @@ class _ItemFormSheet extends StatefulWidget {
   final ResourceAdminRepository? repo; // untuk saran "salin addon"
   final String currentResourceId;
   final List<String> groupOptions; // kategori paket yang sudah dipakai
+  final String initialGroup; // kategori awal untuk paket baru
   const _ItemFormSheet({
     required this.isMain,
     this.existing,
     this.repo,
     this.currentResourceId = '',
     this.groupOptions = const [],
+    this.initialGroup = '',
   });
 
   @override
@@ -1033,6 +1094,7 @@ const _sessionPresets = [60, 90, 120, 180];
 class _ItemFormSheetState extends State<_ItemFormSheet> {
   late final TextEditingController _name;
   late final TextEditingController _price;
+  late final TextEditingController _points; // isi paket, satu per baris
   late final TextEditingController _customDur; // menit, saat "Durasi lain"
   late String _unit;
   late String _group;
@@ -1058,7 +1120,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
     // Addon selalu per-pcs (mengikuti web); hanya paket utama yang punya pola jual.
     _unit = e?.priceUnit ?? (widget.isMain ? 'hour' : 'pcs');
     _isDefault = e?.isDefault ?? false;
-    _group = e?.group ?? '';
+    _group = e?.group ?? widget.initialGroup;
+    _points = TextEditingController(text: (e?.points ?? const <String>[]).join('\n'));
     _durationMinutes = (e != null && e.unitDuration > 0) ? e.unitDuration : defaultUnitMinutes(_unit);
     _customDuration = _unit == 'session' && !_sessionPresets.contains(_durationMinutes);
     _customDur = TextEditingController(text: _customDuration ? '$_durationMinutes' : '');
@@ -1104,6 +1167,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
   void dispose() {
     _name.dispose();
     _price.dispose();
+    _points.dispose();
     _customDur.dispose();
     super.dispose();
   }
@@ -1152,6 +1216,7 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
         timeLock: ItemTimeLock(enabled: widget.isMain && _lockEnabled, from: _lockFrom, to: _lockTo),
         dayLock: ItemDayLock(enabled: widget.isMain && _dayLockEnabled, days: _lockDays),
         group: widget.isMain ? _group : '',
+        points: widget.isMain ? parsePackagePoints(_points.text) : const [],
       ),
     ));
   }
@@ -1173,8 +1238,8 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: BK.card,
-        title: const Text('Hapus item?', style: BKText.title),
-        content: Text('“${widget.existing!.name}” akan dihapus.',
+        title: Text('Hapus ${widget.existing!.name}?', style: BKText.title),
+        content: const Text('Tindakan ini tidak bisa dibatalkan.',
             style: BKText.bodyN),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Batal')),
@@ -1227,6 +1292,18 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                   ),
                   const SizedBox(height: 6),
                   Text('Kalau ada dua kategori atau lebih, paket di halaman booking tampil per kategori.',
+                      style: BKText.smallN.copyWith(height: 1.3)),
+                  const SizedBox(height: 12),
+                  _LabeledField(
+                    label: 'Isi paket (opsional)',
+                    controller: _points,
+                    hint: '1 background\n5 foto diedit\n3 cetak 20x25',
+                    minLines: 3,
+                    maxLines: 8,
+                    keyboard: TextInputType.multiline,
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Tulis satu isi per baris. Tampil di halaman depan bergaya "Paket dulu".',
                       style: BKText.smallN.copyWith(height: 1.3)),
                   const SizedBox(height: 12),
                 ],
@@ -1745,6 +1822,7 @@ class _LabeledField extends StatelessWidget {
   final TextEditingController controller;
   final String? hint;
   final int maxLines;
+  final int? minLines;
   final TextInputType? keyboard;
   final List<TextInputFormatter>? inputFormatters;
   final String? prefixText;
@@ -1753,6 +1831,7 @@ class _LabeledField extends StatelessWidget {
     required this.controller,
     this.hint,
     this.maxLines = 1,
+    this.minLines,
     this.keyboard,
     this.inputFormatters,
     this.prefixText,
@@ -1768,11 +1847,13 @@ class _LabeledField extends StatelessWidget {
         TextField(
           controller: controller,
           maxLines: maxLines,
+          minLines: minLines,
           keyboardType: keyboard,
           inputFormatters: inputFormatters,
           style: BKText.bodyN.copyWith(color: BK.ink),
           decoration: InputDecoration(
             hintText: hint,
+            hintMaxLines: maxLines,
             hintStyle: BKText.bodyMdN.copyWith(color: BK.ink3),
             prefixText: prefixText,
             prefixStyle: BKText.bodyN.copyWith(color: BK.ink2, fontWeight: FontWeight.w700),

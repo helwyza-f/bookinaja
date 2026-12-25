@@ -27,7 +27,6 @@ class PackageGroupView<T> extends StatefulWidget {
 }
 
 class _PackageGroupViewState<T> extends State<PackageGroupView<T>> {
-  static const _fade = 36.0;
   String? _picked;
 
   String _label(T p) {
@@ -46,25 +45,10 @@ class _PackageGroupViewState<T> extends State<PackageGroupView<T>> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Tepi kanan memudar: tanda barisnya masih bisa digeser.
-        ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (rect) => LinearGradient(
-            colors: const [Colors.black, Colors.transparent],
-            stops: [1 - (_fade / rect.width).clamp(0.0, 1.0), 1],
-          ).createShader(rect),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(right: _fade),
-            child: Row(
-              children: [
-                for (final g in groups) ...[
-                  if (g != groups.first) const SizedBox(width: 8),
-                  _tab(g, g == active),
-                ],
-              ],
-            ),
-          ),
+        PackageGroupTabs(
+          groups: groups,
+          active: active,
+          onChanged: (g) => setState(() => _picked = g),
         ),
         const SizedBox(height: 12),
         widget.builder(
@@ -74,8 +58,78 @@ class _PackageGroupViewState<T> extends State<PackageGroupView<T>> {
       ],
     );
   }
+}
+
+/// Baris kategori paket yang bisa digeser; kategori aktif selalu terlihat.
+class PackageGroupTabs extends StatefulWidget {
+  final List<String> groups;
+  final String active;
+  final ValueChanged<String> onChanged;
+  const PackageGroupTabs({super.key, required this.groups, required this.active, required this.onChanged});
+
+  @override
+  State<PackageGroupTabs> createState() => _PackageGroupTabsState();
+}
+
+class _PackageGroupTabsState extends State<PackageGroupTabs> {
+  static const _fade = 36.0;
+  final _activeKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(PackageGroupTabs old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) _reveal(const Duration(milliseconds: 200));
+  }
+
+  void _reveal(Duration duration) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final tab = _activeKey.currentContext?.findRenderObject();
+        // Hanya menggeser barisnya, bukan halaman di luarnya.
+        if (tab != null && _scroll.hasClients) {
+          _scroll.position.ensureVisible(tab, alignment: 0.5, duration: duration, curve: Curves.easeOut);
+        }
+      });
+
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Tepi kanan memudar: tanda barisnya masih bisa digeser.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => LinearGradient(
+        colors: const [Colors.black, Colors.transparent],
+        stops: [1 - (_fade / rect.width).clamp(0.0, 1.0), 1],
+      ).createShader(rect),
+      child: SingleChildScrollView(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(right: _fade),
+        child: Row(
+          children: [
+            for (final g in widget.groups) ...[
+              if (g != widget.groups.first) const SizedBox(width: 8),
+              _tab(g, g == widget.active),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _tab(String group, bool on) => Semantics(
+    key: on ? _activeKey : null,
     button: true,
     selected: on,
     child: Material(
@@ -83,7 +137,7 @@ class _PackageGroupViewState<T> extends State<PackageGroupView<T>> {
       borderRadius: BorderRadius.circular(BK.rPill),
       child: InkWell(
         borderRadius: BorderRadius.circular(BK.rPill),
-        onTap: () => setState(() => _picked = group),
+        onTap: () => widget.onChanged(group),
         child: Container(
           height: 44,
           alignment: Alignment.center,

@@ -13,6 +13,7 @@ import '../models/catalog.dart';
 import '../models/price_units.dart';
 import '../models/customer.dart';
 import '../widgets/booking_questions_fields.dart';
+import '../widgets/package_first_picker.dart';
 import '../widgets/package_group_view.dart';
 import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
@@ -68,6 +69,7 @@ class _FlowState extends State<_Flow> {
   final _scroll = ScrollController();
   String _resQuery = '';
   String _resCat = 'Semua';
+  String? _pkgGroup; // kategori terakhir di alur Paket dulu
   Timer? _crmDebounce;
   bool _nameAutoFilled = false;
 
@@ -254,7 +256,7 @@ class _FlowState extends State<_Flow> {
           ),
           title: Text(
             onResourceStep
-                ? 'Pilih resource'
+                ? (c.packageFirst ? 'Pilih paket' : 'Pilih resource')
                 : (c.resource?.resourceName ?? 'Booking'),
             style: BKText.title,
           ),
@@ -307,6 +309,17 @@ class _FlowState extends State<_Flow> {
               icon: const Icon(Icons.add),
               label: const Text('Buat resource'),
             ),
+          );
+        }
+        if (c.packageFirst) {
+          return PackageFirstPicker(
+            resources: list,
+            group: _pkgGroup,
+            onGroup: (g) => setState(() => _pkgGroup = g),
+            onPick: (resource, package) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              c.selectResource(resource, package: package);
+            },
           );
         }
         // Kategori unik dari resource (urut abjad) + "Semua" di depan.

@@ -1,5 +1,10 @@
 import 'package:bookinaja/models/admin_resource.dart';
+import 'package:bookinaja/models/booking_flow.dart';
+import 'package:bookinaja/models/catalog.dart';
 import 'package:bookinaja/models/package_groups.dart';
+import 'package:bookinaja/models/package_offers.dart';
+import 'package:bookinaja/widgets/package_category_list.dart';
+import 'package:bookinaja/widgets/package_first_picker.dart';
 import 'package:bookinaja/widgets/package_group_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,4 +71,118 @@ void main() {
     expect(find.text('PAKET 3 JAM'), findsOneWidget);
     expect(find.text(kUngroupedLabel), findsNothing);
   });
+
+  test('nama & keterangan paket dibuat enak dibaca', () {
+    expect(readableName('PET & OWNER'), 'Pet & Owner');
+    expect(readableName('Studio Kecil'), 'Studio Kecil');
+    expect(splitPackageDetail('SIGNATURE (20 MENIT)'), (name: 'Signature', detail: '20 menit'));
+  });
+
+  test('isi paket: satu per baris, tersimpan bolak-balik', () {
+    final points = parsePackagePoints('- 1 background\n\n• 5 foto diedit \n3 cetak');
+    expect(points, ['1 background', '5 foto diedit', '3 cetak']);
+    final item = const ResourceItem(id: '1').copyWith(points: points);
+    expect(ResourceItem.fromJson({'id': '1', 'metadata': item.toInput()['metadata']}).points, points);
+    expect(packagePointsFromMetadata({'points': 'rusak'}), isEmpty);
+  });
+
+  test('paket disusun per kategori lintas ruang, termurah dulu, bisa dicari', () {
+    final offers = packageOffersOf(_rooms);
+    expect(offers.map((o) => o.key), ['KIDS', 'COUPLE', 'STUDIO PRIORITY']);
+    expect(offers.first.rooms.map((r) => r.resource.resourceId), ['b', 'a']);
+    final hit = searchPackageOffers(offers, 'kids premium');
+    expect(hit.single.rooms.single.packages.single.itemId, 'b1');
+    expect(searchPackageOffers(offers, 'tidak ada'), isEmpty);
+  });
+
+  test('alur booking: gaya lama kembali persis, bagian lain utuh', () {
+    final page = {
+      'version': 1,
+      'sections': [
+        {'id': 'hero', 'variant': 'banner'},
+        {'id': 'catalog', 'variant': 'list', 'props': {'title': 'Studio'}},
+      ],
+    };
+    final on = withPackageFirst(page, true);
+    expect(isPackageFirstPage(page), isFalse);
+    expect(isPackageFirstPage(on), isTrue);
+    expect((on['sections'] as List).first, {'id': 'hero', 'variant': 'banner'});
+    final back = (withPackageFirst(on, false)['sections'] as List).last as Map;
+    expect(back['variant'], 'list');
+    expect(back['props']['title'], 'Studio');
+    expect(hasCatalogSection({'sections': []}), isFalse);
+  });
+
+  testWidgets('Paket dulu: memilih paket ikut menentukan ruangnya', (t) async {
+    String? group;
+    (String, String)? picked;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (_, set) => PackageFirstPicker(
+            resources: _rooms,
+            group: group,
+            onGroup: (g) => set(() => group = g),
+            onPick: (r, p) => picked = (r.resourceId, p.itemId),
+          ),
+        ),
+      ),
+    ));
+    await t.tap(find.text('COUPLE'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Essential'));
+    expect(picked, ('a', 'a2'));
+    await t.enterText(find.byType(TextField), 'priority');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Vvip'));
+    expect(picked, ('c', 'c1'));
+  });
+
+  testWidgets('kelola paket: per kategori, kategori lain bisa dibuka', (t) async {
+    String? added;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PackageCategoryList(
+            items: const [
+              ResourceItem(id: '1', name: 'KIDS - A', group: 'KIDS', price: 200),
+              ResourceItem(id: '2', name: 'COUPLE - B', group: 'COUPLE', price: 100),
+              ResourceItem(id: '3', name: 'LEPAS', price: 50),
+            ],
+            images: const {},
+            rowBuilder: (i) => Text(i.name),
+            onAdd: (g) => added = g,
+            onPickPhoto: (_) {},
+            onRemovePhoto: (_) {},
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('KIDS - A'), findsOneWidget);
+    expect(find.text('COUPLE - B'), findsNothing);
+    expect(find.text('Tanpa kategori'), findsOneWidget);
+    await t.tap(find.text('Couple'));
+    await t.pumpAndSettle();
+    expect(find.text('COUPLE - B'), findsOneWidget);
+    await t.tap(find.text('Tambah paket').last);
+    expect(added, 'COUPLE');
+  });
 }
+
+ResourcePackage _pkg(String room, String id, String name, int price, [String group = '']) => ResourcePackage(
+  resourceId: room, resourceName: room, itemId: id, name: name, price: price,
+  unitDuration: 20, priceUnit: 'session', group: group,
+);
+
+final _rooms = [
+  ResourceEntry(resourceId: 'a', resourceName: 'STUDIO EXCLUSIVE', category: '', status: 'available', packages: [
+    _pkg('a', 'a1', 'KIDS - ESSENTIAL (1 POSE)', 300, 'KIDS'),
+    _pkg('a', 'a2', 'COUPLE - ESSENTIAL (1 POSE)', 150, 'COUPLE'),
+  ]),
+  ResourceEntry(resourceId: 'b', resourceName: 'STUDIO PREMIUM', category: '', status: 'available', packages: [
+    _pkg('b', 'b1', 'KIDS - ESSENTIAL (1 POSE)', 200, 'KIDS'),
+  ]),
+  ResourceEntry(resourceId: 'c', resourceName: 'STUDIO PRIORITY', category: '', status: 'available', packages: [
+    _pkg('c', 'c1', 'Vvip', 900),
+  ]),
+];
