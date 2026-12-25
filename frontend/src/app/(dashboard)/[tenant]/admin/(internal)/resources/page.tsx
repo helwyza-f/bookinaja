@@ -33,6 +33,7 @@ import {
   ArrowUpDown,
   GripVertical,
 } from "lucide-react";
+import { BookingStartSetting } from "@/components/resources/booking-start-setting";
 import { AddResourceDialog } from "@/components/resources/add-resources-dialog";
 import {
   AdminSurfaceEmpty,
@@ -361,6 +362,8 @@ export default function ResourcesPage() {
           </div>
         ) : null}
       </div>
+
+      {!reordering ? <BookingStartSetting /> : null}
 
       {loading ? (
         <ResourceListSkeleton />
