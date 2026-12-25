@@ -30,10 +30,9 @@ import {
   PlusCircle,
   Info,
   AlertTriangle,
-  ArrowUpDown,
   GripVertical,
 } from "lucide-react";
-import { BookingStartSetting } from "@/components/resources/booking-start-setting";
+import { ResourceActionsMenu } from "@/components/resources/resource-actions-menu";
 import { AddResourceDialog } from "@/components/resources/add-resources-dialog";
 import {
   AdminSurfaceEmpty,
@@ -315,25 +314,29 @@ export default function ResourcesPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {resources.length > 1 ? (
-              <Button
-                variant={reordering ? "default" : "outline"}
-                size="sm"
-                className="rounded-xl"
-                onClick={() => {
-                  setCategoryFilter("");
-                  setReordering((v) => !v);
-                }}
-              >
-                <ArrowUpDown className="mr-1.5 h-4 w-4" />
-                {reordering ? "Selesai" : "Atur urutan"}
+            {reordering ? (
+              <Button className="h-11 rounded-xl px-5" onClick={() => setReordering(false)}>
+                Selesai
               </Button>
-            ) : null}
-            <AddResourceDialog
-              category={businessCategory}
-              existingCategories={resources.map((r) => r.category || "")}
-              onRefresh={fetchResources}
-            />
+            ) : (
+              <>
+                <AddResourceDialog
+                  category={businessCategory}
+                  existingCategories={resources.map((r) => r.category || "")}
+                  onRefresh={fetchResources}
+                />
+                <ResourceActionsMenu
+                  onReorder={
+                    resources.length > 1
+                      ? () => {
+                          setCategoryFilter("");
+                          setReordering(true);
+                        }
+                      : undefined
+                  }
+                />
+              </>
+            )}
           </div>
         </div>
         {reordering ? (
@@ -362,8 +365,6 @@ export default function ResourcesPage() {
           </div>
         ) : null}
       </div>
-
-      {!reordering ? <BookingStartSetting /> : null}
 
       {loading ? (
         <ResourceListSkeleton />
