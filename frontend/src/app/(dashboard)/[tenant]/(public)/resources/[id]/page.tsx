@@ -37,7 +37,7 @@ import {
   getPreviewSurfaceClass,
   getThemeVisuals,
 } from "@/components/tenant/public/landing/builder-renderer";
-import { normalizeThemeConfig } from "@/lib/page-builder";
+import { publicThemeConfig } from "@/lib/page-builder";
 import { isInterdayUnit, unitWord } from "@/lib/price-units";
 import { itemsInGroup, packageGroupNames, shortPackageName } from "@/lib/package-groups";
 import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
@@ -165,7 +165,7 @@ export default function ResourceDetailPage() {
 
   const activeTheme = useMemo(
     () =>
-      normalizeThemeConfig(profile?.landing_theme_config, profile?.primary_color),
+      publicThemeConfig(profile?.landing_theme_config, profile?.primary_color),
     [profile],
   );
   const themeVisuals = useMemo(() => getThemeVisuals(activeTheme), [activeTheme]);

@@ -1,3 +1,4 @@
+import { readableThemeColor } from "@/lib/readable-color";
 import { parseOptionGroups, parseVariants, type MenuOptionGroup, type MenuVariant } from "@/lib/menu-options";
 import { isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 
@@ -492,6 +493,13 @@ export function normalizeThemeConfig(input?: Partial<LandingThemeConfig> | null,
     ...input,
     primary_color: input?.primary_color || primaryColor || DEFAULT_THEME_CONFIG.primary_color,
   } satisfies LandingThemeConfig;
+}
+
+/** Tema untuk halaman pelanggan: warna utama dijamin terbaca dengan teks putih.
+ *  Editor memakai normalizeThemeConfig supaya setelan pemilik tidak berubah. */
+export function publicThemeConfig(input?: Partial<LandingThemeConfig> | null, primaryColor?: string) {
+  const theme = normalizeThemeConfig(input, primaryColor);
+  return { ...theme, primary_color: readableThemeColor(theme.primary_color) } satisfies LandingThemeConfig;
 }
 
 export function normalizeBookingFormConfig(input?: Partial<BookingFormConfig> | null) {

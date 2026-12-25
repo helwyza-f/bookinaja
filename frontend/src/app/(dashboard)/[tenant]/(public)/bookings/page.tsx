@@ -18,7 +18,7 @@ import {
   getPreviewSurfaceClass,
   getThemeVisuals,
 } from "@/components/tenant/public/landing/builder-renderer";
-import { extractBuilderResourcesPayload, normalizeThemeConfig } from "@/lib/page-builder";
+import { extractBuilderResourcesPayload, publicThemeConfig } from "@/lib/page-builder";
 import type { BuilderProfile } from "@/lib/page-builder";
 
 export default function PublicResourceCatalog() {
@@ -46,7 +46,7 @@ export default function PublicResourceCatalog() {
 
   const activeTheme = useMemo(
     () =>
-      normalizeThemeConfig(
+      publicThemeConfig(
         profile?.landing_theme_config,
         profile?.primary_color,
       ),

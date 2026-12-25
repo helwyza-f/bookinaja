@@ -35,7 +35,7 @@ import {
   enrichBuilderProfile,
   normalizeBookingFormConfig,
   normalizePageBuilderConfig,
-  normalizeThemeConfig,
+  publicThemeConfig,
 } from "@/lib/page-builder";
 
 type BuilderRendererProps = {
@@ -126,7 +126,7 @@ export function LandingBuilderRenderer({
   // untuk compose blok commerce mode-aware (catalog vs menu).
   const appMode = appModeFromConfig(bookingFormConfig as { app_mode?: unknown } | null);
   const page = normalizePageBuilderConfig(pageConfig, appMode);
-  const theme = normalizeThemeConfig(themeConfig, normalizedProfile.primary_color);
+  const theme = publicThemeConfig(themeConfig, normalizedProfile.primary_color);
   const bookingForm = normalizeBookingFormConfig(bookingFormConfig);
   const content = {
     banner: normalizedProfile.banner_url || "",

@@ -54,7 +54,7 @@ import { setCustomerAuthCookie, syncTenantCookies } from "@/lib/tenant-session";
 import { getCookie } from "cookies-next";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { trackSiteEvent } from "@/lib/site-analytics";
-import { normalizeThemeConfig } from "@/lib/page-builder";
+import { publicThemeConfig } from "@/lib/page-builder";
 import {
   getPreviewSurfaceClass,
   getThemeVisuals,
@@ -350,7 +350,7 @@ export default function ResourceBookingDetail() {
   );
   const activeTheme = useMemo(
     () =>
-      normalizeThemeConfig(
+      publicThemeConfig(
         profile?.landing_theme_config,
         profile?.primary_color,
       ),
@@ -2123,14 +2123,16 @@ export default function ResourceBookingDetail() {
               </div>
 
               <div className="space-y-1.5 rounded-2xl border border-slate-200 p-3 text-sm dark:border-white/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {hasRuleEffect || (promoPreview?.valid ?? false) ? "Subtotal" : "Total"}
-                  </span>
-                  <span className={cn(hasRuleEffect ? "text-slate-500 line-through dark:text-slate-400" : "font-semibold text-slate-950 dark:text-white")}>
-                    Rp{(calculateTotal() - ruleDiscount).toLocaleString("id-ID")}
-                  </span>
-                </div>
+                {calculateTotal() - ruleDiscount !== totalBooking ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Subtotal
+                    </span>
+                    <span className={cn(hasRuleEffect ? "text-slate-500 line-through dark:text-slate-400" : "font-semibold text-slate-950 dark:text-white")}>
+                      Rp{(calculateTotal() - ruleDiscount).toLocaleString("id-ID")}
+                    </span>
+                  </div>
+                ) : null}
                 {hasRuleEffect ? (
                   <div className="flex items-center justify-between">
                     <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
@@ -2149,7 +2151,7 @@ export default function ResourceBookingDetail() {
                     </span>
                   </div>
                 ) : null}
-                <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-white/10">
+                <div className="flex items-center justify-between border-slate-200 not-first:border-t not-first:pt-1.5 dark:border-white/10">
                   <span className="font-black text-slate-950 dark:text-white">Total</span>
                   <span className="font-black" style={{ color: activeTheme.primary_color }}>
                     Rp{totalBooking.toLocaleString("id-ID")}

@@ -64,7 +64,6 @@ export function CatalogPackages({
   const asGrid = !singleColumn && !photo;
   const leftover = resources.filter((r) => withoutPackages.includes(r.id));
   // Digelapkan supaya teks putih tetap terbaca di warna brand yang muda.
-  const strong = `color-mix(in srgb, ${primaryColor} 68%, black)`;
 
   const pickGroup = (name: string, tab: HTMLElement) => {
     setPickedGroup(name);
@@ -107,7 +106,7 @@ export function CatalogPackages({
                         ? "text-white"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15",
                     )}
-                    style={on ? { backgroundColor: strong } : undefined}
+                    style={on ? { backgroundColor: primaryColor } : undefined}
                   >
                     {g.name}
                   </button>
@@ -137,7 +136,7 @@ export function CatalogPackages({
                         aria-pressed={on}
                         onClick={() => setPickedRoom(r.id)}
                         className={cn("-mb-px border-b-[3px] pb-2 pt-0.5 text-left transition-colors", !on && "border-transparent")}
-                        style={on ? { borderColor: strong } : undefined}
+                        style={on ? { borderColor: primaryColor } : undefined}
                       >
                         <span className={cn("block text-base font-semibold", !on && "text-slate-500 dark:text-slate-400")}>{r.name}</span>
                       </button>
@@ -168,7 +167,7 @@ export function CatalogPackages({
                               <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate-700 dark:text-slate-300">
                                 {pack.points.map((point) => (
                                   <span key={point} className="inline-flex items-center gap-1 whitespace-nowrap">
-                                    <Check size={14} aria-hidden className="shrink-0" style={{ color: strong }} />
+                                    <Check size={14} aria-hidden className="shrink-0" style={{ color: primaryColor }} />
                                     {point}
                                   </span>
                                 ))}
@@ -182,7 +181,7 @@ export function CatalogPackages({
                         </span>
                         <span
                           className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold text-white"
-                          style={{ backgroundColor: strong }}
+                          style={{ backgroundColor: primaryColor }}
                         >
                           Pilih
                           <ArrowRight size={17} aria-hidden className={cn("hidden transition-transform group-hover:translate-x-0.5", asGrid && "sm:block")} />
