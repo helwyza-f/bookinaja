@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import api from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { packageGroupsOf, type PackageResource } from "@/lib/package-offers";
@@ -72,7 +72,7 @@ export function CatalogPackages({
 
   return (
     <div className="w-full text-slate-900 dark:text-white">
-      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">{title}</h2>
+      <h2 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h2>
       {description ? <p className="mt-2 max-w-2xl text-base text-slate-600 dark:text-slate-300">{description}</p> : null}
 
       {failed ? <div className="mt-8">{renderResources(resources)}</div> : null}
@@ -89,7 +89,7 @@ export function CatalogPackages({
               ref={tabsRef}
               role="group"
               aria-label="Jenis paket"
-              className="relative -mx-6 mt-6 flex gap-2 overflow-x-auto px-6 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden"
+              className="relative -mx-6 mt-3 flex gap-2 overflow-x-auto px-6 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden"
             >
               {groups.map((g) => {
                 const on = g === group;
@@ -100,7 +100,7 @@ export function CatalogPackages({
                     aria-pressed={on}
                     onClick={(e) => pickGroup(g.name, e.currentTarget)}
                     className={cn(
-                      "h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-[15px] font-medium transition-colors",
+                      "h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-[15px] md:h-10 md:px-4 font-medium transition-colors",
                       on
                         ? "text-white"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15",
@@ -114,11 +114,11 @@ export function CatalogPackages({
             </div>
           ) : null}
 
-          <div className={cn("mt-6", photo && !singleColumn && "md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 lg:gap-10")}>
+          <div className={cn("mt-4", photo && !singleColumn && "md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-8 lg:gap-10")}>
             {photo ? (
               <div className={cn(
-                "relative mb-6 aspect-[16/10] overflow-hidden rounded-2xl bg-slate-100 dark:bg-white/10",
-                !singleColumn && "sm:aspect-[21/9] md:mb-0 md:aspect-auto md:min-h-[440px]",
+                "relative mb-4 aspect-[5/2] overflow-hidden rounded-2xl bg-slate-100 dark:bg-white/10",
+                !singleColumn && "md:mb-0 md:aspect-auto md:min-h-[440px]",
               )}>
                 <Image key={photo} src={photo} alt={`Contoh foto ${group.name}`} fill unoptimized sizes="(min-width: 768px) 440px, 100vw" className="object-cover" />
               </div>
@@ -134,11 +134,10 @@ export function CatalogPackages({
                         type="button"
                         aria-pressed={on}
                         onClick={() => setPickedRoom(r.id)}
-                        className={cn("-mb-px border-b-[3px] pb-3 pt-1 text-left transition-colors", !on && "border-transparent")}
+                        className={cn("-mb-px border-b-[3px] pb-2 pt-0.5 text-left transition-colors", !on && "border-transparent")}
                         style={on ? { borderColor: strong } : undefined}
                       >
                         <span className={cn("block text-base font-semibold", !on && "text-slate-500 dark:text-slate-400")}>{r.name}</span>
-                        <span className="block text-sm text-slate-500 dark:text-slate-400">mulai {rupiah(r.from)}</span>
                       </button>
                     );
                   })}
@@ -147,7 +146,7 @@ export function CatalogPackages({
                 <p className="text-[15px] text-slate-600 dark:text-slate-300">{room.name}</p>
               ) : null}
 
-              <ul className={cn("mt-5 grid gap-3 first:mt-0 sm:gap-4", asGrid && "sm:grid-cols-2 lg:grid-cols-3")}>
+              <ul className={cn("mt-4 grid gap-3 first:mt-0", asGrid && "sm:grid-cols-2 lg:grid-cols-3")}>
                 {room.packages.map((pack) => {
                   const unit = unitWord(pack.priceUnit);
                   return (
@@ -163,6 +162,16 @@ export function CatalogPackages({
                           <span className="block min-w-0">
                           <span className="block text-lg font-semibold leading-snug sm:text-xl">{pack.name}</span>
                           {pack.detail ? <span className="block text-sm text-slate-500 dark:text-slate-400">{pack.detail}</span> : null}
+                            {pack.points.length ? (
+                              <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate-700 dark:text-slate-300">
+                                {pack.points.map((point) => (
+                                  <span key={point} className="inline-flex items-center gap-1 whitespace-nowrap">
+                                    <Check size={14} aria-hidden className="shrink-0" style={{ color: strong }} />
+                                    {point}
+                                  </span>
+                                ))}
+                              </span>
+                            ) : null}
                           </span>
                           <span className={cn("mt-1.5 block shrink-0 text-xl font-bold tabular-nums", asGrid ? "sm:mt-4 sm:text-3xl" : !singleColumn && "sm:mt-0")}>
                             {rupiah(pack.price)}

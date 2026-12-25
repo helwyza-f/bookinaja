@@ -327,7 +327,6 @@ function renderSection({
           <div key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type}>
             <HeroBanner
               name={profile.name}
-              tagline={String(section.props?.tagline || content.tagline)}
               banner={content.banner}
               address={profile.address}
               hours={profile.open_time && profile.close_time ? `Buka ${profile.open_time}-${profile.close_time}` : undefined}
@@ -478,7 +477,7 @@ function renderSection({
       );
       if (sectionVariant === "packages" && resources.length) {
         return (
-          <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="pb-20 pt-10 md:pb-28 md:pt-14">
+          <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="pb-20 pt-6 md:pb-28 md:pt-7">
             {/* scroll-mt: judul tidak tertutup navbar saat dibuka lewat #catalog. */}
             <div id="catalog" className="mx-auto max-w-6xl scroll-mt-28 px-6 md:scroll-mt-36 md:px-8">
               <CatalogPackages

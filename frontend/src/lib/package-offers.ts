@@ -6,7 +6,7 @@ type PackageItem = {
   item_type: string;
   price: number;
   price_unit?: string;
-  metadata?: { group?: string } | null;
+  metadata?: { group?: string; points?: unknown } | null;
 };
 
 export type PackageResource = { id: string; name: string; items?: PackageItem[] | null };
@@ -15,7 +15,7 @@ export type PackageRoom = {
   id: string;
   name: string;
   from: number;
-  packages: { id: string; name: string; detail: string; price: number; priceUnit?: string }[];
+  packages: { id: string; name: string; detail: string; points: string[]; price: number; priceUnit?: string }[];
 };
 
 /** `key`: nama kategori persis seperti tersimpan (huruf besar). */
@@ -40,6 +40,15 @@ function splitDetail(name: string): { name: string; detail: string } {
   return { name: readableName(match[1]), detail: detail === detail.toUpperCase() ? detail.toLowerCase() : detail };
 }
 
+/** Isi paket (metadata.points), tanpa yang sudah tertulis di nama/keterangannya. */
+function pointsOf(item: PackageItem): string[] {
+  const raw = item.metadata?.points;
+  if (!Array.isArray(raw)) return [];
+  const plain = (text: string) => text.toLowerCase().replace(/\./g, "");
+  const title = ` ${plain(item.name).replace(/[()]/g, " ")} `;
+  return raw.filter((p): p is string => typeof p === "string" && p.trim() !== "" && !title.includes(` ${plain(p.trim())} `));
+}
+
 /**
  * Susun paket semua ruang per kategori, lalu per ruang (termurah dulu). Paket
  * tanpa kategori memakai nama ruangnya sebagai kategori.
@@ -61,7 +70,7 @@ export function packageGroupsOf(resources: PackageResource[]): { groups: Package
         rooms.push(room);
       }
       room.from = Math.min(room.from, item.price);
-      room.packages.push({ id: item.id, ...splitDetail(shortPackageName(item)), price: item.price, priceUnit: item.price_unit });
+      room.packages.push({ id: item.id, ...splitDetail(shortPackageName(item)), points: pointsOf(item), price: item.price, priceUnit: item.price_unit });
     }
   }
 
