@@ -341,11 +341,7 @@ class BookinajaAdmin extends StatelessWidget {
           ),
         ),
         ChangeNotifierProvider(
-          create: (_) => PosController(
-            posRepo,
-            pricingFeatureEnabled: () =>
-                authController.hasFeature('pricing_rules_flexible'),
-          ),
+          create: (_) => PosController(posRepo),
         ),
         ChangeNotifierProvider(
           create: (_) => CustomersController(customersRepo),

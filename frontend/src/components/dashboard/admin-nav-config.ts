@@ -3,7 +3,6 @@ import {
   Boxes,
   BriefcaseBusiness,
   ClipboardList,
-  Clock3,
   CreditCard,
   History,
   ReceiptText,
@@ -275,16 +274,6 @@ export const settingsNavItems: AdminNavItem[] = [
     modes: ["booking_only", "booking_pos", "pos_only"],
   },
   {
-    // Aturan harga fleksibel (Pro) - mirror pricing_rules_screen mobile.
-    // Happy hour / peak berbasis hari & jam; relevan saat booking aktif.
-    label: "Aturan harga",
-    href: "/admin/settings/pricing-rules",
-    icon: Clock3,
-    hint: "Happy hour / peak otomatis",
-    group: "sell",
-    modes: ["booking_only", "booking_pos"],
-  },
-  {
     // Pertanyaan booking kustom (opsional) - tanpa entri ini header jatuh ke "Akun".
     label: "Pertanyaan booking",
     href: "/admin/settings/booking-questions",
@@ -299,15 +288,6 @@ export const settingsNavItems: AdminNavItem[] = [
     href: "/admin/settings/staff-reminders",
     icon: BellRing,
     hint: "Notifikasi ke staff sebelum sesi mulai",
-    group: "sell",
-    modes: ["booking_only", "booking_pos"],
-  },
-  {
-    // Promo BOGO (beli 1 gratis 1 di jam sama) - hanya relevan untuk booking.
-    label: "Promo BOGO",
-    href: "/admin/settings/bogo-promos",
-    icon: Gift,
-    hint: "Beli 1 gratis 1 di jam sama",
     group: "sell",
     modes: ["booking_only", "booking_pos"],
   },

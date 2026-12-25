@@ -48,7 +48,16 @@ class ReportsRepository {
       _api.get('/reports/revenue?$q$prevQ'),
       // Staf laporan kasir tak boleh baca biaya (403) → lewati.
       if (withExpenses) _api.get('/reports/expenses?$q') else Future.value(null),
+      // Biaya periode lalu, supaya laba dibandingkan dengan laba (bukan dengan
+      // uang diterima saja). Gagal → laporan tetap tampil.
+      if (withExpenses && prevFrom != null && prevTo != null)
+        _api
+            .get('/reports/expenses?${_range(prevFrom, prevTo)}&page=1&page_size=1')
+            .then<dynamic>((r) => r, onError: (_) => null)
+      else
+        Future.value(null),
     ]);
+    final prevExpenses = results[2];
     final revenue = results[0];
     final expenses = results[1];
 
@@ -82,7 +91,10 @@ class ReportsRepository {
 
     ReportBundle? prev;
     if (revSummary is Map && revSummary['prev_summary'] != null) {
-      prev = ReportBundle.fromSummary(revSummary['prev_summary']);
+      prev = ReportBundle.fromSummary(
+        revSummary['prev_summary'],
+        expSummary: prevExpenses is Map ? prevExpenses['summary'] : null,
+      );
     }
     return (current, prev);
   }

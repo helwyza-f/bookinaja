@@ -256,7 +256,7 @@ class _Home extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
               children: [
                 if (c.selectable) ...[_ChannelBar(controller: c), const SizedBox(height: 12)],
-                _RingkasanHeader(bundle: b, prev: c.prevSummary, showLaba: !limited && c.channel == 'all'),
+                _RingkasanHeader(bundle: b, prev: c.prevSummary, showLaba: c.showProfit),
                 const SizedBox(height: 18),
                 _sectionLabel('LAPORAN'),
                 const SizedBox(height: 10),
@@ -1544,7 +1544,7 @@ class _RingkasanHeader extends StatelessWidget {
         ]),
         if (prev != null) ...[
           const SizedBox(height: 10),
-          _CompareCard(current: b, prev: prev!),
+          _CompareCard(current: b, prev: prev!, showProfit: showLaba),
         ],
       ],
     );
@@ -1643,7 +1643,8 @@ class _RingkasanHeader extends StatelessWidget {
 class _CompareCard extends StatefulWidget {
   final ReportBundle current;
   final ReportBundle prev;
-  const _CompareCard({required this.current, required this.prev});
+  final bool showProfit;
+  const _CompareCard({required this.current, required this.prev, required this.showProfit});
 
   @override
   State<_CompareCard> createState() => _CompareCardState();
@@ -1678,8 +1679,10 @@ class _CompareCardState extends State<_CompareCard> {
           const Divider(height: 1, color: BK.line),
           _row('Omzet', c.omzet, p.omzet, true, money: true),
           _row('Diterima', c.diterima, p.diterima, true, money: true),
-          _row('Laba kotor', c.laba, p.laba, true, money: true),
-          _row('Biaya', c.biaya, p.biaya, false, money: true),
+          if (widget.showProfit) ...[
+            _row('Laba kotor', c.laba, p.laba, true, money: true),
+            _row('Biaya', c.biayaOperasional, p.biayaOperasional, false, money: true),
+          ],
           _row('Transaksi', c.transaksi, p.transaksi, true),
           if (c.customersCount > 0 || p.customersCount > 0)
             _row('Pelanggan', c.customersCount, p.customersCount, true),

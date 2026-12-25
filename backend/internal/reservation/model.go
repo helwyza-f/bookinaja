@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/helwiza/backend/internal/pricing"
 )
 
 type Booking struct {
@@ -120,7 +119,7 @@ type PreviewBookingReq struct {
 	PromoCode     string   `json:"promo_code"`
 	LoyaltyPoints int      `json:"loyalty_points"` // opsional: pratinjau diskon tukar poin (XOR promo)
 	LoyaltyReward bool     `json:"loyalty_reward"` // opsional: pratinjau diskon tebus hadiah stempel (XOR promo/poin)
-	CustomerPhone string   `json:"customer_phone"` // opsional: resolve harga member
+	CustomerPhone string   `json:"customer_phone"` // opsional, tidak lagi memengaruhi harga
 }
 
 // BookingPreviewResult - hasil hitung server-authoritative untuk satu pilihan.
@@ -133,19 +132,10 @@ type BookingPreviewResult struct {
 	AmountDueNow       float64 `json:"amount_due_now"`
 	PaymentMode        string  `json:"payment_mode"`
 	Timezone           string  `json:"timezone"`
-	// Aturan harga fleksibel (Pro). BaseSubtotal = harga baris dasar sebelum
-	// aturan; PricingRuleDiscount = delta aturan (negatif = turun);
-	// AppliedPricingRules = jejak aturan terpakai untuk ditampilkan.
-	BaseSubtotal        float64           `json:"base_subtotal"`
-	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
-	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
-	// Promo BOGO (beli 1 gratis 1 lintas-booking). BogoFree = lapangan ini gratis
-	// karena melengkapi pasangan di slot sama; BogoPromoName = nama promo pemicu;
-	// BogoNextFree = lapangan ini bayar, tapi 1 booking identik berikutnya gratis
-	// (nudge "pesan 1 lagi di jam ini"). BogoPromoName terisi juga saat NextFree.
-	BogoFree      bool   `json:"bogo_free"`
-	BogoNextFree  bool   `json:"bogo_next_free"`
-	BogoPromoName string `json:"bogo_promo_name,omitempty"`
+	// BaseSubtotal = harga baris dasar tanpa add-on. PricingRuleDiscount selalu 0
+	// (aturan harga sudah dihentikan), tetap dikirim untuk app versi lama.
+	BaseSubtotal        float64 `json:"base_subtotal"`
+	PricingRuleDiscount float64 `json:"pricing_rule_discount"`
 	// RangeAvailable = rentang start..end (sepanjang durasi, termasuk lintas
 	// hari untuk paket hari/minggu/bulan/tahun) bebas bentrok. Nil bila preview
 	// tanpa jam mulai. Dipakai web & mobile utk memberi tahu sebelum submit.

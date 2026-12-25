@@ -8,18 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TenantNavbar } from "./navbar";
 import { TenantHero } from "./hero";
+import { HeroBanner } from "./hero-banner";
 import { GallerySection } from "./gallery-section";
 import { GalleryStaticImages } from "./gallery-static";
 import { TenantFooter } from "./footer";
+import { CatalogPackages } from "./catalog-packages";
 import { ResourceCard } from "./resource-card";
 import { MenuSectionBody } from "./menu-section";
 import { MenuOrderProvider, type MenuOrderingConfig } from "./menu-order";
-import { ActivePricingBanner } from "./active-pricing-banner";
-import { ActiveBogoBadge } from "./active-bogo-badge";
 import { getLandingPresetTone } from "./theme-preset";
 import { catalogLabels, isFnbCategory, offersSelfOrder } from "@/lib/category-taxonomy";
 import { cn } from "@/lib/utils";
 import {
+  isDefaultCatalogText,
   type BookingFormConfig,
   type BuilderMenuItem,
   type BuilderProfile,
@@ -32,7 +33,7 @@ import {
   enrichBuilderProfile,
   normalizeBookingFormConfig,
   normalizePageBuilderConfig,
-  normalizeThemeConfig,
+  publicThemeConfig,
 } from "@/lib/page-builder";
 
 type BuilderRendererProps = {
@@ -123,7 +124,7 @@ export function LandingBuilderRenderer({
   // untuk compose blok commerce mode-aware (catalog vs menu).
   const appMode = appModeFromConfig(bookingFormConfig as { app_mode?: unknown } | null);
   const page = normalizePageBuilderConfig(pageConfig, appMode);
-  const theme = normalizeThemeConfig(themeConfig, normalizedProfile.primary_color);
+  const theme = publicThemeConfig(themeConfig, normalizedProfile.primary_color);
   const bookingForm = normalizeBookingFormConfig(bookingFormConfig);
   const content = {
     banner: normalizedProfile.banner_url || "",
@@ -234,28 +235,6 @@ export function LandingBuilderRenderer({
                 showEmpty: isEditorPreview || showFieldHints,
               }),
             );
-            // Banner aturan harga aktif: sekali, mode-aware (booking-only, kasir-only,
-            // booking+kasir). Ditaruh setelah hero (bila ada) agar tak menutup hero.
-            if (!isEditorPreview && normalizedProfile.id) {
-              const insertAt = enabled[0]?.type === "hero" ? 1 : 0;
-              nodes.splice(
-                insertAt,
-                0,
-                <div
-                  key="__active_pricing_banner"
-                  className="mx-auto w-full max-w-6xl px-6 pt-6 md:px-8"
-                >
-                  <ActivePricingBanner
-                    tenantId={normalizedProfile.id}
-                    primaryColor={theme.primary_color}
-                  />
-                  <ActiveBogoBadge
-                    tenantId={normalizedProfile.id}
-                    className="mt-3"
-                  />
-                </div>,
-              );
-            }
             return nodes;
           })()}
         </main>
@@ -319,6 +298,19 @@ function renderSection({
   const faqs = readObjectArray(section.props?.items);
   switch (section.type) {
     case "hero": {
+      if (sectionVariant === "banner") {
+        return (
+          <div key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type}>
+            <HeroBanner
+              name={profile.name}
+              banner={content.banner}
+              address={profile.address}
+              hours={profile.open_time && profile.close_time ? `Buka ${profile.open_time}-${profile.close_time}` : undefined}
+              primaryColor={theme.primary_color}
+            />
+          </div>
+        );
+      }
       // Bisnis katalog-only (non-F&B & tak bisa self-order: bengkel/cuci/retail):
       // default badge & CTA jangan booking-sentris. Tetap bisa di-override tenant.
       const heroCat = profile.business_category;
@@ -445,8 +437,37 @@ function renderSection({
           </div>
         </section>
       );
-    case "catalog":
+    case "catalog": {
       if (!resources.length && !showEmpty) return null;
+      const catalogGrid = (items: BuilderResource[]) => (
+        <CatalogGrid
+          resources={items}
+          primaryColor={theme.primary_color}
+          accentColor={theme.accent_color}
+          preset={theme.preset}
+          radiusStyle={theme.radius_style}
+          getBestPrice={getBestPrice}
+          themeVisuals={themeVisuals}
+          previewMode={previewMode}
+        />
+      );
+      if (sectionVariant === "packages" && resources.length) {
+        return (
+          <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="pb-20 pt-6 md:pb-28 md:pt-7">
+            {/* scroll-mt: judul tidak tertutup navbar saat dibuka lewat #catalog. */}
+            <div id="catalog" className="mx-auto max-w-6xl scroll-mt-28 px-6 md:scroll-mt-36 md:px-8">
+              <CatalogPackages
+                resources={resources}
+                title={isDefaultCatalogText("title", section) ? "Pilih paket" : String(section.props?.title)}
+                description={isDefaultCatalogText("description", section) ? undefined : String(section.props?.description)}
+                primaryColor={theme.primary_color}
+                singleColumn={previewMode === "mobile"}
+                renderResources={catalogGrid}
+              />
+            </div>
+          </section>
+        );
+      }
       return (
         <section key={section.id} id={getSectionAnchorId(section.id)} data-builder-section={section.id} data-field={section.type} className="py-16 md:py-24">
           <div
@@ -553,16 +574,7 @@ function renderSection({
                     );
                   })
                 ) : (
-                  <CatalogGrid
-                    resources={resources}
-                    primaryColor={theme.primary_color}
-                    accentColor={theme.accent_color}
-                    preset={theme.preset}
-                    radiusStyle={theme.radius_style}
-                    getBestPrice={getBestPrice}
-                    themeVisuals={themeVisuals}
-                    previewMode={previewMode}
-                  />
+                  catalogGrid(resources)
                 )
               ) : (
                 <Card className={cn(themeVisuals.emptyStateClass, "col-span-full p-8 text-center text-sm")}>
@@ -573,6 +585,7 @@ function renderSection({
           </div>
         </section>
       );
+    }
     case "menu": {
       if (!menuItems.length && !showEmpty) return null;
       // Default adaptif jenis bisnis: F&B → "Menu/Pilih menu favoritmu";

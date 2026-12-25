@@ -3,6 +3,7 @@
 // Kelola opsi bersama menu (Wadah: Gelas/Cup, level gula, extra shot…) -
 // varian hibrida Fase 1. PARITAS screens/menu_options_screen.dart mobile.
 // Grup dipasang ke kategori; pengecualian / pemasangan per menu dari form menu.
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, GripVertical, Plus, Trash2 } from "lucide-react";
@@ -279,7 +280,7 @@ function GroupForm({ initial, categories, onSaved }: { initial: Draft; categorie
   };
 
   const remove = async () => {
-    if (!d.id || !window.confirm(`Hapus grup "${d.name}"? Pesanan lama tetap menyimpan pilihannya.`)) return;
+    if (!d.id || !(await confirmAction({ title: `Hapus grup "${d.name}"?`, description: "Pesanan lama tetap menyimpan pilihannya.", confirmLabel: "Hapus", destructive: true }))) return;
     setSaving(true);
     try {
       await api.delete(`/fnb/option-groups/${d.id}`);

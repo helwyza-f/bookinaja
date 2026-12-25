@@ -421,16 +421,16 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 					delegAdmin.GET("/cancellation-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetCancellationSettings)
 					delegAdmin.PUT("/cancellation-settings", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.UpdateCancellationSettings)
 
-					// Aturan harga fleksibel (fitur Pro: pricing_rules_flexible).
+					// Aturan harga: dihentikan, lihat reservation/retired_pricing.go.
 					pricingRules := delegAdmin.Group("/pricing-rules", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
 					{
-						pricingRules.GET("", cfg.ReservationHandler.ListPricingRules)
-						pricingRules.POST("", cfg.ReservationHandler.CreatePricingRule)
-						pricingRules.PUT("/:id", cfg.ReservationHandler.UpdatePricingRule)
-						pricingRules.DELETE("/:id", cfg.ReservationHandler.DeletePricingRule)
+						pricingRules.GET("", cfg.ReservationHandler.RetiredPricingList)
+						pricingRules.POST("", cfg.ReservationHandler.RetiredPricingWrite)
+						pricingRules.PUT("/:id", cfg.ReservationHandler.RetiredPricingWrite)
+						pricingRules.DELETE("/:id", cfg.ReservationHandler.RetiredPricingWrite)
 					}
 
-					// Penanda member per-tenant (untuk aturan harga ber-audience 'member').
+					// Penanda member per-tenant (kartu stempel khusus member).
 					members := delegAdmin.Group("/members", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible, access.FeatureMembershipEnabled))
 					{
 						members.GET("", cfg.ReservationHandler.ListMembers)
@@ -439,13 +439,13 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 						members.DELETE("/:customerId", cfg.CashHandler.RequireManagerPin(cash.ManagerActionMemberManage, nil), cfg.ReservationHandler.UnsetMember)
 					}
 
-					// Promo BOGO (beli 1 gratis 1 lintas-booking).
+					// Promo BOGO: dihentikan.
 					bogoPromos := delegAdmin.Group("/bogo-promos", middleware.RequirePermission(tenant.PermissionSettingsContent), middleware.RequireAnyTenantFeature(cfg.DB, access.FeaturePricingRulesFlexible))
 					{
-						bogoPromos.GET("", cfg.ReservationHandler.ListBogoPromos)
-						bogoPromos.POST("", cfg.ReservationHandler.CreateBogoPromo)
-						bogoPromos.PUT("/:id", cfg.ReservationHandler.UpdateBogoPromo)
-						bogoPromos.DELETE("/:id", cfg.ReservationHandler.DeleteBogoPromo)
+						bogoPromos.GET("", cfg.ReservationHandler.RetiredPricingList)
+						bogoPromos.POST("", cfg.ReservationHandler.RetiredPricingWrite)
+						bogoPromos.PUT("/:id", cfg.ReservationHandler.RetiredPricingWrite)
+						bogoPromos.DELETE("/:id", cfg.ReservationHandler.RetiredPricingWrite)
 					}
 					delegAdmin.GET("/payment-setup/status", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.GetPaymentSetupStatus)
 					delegAdmin.POST("/payment-setup/snooze", middleware.RequirePermission(tenant.PermissionSettingsPayments), cfg.TenantHandler.SnoozePaymentSetup)

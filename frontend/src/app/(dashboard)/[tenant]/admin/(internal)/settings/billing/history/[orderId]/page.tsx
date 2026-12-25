@@ -4,6 +4,7 @@
 // Detail pembayaran langganan - mirror SubscriptionPaymentDetailScreen mobile.
 // Order di-resolve dari daftar (/billing/orders) karena tak ada endpoint single.
 // Bisa batalkan pengajuan manual QRIS yang masih pending/menunggu verifikasi.
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -70,9 +71,7 @@ export default function BillingPaymentDetailPage() {
   const handleCancel = async () => {
     if (!order) return;
     if (
-      !confirm(
-        "Batalkan pembayaran? Pengajuan ini akan dibatalkan dan tidak dapat diverifikasi lagi. Bukti tetap tersimpan di riwayat.",
-      )
+      !(await confirmAction({ title: "Batalkan pembayaran?", description: "Pengajuan ini tidak bisa diverifikasi lagi. Bukti tetap tersimpan di riwayat.", cancelLabel: "Kembali", confirmLabel: "Ya, batalkan", destructive: true }))
     )
       return;
     setCancelling(true);

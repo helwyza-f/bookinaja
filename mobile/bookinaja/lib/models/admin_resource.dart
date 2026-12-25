@@ -174,6 +174,7 @@ class ResourceItem {
   final ItemTimeLock timeLock;
   final ItemDayLock dayLock;
   final String group; // kategori paket (metadata.group), boleh kosong
+  final List<String> points; // isi paket (metadata.points)
 
   const ResourceItem({
     this.id = '',
@@ -186,6 +187,7 @@ class ResourceItem {
     this.timeLock = const ItemTimeLock(),
     this.dayLock = const ItemDayLock(),
     this.group = '',
+    this.points = const [],
   });
 
   bool get isMain => itemType.toLowerCase() != kItemAddon;
@@ -209,6 +211,7 @@ class ResourceItem {
       timeLock: tl is Map ? ItemTimeLock.fromJson(Map<String, dynamic>.from(tl)) : const ItemTimeLock(),
       dayLock: dl is Map ? ItemDayLock.fromJson(Map<String, dynamic>.from(dl)) : const ItemDayLock(),
       group: packageGroupFromMetadata(metaMap),
+      points: packagePointsFromMetadata(metaMap),
     );
   }
 
@@ -228,6 +231,7 @@ class ResourceItem {
         'time_lock': timeLock.toJson(),
         'day_lock': dayLock.toJson(),
         'group': group,
+        'points': points,
       };
     }
     return map;
@@ -244,6 +248,7 @@ class ResourceItem {
     ItemTimeLock? timeLock,
     ItemDayLock? dayLock,
     String? group,
+    List<String>? points,
   }) =>
       ResourceItem(
         id: id ?? this.id,
@@ -254,6 +259,7 @@ class ResourceItem {
         timeLock: timeLock ?? this.timeLock,
         dayLock: dayLock ?? this.dayLock,
         group: group ?? this.group,
+        points: points ?? this.points,
         itemType: itemType ?? this.itemType,
         isDefault: isDefault ?? this.isDefault,
       );
@@ -276,6 +282,7 @@ class AdminResource {
   // paket. Default 30. Contoh: 15 → customer bisa mulai 09:00/09:15/09:30…
   final int slotIntervalMinutes;
   final List<ResourceItem> items;
+  final Map<String, dynamic> metadata;
 
   const AdminResource({
     required this.id,
@@ -291,7 +298,14 @@ class AdminResource {
     this.dpPercentage = 0,
     this.slotIntervalMinutes = 0, // 0 = Auto (ikut durasi paket)
     this.items = const [],
+    this.metadata = const {},
   });
+
+  /// Foto per kategori paket (metadata.group_images), kunci huruf besar.
+  Map<String, String> get groupImages {
+    final raw = metadata['group_images'];
+    return raw is Map ? {for (final e in raw.entries) '${e.key}': '${e.value}'} : const {};
+  }
 
   bool get isActive => status.toLowerCase() == kStatusActive;
   List<ResourceItem> get mainOptions => items.where((e) => e.isMain).toList();
@@ -326,6 +340,7 @@ class AdminResource {
           ? (j['slot_interval_minutes'] as num).toInt()
           : 0, // 0 = Auto
       items: items,
+      metadata: j['metadata'] is Map ? Map<String, dynamic>.from(j['metadata'] as Map) : const {},
     );
   }
 
@@ -357,6 +372,7 @@ class AdminResource {
     double? dpPercentage,
     int? slotIntervalMinutes,
     List<ResourceItem>? items,
+    Map<String, dynamic>? metadata,
   }) =>
       AdminResource(
         id: id,
@@ -372,5 +388,6 @@ class AdminResource {
         dpPercentage: dpPercentage ?? this.dpPercentage,
         slotIntervalMinutes: slotIntervalMinutes ?? this.slotIntervalMinutes,
         items: items ?? this.items,
+        metadata: metadata ?? this.metadata,
       );
 }

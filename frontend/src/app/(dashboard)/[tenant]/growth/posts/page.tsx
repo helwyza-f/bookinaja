@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import Link from "next/link";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +25,7 @@ export default function GrowthPostsPage() {
   });
 
   const handleDelete = async (post: GrowthPostRecord) => {
-    if (!confirm(`Hapus postingan "${post.title}"?`)) return;
+    if (!(await confirmAction({ title: `Hapus postingan "${post.title}"?`, confirmLabel: "Hapus", destructive: true }))) return;
     try {
       await api.delete(`/admin/growth/posts/${post.id}`);
       toast.success("Postingan berhasil dihapus");

@@ -1,14 +1,21 @@
 import 'package:flutter/foundation.dart';
 import '../models/admin_resource.dart';
+import '../models/booking_flow.dart';
+import '../models/package_twins.dart';
+import '../repositories/catalog_repository.dart';
 import '../repositories/resource_admin_repository.dart';
+import '../repositories/settings_repository.dart';
 import 'async_value.dart';
 
 /// State daftar resource - muat, toggle aktif/nonaktif, hapus.
 class ResourcesController extends ChangeNotifier {
-  ResourcesController(this._repo) {
+  ResourcesController(this._repo, this._settings, this._catalog) {
     load();
+    loadBookingFlow();
   }
   final ResourceAdminRepository _repo;
+  final SettingsRepository _settings;
+  final CatalogRepository _catalog;
 
   AsyncValue<List<ResourceListItem>> state = const AsyncValue.loading();
   String? error;
@@ -70,6 +77,51 @@ class ResourcesController extends ChangeNotifier {
     savingOrder = false;
     notifyListeners();
     return ok;
+  }
+
+  /// Alur booking (Paket dulu / Ruang dulu). null = pilihannya tidak
+  /// ditampilkan: tanpa izin, atau belum ada paket berkategori.
+  bool? packageFirst;
+
+  Future<void> loadBookingFlow() async {
+    try {
+      final page = (await _settings.getPageBuilder())['page'];
+      if (!hasCatalogSection(page)) return;
+      final on = isPackageFirstPage(page);
+      if (!on) {
+        final rooms = await _catalog.pricingCatalog();
+        if (!rooms.any((r) => r.packages.any((p) => p.group.isNotEmpty))) return;
+      }
+      packageFirst = on;
+      if (!_disposed) notifyListeners();
+    } catch (_) {
+      // Tanpa izin atur halaman: pilihan ini tidak ditampilkan.
+    }
+  }
+
+  Future<bool> setPackageFirst(bool next) async {
+    try {
+      // Ambil yang terbaru supaya perubahan lain di halaman depan tidak tertimpa.
+      final data = await _settings.getPageBuilder();
+      await _settings.savePageBuilder(
+        page: withPackageFirst(Map<String, dynamic>.from(data['page'] as Map), next),
+        theme: data['theme'],
+        bookingForm: data['booking_form'],
+      );
+      packageFirst = next;
+      if (!_disposed) notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   void setCategory(String category) {
@@ -303,7 +355,58 @@ class ResourceDetailController extends ChangeNotifier {
     }
   }
 
+  /// Terapkan perubahan ke paket kembar di ruang lain. Mengembalikan nama ruang
+  /// yang gagal.
+  Future<List<String>> saveTwins(List<PackageTwin> twins) async {
+    final failed = <String>[];
+    for (final t in twins) {
+      try {
+        await _repo.updateItem(t.item);
+      } catch (_) {
+        failed.add(t.roomName);
+      }
+    }
+    return failed;
+  }
+
+  /// Ruang lain yang punya kategori paket yang sama.
+  Future<List<AdminResource>> otherRoomsWithGroup(String group) async {
+    try {
+      return roomsWithGroup(await _repo.otherRooms(_id), group);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> setGroupImageIn(List<AdminResource> rooms, String group, String url) async {
+    try {
+      for (final r in rooms) {
+        await _repo.setGroupImage(r.id, group, url);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String> uploadCover(String filePath) => _repo.uploadCover(filePath);
+
+  /// Pasang/hapus foto kategori paket ([url] kosong = hapus).
+  Future<bool> setGroupImage(String group, String url) async {
+    saving = true;
+    error = null;
+    notifyListeners();
+    try {
+      state = AsyncValue.data(await _repo.setGroupImage(_id, group, url));
+      return true;
+    } catch (e) {
+      error = e.toString();
+      return false;
+    } finally {
+      saving = false;
+      notifyListeners();
+    }
+  }
 
   /// Upload foto galeri lalu simpan (append ke `gallery`).
   Future<bool> addGalleryImages(List<String> paths) async {

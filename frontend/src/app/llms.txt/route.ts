@@ -17,7 +17,7 @@ export function GET() {
     "Fakta utama:",
     "- Pelanggan booking sendiri lewat link (tanpa install aplikasi), memilih slot kosong, dan membayar DP online; slot terkunci otomatis sehingga tidak ada double booking.",
     "- Kasir/POS di HP, tablet, atau browser; pembayaran tunai, transfer, dan QRIS; struk lewat printer thermal Bluetooth.",
-    "- Fitur lain: pesan di meja (QR self-order), stok & resep dengan HPP, loyalti kartu stempel & member, promo & harga jam sibuk, sesi kas & tutup shift, pengingat WhatsApp ke pelanggan, pengingat sesi untuk staff, pertanyaan booking kustom, sinkron Google Calendar, data pelanggan, dan laporan.",
+    "- Fitur lain: pesan di meja (QR self-order), stok & resep dengan HPP, loyalti kartu stempel & member, kode promo, paket khusus jam atau hari tertentu, sesi kas & tutup shift, pengingat WhatsApp ke pelanggan, pengingat sesi untuk staff, pertanyaan booking kustom, sinkron Google Calendar, data pelanggan, dan laporan.",
     "- Aplikasi Android untuk owner & staff tersedia di Google Play.",
     "- Gratis dicoba 30 hari tanpa kartu kredit. Paket berbayar: Starter, Pro, dan Lifetime (lihat halaman pricing).",
     "- Bahasa: Indonesia. Wilayah: Indonesia.",

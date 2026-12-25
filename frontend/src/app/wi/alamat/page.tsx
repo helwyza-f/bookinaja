@@ -20,7 +20,7 @@ export default function WarnaIndonesiaBranchesPage() {
               <p className="mt-1 text-[#5f6b68]">{b.address}</p>
               <p className="mb-6 mt-3 text-[15px] text-[#1f5a4f]">{b.types.join(", ")}</p>
               <div className="mt-auto flex gap-2.5">
-                <a href={branchUrl(b.slug, "/")} className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#1f5a4f] px-4 font-medium text-white hover:bg-[#174840]">Booking di sini</a>
+                <a href={branchUrl(b.slug, "/#catalog")} className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#1f5a4f] px-4 font-medium text-white hover:bg-[#174840]">Booking di sini</a>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`Warna Indonesia ${b.name} ${b.address}`)}`}
                   target="_blank" rel="noopener noreferrer" aria-label={`Peta cabang ${b.name}`}

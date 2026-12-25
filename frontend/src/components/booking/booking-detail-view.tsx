@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { bookingEndLabel } from "@/lib/price-units";
 import { optionLabelsFromMetadata } from "@/lib/menu-options";
 import { ProofAttach } from "@/components/booking/proof-attach";
@@ -764,9 +765,12 @@ export function BookingDetailView({
   };
 
   const handleDeleteBooking = async () => {
-    const confirmed = window.confirm(
-      "Hapus booking ini permanen? Aksi ini hanya untuk koreksi data dan tidak bisa dibatalkan.",
-    );
+    const confirmed = await confirmAction({
+      title: "Hapus booking ini?",
+      description: "Hanya untuk koreksi data. Booking dihapus permanen dan tidak bisa dikembalikan.",
+      confirmLabel: "Hapus",
+      destructive: true,
+    });
     if (!confirmed) return;
 
     setUpdating(true);
@@ -1588,10 +1592,12 @@ export function BookingDetailView({
     }
   };
 
-  const handleMarkNoShow = () => {
-    const confirmed = window.confirm(
-      "Tandai booking ini sebagai tidak hadir (no-show)? Pembayaran yang sudah masuk tidak berubah.",
-    );
+  const handleMarkNoShow = async () => {
+    const confirmed = await confirmAction({
+      title: "Tandai tidak hadir?",
+      description: "Pembayaran yang sudah masuk tidak berubah.",
+      confirmLabel: "Tandai tidak hadir",
+    });
     if (!confirmed) return;
     void handleUpdateStatus("no_show");
   };
@@ -1712,7 +1718,7 @@ export function BookingDetailView({
                           await navigator.clipboard.writeText(link);
                           toast.success("Link pelanggan disalin", { description: "Tempel di chat WhatsApp ke pelanggan." });
                         } catch {
-                          window.prompt("Salin link ini:", link);
+                          toast.message("Gagal menyalin otomatis. Salin link ini:", { description: link, duration: 20000 });
                         }
                       },
                     }]

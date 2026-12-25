@@ -209,6 +209,11 @@ const SECTION_VARIANTS: Record<
       label: "Compact",
       description: "Lebih rapat untuk landing yang cepat ke katalog.",
     },
+    {
+      value: "banner",
+      label: "Foto ringkas",
+      description: "Foto, nama, alamat, dan jam buka. Katalog langsung terlihat.",
+    },
   ],
   highlights: [
     {
@@ -237,6 +242,11 @@ const SECTION_VARIANTS: Record<
       value: "list",
       label: "List",
       description: "Tampilan katalog lebih rapat seperti daftar.",
+    },
+    {
+      value: "packages",
+      label: "Paket dulu",
+      description: "Customer memilih paket, ruangnya ikut paket itu.",
     },
   ],
   menu: [

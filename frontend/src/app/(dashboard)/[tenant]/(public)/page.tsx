@@ -19,7 +19,7 @@ import {
   appModeFromConfig,
   extractBuilderMenuPayload,
   extractBuilderResourcesPayload,
-  normalizeThemeConfig,
+  publicThemeConfig,
 } from "@/lib/page-builder";
 
 const fetcher = (url: string) => api.get(url).then((res) => res.data);
@@ -139,7 +139,7 @@ export default function TenantPublicLanding() {
     const matchedTable = table?.tenant_id === String(resolvedProfile.id) ? table : null;
     const tableLabel = formatTableLabel(matchedTable?.table_label || "", selfOrderSpotCap(resolvedProfile.business_category));
     const canOrder = Boolean(matchedTable?.allows_dinein && fnbPublished && wantsMenu);
-    const theme = normalizeThemeConfig(resolvedProfile.landing_theme_config, resolvedProfile.primary_color);
+    const theme = publicThemeConfig(resolvedProfile.landing_theme_config, resolvedProfile.primary_color);
     const visuals = getThemeVisuals(theme);
     return (
       <main className="min-h-dvh bg-white px-4 pb-28 pt-6 font-plus-jakarta dark:bg-[#050505]">

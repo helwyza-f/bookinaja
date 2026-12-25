@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -37,6 +38,13 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Jenis file dari isinya, bukan dari namanya: image_picker mengompres PNG jadi
+/// JPEG tapi membiarkan akhiran `.png`, dan server menolak yang tidak cocok.
+Future<String> uploadMimeType(String filePath) async {
+  final header = await File(filePath).openRead(0, defaultMagicNumbersMaxLength).expand((b) => b).toList();
+  return lookupMimeType(filePath, headerBytes: header) ?? 'image/jpeg';
 }
 
 /// Klien HTTP tipis untuk REST API Go. Menyisipkan bearer token &
@@ -124,7 +132,7 @@ class ApiClient {
     if (_token != null && _token!.isNotEmpty) req.headers['Authorization'] = 'Bearer $_token';
     if (_tenantSlug != null && _tenantSlug!.isNotEmpty) req.headers['X-Tenant-Slug'] = _tenantSlug!;
     if (appVersion != null) req.headers['X-App-Version'] = appVersion!;
-    final mimeType = lookupMimeType(filePath) ?? 'image/jpeg';
+    final mimeType = await uploadMimeType(filePath);
     final parts = mimeType.split('/');
     req.files.add(await http.MultipartFile.fromPath(field, filePath, contentType: MediaType(parts.first, parts.last)));
 

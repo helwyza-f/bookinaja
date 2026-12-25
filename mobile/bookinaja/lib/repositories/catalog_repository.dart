@@ -2,6 +2,7 @@ import '../api/api_client.dart';
 import '../config.dart';
 import '../models/catalog.dart';
 import '../models/package_groups.dart';
+import '../models/booking_flow.dart';
 import '../utils/slot_engine.dart';
 
 /// Katalog resource + ketersediaan slot, untuk flow buat booking.
@@ -116,9 +117,9 @@ class CatalogRepository {
 
   /// Jam operasional + id tenant dari GET /public/profile (menit dari 00:00).
   /// Fallback 08:00–24:00. Menangani tutup tengah malam / lintas hari.
-  /// tenantId dipakai untuk preview promo.
-  Future<({int openMin, int closeMin, String tenantId})> operatingHours() async {
-    const fallback = (openMin: 8 * 60, closeMin: 24 * 60, tenantId: '');
+  /// tenantId dipakai untuk preview promo; packageFirst = setelan Alur booking.
+  Future<({int openMin, int closeMin, String tenantId, bool packageFirst})> operatingHours() async {
+    const fallback = (openMin: 8 * 60, closeMin: 24 * 60, tenantId: '', packageFirst: false);
     if (AppConfig.useDemoData) return fallback;
     try {
       final slug = _api.tenantSlug ?? '';
@@ -131,7 +132,12 @@ class CatalogRepository {
         '${res['close_time'] ?? ''}',
         is24h: res['is_24h'] == true,
       );
-      return (openMin: w.open, closeMin: w.close, tenantId: tenantId);
+      return (
+        openMin: w.open,
+        closeMin: w.close,
+        tenantId: tenantId,
+        packageFirst: isPackageFirstPage(res['landing_page_config']),
+      );
     } catch (_) {
       return fallback;
     }

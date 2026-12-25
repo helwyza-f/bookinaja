@@ -74,16 +74,15 @@ class CustomersRepository {
     return CustomerMembershipInfo.fromJson(Map<String, dynamic>.from(res));
   }
 
-  /// Status member harga per-tenant (fitur Pro, BEDA dari kartu stempel).
+  /// Status member per-tenant (fitur Pro, BEDA dari kartu stempel).
   /// GET /admin/members/:id → {is_member}. Lempar ApiException(403) bila terkunci.
   /// Status member + manfaat yang aktif di tenant (kartu Member detail pelanggan).
-  Future<({bool isMember, DateTime? since, int priceRules, bool stampMembersOnly})> memberInfo(String id) async {
+  Future<({bool isMember, DateTime? since, bool stampMembersOnly})> memberInfo(String id) async {
     final res = await _api.get('/admin/members/$id');
     final m = res is Map ? res : const {};
     return (
       isMember: m['is_member'] == true,
       since: DateTime.tryParse('${m['since'] ?? ''}')?.toLocal(),
-      priceRules: (m['member_price_rules'] as num?)?.toInt() ?? 0,
       stampMembersOnly: m['stamp_members_only'] == true,
     );
   }

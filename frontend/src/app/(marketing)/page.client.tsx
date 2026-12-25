@@ -1810,8 +1810,8 @@ const moreFeatures: Array<{ title: string; desc: string; icon: LucideIcon; tag?:
     tag: "Pro",
   },
   {
-    title: "Promo & harga fleksibel",
-    desc: "Kode promo, diskon, happy hour, dan harga jam sibuk diatur tanpa ubah menu.",
+    title: "Promo & harga paket",
+    desc: "Kode promo dan voucher, plus paket yang hanya berlaku di jam atau hari tertentu.",
     icon: Tags,
   },
   {
@@ -2085,7 +2085,7 @@ function Pricing({ overrides }: { overrides?: PlanPricingOverrides }) {
       href: "/signup?plan=starter",
     },
     pro: {
-      desc: "Untuk bisnis dengan tim, akun staf, stok & resep, loyalti, dan harga fleksibel.",
+      desc: "Untuk bisnis dengan tim, akun staf, stok & resep, loyalti, dan analitik lanjutan.",
       cta: "Pilih Pro",
       note: "Operasional Tim",
       href: "/signup?plan=pro",

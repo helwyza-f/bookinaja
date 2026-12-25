@@ -171,7 +171,7 @@ const PLAN_STORY: Record<PlanKey, PlanStory> = {
       {
         question: "Apa pembeda paling terasa dibanding Starter?",
         answer:
-          "Akun staf & hak akses, stok & resep, program loyalti (kartu stempel, member, reward), harga fleksibel seperti happy hour, analitik lanjutan, dan unit tanpa batas. Pro terasa beda saat pekerjaan harian sudah dibagi ke tim.",
+          "Akun staf & hak akses, stok & resep, program loyalti (kartu stempel, member, reward), analitik lanjutan, dan unit tanpa batas. Pro terasa beda saat pekerjaan harian sudah dibagi ke tim.",
       },
       {
         question: "Kalau baru punya satu staff, apakah Pro tetap relevan?",
@@ -266,7 +266,7 @@ const BASE_INCLUDED_BY_PLAN: Record<PlanKey, string[]> = {
     "Semua kemampuan Starter",
     "Kerja tim dengan akun staff dan akses terpisah",
     "Stok, resep, dan program loyalti",
-    "Harga jam sibuk, analitik lanjutan, dan unit tanpa batas",
+    "Analitik lanjutan, branding nota, dan unit tanpa batas",
   ],
   scale: [
     "Semua kemampuan Pro",

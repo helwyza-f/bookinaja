@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { readableThemeColor } from "@/lib/readable-color";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Moon, Sun, UserCircle2 } from "lucide-react";
@@ -43,7 +44,7 @@ export function TenantNavbar({
   enableCustomerContext = true,
 }: TenantNavbarProps) {
   const { resolvedTheme, setTheme } = useTheme();
-  const primaryColor = landingTheme?.primary || profile.primary_color || "#3b82f6";
+  const primaryColor = readableThemeColor(landingTheme?.primary || profile.primary_color || "#3b82f6");
   const preset = landingTheme?.preset || "bookinaja-classic";
   const radiusStyle = landingTheme?.radiusStyle || "rounded";
   const tone = getLandingPresetTone(preset);

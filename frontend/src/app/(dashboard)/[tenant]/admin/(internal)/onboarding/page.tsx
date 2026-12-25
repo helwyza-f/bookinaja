@@ -8,6 +8,7 @@
 // POST /admin/tenant/unpublish, GET /admin/tenant/dinein-readiness,
 // POST /admin/tenant/fnb-publish.
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -136,9 +137,7 @@ export default function SetupBisnisPage() {
 
   const unpublish = async () => {
     if (
-      !window.confirm(
-        "Sembunyikan bisnis?\n\nBisnismu tak akan muncul di direktori & tak bisa dipesan pelanggan sampai diterbitkan lagi. Bisa diterbitkan lagi kapan saja.",
-      )
+      !(await confirmAction({ title: "Sembunyikan bisnis?", description: "Bisnismu tidak muncul di direktori dan tidak bisa dipesan pelanggan sampai diterbitkan lagi.", confirmLabel: "Sembunyikan", destructive: true }))
     )
       return;
     setBusy(true);

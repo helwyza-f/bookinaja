@@ -25,6 +25,17 @@ class ResourceAdminRepository {
     return AdminResource.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  /// Ruang lain di bisnis yang sama, lengkap dengan paketnya.
+  Future<List<AdminResource>> otherRooms(String id) async {
+    final res = await _api.get('/resources-all');
+    final rooms = res is Map && res['resources'] is List ? res['resources'] as List : const [];
+    return rooms
+        .whereType<Map>()
+        .map((e) => AdminResource.fromJson(Map<String, dynamic>.from(e)))
+        .where((r) => r.id != id)
+        .toList();
+  }
+
   /// Buat resource baru - hanya butuh nama; sisanya opsional.
   Future<AdminResource> create({
     required String name,
@@ -46,6 +57,21 @@ class ResourceAdminRepository {
   /// Update data utama (nama, status, DP, deskripsi, dst.).
   Future<void> update(AdminResource resource) async {
     await _api.put('/resources-all/${resource.id}', body: resource.toUpdateJson());
+  }
+
+  /// Pasang/hapus foto kategori paket ([url] kosong = hapus). Mengambil data
+  /// terbaru dulu supaya perubahan dari perangkat lain tidak tertimpa.
+  Future<AdminResource> setGroupImage(String id, String group, String url) async {
+    final fresh = await detail(id);
+    final images = {...fresh.groupImages};
+    if (url.isEmpty) {
+      images.remove(group);
+    } else {
+      images[group] = url;
+    }
+    final metadata = {...fresh.metadata, 'group_images': images};
+    await _api.put('/resources-all/$id', body: {...fresh.toUpdateJson(), 'metadata': metadata});
+    return fresh.copyWith(metadata: metadata);
   }
 
   /// Simpan urutan tampil (dipakai juga di halaman booking publik).

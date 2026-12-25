@@ -22,7 +22,9 @@ memang wajar khusus-mobile (kamera/scanner) - bukan kekurangan yang perlu dikeja
 
 ## Gap yang harus dikerjakan
 
-### 1. Pricing Rules (Aturan Harga Fleksibel) - GAP FITUR NYATA
+### 1. Pricing Rules (Aturan Harga Fleksibel) - DIHAPUS
+> 26 Des 2026: Aturan harga dan Promo BOGO dihentikan di web, app, dan server. Catatan di bawah hanya riwayat.
+
 - **Mobile:** `pricing_rules_screen.dart` - CRUD penuh (happy-hour / peak berbasis waktu, per-resource / semua, efek persen/nominal, prioritas, aktif/nonaktif). Fitur Pro (`pricing_rules_flexible`).
 - **Web:** Tidak ada UI manajemen. Web hanya *mengonsumsi* hasilnya:
   - `/public/pricing/preview` (harga efektif server-authoritative di landing & detail booking)

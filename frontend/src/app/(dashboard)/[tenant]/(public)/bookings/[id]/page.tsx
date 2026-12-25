@@ -40,7 +40,6 @@ import {
   Clock,
   Zap,
   Gift,
-  Info,
 } from "lucide-react";
 import api from "@/lib/api";
 import { effectiveStartStep } from "@/lib/slot-engine";
@@ -54,7 +53,7 @@ import { setCustomerAuthCookie, syncTenantCookies } from "@/lib/tenant-session";
 import { getCookie } from "cookies-next";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { trackSiteEvent } from "@/lib/site-analytics";
-import { normalizeThemeConfig } from "@/lib/page-builder";
+import { publicThemeConfig } from "@/lib/page-builder";
 import {
   getPreviewSurfaceClass,
   getThemeVisuals,
@@ -77,10 +76,6 @@ import {
 } from "@/lib/package-groups";
 import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
 import { SlotPicker, type PickerSlot } from "@/components/booking/slot-picker";
-import {
-  BogoExplainerContent,
-  type PublicBogo,
-} from "@/components/booking/bogo-explainer";
 
 function priceUnitLabel(value?: string) {
   switch (String(value || "").toLowerCase()) {
@@ -219,9 +214,8 @@ export default function ResourceBookingDetail() {
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [promoCode, setPromoCode] = useState("");
   const [promoPreview, setPromoPreview] = useState<any | null>(null);
-  // Preview harga server-authoritative (aturan harga fleksibel diterapkan pada
-  // harga baris DASAR). null = belum ada / tak berlaku → fallback hitung klien.
-  const [rulePreview, setRulePreview] = useState<any | null>(null);
+  // Harga & ketersediaan menurut server. null = belum ada → hitung di klien.
+  const [pricePreview, setPricePreview] = useState<any | null>(null);
   const [isCheckingPromo, setIsCheckingPromo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -256,8 +250,6 @@ export default function ResourceBookingDetail() {
   const customerPrefilledRef = useRef(false);
   const userTouchedNameRef = useRef(false);
   const userTouchedPhoneRef = useRef(false);
-  // Promo BOGO aktif tenant (nama + waktu berlaku) untuk popover penjelasan.
-  const [bogoPromoInfo, setBogoPromoInfo] = useState<PublicBogo | null>(null);
   const { customer: sessionCustomer, isAuthenticated: hasCustomerSession } =
     useCustomerSessionPreview();
 
@@ -307,28 +299,6 @@ export default function ResourceBookingDetail() {
     };
   }, [hasCustomerSession, resource?.tenant_id]);
 
-  // Promo BOGO aktif tenant (publik) → nama & waktu berlaku di popover.
-  useEffect(() => {
-    const tid = resource?.tenant_id;
-    if (!tid) return;
-    let cancelled = false;
-    api
-      .get(`/public/bogo-promos`, { params: { tenant_id: tid } })
-      .then((res) => {
-        if (cancelled) return;
-        const items: PublicBogo[] = Array.isArray(res.data?.items)
-          ? res.data.items
-          : [];
-        setBogoPromoInfo(items.length > 0 ? items[0] : null);
-      })
-      .catch(() => {
-        if (!cancelled) setBogoPromoInfo(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [resource?.tenant_id]);
-
   // 1. Fetch Detail Resource
   useEffect(() => {
     const fetchData = async () => {
@@ -350,7 +320,7 @@ export default function ResourceBookingDetail() {
   );
   const activeTheme = useMemo(
     () =>
-      normalizeThemeConfig(
+      publicThemeConfig(
         profile?.landing_theme_config,
         profile?.primary_color,
       ),
@@ -781,17 +751,15 @@ export default function ResourceBookingDetail() {
     const isBusy =
       busySlots.some((slot) =>
         intervalsOverlap(startMin, endMin, slot.start_min, slot.end_min),
-      ) || rulePreview?.range_available === false;
+      ) || pricePreview?.range_available === false;
     return { isPast, isBusy };
-  }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday, rulePreview]);
+  }, [busySlots, date, durationValue, isInterday, selectedItem, selectedTime, tenantNow, tenantToday, pricePreview]);
 
   const calculateTotal = () => {
     if (!selectedItem) return 0;
-    // Utamakan harga efektif dari server (sudah menerapkan aturan harga fleksibel
-    // pada harga baris dasar). Ini juga jadi subtotal yang dikirim ke promo agar
-    // promo dihitung SETELAH aturan. Fallback hitung klien bila preview belum ada.
-    if (rulePreview && typeof rulePreview.grand_total === "number") {
-      return Number(rulePreview.grand_total);
+    // Utamakan harga dari server; hitung sendiri bila belum ada.
+    if (pricePreview && typeof pricePreview.grand_total === "number") {
+      return Number(pricePreview.grand_total);
     }
     const mainPrice = (selectedItem.price || 0) * durationValue;
     const addonsPrice =
@@ -800,17 +768,6 @@ export default function ResourceBookingDetail() {
         .reduce((acc: number, curr: any) => acc + (curr.price || 0), 0) || 0;
     return mainPrice + addonsPrice;
   };
-
-  // Efek aturan harga (dari preview server). ruleDiscount negatif = harga turun.
-  const ruleDiscount = rulePreview ? Number(rulePreview.pricing_rule_discount || 0) : 0;
-  const appliedRules: { name: string; delta: number }[] =
-    rulePreview?.applied_pricing_rules || [];
-  const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
-  // Promo BOGO (beli N gratis M lintas-booking). bogoFree = pilihan ini gratis;
-  // bogoNextFree = pilihan ini bayar, tapi 1 booking identik lagi → gratis (nudge).
-  const bogoFree = !!rulePreview?.bogo_free;
-  const bogoNextFree = !bogoFree && !!rulePreview?.bogo_next_free;
-  const bogoPromoName = String(rulePreview?.bogo_promo_name || "").trim();
 
   // Tukar poin (Fase 1b) - diskon client, dibatasi ke subtotal efektif. Server otentik.
   const maxRedeemablePoints =
@@ -851,7 +808,7 @@ export default function ResourceBookingDetail() {
   useEffect(() => {
     // Selection berubah → promo & preview harga lama tak valid lagi.
     setPromoPreview(null);
-    setRulePreview(null);
+    setPricePreview(null);
     setPointsToRedeem(0);
     setPointsInput("");
     setUseReward(false);
@@ -867,24 +824,16 @@ export default function ResourceBookingDetail() {
           item_ids: [selectedMainId, ...selectedAddons],
           start_time: fullDate.toISOString(),
           duration: durationValue,
-          // Nomor HP valid → backend hitung pasangan BOGO akurat (gratis vs nudge).
-          ...(phoneStatus === "valid" && custPhone.trim()
-            ? { customer_phone: custPhone.trim() }
-            : {}),
         });
-        if (!cancelled) setRulePreview(res.data);
+        if (!cancelled) setPricePreview(res.data);
       } catch {
-        if (!cancelled) setRulePreview(null);
+        if (!cancelled) setPricePreview(null);
       }
     })();
     return () => {
       cancelled = true;
     };
-    // custPhone sengaja TIDAK di deps: reset promo/poin di atas tak boleh jalan
-    // tiap ketikan nomor. phoneStatus flip ke "valid" sudah memicu re-preview
-    // dengan nomor terkini (cukup untuk hitung pasangan BOGO).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone, phoneStatus]);
+  }, [selectedMainId, selectedAddons, selectedTime, date, durationValue, resource?.id, tenantTimezone]);
 
   const buildCustomerAccessRedirect = (
     accessToken: string,
@@ -1981,27 +1930,7 @@ export default function ResourceBookingDetail() {
                         Diskon Rp{Number(promoPreview.discount_amount || 0).toLocaleString("id-ID")}
                       </Badge>
                     )}
-                    {hasRuleEffect && (
-                      <Badge
-                        className={cn(
-                          "rounded-full border-none px-3 py-1 text-[9px] font-semibold uppercase text-white",
-                          ruleDiscount < 0 ? "bg-amber-500" : "bg-slate-500",
-                        )}
-                      >
-                        {appliedRules.map((r) => r.name).join(" • ")}{" "}
-                        {ruleDiscount < 0 ? "−" : "+"}Rp
-                        {Math.abs(ruleDiscount).toLocaleString("id-ID")}
-                      </Badge>
-                    )}
                   </div>
-                  {hasRuleEffect && (
-                    <p className={cn("text-[11px] font-medium", themeVisuals.mutedClass)}>
-                      Harga normal{" "}
-                      <span className="line-through">
-                        Rp{(calculateTotal() - ruleDiscount).toLocaleString("id-ID")}
-                      </span>
-                    </p>
-                  )}
                   {depositAmount > 0 ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium">
                       <span className={themeVisuals.mutedClass}>
@@ -2123,21 +2052,13 @@ export default function ResourceBookingDetail() {
               </div>
 
               <div className="space-y-1.5 rounded-2xl border border-slate-200 p-3 text-sm dark:border-white/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {hasRuleEffect || (promoPreview?.valid ?? false) ? "Subtotal" : "Total"}
-                  </span>
-                  <span className={cn(hasRuleEffect ? "text-slate-500 line-through dark:text-slate-400" : "font-semibold text-slate-950 dark:text-white")}>
-                    Rp{(calculateTotal() - ruleDiscount).toLocaleString("id-ID")}
-                  </span>
-                </div>
-                {hasRuleEffect ? (
+                {calculateTotal() !== totalBooking ? (
                   <div className="flex items-center justify-between">
-                    <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
-                      {appliedRules.map((r) => r.name).join(" • ")}
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Subtotal
                     </span>
-                    <span className={cn("shrink-0 font-semibold", ruleDiscount < 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-600 dark:text-slate-300")}>
-                      {ruleDiscount < 0 ? "−" : "+"}Rp{Math.abs(ruleDiscount).toLocaleString("id-ID")}
+                    <span className="font-semibold text-slate-950 dark:text-white">
+                      Rp{calculateTotal().toLocaleString("id-ID")}
                     </span>
                   </div>
                 ) : null}
@@ -2149,37 +2070,13 @@ export default function ResourceBookingDetail() {
                     </span>
                   </div>
                 ) : null}
-                <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 dark:border-white/10">
+                <div className="flex items-center justify-between border-slate-200 not-first:border-t not-first:pt-1.5 dark:border-white/10">
                   <span className="font-black text-slate-950 dark:text-white">Total</span>
                   <span className="font-black" style={{ color: activeTheme.primary_color }}>
                     Rp{totalBooking.toLocaleString("id-ID")}
                   </span>
                 </div>
               </div>
-
-              {(bogoFree || bogoNextFree) && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left dark:border-emerald-500/20 dark:bg-emerald-500/10"
-                    >
-                      <Gift className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      <span className="flex-1 text-xs font-bold leading-5 text-emerald-800 dark:text-emerald-200">
-                        {bogoFree
-                          ? bogoPromoName
-                            ? `Lapangan ini GRATIS: ${bogoPromoName}`
-                            : "Lapangan ini GRATIS (promo beli 1 gratis 1)"
-                          : "Pesan 1 lapangan lagi di tanggal, jam & durasi yang sama → lapangan itu GRATIS 🎉"}
-                      </span>
-                      <Info className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 text-sm">
-                    <BogoExplainerContent promo={bogoPromoInfo} />
-                  </PopoverContent>
-                </Popover>
-              )}
 
               <div className="rounded-2xl bg-blue-50 p-3 text-xs font-medium leading-5 text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
                 {depositAmount > 0
@@ -2204,6 +2101,17 @@ export default function ResourceBookingDetail() {
                 </>
               )}
             </Button>
+            <p className="mt-3 text-center text-xs leading-5 text-slate-500 dark:text-slate-400">
+              Dengan melanjutkan, kamu menyetujui{" "}
+              <a href={`/t/${params.tenant}/terms`} target="_blank" rel="noopener" className="font-semibold text-slate-700 underline underline-offset-2 dark:text-slate-200">
+                Syarat &amp; Ketentuan
+              </a>{" "}
+              dan{" "}
+              <a href={`/t/${params.tenant}/privacy`} target="_blank" rel="noopener" className="font-semibold text-slate-700 underline underline-offset-2 dark:text-slate-200">
+                Kebijakan Privasi
+              </a>{" "}
+              {profile?.name || "tempat ini"}.
+            </p>
           </div>
         </div>
       ) : null}

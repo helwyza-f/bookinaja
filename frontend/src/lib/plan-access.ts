@@ -18,7 +18,6 @@ export type TenantFeatureKey =
   | "manual_payment_verification"
   | "customer_import"
   | "crm_basic"
-  | "pricing_rules_flexible"
   | "advanced_analytics"
   | "whatsapp_blast"
   | "membership_enabled"
@@ -49,7 +48,6 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
     "crm_basic",
   ],
   pro: [
-    "pricing_rules_flexible",
     "advanced_receipt_branding",
     "staff_accounts",
     "role_permissions",
@@ -62,7 +60,6 @@ const PLAN_FEATURES: Record<BillingPlanKey, TenantFeatureKey[]> = {
     "membership_enabled",
   ],
   scale: [
-    "pricing_rules_flexible",
     "advanced_receipt_branding",
     "staff_accounts",
     "role_permissions",
@@ -126,11 +123,6 @@ const FEATURE_META: Record<TenantFeatureKey, FeatureMeta> = {
     label: "CRM Basic",
     shortLabel: "CRM",
     description: "Workspace CRM dasar untuk pelanggan dan campaign.",
-  },
-  pricing_rules_flexible: {
-    label: "Harga jam sibuk & happy hour",
-    shortLabel: "Pricing",
-    description: "Aturan harga yang lebih fleksibel untuk operasional.",
   },
   advanced_analytics: {
     label: "Advanced Analytics",

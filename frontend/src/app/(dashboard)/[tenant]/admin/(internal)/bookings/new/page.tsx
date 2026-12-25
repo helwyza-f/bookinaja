@@ -67,6 +67,7 @@ import {
   shortPackageName,
   UNGROUPED_LABEL,
 } from "@/lib/package-groups";
+import { PackageFirstPicker } from "@/components/booking/package-first-picker";
 import { PackageGroupTabs } from "@/components/booking/package-group-tabs";
 
 type ResourceItem = {
@@ -180,6 +181,10 @@ export default function NewManualBookingPage() {
   // Step pilih unit (paritas mobile _resourceStep): pencarian + filter kategori.
   const [resQuery, setResQuery] = useState("");
   const [resCat, setResCat] = useState("Semua");
+  // Ikut setelan "Alur booking" (Resources > titik tiga), sama dengan halaman pelanggan.
+  const packageFirst = Boolean(
+    profile?.landing_page_config?.sections?.some((s) => s.id === "catalog" && s.variant === "packages"),
+  );
 
   // Form State
   const [selectedResourceId, setSelectedResourceId] = useState("");
@@ -947,7 +952,9 @@ export default function NewManualBookingPage() {
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">
               {currentResource
                 ? (currentResource.category || "Pilih paket, jadwal & pelanggan")
-                : "Pilih unit yang mau dibooking"}
+                : packageFirst
+                  ? "Pilih paket, ruangnya terisi otomatis"
+                  : "Pilih unit yang mau dibooking"}
             </p>
           </div>
         </div>
@@ -955,6 +962,22 @@ export default function NewManualBookingPage() {
         {!selectedResourceId ? (
           /* ===== STEP 1: PILIH UNIT/RESOURCE (grid + cari + kategori) ===== */
           <div className="space-y-3">
+            {packageFirst ? (
+              <PackageFirstPicker
+                resources={resources}
+                onPick={({ resourceId, itemId }) => {
+                  setSelectedResourceId(resourceId);
+                  setSelectedMainId(itemId);
+                  setPickedGroup("");
+                  setSelectedTime("");
+                  setIsCustomStart(false);
+                  setSelectedAddons([]);
+                  setDurationValue(1);
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            ) : (
+            <>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
@@ -1033,6 +1056,8 @@ export default function NewManualBookingPage() {
                   </button>
                 ))}
               </div>
+            )}
+            </>
             )}
           </div>
         ) : (

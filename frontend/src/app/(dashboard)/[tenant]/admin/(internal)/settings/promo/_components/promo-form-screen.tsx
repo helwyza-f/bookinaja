@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -262,7 +263,7 @@ export function PromoFormScreen({
   // sudah dipakai cukup dinonaktifkan agar histori tetap utuh.
   const removePromo = async () => {
     if (!promoId) return;
-    if (!window.confirm(`Hapus promo ${form.code.toUpperCase()}? Belum pernah dipakai, jadi aman.`)) return;
+    if (!(await confirmAction({ title: `Hapus promo ${form.code.toUpperCase()}?`, description: "Promo ini belum pernah dipakai, jadi aman dihapus.", confirmLabel: "Hapus", destructive: true }))) return;
     setDeleting(true);
     try {
       await api.delete(`/admin/settings/promos/${promoId}`);

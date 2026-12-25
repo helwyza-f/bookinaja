@@ -52,15 +52,6 @@ export function useMenuCart() {
 type CartLine = { item: BuilderMenuItem; qty: number; choiceIds?: string[]; options?: string[]; unitPrice?: number };
 const lineUnit = (l: CartLine) => l.unitPrice ?? Number(l.item.price || 0);
 
-// Harga efektif keranjang (aturan harga fleksibel - happy hour/peak). Server
-// authoritative: klien tak menghitung rule sendiri, hanya menampilkan hasil.
-type PricePreview = {
-  base_subtotal: number;
-  grand_total: number;
-  pricing_rule_discount: number; // negatif = turun
-  applied_pricing_rules: { name: string; delta: number }[];
-};
-
 // Stepper qty pada kartu menu, muncul hanya saat ordering aktif & item Ready.
 // [block] → lebar penuh (kartu grid sempit di mobile) agar tombol/stepper rapi
 // & seragam; default compact (varian list).
@@ -161,12 +152,6 @@ export function MenuOrderProvider({
   const [guestPhone, setGuestPhone] = useState("");
   const [nameError, setNameError] = useState("");
   const [phoneError, setPhoneError] = useState("");
-  // Preview harga efektif (aturan fleksibel). pricingRuleSeen: pernah kena rule,
-  // agar teks "memeriksa harga" hanya muncul bila memang relevan.
-  const [pricePreview, setPricePreview] = useState<PricePreview | null>(null);
-  const [priceChecking, setPriceChecking] = useState(false);
-  const [priceCheckFailed, setPriceCheckFailed] = useState(false);
-  const [pricingRuleSeen, setPricingRuleSeen] = useState(false);
   // Pesanan tamu terakhir dari perangkat ini di tenant ini → pintasan "lihat
   // pesanan" (sesi perangkat, tanpa login/OTP).
   const [recentOrderUrl, setRecentOrderUrl] = useState("");
@@ -283,8 +268,6 @@ export function MenuOrderProvider({
   const cartLines = Object.values(lines);
   const count = cartLines.reduce((sum, l) => sum + l.qty, 0);
   const total = cartLines.reduce((sum, l) => sum + l.qty * lineUnit(l), 0);
-  // Tambahan opsi dikecualikan dari aturan harga (sama dgn server).
-  const optionExtra = cartLines.reduce((sum, l) => sum + l.qty * (lineUnit(l) - Number(l.item.price || 0)), 0);
   const addWithOptions = (parent: BuilderMenuItem, choiceIds: string[], qty: number, variantId?: string) => {
     // Varian terpilih = baris item sendiri (harga varian; opsi ikut induk).
     const v = parent.variants?.find((x) => x.id === variantId && x.id !== parent.id);
@@ -305,56 +288,6 @@ export function MenuOrderProvider({
       delete next[key];
       return next;
     });
-
-  // Preview harga efektif ke server (debounce) tiap subtotal berubah. Display-only:
-  // total final tetap dihitung server saat order dibuat.
-  useEffect(() => {
-    if (total <= 0 || !config.tenantId) {
-      setPricePreview(null);
-      setPriceChecking(false);
-      setPriceCheckFailed(false);
-      return;
-    }
-    let alive = true;
-    setPriceChecking(true);
-    setPriceCheckFailed(false);
-    const t = setTimeout(async () => {
-      try {
-        const res = await api.post("/public/pricing/preview", {
-          tenant_id: config.tenantId,
-          subtotal: total,
-          option_extra: optionExtra,
-        });
-        if (!alive) return;
-        const data = (res.data || {}) as Partial<PricePreview>;
-        const preview: PricePreview = {
-          base_subtotal: Number(data.base_subtotal || 0),
-          grand_total: Number(data.grand_total || 0),
-          pricing_rule_discount: Number(data.pricing_rule_discount || 0),
-          applied_pricing_rules: Array.isArray(data.applied_pricing_rules)
-            ? data.applied_pricing_rules
-            : [],
-        };
-        setPricePreview(preview);
-        if (preview.pricing_rule_discount !== 0 && preview.applied_pricing_rules.length > 0) {
-          setPricingRuleSeen(true);
-        }
-      } catch {
-        if (alive) setPriceCheckFailed(true);
-      } finally {
-        if (alive) setPriceChecking(false);
-      }
-    }, 300);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [total, optionExtra, config.tenantId]);
-
-  const ruleDiscount = pricePreview?.pricing_rule_discount ?? 0;
-  const appliedRules = pricePreview?.applied_pricing_rules ?? [];
-  const hasRuleEffect = ruleDiscount !== 0 && appliedRules.length > 0;
-  const effectiveTotal = hasRuleEffect ? pricePreview!.grand_total : total;
 
   const payFirst = config.paymentTiming !== "pay_later";
   // Tak ada cara bayar dari HP → jangan arahkan ke layar bayar online.
@@ -552,7 +485,7 @@ export function MenuOrderProvider({
               {count} item{dineIn ? ` · ${tableName}` : ""}
             </span>
             <span className="text-sm font-black tabular-nums">
-              Rp{effectiveTotal.toLocaleString("id-ID")}
+              Rp{total.toLocaleString("id-ID")}
             </span>
           </button>
         </div>
@@ -643,62 +576,11 @@ export function MenuOrderProvider({
                 </div>
               ))}
             </div>
-            <div className="my-3 space-y-2 border-t border-slate-200 pt-3 dark:border-white/10">
-              <div className="flex items-center justify-between text-sm">
-                <span
-                  className={cn(
-                    hasRuleEffect
-                      ? "font-semibold text-slate-500 dark:text-slate-400"
-                      : "font-black text-slate-900 dark:text-white",
-                  )}
-                >
-                  {hasRuleEffect ? "Subtotal" : "Total"}
-                </span>
-                <span
-                  className={cn(
-                    "tabular-nums",
-                    hasRuleEffect
-                      ? "font-semibold text-slate-500 line-through dark:text-slate-400"
-                      : "font-black",
-                  )}
-                  style={hasRuleEffect ? undefined : { color: primaryColor }}
-                >
-                  Rp{total.toLocaleString("id-ID")}
-                </span>
-              </div>
-              {hasRuleEffect ? (
-                <>
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="min-w-0 flex-1 truncate font-semibold text-slate-600 dark:text-slate-300">
-                      {appliedRules.map((r) => r.name).join(" • ")}
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 font-bold tabular-nums",
-                        ruleDiscount < 0
-                          ? "text-amber-600 dark:text-amber-400"
-                          : "text-slate-600 dark:text-slate-300",
-                      )}
-                    >
-                      {ruleDiscount < 0 ? "−" : "+"}Rp
-                      {Math.abs(ruleDiscount).toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm font-black">
-                    <span>Total</span>
-                    <span className="tabular-nums" style={{ color: primaryColor }}>
-                      Rp{effectiveTotal.toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                </>
-              ) : null}
-              {pricingRuleSeen && (priceChecking || priceCheckFailed) ? (
-                <p className="text-[11px] leading-4 text-slate-400">
-                  {priceChecking
-                    ? "Memeriksa harga akhir…"
-                    : "Harga akhir dikonfirmasi saat pesanan dibuat."}
-                </p>
-              ) : null}
+            <div className="my-3 flex items-center justify-between border-t border-slate-200 pt-3 text-sm font-black dark:border-white/10">
+              <span className="text-slate-900 dark:text-white">Total</span>
+              <span className="tabular-nums" style={{ color: primaryColor }}>
+                Rp{total.toLocaleString("id-ID")}
+              </span>
             </div>
             {!loggedIn ? (
               <div className="mb-3 space-y-3">
@@ -778,7 +660,7 @@ export function MenuOrderProvider({
               ) : takeawayClosed ? (
                 "Pesan dari rumah belum tersedia"
               ) : (
-                `${payInApp ? "Pesan & bayar" : payFirst ? "Pesan" : "Kirim pesanan"} • Rp${effectiveTotal.toLocaleString("id-ID")}`
+                `${payInApp ? "Pesan & bayar" : payFirst ? "Pesan" : "Kirim pesanan"} • Rp${total.toLocaleString("id-ID")}`
               )}
             </Button>
             {!loggedIn ? (

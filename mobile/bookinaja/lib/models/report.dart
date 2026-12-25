@@ -790,7 +790,7 @@ class ReportBundle {
   /// (tampilkan "-", jangan NaN/-100%).
   static double? deltaPct(int current, int previous) {
     if (previous == 0) return null;
-    return (current - previous) / previous * 100;
+    return (current - previous) / previous.abs() * 100;
   }
 
   static List<TxnRow> parseTxns(dynamic res) {

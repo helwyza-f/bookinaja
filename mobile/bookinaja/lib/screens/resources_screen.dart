@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/admin_resource.dart';
+import '../repositories/catalog_repository.dart';
 import '../repositories/resource_admin_repository.dart';
+import '../repositories/settings_repository.dart';
 import '../state/resource_admin_controller.dart';
 import '../state/auth_controller.dart';
 import '../models/permissions.dart';
 import '../theme.dart';
+import '../widgets/booking_flow_sheet.dart';
 import '../widgets/category_chip_picker.dart';
 import '../ui/haptics.dart';
 import '../ui/toast.dart';
@@ -26,7 +29,11 @@ class ResourcesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (ctx) => ResourcesController(ctx.read<ResourceAdminRepository>()),
+      create: (ctx) => ResourcesController(
+        ctx.read<ResourceAdminRepository>(),
+        ctx.read<SettingsRepository>(),
+        ctx.read<CatalogRepository>(),
+      ),
       child: const _View(),
     );
   }
@@ -39,6 +46,7 @@ class _View extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.watch<ResourcesController>();
     final canCreate = context.watch<AuthController>().can(Perm.resourcesCreate);
+    final canReorder = c.items.length > 1 && context.watch<AuthController>().can(Perm.resourcesUpdate);
     return Scaffold(
       backgroundColor: BK.bg,
       appBar: AppBar(
@@ -48,14 +56,26 @@ class _View extends StatelessWidget {
         title: const Text('Resource',
             style: BKText.title),
         actions: [
-          if (c.items.length > 1 && context.watch<AuthController>().can(Perm.resourcesUpdate))
+          if (c.reordering)
             TextButton.icon(
               onPressed: c.toggleReorder,
-              icon: Icon(c.reordering ? Icons.check_rounded : Icons.swap_vert_rounded, color: BK.accent),
-              label: Text(c.reordering ? 'Selesai' : 'Atur urutan',
-                  style: const TextStyle(color: BK.accent, fontWeight: FontWeight.w700)),
+              icon: const Icon(Icons.check_rounded, color: BK.accent),
+              label: const Text('Selesai', style: TextStyle(color: BK.accent, fontWeight: FontWeight.w700)),
+            )
+          else if (canReorder || c.packageFirst != null)
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Pengaturan lain',
+              icon: const Icon(Icons.more_vert_rounded, color: BK.ink2),
+              color: BK.card,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BK.r14)),
+              onSelected: (run) => run(),
+              itemBuilder: (_) => [
+                if (canReorder) _menuItem(Icons.swap_vert_rounded, 'Atur urutan', c.toggleReorder),
+                if (c.packageFirst != null)
+                  _menuItem(Icons.format_list_numbered_rounded, 'Alur booking', () => _bookingFlow(context, c)),
+              ],
             ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: (c.state.hasData && canCreate && !c.reordering)
@@ -107,6 +127,31 @@ class _View extends StatelessWidget {
                   ),
       ),
     );
+  }
+
+  PopupMenuItem<VoidCallback> _menuItem(IconData icon, String label, VoidCallback run) => PopupMenuItem(
+        value: run,
+        child: Row(children: [
+          Icon(icon, size: 20, color: BK.ink2),
+          const SizedBox(width: 12),
+          Text(label, style: BKText.bodyMd),
+        ]),
+      );
+
+  Future<void> _bookingFlow(BuildContext context, ResourcesController c) async {
+    final saved = await showBookingFlowSheet(
+      context,
+      packageFirst: c.packageFirst ?? false,
+      onSave: (next) async {
+        final ok = await c.setPackageFirst(next);
+        if (!ok && context.mounted) BkToast.error(context, 'Gagal menyimpan pilihan');
+        return ok;
+      },
+    );
+    if (saved == true && context.mounted) {
+      BkToast.success(
+          context, c.packageFirst! ? 'Booking sekarang mulai dari paket' : 'Booking sekarang mulai dari ruang');
+    }
   }
 
   Widget _resourceList(BuildContext context, ResourcesController c, double topPad) {

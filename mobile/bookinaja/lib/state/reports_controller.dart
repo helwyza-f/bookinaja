@@ -108,6 +108,9 @@ class ReportsController extends ChangeNotifier {
   String channel = 'all';
   bool get selectable => canBooking && canPos;
   String? get lockedChannel => selectable ? null : (canPos ? 'pos' : (canBooking ? 'booking' : null));
+  /// Laba (diterima − biaya) hanya bermakna bila angkanya mencakup seluruh
+  /// bisnis: kanal Semua, atau bisnis yang memang cuma punya satu kanal.
+  bool get showProfit => fullReports && (channel == 'all' || !selectable);
   /// Bagian khusus booking disembunyikan (kanal Kasir).
   bool get cashierOnly => channel == 'pos';
   /// Bagian khusus kasir disembunyikan (kanal Booking).
@@ -228,7 +231,7 @@ class ReportsController extends ChangeNotifier {
           prevFrom: prev.from,
           prevTo: prev.to,
           pageSize: _pageSize,
-          withExpenses: fullReports && channel == 'all',
+          withExpenses: showProfit,
         );
         st.overview = AsyncValue.data(bundle);
         st.prevSummary = prevSummary;

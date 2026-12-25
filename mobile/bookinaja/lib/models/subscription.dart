@@ -155,7 +155,6 @@ const kSellablePlans = <PlanDef>[
       'Akun staf + atur hak akses',
       'Stok & resep (bahan otomatis terpotong)',
       'Loyalti: kartu stempel, member, reward',
-      'Harga fleksibel (happy hour / jam sibuk)',
       'Analitik lanjutan & branding nota',
       'Unit tanpa batas',
     ],

@@ -82,7 +82,6 @@ Untuk bisnis yang ingin bukan cuma rapi, tapi juga membangun repeat purchase, me
 | Import customer | No | Yes | Yes |
 | Unlimited customer records | No | Yes | Yes |
 | WhatsApp blast / reminder dasar | No | Yes | Yes |
-| Pricing rules lebih fleksibel | No | Yes | Yes |
 | CRM visibility dasar | No | Yes | Yes |
 | Priority onboarding | No | Basic | High |
 | Priority support | No | Basic | High |

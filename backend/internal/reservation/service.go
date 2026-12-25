@@ -24,7 +24,6 @@ import (
 	"github.com/helwiza/backend/internal/platform/fonnte"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
 	"github.com/helwiza/backend/internal/platform/wamsg"
-	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/tenant"
@@ -41,7 +40,6 @@ type Service struct {
 	custNotifier    customerNotifier
 	staffNotifier   staffNotifier
 	loyaltyFlusher  loyaltyFlusher
-	pricing         *pricing.Engine
 	calendarKicker  calendarKicker
 }
 
@@ -505,7 +503,6 @@ func NewService(r *Repository, resRepo *resource.Repository, custSvc *customer.S
 		promoService:    promoSvc,
 		deviceService:   deviceSvc,
 		realtime:        realtime,
-		pricing:         pricing.New(r.db),
 	}
 }
 
@@ -569,33 +566,7 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	end := addBookingUnits(start, req.Duration, unitMinutes, previewPriceUnit, tenantLocation)
 	localStart, _ := bookingWindowInLocation(start, end, tenantLocation)
 
-	// Aturan harga fleksibel (Pro): hanya pada harga baris DASAR (bukan add-on),
-	// SEBELUM promo. Dorman bila plan tak berhak (harga kembali base).
-	// Preview: resolve status member via nomor HP (opsional) agar harga member
-	// tampil sebelum commit; tanpa nomor → harga non-member.
-	isMember := s.repo.IsMemberByPhone(ctx, tID, req.CustomerPhone)
-	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
-	pricingRuleDiscount := effBase - baseLine
-	grandTotal := effBase + addOnTotal
-
-	// Promo BOGO (beli 1 gratis 1 lintas-booking). Preview: resolve customer via
-	// nomor HP untuk menghitung pasangan di slot sama; gratis → nolkan harga
-	// lapangan (effBase), add-on tetap ditagih.
-	bogoFree := false
-	bogoNextFree := false
-	var bogoPromoName string
-	// Preview: custID nil (belum teridentifikasi) tetap dihitung dgn n=0 agar
-	// nudge "pesan 1 lagi" muncul untuk booking pertama.
-	custID, _ := s.repo.CustomerIDByPhone(ctx, tID, req.CustomerPhone)
-	bogoFree, bogoNextFree, bogoPromoName = s.bogoProgressForBooking(ctx, tID, custID, start, end, localStart)
-	if bogoFree {
-		grandTotal -= effBase
-		pricingRuleDiscount -= effBase
-		appliedRules = append(appliedRules, pricing.Applied{Name: bogoPromoName, Delta: -effBase})
-		if grandTotal < 0 {
-			grandTotal = 0
-		}
-	}
+	grandTotal := baseLine + addOnTotal
 
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
@@ -663,21 +634,16 @@ func (s *Service) PreviewBooking(ctx context.Context, req PreviewBookingReq) (*B
 	}
 
 	return &BookingPreviewResult{
-		RangeAvailable:      rangeAvailable,
-		GrandTotal:          grandTotal,
-		OriginalGrandTotal:  originalGrandTotal,
-		DiscountAmount:      discountAmount,
-		DepositAmount:       depositAmount,
-		BalanceDue:          balanceDue,
-		AmountDueNow:        amountDueNow,
-		PaymentMode:         policy.Mode,
-		Timezone:            tenantLocation.String(),
-		BaseSubtotal:        baseLine,
-		PricingRuleDiscount: pricingRuleDiscount,
-		AppliedPricingRules: appliedRules,
-		BogoFree:            bogoFree,
-		BogoNextFree:        bogoNextFree,
-		BogoPromoName:       bogoPromoName,
+		RangeAvailable:     rangeAvailable,
+		GrandTotal:         grandTotal,
+		OriginalGrandTotal: originalGrandTotal,
+		DiscountAmount:     discountAmount,
+		DepositAmount:      depositAmount,
+		BalanceDue:         balanceDue,
+		AmountDueNow:       amountDueNow,
+		PaymentMode:        policy.Mode,
+		Timezone:           tenantLocation.String(),
+		BaseSubtotal:       baseLine,
 	}, nil
 }
 
@@ -845,33 +811,7 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		}
 	}
 
-	// Aturan harga fleksibel (Pro) - hanya pada harga baris DASAR (bukan add-on),
-	// SEBELUM promo. Dorman bila plan tak berhak. Snapshot disimpan agar nota/
-	// laporan/refund konsisten walau aturan diubah kemudian.
-	isMember := s.repo.IsMember(ctx, tID, cust.ID)
-	effBase, appliedRules := s.applyTenantPricingRules(ctx, tID, rID, localStart, baseLine, isMember)
-	pricingRuleDiscount := effBase - baseLine
-	grandTotal := effBase + addOnTotal
-
-	// Promo BOGO (beli 1 gratis 1 lintas-booking). Booking ini melengkapi pasangan
-	// di slot sama milik customer yang sama → lapangan GRATIS (nolkan effBase).
-	// Masuk snapshot pricing agar nota/laporan konsisten. Add-on tetap ditagih.
-	bogoFree, bogoPromoName := s.bogoFreeForBooking(ctx, tID, cust.ID, start, end, localStart)
-	if bogoFree {
-		grandTotal -= effBase
-		pricingRuleDiscount -= effBase
-		appliedRules = append(appliedRules, pricing.Applied{Name: bogoPromoName, Delta: -effBase})
-		if grandTotal < 0 {
-			grandTotal = 0
-		}
-	}
-
-	var pricingRuleSnapshot JSONB
-	if len(appliedRules) > 0 {
-		if raw, mErr := json.Marshal(appliedRules); mErr == nil {
-			pricingRuleSnapshot = JSONB(raw)
-		}
-	}
+	grandTotal := baseLine + addOnTotal
 
 	originalGrandTotal := grandTotal
 	discountAmount := 0.0
@@ -997,8 +937,6 @@ func (s *Service) Create(ctx context.Context, req CreateBookingReq, isManualWalk
 		DiscountAmount:      discountAmount,
 		PromoSnapshot:       promoSnapshot,
 		BaseSubtotal:        baseLine,
-		PricingRuleDiscount: pricingRuleDiscount,
-		PricingRuleSnapshot: pricingRuleSnapshot,
 		LoyaltyPointsUsed:   loyaltyPointsUsed,
 		LoyaltyRewardValue:  loyaltyRewardValue,
 		LoyaltyRewardCardID: loyaltyRewardCardID,
@@ -1291,37 +1229,7 @@ func (s *Service) UpdateStatus(ctx context.Context, id, tenantID, status string,
 			"Booking dibatalkan", "Customer membatalkan reservasi. Slot kembali kosong.", data)
 	}
 
-	// Re-evaluasi BOGO: bila yang dibatalkan leg "beli" (berbayar), batalkan leg
-	// gratis pasangannya yang jadi yatim. Leg gratis grand<=0 → tak memicu rekursi.
-	if status == "cancelled" && booking.GrandTotal > 0 {
-		s.revokeOrphanedBogoFree(ctx, tID, booking.CustomerID, booking.StartTime, booking.EndTime)
-	}
-
 	return nil
-}
-
-// revokeOrphanedBogoFree membatalkan leg gratis BOGO yang kehilangan pasangan
-// "beli" di slot ini, lalu emit realtime + notif per leg yang dibatalkan.
-func (s *Service) revokeOrphanedBogoFree(ctx context.Context, tenantID, customerID uuid.UUID, start, end time.Time) {
-	orphans, err := s.repo.ReevaluateBogoFreeAtSlot(ctx, tenantID, customerID, start, end)
-	if err != nil || len(orphans) == 0 {
-		return
-	}
-	s.customerService.InvalidateTenantCache(ctx, tenantID)
-	for _, o := range orphans {
-		if detail, derr := s.repo.FindByID(ctx, o.ID, tenantID); derr == nil {
-			s.emitBookingRealtime(ctx, "booking.cancelled", detail, map[string]any{"actor_type": "system"})
-		}
-		if s.deviceService != nil {
-			_ = s.deviceService.EnqueueStandbyByResource(ctx, tenantID.String(), o.ResourceID.String())
-		}
-		if s.custNotifier != nil && customerID != uuid.Nil {
-			go s.custNotifier.NotifyCustomer(context.Background(), customerID, "booking_cancelled",
-				"Booking gratis dibatalkan",
-				"Booking gratis dibatalkan karena booking berbayar pasangannya tidak jadi. Slot kembali kosong.",
-				map[string]string{"booking_id": o.ID.String()})
-		}
-	}
 }
 
 // Reschedule memindahkan jam/tanggal booking (resource tetap sama) tanpa
