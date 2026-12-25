@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, FileText, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://api.bookinaja.local:8080/api/v1";
@@ -12,16 +13,15 @@ type SiteProfile = {
   slug?: string;
   logo_url?: string;
   whatsapp_number?: string;
-  primary_color?: string;
   is_published?: boolean;
   fnb_published?: boolean;
   terms_content?: string;
   privacy_content?: string;
 };
 
-const LABEL: Record<LegalKind, { title: string; short: string }> = {
-  terms: { title: "Syarat & Ketentuan", short: "syarat & ketentuan" },
-  privacy: { title: "Kebijakan Privasi", short: "kebijakan privasi" },
+const LABEL: Record<LegalKind, { title: string }> = {
+  terms: { title: "Syarat & Ketentuan" },
+  privacy: { title: "Kebijakan Privasi" },
 };
 
 async function getProfile(slug: string): Promise<SiteProfile | null> {
@@ -45,11 +45,13 @@ function isLive(p: SiteProfile): boolean {
 
 // ---- Teks bebas tenant → blok dokumen ----
 
+type ListItem = { text: string; sub: string[] };
+
 type Block =
   | { type: "h"; text: string }
   | { type: "p"; text: string }
-  | { type: "ul"; items: string[] }
-  | { type: "ol"; items: string[] };
+  | { type: "ul"; items: ListItem[] }
+  | { type: "ol"; items: ListItem[] };
 
 const BULLET = /^\s*(?:[-–•*·]|\.(?=\S))\s*/;
 const NUMBERED = /^\s*\d{1,2}[.)]\s+/;
@@ -57,24 +59,30 @@ const NUMBERED = /^\s*\d{1,2}[.)]\s+/;
 /**
  * Pemilik menulis bebas di textarea. Kenali pola umum supaya rapi:
  * "# Judul" / baris pendek berakhiran ":" → subjudul, "- x" / "• x" / ".x" →
- * daftar, "1. x" → daftar bernomor, sisanya paragraf.
+ * daftar, "1. x" → daftar bernomor, sisanya paragraf. Poin berakhiran ":"
+ * menampung poin ".x" sesudahnya sebagai anak daftar.
  */
 function parseContent(text: string): Block[] {
   const blocks: Block[] = [];
   const push = (kind: "ul" | "ol", item: string) => {
     const last = blocks[blocks.length - 1];
-    if (last && last.type === kind) last.items.push(item);
-    else blocks.push({ type: kind, items: [item] });
+    if (last && last.type === kind) last.items.push({ text: item, sub: [] });
+    else blocks.push({ type: kind, items: [{ text: item, sub: [] }] });
   };
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
+    // "Batas waktu :" → "Batas waktu:"
+    const line = raw.trim().replace(/\s+:$/, ":");
+    if (!line || /^[-–•*·]$/.test(line)) continue;
     if (/^#{1,6}\s+/.test(line)) {
       blocks.push({ type: "h", text: line.replace(/^#{1,6}\s+/, "") });
     } else if (NUMBERED.test(line)) {
       push("ol", line.replace(NUMBERED, ""));
-    } else if (BULLET.test(line) && line.replace(BULLET, "").length > 0) {
-      push("ul", line.replace(BULLET, ""));
+    } else if (BULLET.test(line)) {
+      const item = line.replace(BULLET, "");
+      const last = blocks[blocks.length - 1];
+      const parent = last && "items" in last ? last.items[last.items.length - 1] : undefined;
+      if (line.startsWith(".") && parent?.text.endsWith(":")) parent.sub.push(item);
+      else push("ul", item);
     } else if (line.endsWith(":") && line.length <= 80) {
       blocks.push({ type: "h", text: line.slice(0, -1).trim() });
     } else {
@@ -82,6 +90,26 @@ function parseContent(text: string): Block[] {
     }
   }
   return blocks;
+}
+
+function LegalList({ block }: { block: Extract<Block, { items: ListItem[] }> }) {
+  const Tag = block.type;
+  return (
+    <Tag className={cn("space-y-2.5 pl-5 marker:text-slate-400", Tag === "ol" ? "list-decimal" : "list-disc")}>
+      {block.items.map((item, i) => (
+        <li key={i} className="pl-1.5">
+          {item.text}
+          {item.sub.length ? (
+            <ul className="mt-2 list-[circle] space-y-1.5 pl-5 marker:text-slate-400">
+              {item.sub.map((sub, j) => (
+                <li key={j} className="pl-1">{sub}</li>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </Tag>
+  );
 }
 
 function waLink(num?: string): string | null {
@@ -103,130 +131,80 @@ export async function TenantLegalPage({ slug, kind }: { slug: string; kind: Lega
 
   const name = profile.name?.trim() || "Bisnis ini";
   const content = (kind === "terms" ? profile.terms_content : profile.privacy_content)?.trim();
-  const other: LegalKind = kind === "terms" ? "privacy" : "terms";
   const wa = waLink(profile.whatsapp_number);
-  const platformHref = kind === "terms" ? "/terms" : "/privacy";
-  const blocks = content ? parseContent(content) : [];
+  const link = "font-medium text-blue-600 underline underline-offset-4 dark:text-blue-400";
 
+  // Teks dulu, tanpa kartu dan hiasan: selaras dengan halaman kebijakan Bookinaja.
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-10 border-b border-slate-200/70 bg-white/85 backdrop-blur dark:border-white/10 dark:bg-slate-950/85">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-3">
+    <div className="min-h-screen bg-white dark:bg-slate-950">
+      <header className="border-b border-slate-200 dark:border-white/10">
+        <div className="mx-auto max-w-2xl px-5">
           <Link
             href={`/t/${slug}`}
-            className="flex min-w-0 flex-1 items-center gap-3 text-sm font-semibold text-slate-900 dark:text-white"
+            className="flex min-h-14 items-center gap-2.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0 text-slate-400" />
-            {profile.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.logo_url} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
-            ) : (
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">
-                {name.charAt(0).toUpperCase()}
-              </span>
-            )}
+            <ArrowLeft aria-hidden className="h-4 w-4 shrink-0" />
             <span className="truncate">{name}</span>
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 pb-20 pt-10 md:pt-14">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600">
-          {kind === "terms" ? <FileText className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-          {LABEL[kind].title}
-        </div>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl dark:text-white">
-          {LABEL[kind].title} {name}
-        </h1>
-        <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-400">
-          {content
-            ? `Berlaku untuk setiap booking dan transaksi di ${name}. Mohon dibaca sebelum memesan.`
-            : `${name} belum menuliskan ${LABEL[kind].short} khusus. Yang berlaku adalah ${LABEL[kind].short} umum platform Bookinaja, tempat ${name} menerima booking dan pembayaran.`}
+      <main className="mx-auto max-w-2xl px-5 pb-20 pt-10 md:pt-14">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 md:text-4xl dark:text-white">{LABEL[kind].title}</h1>
+        <p className="mt-3 text-base leading-7 text-slate-600 dark:text-slate-400">
+          Berlaku untuk booking di {name}.
         </p>
 
-        {content ? (
-          <article className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-10 dark:border-white/10 dark:bg-slate-900">
-            <div className="space-y-4 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
-              {blocks.map((b, i) =>
-                b.type === "h" ? (
-                  <h2 key={i} className="pt-3 text-lg font-bold text-slate-900 first:pt-0 dark:text-white">
-                    {b.text}
-                  </h2>
-                ) : b.type === "p" ? (
-                  <p key={i}>{b.text}</p>
-                ) : b.type === "ul" ? (
-                  <ul key={i} className="space-y-2">
-                    {b.items.map((it, j) => (
-                      <li key={j} className="flex gap-3">
-                        <span className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                        <span>{it}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <ol key={i} className="space-y-2">
-                    {b.items.map((it, j) => (
-                      <li key={j} className="flex gap-3">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600 dark:bg-blue-500/15">
-                          {j + 1}
-                        </span>
-                        <span className="pt-0.5">{it}</span>
-                      </li>
-                    ))}
-                  </ol>
-                ),
+        <nav aria-label="Halaman kebijakan" className="mt-8 flex gap-6 border-b border-slate-200 dark:border-white/10">
+          {(["terms", "privacy"] as const).map((k) => (
+            <Link
+              key={k}
+              href={`/t/${slug}/${k}`}
+              aria-current={k === kind ? "page" : undefined}
+              className={cn(
+                "-mb-px border-b-2 pb-3 text-sm font-medium transition-colors",
+                k === kind
+                  ? "border-slate-900 text-slate-900 dark:border-white dark:text-white"
+                  : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white",
               )}
-            </div>
-          </article>
-        ) : (
-          <Link
-            href={platformHref}
-            className="mt-8 flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-white/10 dark:bg-slate-900"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15">
-              {kind === "terms" ? <FileText className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-slate-900 dark:text-white">{LABEL[kind].title} Bookinaja</span>
-              <span className="block text-sm text-slate-500">Aturan booking, pembayaran, pembatalan, dan data pribadi</span>
-            </span>
-            <ArrowUpRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </Link>
-        )}
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          {wa ? (
-            <a
-              href={wa}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm transition hover:border-emerald-300 dark:border-white/10 dark:bg-slate-900"
             >
-              <MessageCircle className="h-5 w-5 shrink-0 text-emerald-600" />
-              <span>
-                <span className="block font-semibold text-slate-900 dark:text-white">Ada pertanyaan?</span>
-                <span className="block text-slate-500">Chat {name} di WhatsApp</span>
-              </span>
-            </a>
-          ) : null}
-          <Link
-            href={`/t/${slug}/${other}`}
-            className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm transition hover:border-blue-300 dark:border-white/10 dark:bg-slate-900"
-          >
-            {other === "terms" ? <FileText className="h-5 w-5 shrink-0 text-blue-600" /> : <ShieldCheck className="h-5 w-5 shrink-0 text-blue-600" />}
-            <span>
-              <span className="block font-semibold text-slate-900 dark:text-white">{LABEL[other].title}</span>
-              <span className="block text-slate-500">{name}</span>
-            </span>
-          </Link>
-        </div>
+              {LABEL[k].title}
+            </Link>
+          ))}
+        </nav>
 
-        <p className="mt-10 text-center text-xs text-slate-400">
-          Booking & pembayaran {name} diproses lewat{" "}
-          <Link href="/" className="font-semibold text-slate-500 hover:text-blue-600">
-            Bookinaja
-          </Link>
-        </p>
+        <article className="mt-8 space-y-4 break-words text-base leading-7 text-slate-700 dark:text-slate-300">
+          {content ? (
+            parseContent(content).map((b, i) =>
+              b.type === "h" ? (
+                <h2 key={i} className="pt-4 text-lg font-semibold text-slate-900 first:pt-0 dark:text-white">
+                  {b.text}
+                </h2>
+              ) : b.type === "p" ? (
+                <p key={i}>{b.text}</p>
+              ) : (
+                <LegalList key={i} block={b} />
+              ),
+            )
+          ) : (
+            <p>
+              {name} mengikuti{" "}
+              <Link href={kind === "terms" ? "/terms" : "/privacy"} className={link}>
+                {LABEL[kind].title} Bookinaja
+              </Link>
+              , platform yang dipakai untuk menerima booking dan pembayaran.
+            </p>
+          )}
+        </article>
+
+        {wa ? (
+          <p className="mt-12 border-t border-slate-200 pt-6 text-sm leading-6 text-slate-600 dark:border-white/10 dark:text-slate-400">
+            Ada yang belum jelas?{" "}
+            <a href={wa} target="_blank" rel="noreferrer" className={link}>
+              Tanya {name} lewat WhatsApp
+            </a>
+          </p>
+        ) : null}
       </main>
     </div>
   );

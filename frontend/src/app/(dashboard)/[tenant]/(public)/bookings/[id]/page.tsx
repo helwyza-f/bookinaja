@@ -2204,6 +2204,17 @@ export default function ResourceBookingDetail() {
                 </>
               )}
             </Button>
+            <p className="mt-3 text-center text-xs leading-5 text-slate-500 dark:text-slate-400">
+              Dengan melanjutkan, kamu menyetujui{" "}
+              <a href={`/t/${params.tenant}/terms`} target="_blank" rel="noopener" className="font-semibold text-slate-700 underline underline-offset-2 dark:text-slate-200">
+                Syarat &amp; Ketentuan
+              </a>{" "}
+              dan{" "}
+              <a href={`/t/${params.tenant}/privacy`} target="_blank" rel="noopener" className="font-semibold text-slate-700 underline underline-offset-2 dark:text-slate-200">
+                Kebijakan Privasi
+              </a>{" "}
+              {profile?.name || "tempat ini"}.
+            </p>
           </div>
         </div>
       ) : null}
