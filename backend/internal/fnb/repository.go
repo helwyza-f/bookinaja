@@ -13,29 +13,15 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/helwiza/backend/internal/inventory"
-	"github.com/helwiza/backend/internal/pricing"
 )
 
 type Repository struct {
-	db      *sqlx.DB
-	rdb     *redis.Client
-	pricing *pricing.Engine // aturan harga fleksibel (happy hour/peak)
+	db  *sqlx.DB
+	rdb *redis.Client
 }
 
 func NewRepository(db *sqlx.DB, rdb *redis.Client) *Repository {
-	return &Repository{db: db, rdb: rdb, pricing: pricing.New(db)}
-}
-
-// resolveTenantLocation memuat zona waktu tenant untuk evaluasi jam aturan harga.
-func (r *Repository) resolveTenantLocation(ctx context.Context, tenantID uuid.UUID) *time.Location {
-	var tz string
-	if err := r.db.GetContext(ctx, &tz,
-		`SELECT COALESCE(timezone, '') FROM tenants WHERE id = $1 LIMIT 1`, tenantID); err == nil {
-		if loc, lErr := time.LoadLocation(strings.TrimSpace(tz)); lErr == nil {
-			return loc
-		}
-	}
-	return time.Local
+	return &Repository{db: db, rdb: rdb}
 }
 
 func (r *Repository) menuCacheKey(tenantID uuid.UUID, search string) string {
@@ -345,47 +331,30 @@ func (r *Repository) CreateOrder(ctx context.Context, tenantID uuid.UUID, create
 		return nil, fmt.Errorf("minimal pilih satu menu")
 	}
 
-	// Aturan harga fleksibel (Pro): terapkan pada subtotal di jam sekarang (tz
-	// tenant). Dorman/aman → delta 0. Snapshot disimpan utk nota/laporan/audit.
-	base := subtotal
-	ruleDelta := 0.0
-	var ruleSnapshot pricing.JSONB
-	if r.pricing != nil && base > 0 {
-		loc := r.resolveTenantLocation(ctx, tenantID)
-		eff, applied := r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base, false)
-		if len(applied) > 0 && eff != base {
-			ruleDelta = eff - base
-			if raw, mErr := json.Marshal(applied); mErr == nil {
-				ruleSnapshot = pricing.JSONB(raw)
-			}
-		}
-	}
-	grandTotal := base + ruleDelta
+	grandTotal := subtotal
 	if err := confirmExpectedTotal(req.ExpectedTotal, grandTotal); err != nil {
 		return nil, err
 	}
 
 	order := Order{
-		ID:                  orderID,
-		TenantID:            tenantID,
-		BookingID:           bookingID,
-		CustomerID:          customerID,
-		OrderNumber:         orderNumber,
-		Source:              source,
-		Status:              "completed",
-		PaymentStatus:       "settled",
-		PaymentMethod:       paymentMethod,
-		Subtotal:            subtotal,
-		DiscountAmount:      0,
-		BaseSubtotal:        base,
-		PricingRuleDiscount: ruleDelta,
-		PricingRuleSnapshot: ruleSnapshot,
-		GrandTotal:          grandTotal,
-		Notes:               strings.TrimSpace(req.Notes),
-		CreatedByUserID:     createdBy,
-		CompletedAt:         &now,
-		CreatedAt:           now,
-		UpdatedAt:           now,
+		ID:              orderID,
+		TenantID:        tenantID,
+		BookingID:       bookingID,
+		CustomerID:      customerID,
+		OrderNumber:     orderNumber,
+		Source:          source,
+		Status:          "completed",
+		PaymentStatus:   "settled",
+		PaymentMethod:   paymentMethod,
+		Subtotal:        subtotal,
+		DiscountAmount:  0,
+		BaseSubtotal:    subtotal,
+		GrandTotal:      grandTotal,
+		Notes:           strings.TrimSpace(req.Notes),
+		CreatedByUserID: createdBy,
+		CompletedAt:     &now,
+		CreatedAt:       now,
+		UpdatedAt:       now,
 	}
 
 	if _, err := tx.NamedExecContext(ctx, `

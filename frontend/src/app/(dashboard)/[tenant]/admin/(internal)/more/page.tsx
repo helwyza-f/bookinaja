@@ -14,7 +14,6 @@ import {
   Award,
   Banknote,
   Boxes,
-  Clock3,
   Coins,
   Gift,
   LifeBuoy,
@@ -122,8 +121,6 @@ function buildTiles(
     ...(CRM_RETENTION_VISIBLE
       ? [{ section: "growth", href: "/admin/settings/crm", label: "CRM Retensi", hint: "Segmen pelanggan: win-back, VIP, ulang tahun", icon: Megaphone } as TileDef]
       : []),
-    { section: "growth", href: "/admin/settings/pricing-rules", label: "Aturan harga", hint: "Happy hour / peak per jam & hari", icon: Clock3, mode: "booking" },
-    { section: "growth", href: "/admin/settings/bogo-promos", label: "Promo BOGO", hint: "Beli 1 gratis 1 di jam sama", icon: Gift, mode: "booking" },
     { section: "growth", href: "/admin/referral", label: "Ajak teman", hint: "Kalian berdua dapat 1 bulan gratis", icon: Gift },
 
     // ── KEUANGAN ──

@@ -66,10 +66,7 @@ flowchart TD
 ### 3.1 Booking & Reservation Engine
 * **Visual Calendar Grid**: Tampilan kalender intuitif (mode harian/mingguan/bulanan) yang menampilkan ketersediaan slot waktu secara visual.
 * **Resource & Capacity Management**: Pengaturan unit fisik (misal: Lapangan 1, PS5 VIP Room 2, Studio Podcast A) beserta batas kapasitas dan spesifikasinya.
-* **Flexible Pricing Rules**: Pengaturan tarif sewa dinamis berdasarkan:
-  * Hari (*Weekday vs Weekend*).
-  * Jam (*Happy Hour siang vs Jam malam prime-time*).
-  * Paket durasi (Sewa per jam, per 2 jam, atau harian).
+* **Paket per jam & hari**: Tiap paket punya harga dan durasi sendiri, dan bisa dibatasi ke jam atau hari tertentu (misal paket pagi atau paket akhir pekan).
 * **Collision Prevention (Anti-Overbooking)**: Algoritma *distributed locking* pada Redis yang mencegah dua pelanggan melakukan pemesanan di slot detik yang sama.
 * **Buffer Time & Session Prep**: Pengaturan waktu jeda otomatis antar-sesi (misal: jeda 15 menit untuk pembersihan ruangan sebelum sesi berikutnya).
 

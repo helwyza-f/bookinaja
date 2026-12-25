@@ -29,11 +29,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   late Customer _c = widget.customer;
   Future<List<CustomerHistoryItem>>? _history;
   CustomerMembershipInfo? _membership;
-  // Status member harga per-tenant (fitur Pro, BEDA dari kartu stempel di atas).
+  // Status member per-tenant (fitur Pro, BEDA dari kartu stempel di atas).
   // null = tak diketahui / terkunci (403) → toggle disembunyikan.
   bool? _pricingMember;
   DateTime? _memberSince;
-  int _memberPriceRules = 0;
   bool _stampMembersOnly = false;
   bool _pricingMemberBusy = false;
   // Kartu stempel (Program Loyalti terpadu). null = tak ada program stempel aktif.
@@ -184,7 +183,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final member = _pricingMember ?? false;
     final benefits = <String>[
       if (_stampMembersOnly) 'Kumpulkan stempel (Kartu Stempel khusus member)',
-      if (_memberPriceRules > 0) 'Dapat harga member ($_memberPriceRules aturan harga)',
     ];
     return BKCard(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
@@ -268,8 +266,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           Text('Cabut member?', style: BKText.title),
           const SizedBox(height: 8),
           Text(
-            'Stempel yang sudah terkumpul tetap ada, tapi harga member tidak berlaku lagi'
-            '${_stampMembersOnly ? ' dan booking berikutnya tidak menambah stempel' : ''}.',
+            'Stempel yang sudah terkumpul tetap ada'
+            '${_stampMembersOnly ? ', tapi booking berikutnya tidak menambah stempel' : ''}.',
             style: BKText.bodySm.copyWith(color: BK.ink2, height: 1.4),
           ),
           const SizedBox(height: 18),
@@ -308,7 +306,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         setState(() {
           _pricingMember = m.isMember;
           _memberSince = m.since;
-          _memberPriceRules = m.priceRules;
           _stampMembersOnly = m.stampMembersOnly;
         });
       }
@@ -586,8 +583,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         ]),
       );
 
-  /// Toggle member harga per-tenant (fitur Pro). Member dapat tarif khusus
-  /// lewat aturan harga ber-audience "member".
+  /// Penjelasan singkat apa itu member.
   void _explainMember() {
     Widget item(IconData ic, String title, String body) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -616,10 +612,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
           const SizedBox(height: 16),
           item(Icons.local_activity_outlined, 'Kartu stempel khusus member',
               'Bila di Program Loyalti kamu nyalakan "Hanya member terdaftar", cuma member yang dapat stempel.'),
-          item(Icons.sell_outlined, 'Harga member',
-              'Aturan harga dengan sasaran "Member" otomatis berlaku untuk member saat booking/transaksi.'),
           item(Icons.person_remove_outlined, 'Kalau dicabut',
-              'Stempel yang sudah terkumpul tetap ada, tapi harga member & stempel khusus member tidak berlaku lagi.'),
+              'Stempel yang sudah terkumpul tetap ada, tapi stempel khusus member tidak berlaku lagi.'),
           const SizedBox(height: 4),
           SizedBox(
             width: double.infinity,

@@ -19,7 +19,6 @@ import '../repositories/catalog_repository.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customers_repository.dart';
 import '../state/create_booking_controller.dart';
-import '../state/auth_controller.dart';
 import '../state/bookings_controller.dart';
 import '../ui/toast.dart';
 import '../ui/mascot.dart';
@@ -47,8 +46,6 @@ class CreateBookingScreen extends StatelessWidget with FullWidthPage {
         ctx.read<CustomersRepository>(),
         initialResourceId: initialResourceId,
         initialStartMin: initialStartMin,
-        pricingFeatureEnabled: () =>
-            ctx.read<AuthController>().hasFeature('pricing_rules_flexible'),
       )..load(),
       child: const _Flow(),
     );
@@ -746,23 +743,6 @@ class _FlowState extends State<_Flow> {
                                 (a) => c.selectedAddonIds.contains(a.itemId),
                               ))
                                 _lineItem(a.name, 'Rp${rupiah(a.price)}'),
-                              if (c.hasRuleEffect)
-                                _lineItem(
-                                  c.preview!.appliedRules
-                                      .map((r) => r.name)
-                                      .join(' • '),
-                                  '${c.preview!.ruleDiscount < 0 ? '− ' : '+ '}Rp${rupiah(c.preview!.ruleDiscount.abs())}',
-                                  valueColor: c.preview!.ruleDiscount < 0
-                                      ? BK.live
-                                      : BK.ink2,
-                                ),
-                              if (c.previewingPrice || c.previewPriceFailed)
-                                _lineItem(
-                                  'Harga',
-                                  c.previewingPrice
-                                      ? 'Memeriksa harga akhir…'
-                                      : 'Dikonfirmasi saat booking dibuat',
-                                ),
                               if (c.promo?.valid ?? false)
                                 _lineItem(
                                   'Promo ${c.promo!.label}',

@@ -894,7 +894,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Mengatur paket & harga di Bookinaja" },
       {
         type: "p",
-        text: "Di Bookinaja, setiap unit bisa punya banyak paket dengan durasi dan harga berbeda, paket bisa dibatasi pada jam tertentu (misalnya hanya pagi), urutannya bisa diatur sesuai keinginan, dan paket Pro mendukung harga fleksibel untuk jam sibuk maupun happy hour.",
+        text: "Di Bookinaja, setiap unit bisa punya banyak paket dengan durasi dan harga berbeda, paket bisa dibatasi pada jam atau hari tertentu (misalnya paket pagi yang lebih murah atau paket akhir pekan), dan urutannya bisa diatur sesuai keinginan.",
         link: { href: "/aplikasi-booking-studio", label: "Lihat contoh paket di aplikasi booking studio." },
       },
     ],
@@ -1136,7 +1136,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "Bookinaja sebagai alternatif" },
       {
         type: "p",
-        text: "Bookinaja menggabungkan booking online dan kasir. Pelanggan memilih jadwal dan membayar DP lewat link booking, slot terkunci otomatis, lalu pelunasan dan penjualan tambahan dicatat di kasir. Paket Pro mencakup stok dan resep, akun staf, loyalti, dan harga jam sibuk, mulai Rp299.999 per bulan atau Rp2.999.999 per tahun.",
+        text: "Bookinaja menggabungkan booking online dan kasir. Pelanggan memilih jadwal dan membayar DP lewat link booking, slot terkunci otomatis, lalu pelunasan dan penjualan tambahan dicatat di kasir. Paket Pro mencakup stok dan resep, akun staf, loyalti, dan analitik lanjutan, mulai Rp299.999 per bulan atau Rp2.999.999 per tahun.",
       },
       { type: "h2", text: "Kapan tetap pakai Moka?" },
       {
@@ -1208,7 +1208,7 @@ export const blogPosts: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Bookinaja menyediakan semua fitur di atas dalam satu aplikasi: jadwal per lapangan, booking dan DP online, harga jam sibuk, kasir, serta laporan. Bisa dicoba gratis 30 hari.",
+        text: "Bookinaja menyediakan semua fitur di atas dalam satu aplikasi: jadwal per lapangan, booking dan DP online, paket khusus jam atau hari tertentu, kasir, serta laporan. Bisa dicoba gratis 30 hari.",
       },
     ],
     faqs: [
@@ -1279,7 +1279,7 @@ export const blogPosts: BlogPost[] = [
     faqs: [
       {
         q: "Bisa membedakan harga konsol PS4, PS5, atau ruang VIP?",
-        a: "Bisa. Setiap unit punya paket dan harga sendiri, termasuk harga jam sibuk di paket Pro.",
+        a: "Bisa. Setiap unit punya paket dan harga sendiri, dan paket bisa dibatasi pada jam atau hari tertentu.",
       },
       {
         q: "Bagaimana dengan pelanggan yang datang langsung?",
@@ -1506,7 +1506,7 @@ export const blogPosts: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Bookinaja menangani semua itu dalam satu aplikasi: halaman booking, DP online, harga fleksibel, kasir, dan laporan.",
+        text: "Bookinaja menangani semua itu dalam satu aplikasi: halaman booking, DP online, paket per jam atau hari, kasir, dan laporan.",
       },
     ],
     faqs: [
@@ -1616,7 +1616,7 @@ export const blogPosts: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Dengan Bookinaja, link booking bisnismu siap dipasang di bio Instagram, lengkap dengan DP otomatis, harga jam sibuk, dan laporan booking.",
+        text: "Dengan Bookinaja, link booking bisnismu siap dipasang di bio Instagram, lengkap dengan DP otomatis, paket khusus jam atau hari tertentu, dan laporan booking.",
       },
     ],
     faqs: [
@@ -1674,7 +1674,7 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "5. Harga jam ramai dan jam sepi" },
       {
         type: "p",
-        text: "Tarif malam akhir pekan bisa dibuat lebih tinggi, sementara siang hari kerja lebih murah untuk menarik pengunjung. Aturan harga seperti ini sebaiknya otomatis, bukan diingat kasir.",
+        text: "Tarif malam akhir pekan bisa dibuat lebih tinggi, sementara siang hari kerja lebih murah untuk menarik pengunjung. Buat sebagai paket terpisah dengan batas jam dan hari, supaya tidak perlu diingat kasir.",
       },
       {
         type: "p",
@@ -2211,12 +2211,12 @@ export const blogPosts: BlogPost[] = [
       { type: "h2", text: "2. QR order di meja" },
       { type: "p", text: "Saat ramai, pelanggan bisa memesan sendiri lewat QR di meja. Pesanan masuk ke kasir dengan nomor meja yang benar, dan pelayan bisa fokus mengantar makanan." },
       { type: "h2", text: "3. Menu, varian, dan menu habis" },
-      { type: "ul", items: ["Varian seperti tingkat kematangan, level pedas, atau ukuran.", "Menu yang habis bisa disembunyikan seketika.", "Harga khusus untuk jam tertentu, misalnya happy hour."] },
+      { type: "ul", items: ["Varian seperti tingkat kematangan, level pedas, atau ukuran.", "Menu yang habis bisa disembunyikan seketika."] },
       { type: "h2", text: "4. HPP dan stok bahan" },
       { type: "p", text: "Hubungkan menu dengan resep bahan supaya stok berkurang otomatis dan HPP per menu terlihat. Dari situ kamu tahu menu yang paling menguntungkan." },
       { type: "h2", text: "5. Shift kasir dan laporan" },
       { type: "p", text: "Setiap kasir membuka dan menutup shift. Uang laci dicocokkan dengan catatan per metode bayar, sehingga selisih cepat ketahuan." },
-      { type: "p", text: "Bookinaja menggabungkan kasir per meja, QR order, varian menu, harga happy hour, stok bahan, dan laporan shift untuk restoran dan cafe." },
+      { type: "p", text: "Bookinaja menggabungkan kasir per meja, QR order, varian menu, stok bahan, dan laporan shift untuk restoran dan cafe." },
     ],
     faqs: [
       { q: "Apakah restoran kecil perlu QR order?", a: "Tidak wajib, tetapi sangat membantu di jam ramai karena mengurangi antrean dan salah catat pesanan." },

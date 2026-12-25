@@ -311,66 +311,6 @@ func (h *Handler) GetAdvancedAnalytics(c *gin.Context) {
 	c.JSON(http.StatusOK, data)
 }
 
-// ── Aturan harga fleksibel (fitur Pro, di-gate di router) ───────────────────
-func (h *Handler) ListPricingRules(c *gin.Context) {
-	tenantID := c.MustGet("tenantID").(string)
-	rules, err := h.service.ListPricingRules(c.Request.Context(), tenantID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MEMUAT ATURAN HARGA"})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"items": rules})
-}
-
-func (h *Handler) CreatePricingRule(c *gin.Context) {
-	tenantID := c.MustGet("tenantID").(string)
-	var req UpsertPricingRuleReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "PAYLOAD ATURAN HARGA TIDAK VALID"})
-		return
-	}
-	rule, err := h.service.CreatePricingRule(c.Request.Context(), tenantID, req)
-	if err != nil {
-		if errors.Is(err, ErrInvalidPricingRule) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MEMBUAT ATURAN HARGA"})
-		return
-	}
-	c.JSON(http.StatusCreated, rule)
-}
-
-func (h *Handler) UpdatePricingRule(c *gin.Context) {
-	tenantID := c.MustGet("tenantID").(string)
-	id := c.Param("id")
-	var req UpsertPricingRuleReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "PAYLOAD ATURAN HARGA TIDAK VALID"})
-		return
-	}
-	rule, err := h.service.UpdatePricingRule(c.Request.Context(), id, tenantID, req)
-	if err != nil {
-		if errors.Is(err, ErrInvalidPricingRule) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MEMPERBARUI ATURAN HARGA"})
-		return
-	}
-	c.JSON(http.StatusOK, rule)
-}
-
-func (h *Handler) DeletePricingRule(c *gin.Context) {
-	tenantID := c.MustGet("tenantID").(string)
-	id := c.Param("id")
-	if err := h.service.DeletePricingRule(c.Request.Context(), id, tenantID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "GAGAL MENGHAPUS ATURAN HARGA"})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
 // GetActiveSessions menarik grid sesi Ongoing untuk POS
 func (h *Handler) GetActiveSessions(c *gin.Context) {
 	tenantID := c.MustGet("tenantID").(string)

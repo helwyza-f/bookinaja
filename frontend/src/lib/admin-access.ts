@@ -64,8 +64,6 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: "/admin/settings/pembayaran", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/payment-policy", permissions: ["settings.payments"] },
   { prefix: "/admin/settings/payment-setup", permissions: ["settings.payments"] },
-  { prefix: "/admin/settings/pricing-rules", permissions: ["settings.content"], anyFeatures: ["pricing_rules_flexible"] },
-  { prefix: "/admin/settings/bogo-promos", permissions: ["settings.content"], anyFeatures: ["pricing_rules_flexible"] },
   { prefix: "/admin/settings/loyalty", ownerOnly: true, anyFeatures: ["membership_enabled"] },
   { prefix: "/admin/settings/nota", permissions: ["settings.receipts"] },
   { prefix: "/admin/settings/booking-questions", permissions: ["settings.content"] },

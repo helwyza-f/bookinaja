@@ -107,14 +107,12 @@ class PosResult {
 /// (tunai atau non-tunai dengan bukti). Order dibuat sekali lalu dipakai
 /// ulang saat retry agar tidak menumpuk order duplikat.
 class PosController extends ChangeNotifier {
-  PosController(this._repo, {required bool Function() pricingFeatureEnabled})
-    : _pricingFeatureEnabled = pricingFeatureEnabled {
+  PosController(this._repo) {
     // Menu kasir ikut ter-refresh realtime saat katalog F&B berubah di layar/
     // perangkat lain (event `fnb.changed` dari backend).
     _realtimeSub = RealtimeBus.instance.events.listen(_onRealtimeEvent);
   }
   final PosRepository _repo;
-  final bool Function() _pricingFeatureEnabled;
 
   StreamSubscription<RealtimeEvent>? _realtimeSub;
   Timer? _menuRefreshDebounce;
@@ -490,7 +488,7 @@ class PosController extends ChangeNotifier {
     final promoCode = (viaPreview && hasPromo) ? appliedPromoCode : null;
     final useReward = viaPreview && rewardApplied;
     final points = (viaPreview && pointsApplied) ? _pointsRequested : 0;
-    if (subtotal <= 0 || (!_pricingFeatureEnabled() && !viaPreview)) return;
+    if (subtotal <= 0 || !viaPreview) return;
     priceChecking = true;
     _priceDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {

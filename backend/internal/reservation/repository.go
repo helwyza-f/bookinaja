@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/helwiza/backend/internal/fnboption"
-	"github.com/helwiza/backend/internal/platform/phonenum"
 
 	"github.com/helwiza/backend/internal/bookingform"
 	"github.com/helwiza/backend/internal/platform/bpay"
@@ -459,14 +458,12 @@ func (r *Repository) GetOperatingWindowForDate(ctx context.Context, tenantID uui
 	return row.OpenTime, row.CloseTime, row.Is24h, row.IsClosed, nil
 }
 
-// IsMember melaporkan apakah customer adalah anggota aktif tenant (untuk harga
-// member). Penanda per-tenant eksplisit di tenant_members (bukan kartu stempel).
+// IsMember melaporkan apakah customer adalah anggota aktif tenant. Penanda per-tenant eksplisit di tenant_members (bukan kartu stempel).
 // MemberInfo = status member + manfaat yang AKTIF di tenant (utk kartu Member
 // di detail pelanggan: hanya tampilkan manfaat yang sungguh berlaku).
 type MemberInfo struct {
 	IsMember         bool       `db:"is_member" json:"is_member"`
 	Since            *time.Time `db:"since" json:"since,omitempty"`
-	MemberPriceRules int        `db:"member_price_rules" json:"member_price_rules"`
 	StampMembersOnly bool       `db:"stamp_members_only" json:"stamp_members_only"`
 }
 
@@ -476,7 +473,6 @@ func (r *Repository) MemberInfo(ctx context.Context, tenantID, customerID uuid.U
 		SELECT
 			EXISTS(SELECT 1 FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active) AS is_member,
 			(SELECT updated_at FROM tenant_members WHERE tenant_id = $1 AND customer_id = $2 AND is_active) AS since,
-			(SELECT COUNT(*) FROM pricing_rules WHERE tenant_id = $1 AND active AND audience = 'member') AS member_price_rules,
 			COALESCE((SELECT active AND kind = 'stamp' AND COALESCE((config->>'members_only')::boolean, false)
 			          FROM loyalty_programs WHERE tenant_id = $1), false) AS stamp_members_only`,
 		tenantID, customerID)
@@ -494,21 +490,6 @@ func (r *Repository) IsMember(ctx context.Context, tenantID, customerID uuid.UUI
 	err := r.db.GetContext(ctx, &ok,
 		`SELECT EXISTS(SELECT 1 FROM tenant_members
 		   WHERE tenant_id = $1 AND customer_id = $2 AND is_active = TRUE)`, tenantID, customerID)
-	return err == nil && ok
-}
-
-// IsMemberByPhone sama dgn IsMember tapi via nomor HP (dipakai preview tanpa
-// membuat customer). Mengembalikan false bila nomor kosong/tak dikenal.
-func (r *Repository) IsMemberByPhone(ctx context.Context, tenantID uuid.UUID, phone string) bool {
-	phone = strings.TrimSpace(phone)
-	if phone == "" {
-		return false
-	}
-	var ok bool
-	err := r.db.GetContext(ctx, &ok,
-		`SELECT EXISTS(SELECT 1 FROM tenant_members m
-		   JOIN customers c ON c.id = m.customer_id
-		   WHERE m.tenant_id = $1 AND c.phone = $2 AND m.is_active = TRUE)`, tenantID, phonenum.Canonical(phone))
 	return err == nil && ok
 }
 

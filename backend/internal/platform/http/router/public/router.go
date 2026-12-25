@@ -49,7 +49,7 @@ func Register(r *gin.RouterGroup, cfg routecfg.Config) {
 		// Harga efektif aturan fleksibel utk subtotal keranjang (kasir/self-order).
 		public.POST("/pricing/preview", cfg.SalesHandler.PreviewPricing)
 		public.GET("/promos/active", cfg.PromoHandler.PublicListActive)
-		public.GET("/bogo-promos", cfg.ReservationHandler.PublicListActiveBogo)
+		public.GET("/bogo-promos", cfg.ReservationHandler.RetiredPricingList)
 		if cfg.ReviewHandler != nil {
 			public.GET("/tenants/:tenantId/reviews", cfg.ReviewHandler.PublicList)
 			public.GET("/reviews/aggregates", cfg.ReviewHandler.PublicAggregates)

@@ -20,7 +20,6 @@ import (
 	"github.com/helwiza/backend/internal/platform/env"
 	"github.com/helwiza/backend/internal/platform/midtrans"
 	platformrealtime "github.com/helwiza/backend/internal/platform/realtime"
-	"github.com/helwiza/backend/internal/pricing"
 	"github.com/helwiza/backend/internal/promo"
 	"github.com/helwiza/backend/internal/resource"
 	"github.com/helwiza/backend/internal/tables"
@@ -239,9 +238,6 @@ func NewService(repo *Repository, resourceRepo *resource.Repository, billingRepo
 	if len(realtime) > 0 {
 		broadcaster = realtime[0]
 	}
-	// Engine aturan harga fleksibel bersama (dipakai juga oleh booking). POS
-	// menerapkan hanya aturan ber-scope 'all' (item menu tak punya resource).
-	repo.pricing = pricing.New(db)
 	return &Service{
 		repo:         repo,
 		resourceRepo: resourceRepo,
@@ -258,10 +254,9 @@ func NewService(repo *Repository, resourceRepo *resource.Repository, billingRepo
 // Order ini masuk buku terpisah (source sales_order), lepas dari booking.
 // PricingPreview - hasil hitung harga efektif untuk sebuah subtotal keranjang.
 type PricingPreview struct {
-	BaseSubtotal        float64           `json:"base_subtotal"`
-	GrandTotal          float64           `json:"grand_total"`
-	PricingRuleDiscount float64           `json:"pricing_rule_discount"`
-	AppliedPricingRules []pricing.Applied `json:"applied_pricing_rules,omitempty"`
+	BaseSubtotal        float64 `json:"base_subtotal"`
+	GrandTotal          float64 `json:"grand_total"`
+	PricingRuleDiscount float64 `json:"pricing_rule_discount"`
 	// Promo keranjang (opsional): dihitung tanpa membuat order. GrandTotal sudah
 	// dikurangi PromoDiscount. PromoError terisi bila kode tak berlaku.
 	PromoCode     string  `json:"promo_code,omitempty"`
@@ -361,23 +356,10 @@ func (s *Service) PreviewCart(ctx context.Context, tenantID uuid.UUID, subtotal,
 	return p
 }
 
-// PreviewPricing menerapkan aturan harga fleksibel tenant pada subtotal keranjang
-// (jam sekarang, tz tenant). Server-authoritative untuk keranjang kasir/self-order.
-// optionExtra = total tambahan opsi menu (Cup dst.) di subtotal - dikecualikan
-// dari aturan harga (happy hour) agar tambahan tetap utuh; sama dgn
-// computeOrderPricingTx.
-func (s *Service) PreviewPricing(ctx context.Context, tenantID uuid.UUID, subtotal, optionExtra float64) PricingPreview {
-	if optionExtra < 0 || optionExtra > subtotal {
-		optionExtra = 0
-	}
-	ruleBase := subtotal - optionExtra
-	eff, applied := s.repo.PreviewPricing(ctx, tenantID, ruleBase)
-	return PricingPreview{
-		BaseSubtotal:        subtotal,
-		GrandTotal:          eff + optionExtra,
-		PricingRuleDiscount: eff - ruleBase,
-		AppliedPricingRules: applied,
-	}
+// PreviewPricing = total keranjang menurut server. Aturan harga sudah dihentikan,
+// jadi totalnya sama dengan subtotal; endpoint tetap ada untuk app versi lama.
+func (s *Service) PreviewPricing(_ context.Context, _ uuid.UUID, subtotal, _ float64) PricingPreview {
+	return PricingPreview{BaseSubtotal: subtotal, GrandTotal: subtotal}
 }
 
 func (s *Service) CreateMenuOrder(ctx context.Context, tenantID uuid.UUID, createdByUserID *uuid.UUID, actorPushID string, input CreateMenuOrderInput) (*Order, error) {

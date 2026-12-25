@@ -266,11 +266,10 @@ export default function CustomersPage() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [stamp, setStamp] = useState<StampInfo | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  // Member harga khusus (fitur Pro). null = tak tersedia (403) → kartu disembunyikan.
+  // Status member (fitur Pro). null = tak tersedia (403) → kartu disembunyikan.
   const [member, setMember] = useState<boolean | null>(null);
   // Manfaat member yang AKTIF di tenant (kartu Member hanya sebut yang berlaku).
-  const [memberMeta, setMemberMeta] = useState<{ since?: string; priceRules: number; stampOnly: boolean }>({
-    priceRules: 0,
+  const [memberMeta, setMemberMeta] = useState<{ since?: string; stampOnly: boolean }>({
     stampOnly: false,
   });
   const [memberBusy, setMemberBusy] = useState(false);
@@ -413,7 +412,6 @@ export default function CustomersPage() {
         setMember(!!r.data?.is_member);
         setMemberMeta({
           since: r.data?.since || undefined,
-          priceRules: Number(r.data?.member_price_rules) || 0,
           stampOnly: !!r.data?.stamp_members_only,
         });
       })
@@ -542,7 +540,6 @@ export default function CustomersPage() {
           const showMember = member !== null;
           const benefits = [
             memberMeta.stampOnly && "Kumpulkan stempel (Kartu Stempel khusus member)",
-            memberMeta.priceRules > 0 && `Dapat harga member (${memberMeta.priceRules} aturan harga)`,
           ].filter(Boolean) as string[];
           const locked = memberMeta.stampOnly && !member;
           const stampBlock =
@@ -655,11 +652,8 @@ export default function CustomersPage() {
                       terdaftar&quot;, cuma member yang dapat stempel.
                     </p>
                     <p>
-                      <b>Harga member</b>: aturan harga dengan sasaran &quot;Member&quot; otomatis berlaku untuk member.
-                    </p>
-                    <p>
-                      <b>Kalau dicabut</b>: stempel yang sudah terkumpul tetap ada, tapi harga member &amp; stempel
-                      khusus member tidak berlaku lagi.
+                      <b>Kalau dicabut</b>: stempel yang sudah terkumpul tetap ada, tapi stempel khusus
+                      member tidak berlaku lagi.
                     </p>
                   </PopoverContent>
                 </Popover>
@@ -678,8 +672,8 @@ export default function CustomersPage() {
                         <PopoverContent align="end" className="w-64 space-y-2 text-xs">
                           <p className="font-semibold text-slate-900 dark:text-white">Cabut member?</p>
                           <p className="text-slate-500">
-                            Stempel yang sudah terkumpul tetap ada, tapi harga member tidak berlaku lagi
-                            {memberMeta.stampOnly ? " dan booking berikutnya tidak menambah stempel" : ""}.
+                            Stempel yang sudah terkumpul tetap ada
+                            {memberMeta.stampOnly ? ", tapi booking berikutnya tidak menambah stempel" : ""}.
                           </p>
                           <Button
                             size="sm"

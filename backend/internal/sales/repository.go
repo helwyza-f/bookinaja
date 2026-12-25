@@ -84,7 +84,6 @@ type Repository struct {
 	loyalty    LoyaltyHook
 	membership MembershipHook
 	points     PointsRedeemHook
-	pricing    *pricing.Engine // aturan harga fleksibel (di-set di NewService)
 }
 
 // SetStockHook memasang kait inventory (dipanggil dari wiring main bila modul ada).
@@ -173,17 +172,9 @@ func (r *Repository) CreateOrder(ctx context.Context, order Order) (*Order, erro
 	if strings.TrimSpace(order.Channel) == "" {
 		order.Channel = "kasir"
 	}
-	// Snapshot dilakukan sebelum item ditambahkan. [] membekukan kondisi tanpa
-	// aturan, sehingga perubahan rule/plan sesudah bon dibuat tidak mengubah bon.
-	rules, err := r.pricing.ActiveRules(ctx, order.TenantID)
-	if err != nil {
-		return nil, fmt.Errorf("memuat aturan harga saat membuat order: %w", err)
-	}
-	rawRules, err := json.Marshal(rules)
-	if err != nil {
-		return nil, fmt.Errorf("snapshot aturan harga: %w", err)
-	}
-	order.PricingRuleConfigSnapshot = pricing.JSONB(rawRules)
+	// Bon baru tidak memakai aturan harga (fitur dihentikan); [] menandainya
+	// supaya tidak dianggap bon lama yang belum punya snapshot.
+	order.PricingRuleConfigSnapshot = pricing.JSONB("[]")
 	tz := r.resolveTenantLocation(ctx, order.TenantID).String()
 	order.PricingRuleTimezone = &tz
 	query := `
@@ -202,7 +193,7 @@ func (r *Repository) CreateOrder(ctx context.Context, order Order) (*Order, erro
 			:channel, :table_id, :table_label,
 			:created_by_user_id, :completed_at, :created_at, :updated_at
 		)`
-	_, err = r.db.NamedExecContext(ctx, query, order)
+	_, err := r.db.NamedExecContext(ctx, query, order)
 	return &order, err
 }
 
@@ -1871,17 +1862,6 @@ func legacyOrderRules(snapshot pricing.JSONB, recordedDelta float64) ([]pricing.
 		})
 	}
 	return rules, nil
-}
-
-// PreviewPricing menerapkan aturan harga fleksibel (scope 'all') pada subtotal
-// keranjang di jam sekarang (tz tenant). Dipakai keranjang kasir & self-order agar
-// harga efektif tampil sebelum order dibuat. Dorman/aman → kembalikan base.
-func (r *Repository) PreviewPricing(ctx context.Context, tenantID uuid.UUID, base float64) (float64, []pricing.Applied) {
-	if r.pricing == nil || base <= 0 {
-		return base, nil
-	}
-	loc := r.resolveTenantLocation(ctx, tenantID)
-	return r.pricing.EffectiveBase(ctx, tenantID, uuid.Nil, time.Now().In(loc), base, false)
 }
 
 // resolveTenantLocation memuat zona waktu tenant untuk evaluasi jam aturan harga.

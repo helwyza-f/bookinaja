@@ -25,13 +25,10 @@ class CreateBookingController extends ChangeNotifier {
     this._customers, {
     this.initialResourceId = '',
     this.initialStartMin,
-    required bool Function() pricingFeatureEnabled,
-  }) : _pricingFeatureEnabled = pricingFeatureEnabled,
-       _prefillStartMin = initialStartMin;
+  }) : _prefillStartMin = initialStartMin;
   final CatalogRepository _catalog;
   final BookingRepository _bookings;
   final CustomersRepository _customers;
-  final bool Function() _pricingFeatureEnabled;
 
   /// Resource yang langsung dipilih (dari Ops "Mulai"). Kosong = pilih manual.
   final String initialResourceId;
@@ -191,15 +188,12 @@ class CreateBookingController extends ChangeNotifier {
     return base + add;
   }
 
-  // Preview harga server-authoritative (aturan harga fleksibel diterapkan pada
-  // harga baris dasar). null = belum ada / tak berlaku → fallback hitung klien.
+  // Harga & ketersediaan menurut server. null = belum ada → hitung di klien.
   BookingPreview? preview;
   Timer? _previewDebounce;
   int _previewVersion = 0;
-  bool previewingPrice = false;
-  bool previewPriceFailed = false;
 
-  /// Harga efektif sebelum promo (aturan harga sudah diterapkan bila ada).
+  /// Harga sebelum promo.
   int get effectiveBase => preview?.grandTotal ?? total;
 
   /// Total setelah promo (kalau ada & valid) atau setelah tukar poin (XOR promo).
@@ -209,9 +203,6 @@ class CreateBookingController extends ChangeNotifier {
     final t = effectiveBase - pointsDiscount - rewardDiscount;
     return t < 0 ? 0 : t;
   }
-
-  /// Ada efek aturan harga pada pilihan ini?
-  bool get hasRuleEffect => preview?.hasRuleEffect ?? false;
 
   bool _disposed = false;
 
@@ -547,22 +538,18 @@ class CreateBookingController extends ChangeNotifier {
     _schedulePreview();
   }
 
-  /// Jadwalkan refresh harga efektif (aturan harga fleksibel) setelah pilihan
+  /// Jadwalkan refresh harga & cek bentrok ke server setelah pilihan
   /// berubah. Preview lama langsung dibuang agar UI tak menampilkan angka basi.
   void _schedulePreview() {
     final version = ++_previewVersion;
     _previewDebounce?.cancel();
     preview = null;
-    previewingPrice = false;
-    previewPriceFailed = false;
-    if (!_pricingFeatureEnabled()) return;
     if (pkg == null || (!isInterday && slot == null)) return;
     final resourceId = resource?.resourceId ?? '';
     if (resourceId.isEmpty) return;
     final itemIds = [pkg!.itemId, ...selectedAddonIds];
     final startLocal = _startLocal();
     final dur = duration;
-    previewingPrice = true;
     _previewDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
         final res = await _bookings.previewBooking(
@@ -574,15 +561,10 @@ class CreateBookingController extends ChangeNotifier {
         // Abaikan hasil basi bila pilihan sudah berubah sejak request dikirim.
         if (version == _previewVersion) {
           preview = res;
-          previewingPrice = false;
           notifyListeners();
         }
       } catch (_) {
-        if (version == _previewVersion) {
-          previewingPrice = false;
-          previewPriceFailed = true;
-          notifyListeners();
-        }
+        // Gagal → harga dihitung di HP; server tetap memeriksa saat booking dibuat.
       }
     });
   }
@@ -593,8 +575,6 @@ class CreateBookingController extends ChangeNotifier {
     _previewVersion++;
     _previewDebounce?.cancel();
     preview = null;
-    previewingPrice = false;
-    previewPriceFailed = false;
     resource = r;
     pkg = null;
     slot = null;
