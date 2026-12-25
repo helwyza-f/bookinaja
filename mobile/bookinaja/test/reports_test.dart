@@ -138,6 +138,8 @@ void main() {
     test('deltaPct normal', () {
       expect(ReportBundle.deltaPct(150, 100), 50.0);
       expect(ReportBundle.deltaPct(50, 100), -50.0);
+      // Dari rugi ke untung = naik, bukan turun.
+      expect(ReportBundle.deltaPct(50, -100), 150.0);
     });
 
     test('deltaPct null bila basis 0 (hindari NaN/-100%)', () {
