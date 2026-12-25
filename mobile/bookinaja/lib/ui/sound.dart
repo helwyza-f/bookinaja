@@ -295,7 +295,8 @@ class BkSoundGate {
       final prior = id.isEmpty ? null : _incoming[id];
       if (id.isNotEmpty) _incoming[id] = prior ?? now;
       _incoming.removeWhere((_, t) => now.difference(t) > const Duration(minutes: 10));
-      if (prior == null || IncomingOrderPopup.isOpen) {
+      if (BkFeedbackSettings.instance.popup.value &&
+          (prior == null || IncomingOrderPopup.isOpen)) {
         IncomingOrderPopup.show(type: type, entityId: id, title: title, body: body);
       }
     }

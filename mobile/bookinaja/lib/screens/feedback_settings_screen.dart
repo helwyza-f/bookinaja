@@ -23,7 +23,7 @@ class FeedbackSettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          Text('Atur getar & suara saat kamu memakai aplikasi. Preferensi ini tersimpan di perangkat ini saja.',
+          Text('Atur getar, suara & pop-up saat kamu memakai aplikasi. Preferensi ini tersimpan di perangkat ini saja.',
               style: BKText.bodyMdN.copyWith(height: 1.4)),
           const SizedBox(height: 16),
           ValueListenableBuilder<bool>(
@@ -45,12 +45,23 @@ class FeedbackSettingsScreen extends StatelessWidget {
             builder: (_, on, _) => _switchTile(
               icon: Icons.notifications_active_rounded,
               title: 'Bunyi pesanan masuk',
-              subtitle: 'Bunyi keras & berulang saat pesanan/pembayaran masuk. Musik di HP dijeda sebentar.',
+              subtitle: 'Bunyi keras saat pesanan, booking, atau pembayaran masuk selama aplikasi terbuka. Musik di HP dijeda sebentar.',
               value: on,
               onChanged: (v) {
                 fx.setAlerts(v);
                 if (v) BkSound.alert(BkSoundEvent.paymentReceived);
               },
+            ),
+          ),
+          const SizedBox(height: 10),
+          ValueListenableBuilder<bool>(
+            valueListenable: fx.popup,
+            builder: (_, on, _) => _switchTile(
+              icon: Icons.web_asset_rounded,
+              title: 'Pop-up pesanan masuk',
+              subtitle: 'Muncul di atas layar saat ada pesanan atau booking baru. Kalau dimatikan, tetap tercatat di daftar.',
+              value: on,
+              onChanged: fx.setPopup,
             ),
           ),
           const SizedBox(height: 10),
