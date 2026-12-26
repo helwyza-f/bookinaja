@@ -13,6 +13,7 @@ import '../models/price_units.dart';
 import '../utils/slot_engine.dart';
 import 'async_value.dart';
 import '../models/pos_promo_option.dart';
+import '../utils/biz_time.dart';
 
 /// Status validasi nomor WA di form booking (mengikuti flow customer web).
 enum PhoneStatus { idle, validating, valid, invalid }
@@ -148,7 +149,7 @@ class CreateBookingController extends ChangeNotifier {
 
   ResourceEntry? resource;
   ResourcePackage? pkg;
-  DateTime date = DateTime.now();
+  DateTime date = bizNow();
   List<BusySlot> _busy = const [];
   // Granularitas jam-mulai (menit) dari resource. Default 30; server bisa timpa.
   int _slotIntervalMin = 0; // 0 = Auto (step ikut durasi)
@@ -298,7 +299,7 @@ class CreateBookingController extends ChangeNotifier {
 
   DateTime _startLocal() {
     if (isInterday)
-      return DateTime(
+      return bizDate(
         date.year,
         date.month,
         date.day,
@@ -307,7 +308,7 @@ class CreateBookingController extends ChangeNotifier {
       );
     // Pakai menit-mentah + Duration → slot dini hari (mis. 1470 = 00:30) otomatis
     // jatuh ke tanggal berikutnya, bukan tanggal yang sama.
-    return DateTime(
+    return bizDate(
       date.year,
       date.month,
       date.day,
@@ -328,9 +329,9 @@ class CreateBookingController extends ChangeNotifier {
   }
 
   bool get isToday =>
-      date.year == DateTime.now().year &&
-      date.month == DateTime.now().month &&
-      date.day == DateTime.now().day;
+      date.year == bizNow().year &&
+      date.month == bizNow().month &&
+      date.day == bizNow().day;
 
   /// Slot mulai (HH:mm) + status - hanya untuk paket non-interday.
   /// Ketersediaan dihitung per 1 unit (bukan durasi penuh) supaya slot tidak
@@ -343,7 +344,7 @@ class CreateBookingController extends ChangeNotifier {
     // durasi sesi (effectiveStartStep) - sesi pendek tetap rapat.
     final startStep = effectiveStartStep(_slotIntervalMin, window);
     final out = <({String label, int startMin, bool available, bool past})>[];
-    final nowMin = DateTime.now().hour * 60 + DateTime.now().minute;
+    final nowMin = bizNow().hour * 60 + bizNow().minute;
     // _closeMin bisa > 24j (overnight) → s ikut > 24j; label di-wrap oleh _fmt,
     // startMin tetap mentah agar picker bisa kelompokkan ke "Dini hari".
     for (int s = _winOpen; s + window <= _winClose; s += startStep) {
@@ -581,7 +582,7 @@ class CreateBookingController extends ChangeNotifier {
     slotIsCustom = false;
     duration = 1;
     selectedAddonIds.clear();
-    date = DateTime.now();
+    date = bizNow();
     // Auto-pilih kalau paketnya cuma satu.
     final first = package ?? (r.packages.length == 1 ? r.packages.first : null);
     if (first != null) {
@@ -661,7 +662,7 @@ class CreateBookingController extends ChangeNotifier {
   /// interval slot - endpoint /bookings/manual menerima start di masa lalu.
   /// false bila jam sekarang di luar jam/hari paket (UI menampilkan pesan).
   bool setStartNow() {
-    final now = DateTime.now();
+    final now = bizNow();
     final min = now.hour * 60 + now.minute;
     if (!packageDayAllowed) return false;
     if ((pkg?.hasTimeLock ?? false) && (min < _winOpen || min + unitMinutes > _winClose)) return false;

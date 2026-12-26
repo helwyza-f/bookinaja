@@ -1,4 +1,5 @@
 import 'report.dart' show MethodLine;
+import '../utils/biz_time.dart';
 
 /// Setelan cash drawer & sesi kas (opt-in; default MATI). Cermin kolom tenant
 /// di backend, diekspos lewat /admin/cash/settings.
@@ -197,7 +198,7 @@ class CashSession {
   String get openedClock {
     final t = openedAt;
     if (t == null) return '';
-    final l = t.toLocal();
+    final l = t.biz;
     return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
   }
 }
@@ -249,7 +250,7 @@ class CashSessionRow {
 
   /// Label sesi diturunkan dari jam buka (lokal): Pagi/Siang/Sore/Malam.
   String get sessionLabel {
-    final t = openedAt?.toLocal();
+    final t = openedAt?.biz;
     if (t == null) return 'Sesi';
     final h = t.hour;
     if (h < 11) return 'Pagi';
@@ -409,7 +410,7 @@ class OpenBillsSummary {
               label: '${e['label'] ?? ''}',
               total: n(e['total']),
               balanceDue: n(e['balance_due']),
-              createdAt: DateTime.tryParse('${e['created_at'] ?? ''}')?.toLocal(),
+              createdAt: DateTime.tryParse('${e['created_at'] ?? ''}')?.biz,
             ))
         .toList();
     return OpenBillsSummary(

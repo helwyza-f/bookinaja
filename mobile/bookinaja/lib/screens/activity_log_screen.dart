@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/activity.dart';
 import '../repositories/settings_repository.dart';
 import '../theme.dart';
+import '../utils/biz_time.dart';
 
 /// Log Aktivitas (owner) - siapa melakukan apa & kapan. Membaca
 /// /admin/settings/activity (tenant_audit_logs): perubahan staff, peran,
@@ -133,8 +134,8 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
       );
 
   String _when(DateTime d) {
-    final l = d.toLocal();
-    final now = DateTime.now();
+    final l = d.biz;
+    final now = bizNow();
     final diff = now.difference(l);
     if (diff.inMinutes < 1) return 'baru saja';
     if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';

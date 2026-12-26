@@ -24,6 +24,7 @@ import 'inventory_settings_screen.dart';
 import 'recipe_editor_screen.dart';
 import 'track_items_screen.dart';
 import '../utils/catalog_labels.dart';
+import '../utils/biz_time.dart';
 
 /// Hub Inventory (stok) tenant: setelan modul, daftar item terlacak + stok,
 /// terima stok (restock), kartu stok, dan stock opname. Gated backend
@@ -2439,10 +2440,10 @@ class _StockItemScreenState extends State<_StockItemScreen> {
   List<Widget> _insight() {
     final rows = _rows;
     if (rows == null || rows.isEmpty) return const [];
-    final since = DateTime.now().subtract(const Duration(days: 7));
+    final since = bizNow().subtract(const Duration(days: 7));
     double sold = 0, inn = 0;
     for (final m in rows) {
-      final t = m.createdAt?.toLocal();
+      final t = m.createdAt?.biz;
       if (t == null || t.isBefore(since)) continue;
       if (m.reason == 'sale' || m.reason == 'waste') sold += -m.delta;
       if (m.delta > 0 && m.reason != 'void_return') inn += m.delta;
@@ -2602,7 +2603,7 @@ class _StockItemScreenState extends State<_StockItemScreen> {
       };
 
   static String _dayLabel(DateTime d) {
-    final now = DateTime.now();
+    final now = bizNow();
     final diff = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
     if (diff == 0) return 'Hari ini';
     if (diff == 1) return 'Kemarin';
@@ -2656,7 +2657,7 @@ List<Widget> _movementList(List<StockMovement> rows, String unit) {
   final out = <Widget>[];
   String? lastDay;
   for (final m in rows) {
-    final local = m.createdAt?.toLocal();
+    final local = m.createdAt?.biz;
     final day = local == null ? '-' : _StockItemScreenState._dayLabel(local);
     if (day != lastDay) {
       if (lastDay != null) out.add(const SizedBox(height: 14));

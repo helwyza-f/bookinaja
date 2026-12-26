@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ui/mascot.dart';
+import 'utils/biz_time.dart';
 
 /// Bookinaja design tokens - sinyal, bukan dekorasi.
 class BK {
@@ -209,7 +210,7 @@ String rupiah(int v) {
 /// Dipakai kartu customer & admin biar konsisten (bukan dd/mm/yyyy mentah).
 String bkDateShort(DateTime? d) {
   if (d == null) return '-';
-  final now = DateTime.now();
+  final now = bizNow();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(d.year, d.month, d.day);
   final diff = day.difference(today).inDays;

@@ -14,6 +14,7 @@ import '../models/cash.dart';
 
 import '../theme.dart' show rupiah;
 import '../ui/toast.dart';
+import 'biz_time.dart';
 
 /// Kolom tabel export. [numeric] → rata-kanan di PDF & sel angka di XLSX;
 /// [money] → diformat "Rp x.xxx" di PDF (di XLSX tetap angka mentah agar bisa
@@ -54,13 +55,13 @@ class ReportExportDoc {
 /// Waktu ekspor ringkas, mis. "02 Nov 2026 21:45" (dicetak di PDF & Excel).
 String _exportedAt() {
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  final d = DateTime.now().toLocal();
+  final d = bizNow();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)} ${mon[d.month - 1]} ${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
 
 String _slug(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
-String _stamp() => DateTime.now().toLocal().toString().substring(0, 10);
+String _stamp() => bizNow().toString().substring(0, 10);
 String _fileBase(ReportExportDoc d) => 'laporan-${_slug(d.sectionLabel)}-${_slug(d.periodLabel)}-${_stamp()}';
 
 // ============================== PDF ==============================
@@ -422,7 +423,7 @@ ReportExportDoc cashSessionsDoc({
   required List<CashSessionRow> rows,
 }) {
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  final now = DateTime.now();
+  final now = bizNow();
   var last = DateTime(month.year, month.month + 1, 0);
   if (last.isAfter(now)) last = DateTime(now.year, now.month, now.day);
   final period = last.day == 1
@@ -430,7 +431,7 @@ ReportExportDoc cashSessionsDoc({
       : '1–${last.day} ${mon[month.month - 1]} ${month.year}';
   String d(DateTime? x) {
     if (x == null) return '';
-    final l = x.toLocal();
+    final l = x.biz;
     String two(int n) => n.toString().padLeft(2, '0');
     return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
   }

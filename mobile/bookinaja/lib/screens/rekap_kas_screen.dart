@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui/mascot.dart';
 import '../ui/responsive.dart';
 import 'z_report_screen.dart';
+import '../utils/biz_time.dart';
 
 const _kMon = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const _kMonShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -79,14 +80,14 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = bizNow();
     _month = DateTime(now.year, now.month, 1);
     _load();
   }
 
   String get _monthQuery => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
   bool get _canGoNext {
-    final now = DateTime.now();
+    final now = bizNow();
     return _month.isBefore(DateTime(now.year, now.month, 1));
   }
 
@@ -199,8 +200,8 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
     List<CashSessionRow> bucket = [];
     void flush() {
       if (bucket.isEmpty) return;
-      final first = bucket.first.openedAt?.toLocal();
-      final today = DateTime.now();
+      final first = bucket.first.openedAt?.biz;
+      final today = bizNow();
       final isToday = first != null && first.year == today.year && first.month == today.month && first.day == today.day;
       final dateLabel = first == null ? '-' : '${first.day} ${_kMonShort[first.month]}';
       out.add(Padding(
@@ -225,7 +226,7 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
     }
 
     for (final r in _rows) {
-      final d = r.openedAt?.toLocal();
+      final d = r.openedAt?.biz;
       final key = d == null ? '-' : '${d.year}-${d.month}-${d.day}';
       if (curKey != null && key != curKey) flush();
       curKey = key;
@@ -283,7 +284,7 @@ class _RekapKasScreenState extends State<RekapKasScreen> {
 
   String _timeRange(CashSessionRow r) {
     String clock(DateTime? d) =>
-        d == null ? '' : '${d.toLocal().hour.toString().padLeft(2, '0')}:${d.toLocal().minute.toString().padLeft(2, '0')}';
+        d == null ? '' : '${d.biz.hour.toString().padLeft(2, '0')}:${d.biz.minute.toString().padLeft(2, '0')}';
     final from = clock(r.openedAt);
     final to = r.isOpen ? 'berjalan' : clock(r.closedAt);
     return '$from – $to · ${r.txnCount} nota';

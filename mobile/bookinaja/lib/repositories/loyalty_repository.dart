@@ -1,4 +1,5 @@
 import '../api/api_client.dart';
+import '../utils/biz_time.dart';
 
 /// Akses loyalitas customer: kartu stempel/membership per-tenant. (Poin global
 /// lama diparkir - tak lagi ditampilkan, lihat keputusan D1b.)
@@ -222,7 +223,7 @@ class LoyaltyLedgerEntry {
         delta: (j['delta'] as num?)?.toDouble() ?? 0,
         reason: '${j['reason'] ?? ''}',
         at: j['created_at'] != null
-            ? DateTime.tryParse('${j['created_at']}')?.toLocal()
+            ? DateTime.tryParse('${j['created_at']}')?.biz
             : null,
       );
 
@@ -300,7 +301,7 @@ class LoyaltyActivity {
         delta: (j['delta'] as num?)?.toDouble() ?? 0,
         reason: '${j['reason'] ?? ''}',
         at: j['created_at'] != null
-            ? DateTime.tryParse('${j['created_at']}')?.toLocal()
+            ? DateTime.tryParse('${j['created_at']}')?.biz
             : null,
       );
 
@@ -494,7 +495,7 @@ class StampCard {
         rewardAvailable: (j['reward_credits_available'] as num?)?.round() ?? 0,
         rewardType: '${j['reward_type'] ?? 'free_item'}',
         lastActivity: j['last_activity_at'] != null
-            ? DateTime.tryParse('${j['last_activity_at']}')?.toLocal()
+            ? DateTime.tryParse('${j['last_activity_at']}')?.biz
             : null,
       );
 }
@@ -518,7 +519,7 @@ class StampEvent {
         quantity: (j['quantity'] as num?)?.round() ?? 0,
         description: '${j['description'] ?? ''}',
         at: j['created_at'] != null
-            ? DateTime.tryParse('${j['created_at']}')?.toLocal()
+            ? DateTime.tryParse('${j['created_at']}')?.biz
             : null,
       );
 
@@ -572,7 +573,7 @@ class StampHistoryEntry {
         actor: '${j['actor'] ?? ''}',
         actorName: '${j['actor_name'] ?? ''}',
         balanceAfter: (j['balance_after'] as num?)?.toDouble() ?? 0,
-        createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+        createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz,
         refLabel: '${j['ref_label'] ?? ''}',
         rewardValue: (j['reward_value'] as num?)?.round() ?? 0,
       );

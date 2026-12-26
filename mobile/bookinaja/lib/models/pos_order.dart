@@ -1,4 +1,5 @@
 import 'menu_option.dart';
+import '../utils/biz_time.dart';
 
 /// Metode pembayaran yang tersedia untuk sebuah sales order kasir.
 class PosPaymentMethod {
@@ -115,8 +116,8 @@ class PosPaymentAttempt {
       referenceCode: '${j['reference_code'] ?? ''}',
       payerNote: '${j['payer_note'] ?? ''}',
       proofUrl: '${j['proof_url'] ?? ''}',
-      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
-      reportedAt: DateTime.tryParse('${j['reported_at'] ?? ''}')?.toLocal(),
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz,
+      reportedAt: DateTime.tryParse('${j['reported_at'] ?? ''}')?.biz,
       reportProofUrl: '${j['report_proof_url'] ?? ''}',
       payAmount: money(j['pay_amount']),
     );
@@ -152,7 +153,7 @@ class PosOrderEvent {
       methodCode: '${j['method_code'] ?? ''}',
       actorType: '${j['actor_type'] ?? ''}',
       actorName: '${j['actor_name'] ?? ''}',
-      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz,
     );
   }
 }
@@ -307,8 +308,8 @@ class PosOrder {
       paymentStatus: '${j['payment_status'] ?? ''}',
       paymentMethod: '${j['payment_method'] ?? ''}',
       paymentMethodLabel: '${j['payment_method_label'] ?? ''}',
-      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
-      completedAt: DateTime.tryParse('${j['completed_at'] ?? ''}')?.toLocal(),
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz,
+      completedAt: DateTime.tryParse('${j['completed_at'] ?? ''}')?.biz,
       methods: methods,
       items: items,
       attempts: attempts,
@@ -421,7 +422,7 @@ class PosOrderLine {
       unitPrice: money(j['price_at_purchase'] ?? j['unit_price'] ?? j['price'] ?? 0),
       subtotal: money(j['subtotal'] ?? money(j['price_at_purchase'] ?? j['unit_price'] ?? j['price'] ?? 0) * money(j['quantity'] ?? 0)),
       category: '${j['category'] ?? ''}'.trim().isEmpty ? null : '${j['category']}',
-      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz,
       options: optionLabelsFromMetadata(j['metadata']),
       ids: '${j['id'] ?? ''}'.isEmpty ? const [] : ['${j['id']}'],
       rowQtys: '${j['id'] ?? ''}'.isEmpty ? const [] : [money(j['quantity'] ?? 0)],

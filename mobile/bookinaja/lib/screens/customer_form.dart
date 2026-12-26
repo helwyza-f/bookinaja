@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../models/customer.dart';
 import '../repositories/customers_repository.dart';
 import '../ui/toast.dart';
+import '../utils/biz_time.dart';
 
 /// Sheet tambah/edit customer (CRM owner). [existing] null = tambah baru.
 /// Mengembalikan [Customer] tersimpan (dari server) atau null bila batal.
@@ -70,7 +71,7 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
   }
 
   Future<void> _pickBirth() async {
-    final now = DateTime.now();
+    final now = bizNow();
     final res = await showDatePicker(
       context: context,
       initialDate: _birth ?? DateTime(now.year - 25),

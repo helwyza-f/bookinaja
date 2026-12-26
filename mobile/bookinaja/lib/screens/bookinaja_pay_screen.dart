@@ -14,6 +14,7 @@ import '../utils/money_input.dart';
 import '../widgets/ingredient_create_form.dart' show bkFieldLabel, bkInputDecoration;
 import '../widgets/adaptive_page.dart';
 import 'kasir_order_detail.dart';
+import '../utils/biz_time.dart';
 
 /// Bookinaja Pay (QiosPay) - PARITAS web /admin/settings/bookinaja-pay.
 /// Layar: Kenalan → Tujuan cair (bank/e-wallet + nomor, tanpa nama/NIK) →
@@ -432,7 +433,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> with WidgetsBin
           ),
           if (st.lastPayoutAt != null) ...[
             const SizedBox(height: BK.s2),
-            Text('Terakhir dicairkan Rp${rupiah(st.lastPayoutAmount)} · ${_fmt(st.lastPayoutAt?.toLocal())}',
+            Text('Terakhir dicairkan Rp${rupiah(st.lastPayoutAmount)} · ${_fmt(st.lastPayoutAt?.biz)}',
                 style: BKText.hintN.copyWith(color: BK.onImage)),
           ],
           if (canWithdraw) ...[
@@ -556,7 +557,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> with WidgetsBin
     // Satu daftar: pemasukan, refund, & pencairan, urut waktu, dikelompokkan per tanggal.
     final rows = <(DateTime, String, Widget, int)>[]; // (waktu, jenis, widget, kredit bersih)
     for (final l in _ledger) {
-      final t = l.createdAt?.toLocal();
+      final t = l.createdAt?.biz;
       if (t == null) continue;
       if (l.isCredit) {
         rows.add((t, 'in', _txRow(l), l.net));
@@ -566,7 +567,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> with WidgetsBin
     }
     for (final w in _payouts) {
       if (w.status != 'paid' && w.status != 'requested' && w.status != 'approved') continue;
-      final t = (w.processedAt ?? w.requestedAt)?.toLocal();
+      final t = (w.processedAt ?? w.requestedAt)?.biz;
       if (t == null) continue;
       rows.add((t, 'out', _payoutRow(w), 0));
     }
@@ -640,7 +641,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> with WidgetsBin
       ];
 
   static String _dayLabel(DateTime t) {
-    final now = DateTime.now();
+    final now = bizNow();
     final d = DateTime(t.year, t.month, t.day);
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(d).inDays;
@@ -652,7 +653,7 @@ class _BookinajaPayScreenState extends State<BookinajaPayScreen> with WidgetsBin
 
   static String _hm(DateTime? d) {
     if (d == null) return '';
-    final l = d.toLocal();
+    final l = d.biz;
     return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
   }
 

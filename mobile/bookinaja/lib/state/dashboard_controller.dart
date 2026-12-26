@@ -9,6 +9,7 @@ import '../repositories/pos_repository.dart';
 import '../repositories/reports_repository.dart';
 import '../models/pos_order.dart';
 import '../ui/dashboard_tile.dart';
+import '../utils/biz_time.dart';
 
 /// Ringkasan dashboard: omzet hari ini, sesi aktif, booking perlu perhatian.
 class DashboardController extends ChangeNotifier {
@@ -204,7 +205,7 @@ class DashboardController extends ChangeNotifier {
     final s = value?.toString().trim() ?? '';
     return s.isEmpty ? fallback : s;
   }
-  DateTime? _dateOf(dynamic value) => DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  DateTime? _dateOf(dynamic value) => DateTime.tryParse(value?.toString() ?? '')?.biz;
 
   void _scheduleReload() {
     _refreshDebounce?.cancel();
@@ -236,7 +237,7 @@ class DashboardController extends ChangeNotifier {
         // Jendela 60 hari ke belakang (perlu tindakan/refund) s.d. 30 hari ke
         // depan (akan datang) - bukan seluruh histori booking.
         _canBookings
-            ? _repo.listAll(from: _ymd(DateTime.now().subtract(const Duration(days: 60))), to: _ymd(DateTime.now().add(const Duration(days: 30))))
+            ? _repo.listAll(from: _ymd(bizNow().subtract(const Duration(days: 60))), to: _ymd(bizNow().add(const Duration(days: 30))))
             : Future.value(const <Booking>[]),
       ]);
       final s = r[0] as ({int omzet, int bookingsToday})?;
@@ -265,7 +266,7 @@ class DashboardController extends ChangeNotifier {
         ..sort((a, b) => (a.remainingMin ?? 1 << 30).compareTo(b.remainingMin ?? 1 << 30));
       activeCount = live.length;
       final bookings = r[2] as List<Booking>;
-      final nowTs = DateTime.now();
+      final nowTs = bizNow();
       // Terlama dulu (paling lama terbengkalai di atas), paritas web.
       // Pakai status MENTAH (paritas web): hanya pending/confirmed yang belum
       // dimulai. BookingStatus.paid/dp ikut mencakup booking SELESAI yang
@@ -282,7 +283,7 @@ class DashboardController extends ChangeNotifier {
       // Kecualikan id yang sudah ada di SESI AKTIF (sesi dimulai lebih awal dari
       // jam terjadwal → startAt masih di depan tapi sudah live), supaya satu
       // booking tak muncul di dua section sekaligus.
-      final now = DateTime.now();
+      final now = bizNow();
       final liveIds = allLive.map((s) => s.id).where((id) => id.isNotEmpty).toSet();
       upcoming = bookings
           .where((b) => b.startAt != null && b.startAt!.isAfter(now) &&
@@ -325,8 +326,8 @@ class DashboardController extends ChangeNotifier {
     // omzet booking (perilaku lama) alih-alih menampilkan angka salah.
     if (reports != null && _canReports) {
       try {
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
+        final now = bizNow();
+        final today = bizDate(now.year, now.month, now.day);
         final (bundle, _) = await reports.overview(from: today, to: today);
         final combined = bundle.omzet;
         posOmzet = combined > omzet ? combined - omzet : 0;

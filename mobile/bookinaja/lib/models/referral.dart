@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Referral v2 ("Ajak teman"): kalian berdua dapat bonus bulan langganan.
 class ReferralSummary {
   const ReferralSummary({
@@ -107,7 +109,7 @@ class ReferredBusiness {
   factory ReferredBusiness.fromJson(Map<String, dynamic> j) => ReferredBusiness(
         name: '${j['name'] ?? j['slug'] ?? ''}',
         viaName: '${j['via_name'] ?? ''}',
-        joinedAt: DateTime.tryParse('${j['joined_at'] ?? ''}')?.toLocal(),
+        joinedAt: DateTime.tryParse('${j['joined_at'] ?? ''}')?.biz,
         subscriptionStatus: '${j['subscription_status'] ?? ''}',
         creditStatus: j['credit_status'] as String?,
         creditMonths: (j['credit_months'] as num?)?.toInt() ?? 1,

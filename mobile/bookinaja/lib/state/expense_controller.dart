@@ -2,12 +2,13 @@ import 'package:flutter/foundation.dart';
 import '../models/expense.dart';
 import '../repositories/expense_repository.dart';
 import 'async_value.dart';
+import '../utils/biz_time.dart';
 
 /// State layar Biaya Operasional - muat daftar + ringkasan dengan filter
 /// (kategori & rentang tanggal), pencarian lokal, plus tambah/edit/hapus.
 class ExpenseController extends ChangeNotifier {
   ExpenseController(this._repo) {
-    final now = DateTime.now();
+    final now = bizNow();
     from = DateTime(now.year, now.month, 1);
     to = DateTime(now.year, now.month, now.day);
     load();
@@ -66,7 +67,7 @@ class ExpenseController extends ChangeNotifier {
       query.trim().isNotEmpty || category != 'all' || !_isDefaultRange;
 
   bool get _isDefaultRange {
-    final now = DateTime.now();
+    final now = bizNow();
     final first = DateTime(now.year, now.month, 1);
     return from.year == first.year &&
         from.month == first.month &&
@@ -114,7 +115,7 @@ class ExpenseController extends ChangeNotifier {
   }
 
   void resetFilters() {
-    final now = DateTime.now();
+    final now = bizNow();
     query = '';
     category = 'all';
     sort = 'newest';

@@ -549,13 +549,13 @@ func (r *Repository) GetDepositSettings(ctx context.Context, tenantID uuid.UUID)
 		// setelah menyiapkan metode pembayaran online. 40% dipakai sebagai
 		// nilai awal kalau nanti DP dinyalakan.
 		setting = TenantDepositSetting{
-			TenantID:     tenantID,
-			PaymentMode:  PaymentModeNone,
-			DPEnabled:    false,
-			DPPercentage: 40,
+			TenantID:           tenantID,
+			PaymentMode:        PaymentModeNone,
+			DPEnabled:          false,
+			DPPercentage:       40,
 			PaymentHoldMinutes: 15,
-			CreatedAt:    now,
-			UpdatedAt:    now,
+			CreatedAt:          now,
+			UpdatedAt:          now,
 		}
 		if _, insertErr := r.db.ExecContext(ctx, `
 			INSERT INTO tenant_deposit_settings (tenant_id, payment_mode, dp_enabled, dp_percentage, created_at, updated_at)
@@ -1754,6 +1754,7 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 		TenantStatus         string         `db:"tenant_status"`
 		TenantPeriodEnd      *time.Time     `db:"tenant_period_end"`
 		TenantLifetimeDeal   bool           `db:"tenant_lifetime_deal"`
+		TenantTimezone       string         `db:"tenant_timezone"`
 	}
 
 	var item row
@@ -1776,7 +1777,8 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 			t.plan AS tenant_plan,
 			t.subscription_status AS tenant_status,
 			t.subscription_current_period_end AS tenant_period_end,
-			COALESCE(t.lifetime_deal, false) AS tenant_lifetime_deal
+			COALESCE(t.lifetime_deal, false) AS tenant_lifetime_deal,
+			COALESCE(NULLIF(t.timezone, ''), 'Asia/Jakarta') AS tenant_timezone
 		FROM users u
 		JOIN tenants t ON t.id = u.tenant_id
 		LEFT JOIN staff_roles sr ON sr.id = u.role_id
@@ -1832,6 +1834,7 @@ func (r *Repository) GetAdminBootstrap(ctx context.Context, userID, tenantID uui
 			Status:           item.TenantStatus,
 			PeriodEnd:        item.TenantPeriodEnd,
 			LifetimeDeal:     item.TenantLifetimeDeal,
+			Timezone:         item.TenantTimezone,
 		},
 		Features: AdminBootstrapFeatures{
 			EnableDiscoveryPosts: enableDiscoveryPosts,

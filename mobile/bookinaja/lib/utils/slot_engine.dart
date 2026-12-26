@@ -1,4 +1,5 @@
 import '../models/catalog.dart';
+import 'biz_time.dart';
 
 /// Satu sumber kebenaran untuk perhitungan slot booking berbasis jam/sesi -
 /// dipakai bersama oleh booking flow (`CustomerBookingController`) dan peek
@@ -84,7 +85,7 @@ List<DaySlot> buildDaySlots({
   final startStep = startStepMin != null
       ? effectiveStartStep(startStepMin, window)
       : slotStartStep(window);
-  final n = now ?? DateTime.now();
+  final n = now ?? bizNow();
   final isToday = date.year == n.year && date.month == n.month && date.day == n.day;
   final nowMin = n.hour * 60 + n.minute;
   final out = <DaySlot>[];

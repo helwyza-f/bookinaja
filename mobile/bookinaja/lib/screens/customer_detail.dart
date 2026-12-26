@@ -13,6 +13,7 @@ import '../repositories/loyalty_repository.dart';
 import '../models/permissions.dart';
 import '../state/auth_controller.dart';
 import 'customer_form.dart';
+import '../utils/biz_time.dart';
 
 /// Profil pelanggan (CRM). Memperkaya objek ringkas dari list dengan detail
 /// (`GET /customers/:id`: poin, member sejak, last visit, sumber) + riwayat.
@@ -850,7 +851,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   static String _clock(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return '';
-    final l = d.toLocal();
+    final l = d.biz;
     return '${l.day}/${l.month}';
   }
 
@@ -876,7 +877,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   /// Waktu relatif ramah: hari ini / kemarin / N hari lalu / tanggal.
   static String _relative(DateTime d) {
-    final now = DateTime.now();
+    final now = bizNow();
     final days = DateTime(now.year, now.month, now.day)
         .difference(DateTime(d.year, d.month, d.day))
         .inDays;

@@ -2,6 +2,7 @@ import '../api/api_client.dart';
 import '../config.dart';
 import '../data/sample_data.dart';
 import '../models/customer.dart';
+import '../utils/biz_time.dart';
 
 /// Akses data customer (CRM ringan). Endpoint admin: GET /customers.
 class CustomersRepository {
@@ -82,7 +83,7 @@ class CustomersRepository {
     final m = res is Map ? res : const {};
     return (
       isMember: m['is_member'] == true,
-      since: DateTime.tryParse('${m['since'] ?? ''}')?.toLocal(),
+      since: DateTime.tryParse('${m['since'] ?? ''}')?.biz,
       stampMembersOnly: m['stamp_members_only'] == true,
     );
   }
@@ -212,7 +213,7 @@ class SegmentCustomer {
         visits: (j['visits'] as num?)?.round() ?? 0,
         spent: (j['spent'] as num?)?.round() ?? 0,
         lastVisit: j['last_visit'] != null
-            ? DateTime.tryParse('${j['last_visit']}')?.toLocal()
+            ? DateTime.tryParse('${j['last_visit']}')?.biz
             : null,
       );
 }

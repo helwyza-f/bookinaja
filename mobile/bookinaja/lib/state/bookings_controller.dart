@@ -6,6 +6,7 @@ import '../realtime/realtime_bus.dart';
 import '../realtime/realtime_event.dart';
 import '../repositories/booking_repository.dart';
 import 'async_value.dart';
+import '../utils/biz_time.dart';
 
 /// Sumbu waktu untuk tab List booking (ortogonal thd filter resource).
 /// Rentang waktu daftar - sama dengan web: Hari ini / 7 hari / Custom.
@@ -41,8 +42,8 @@ class BookingsController extends ChangeNotifier {
   late String _windowKey = _keyOf(_window, false);
 
   static DateTimeRange _todayWindow() {
-    final now = DateTime.now();
-    final t = DateTime(now.year, now.month, now.day);
+    final now = bizNow();
+    final t = bizDate(now.year, now.month, now.day);
     return DateTimeRange(start: t, end: t.add(const Duration(days: 1)));
   }
 
@@ -119,8 +120,8 @@ class BookingsController extends ChangeNotifier {
   DateTimeRange? get activeRange => _activeRange();
 
   DateTimeRange? _activeRange() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final now = bizNow();
+    final today = bizDate(now.year, now.month, now.day);
     switch (timeMode) {
       case BookingListTime.today:
         return DateTimeRange(start: today, end: today.add(const Duration(days: 1)));
@@ -131,8 +132,8 @@ class BookingsController extends ChangeNotifier {
       case BookingListTime.custom:
         final r = customRange;
         if (r == null) return null;
-        final s = DateTime(r.start.year, r.start.month, r.start.day);
-        final e = DateTime(r.end.year, r.end.month, r.end.day).add(const Duration(days: 1));
+        final s = bizDate(r.start.year, r.start.month, r.start.day);
+        final e = bizDate(r.end.year, r.end.month, r.end.day).add(const Duration(days: 1));
         return DateTimeRange(start: s, end: e);
     }
   }
@@ -231,7 +232,7 @@ class BookingsController extends ChangeNotifier {
     if (v is num) return v.round();
     return int.tryParse('$v');
   }
-  DateTime? _dateOf(dynamic v) => DateTime.tryParse('${v ?? ''}')?.toLocal();
+  DateTime? _dateOf(dynamic v) => DateTime.tryParse('${v ?? ''}')?.biz;
 
   void _scheduleReload() {
     _refreshDebounce?.cancel();

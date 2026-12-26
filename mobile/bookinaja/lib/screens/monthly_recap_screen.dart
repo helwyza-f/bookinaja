@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../repositories/reports_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../utils/biz_time.dart';
 
 /// Rekap Bulanan - kartu 9:16 yang layak di-screenshot / dibagikan ke Story.
 /// Paritas web /admin/reports/recap (desain & isi sama). Sumber:
@@ -59,7 +60,7 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = bizNow();
     // Awal bulan (tgl 1–3) → default bulan lalu yang sudah lengkap.
     _month = now.day <= 3
         ? DateTime(now.year, now.month - 1)
@@ -70,7 +71,7 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
   String get _key =>
       '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
   bool get _isCurrent {
-    final n = DateTime.now();
+    final n = bizNow();
     return _month.year == n.year && _month.month == n.month;
   }
 

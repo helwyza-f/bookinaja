@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Nada badge status bayar kartu customer.
 enum CustomerPayTone { unpaid, partial, review, venue }
 
@@ -128,7 +130,7 @@ class CustomerBookingItem {
   static DateTime? _date(dynamic v) {
     final s = '${v ?? ''}';
     if (s.isEmpty) return null;
-    return DateTime.tryParse(s)?.toLocal();
+    return DateTime.tryParse(s)?.biz;
   }
 
   factory CustomerBookingItem.fromJson(Map<String, dynamic> j) => CustomerBookingItem(

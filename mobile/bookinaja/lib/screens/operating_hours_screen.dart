@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../repositories/settings_repository.dart';
 import '../ui/toast.dart';
 import '../ui/time_picker_sheet.dart';
+import '../utils/biz_time.dart';
 
 /// Pengaturan jam operasional - dikeluarkan dari "Identitas & kontak" jadi menu
 /// sendiri di bawah Profil Bisnis. Mendukung:
@@ -136,7 +137,7 @@ class _OperatingHoursScreenState extends State<OperatingHoursScreen> {
 
   Future<void> _addOverride() async {
     final repo = context.read<SettingsRepository>();
-    final now = DateTime.now();
+    final now = bizNow();
     final picked = await showDatePicker(
       context: context,
       initialDate: now,

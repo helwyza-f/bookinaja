@@ -3,6 +3,7 @@ import '../models/menu_option.dart';
 import '../models/receipt_settings.dart';
 import '../theme.dart' show rupiah;
 import 'thermal_printer.dart';
+import '../utils/biz_time.dart';
 
 /// Bangun & cetak struk thermal untuk sebuah booking ([BookingDetail]),
 /// mengikuti pengaturan nota ([ReceiptSettings]). Paritas dengan jalur kasir
@@ -58,7 +59,7 @@ List<String> bookingReceiptBody(ReceiptSettings s, BookingDetail d, {String cash
 
   return <String>[
     'No. Booking : #${_shortCode(d.id)}',
-    'Tanggal     : ${_fmtDate(DateTime.now())}',
+    'Tanggal     : ${_fmtDate(bizNow())}',
     if (d.customerName.trim().isNotEmpty) 'Pelanggan   : ${_clip(d.customerName.trim(), width - 14)}',
     if (d.resourceName.trim().isNotEmpty) 'Layanan     : ${_clip(d.resourceName.trim(), width - 14)}',
     if (d.hasSchedule) 'Jadwal      : ${d.dateLabel}',

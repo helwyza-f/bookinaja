@@ -7,6 +7,7 @@ import '../models/booking.dart';
 import '../models/booking_detail.dart';
 import 'customer_reservation_repository.dart' show BookingPreview;
 import '../models/pos_promo_option.dart';
+import '../utils/biz_time.dart';
 
 /// Akses data booking. Endpoint admin: GET /bookings (bearer + permission).
 class BookingRepository {
@@ -105,8 +106,8 @@ class BookingRepository {
         _hhmm(end),
         id: id,
         code: code,
-        startAt: DateTime.tryParse('${a['start_time'] ?? ''}')?.toLocal(),
-        endAt: DateTime.tryParse(end)?.toLocal(),
+        startAt: DateTime.tryParse('${a['start_time'] ?? ''}')?.biz,
+        endAt: DateTime.tryParse(end)?.biz,
         total: money(a['grand_total']),
         paid: money(a['paid_amount']),
         payStatus: '${a['payment_status'] ?? ''}',
@@ -127,7 +128,7 @@ class BookingRepository {
   String _hhmm(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return '';
-    final l = d.toLocal();
+    final l = d.biz;
     return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
   }
 
@@ -150,7 +151,7 @@ class BookingRepository {
       };
       final isReview = b.status == BookingStatus.review;
       final isLive = b.status == BookingStatus.live;
-      final now = DateTime.now();
+      final now = bizNow();
       return BookingDetail(
         id: b.id,
         resourceId: 'r-demo',

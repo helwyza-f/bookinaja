@@ -9,6 +9,7 @@ import '../realtime/realtime_event.dart';
 import '../repositories/pos_feed_repository.dart';
 import '../ui/sound.dart';
 import 'async_value.dart';
+import '../utils/biz_time.dart';
 
 /// State POS "action desk" - daftar transaksi (booking + sales-order) yang
 /// perlu ditindak, beranchor **per transaksi**. Menggantikan pendekatan lama
@@ -74,7 +75,7 @@ class PosFeedController extends ChangeNotifier {
     List<PosActionItem> siap,
     List<PosActionItem> lainnya,
   }) lanes({String query = '', bool includeBookings = true, bool includeSalesOrders = true}) {
-    final now = DateTime.now();
+    final now = bizNow();
     final prioritas = <PosActionItem>[];
     final live = <PosActionItem>[];
     final siap = <PosActionItem>[];

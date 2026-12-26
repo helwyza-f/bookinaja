@@ -28,6 +28,7 @@ import '../ui/adaptive_sheet.dart';
 import 'resources_screen.dart';
 import 'booking_detail.dart';
 import '../ui/time_picker_sheet.dart';
+import '../utils/biz_time.dart';
 
 /// Flow buat booking (admin): resource → paket → tanggal → slot → durasi → addon.
 /// FullWidthPage: minta lebar penuh di tablet (seperti Kasir) - tak di-cap
@@ -866,7 +867,7 @@ class _FlowState extends State<_Flow> {
             itemCount: 14,
             separatorBuilder: (_, i) => const SizedBox(width: 8),
             itemBuilder: (_, i) {
-              final d = DateTime.now().add(Duration(days: i));
+              final d = bizNow().add(Duration(days: i));
               final on =
                   c.date.year == d.year &&
                   c.date.month == d.month &&
@@ -936,7 +937,7 @@ class _FlowState extends State<_Flow> {
   );
 
   Future<void> _pickDate(CreateBookingController c) async {
-    final now = DateTime.now();
+    final now = bizNow();
     final picked = await showDatePicker(
       context: context,
       initialDate: c.date.isBefore(now) ? now : c.date,

@@ -45,6 +45,7 @@ import 'dinein_publish_screen.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/adaptive_page.dart';
 import '../widgets/qris_balance_card.dart';
+import '../utils/biz_time.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -521,9 +522,9 @@ class _HeaderState extends State<_Header> with WidgetsBindingObserver {
 
   void _schedule() {
     _tick?.cancel();
-    final now = DateTime.now();
+    final now = bizNow();
     // Bangun lagi di awal jam berikutnya: cukup untuk sapaan & ganti hari.
-    final next = DateTime(now.year, now.month, now.day, now.hour + 1);
+    final next = bizDate(now.year, now.month, now.day, now.hour + 1);
     _tick = Timer(next.difference(now) + const Duration(seconds: 1), () {
       if (!mounted) return;
       setState(() {});
@@ -1321,7 +1322,7 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 }
 
 String _greeting() {
-  final h = DateTime.now().hour;
+  final h = bizNow().hour;
   if (h < 11) return 'Selamat pagi';
   if (h < 15) return 'Selamat siang';
   if (h < 18) return 'Selamat sore';
@@ -1329,7 +1330,7 @@ String _greeting() {
 }
 
 String _today() {
-  final d = DateTime.now();
+  final d = bizNow();
   const dow = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return '${dow[d.weekday - 1]}, ${d.day} ${mon[d.month - 1]}';
@@ -1474,8 +1475,8 @@ class _KasirDashboardViewState extends State<_KasirDashboardView> {
   Future<ReportBundle> _loadYesterday() async {
     final repo = context.read<ReportsRepository>();
     final auth = context.read<AuthController>();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final now = bizNow();
+    final today = bizDate(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
     // Staff dashboard-only (tanpa reports.read) pakai endpoint ringkasan agar
     // tak menembak /reports (403).
@@ -2010,7 +2011,7 @@ String _humanPaymentStatus(String raw) {
 }
 
 String _humanClock(DateTime d) {
-  final l = d.toLocal();
+  final l = d.biz;
   return '${l.hour.toString().padLeft(2, '0')}.${l.minute.toString().padLeft(2, '0')}';
 }
 

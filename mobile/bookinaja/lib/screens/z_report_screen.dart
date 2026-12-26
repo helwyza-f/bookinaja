@@ -12,6 +12,7 @@ import '../ui/toast.dart';
 import '../ui/receipt_actions.dart' show loadReceiptSettings;
 import '../utils/money_input.dart';
 import '../utils/z_report_print.dart';
+import '../utils/biz_time.dart';
 
 /// Z-Report satu sesi kas. Dua state:
 ///  • BERJALAN (sesi terbuka): angka live, belum ada hitung fisik/selisih.
@@ -487,7 +488,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
   // Jam lokal HH:mm untuk riwayat buka laci. '-' bila tak ada waktu.
   String _hhmm(DateTime? dt) {
     if (dt == null) return '-';
-    final l = dt.toLocal();
+    final l = dt.biz;
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(l.hour)}:${two(l.minute)}';
   }
@@ -507,7 +508,7 @@ class _ZReportScreenState extends State<ZReportScreen> {
       );
 
   String _label(DateTime? openedAt) {
-    final t = openedAt?.toLocal();
+    final t = openedAt?.biz;
     if (t == null) return 'Sesi';
     final h = t.hour;
     if (h < 11) return 'Pagi';

@@ -3,6 +3,7 @@ import '../models/receipt_settings.dart';
 import '../models/report.dart';
 import '../services/thermal_printer.dart';
 import '../theme.dart';
+import 'biz_time.dart';
 
 const _months = [
   '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
@@ -58,7 +59,7 @@ String buildZReportBody({
   int width = 32,
 }) {
   String row(String l, String r) => _ln(l, r, width);
-  final now = DateTime.now();
+  final now = bizNow();
   final printedAt =
       '${now.day} ${_months[now.month]} ${now.year}, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
   final b = StringBuffer();
@@ -133,11 +134,11 @@ String buildSessionZReportBody({
   int width = 32,
 }) {
   String row(String l, String r) => _ln(l, r, width);
-  final now = DateTime.now();
+  final now = bizNow();
   String clock(DateTime? d) =>
-      d == null ? '-' : '${d.toLocal().hour.toString().padLeft(2, '0')}:${d.toLocal().minute.toString().padLeft(2, '0')}';
+      d == null ? '-' : '${d.biz.hour.toString().padLeft(2, '0')}:${d.biz.minute.toString().padLeft(2, '0')}';
   String day(DateTime? d) =>
-      d == null ? '-' : '${d.toLocal().day} ${_months[d.toLocal().month]} ${d.toLocal().year}';
+      d == null ? '-' : '${d.biz.day} ${_months[d.biz.month]} ${d.biz.year}';
   final t = s.totals;
   final expected = s.isOpen ? s.expected : (s.expected != 0 ? s.expected : s.openingFloat + t.sales + t.cashIn - t.cashOut - t.refund + s.unrecordedCashSales);
   final b = StringBuffer();

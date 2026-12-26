@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Kategori pengeluaran (sinkron dengan web app).
 const List<String> kExpenseCategories = [
   'Operasional',
@@ -44,7 +46,7 @@ class Expense {
       title: '${j['title'] ?? ''}',
       category: '${j['category'] ?? 'Lainnya'}'.trim().isEmpty ? 'Lainnya' : '${j['category']}',
       amount: money(j['amount']),
-      expenseDate: DateTime.tryParse('${j['expense_date'] ?? ''}')?.toLocal(),
+      expenseDate: DateTime.tryParse('${j['expense_date'] ?? ''}')?.biz,
       paymentMethod: '${j['payment_method'] ?? ''}',
       vendor: '${j['vendor'] ?? ''}',
       notes: '${j['notes'] ?? ''}',
@@ -56,7 +58,7 @@ class Expense {
         'title': title.trim(),
         'category': category,
         'amount': amount,
-        'expense_date': _fmtDate(expenseDate ?? DateTime.now()),
+        'expense_date': _fmtDate(expenseDate ?? bizNow()),
         'payment_method': paymentMethod.trim().isEmpty ? 'Cash' : paymentMethod.trim(),
         'vendor': vendor.trim(),
         'notes': notes.trim(),

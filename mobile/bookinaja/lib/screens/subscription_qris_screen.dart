@@ -18,6 +18,7 @@ import '../state/auth_controller.dart';
 import '../repositories/billing_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
+import '../utils/biz_time.dart';
 
 enum _Phase { waiting, paid, expired, failed }
 
@@ -110,7 +111,7 @@ class _SubscriptionQrisScreenState extends State<SubscriptionQrisScreen>
 
   void _start() {
     _stopTimers();
-    _expiresAt = DateTime.tryParse(_charge.expiryTime)?.toLocal();
+    _expiresAt = DateTime.tryParse(_charge.expiryTime)?.biz;
     _phase = _Phase.waiting;
     _updateRemaining();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {

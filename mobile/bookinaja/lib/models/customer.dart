@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 class Customer {
   final String id;
   final String name;
@@ -49,7 +51,7 @@ class Customer {
 
   factory Customer.fromJson(Map<String, dynamic> j) {
     int num0(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
-    DateTime? dt(dynamic v) => (v == null || '$v'.isEmpty) ? null : DateTime.tryParse('$v')?.toLocal();
+    DateTime? dt(dynamic v) => (v == null || '$v'.isEmpty) ? null : DateTime.tryParse('$v')?.biz;
     String s(dynamic v) => v == null ? '' : '$v';
     return Customer(
       id: '${j['id'] ?? ''}',

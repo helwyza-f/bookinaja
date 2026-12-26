@@ -9,6 +9,7 @@ import '../screens/bookinaja_pay_screen.dart';
 import '../state/auth_controller.dart';
 import '../theme.dart';
 import 'adaptive_page.dart';
+import '../utils/biz_time.dart';
 
 /// Kartu ringkas saldo Bookinaja Pay di Beranda: saldo bisa
 /// dicairkan, masuk hari ini & jumlah transaksi. Ketuk → halaman Bookinaja Pay
@@ -53,7 +54,7 @@ class _QrisBalanceCardState extends State<QrisBalanceCard> with WidgetsBindingOb
       final registered = st == 'verified' || st == 'suspended';
       if (!registered) return;
       final ledger = await repo.bpayLedger(limit: 100).catchError((_) => <BPayLedgerItem>[]);
-      final now = DateTime.now();
+      final now = bizNow();
       var net = 0, count = 0;
       for (final l in ledger) {
         final d = l.createdAt;

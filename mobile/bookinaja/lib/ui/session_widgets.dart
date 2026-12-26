@@ -8,6 +8,7 @@ import '../models/catalog.dart';
 import '../models/price_units.dart';
 import '../utils/slot_engine.dart';
 import 'mascot.dart';
+import '../utils/biz_time.dart';
 
 /// Widget sesi berjalan yang dipakai bersama oleh Booking Detail sisi admin &
 /// customer. Sengaja dilepas dari repo/controller manapun - sumber data
@@ -94,7 +95,7 @@ class _ExtendSheetState extends State<ExtendSheet> {
   }
 
   Future<void> _load() async {
-    final date = widget.detail.startLocal ?? DateTime.now();
+    final date = widget.detail.startLocal ?? bizNow();
     try {
       _busy = await widget.loadBusy(date);
     } catch (_) {
@@ -450,7 +451,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = bizNow();
     final cur = widget.detail.startLocal;
     _date = (cur != null && cur.isAfter(now)) ? cur : now;
     _load();
@@ -517,12 +518,12 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                 itemCount: 30,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
-                  final day = DateTime.now().add(Duration(days: i));
+                  final day = bizNow().add(Duration(days: i));
                   final selected = _date.year == day.year && _date.month == day.month && _date.day == day.day;
                   return InkWell(
                     onTap: () {
                       setState(() {
-                        _date = DateTime(day.year, day.month, day.day);
+                        _date = bizDate(day.year, day.month, day.day);
                         _selectedStart = null;
                       });
                       _load();
@@ -565,7 +566,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                 spanMinutes: _durationMin,
                 onNextDay: () {
                   setState(() {
-                    _date = DateTime(_date.year, _date.month, _date.day + 1);
+                    _date = bizDate(_date.year, _date.month, _date.day + 1);
                     _selectedStart = null;
                   });
                   _load();
@@ -585,7 +586,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
               onPressed: _selectedStart == null
                   ? null
                   : () {
-                      final start = DateTime(
+                      final start = bizDate(
                           _date.year, _date.month, _date.day, _selectedStart! ~/ 60, _selectedStart! % 60);
                       final end = start.add(Duration(minutes: _durationMin));
                       Navigator.pop(context, (start: start, end: end));

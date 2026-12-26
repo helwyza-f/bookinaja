@@ -12,6 +12,7 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/toast.dart';
 import '../ui/time_picker_sheet.dart';
+import '../utils/biz_time.dart';
 
 /// Form buat / edit promo - versi mobile. Alih-alih form desktop dua kolom,
 /// pakai preview voucher hidup di atas, kartu diskon besar, lalu baris
@@ -106,8 +107,8 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
     _minBooking = p.minBookingAmount;
     _limitTotal = p.usageLimitTotal;
     _limitPerCust = p.usageLimitPerCustomer;
-    _startsAt = p.startsAt != null ? DateTime.tryParse(p.startsAt!) : null;
-    _endsAt = p.endsAt != null ? DateTime.tryParse(p.endsAt!) : null;
+    _startsAt = p.startsAt != null ? DateTime.tryParse(p.startsAt!)?.biz : null;
+    _endsAt = p.endsAt != null ? DateTime.tryParse(p.endsAt!)?.biz : null;
     _weekdays..clear()..addAll(p.validWeekdays);
     _timeStart = _parseTime(p.timeStart);
     _timeEnd = _parseTime(p.timeEnd);
@@ -150,8 +151,8 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
       validWeekdays: _weekdays.toList()..sort(),
       timeStart: _timeStart != null ? _fmtTime(_timeStart!) : null,
       timeEnd: _timeEnd != null ? _fmtTime(_timeEnd!) : null,
-      startsAt: _startsAt?.toUtc().toIso8601String(),
-      endsAt: _endsAt?.toUtc().toIso8601String(),
+      startsAt: _startsAt?.biz.toUtc().toIso8601String(),
+      endsAt: _endsAt?.biz.toUtc().toIso8601String(),
       resourceIds: _resourceIds.toList(),
       isActive: _isActive,
     );
@@ -614,7 +615,7 @@ class _PromoFormScreenState extends State<PromoFormScreen> {
       Expanded(
         child: GestureDetector(
           onTap: () async {
-            final now = DateTime.now();
+            final now = bizNow();
             final d = await showDatePicker(
               context: context,
               initialDate: value ?? now,

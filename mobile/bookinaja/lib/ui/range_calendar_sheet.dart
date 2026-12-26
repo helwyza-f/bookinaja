@@ -3,6 +3,7 @@ import 'responsive.dart';
 
 import '../theme.dart';
 import 'adaptive_sheet.dart';
+import '../utils/biz_time.dart';
 
 /// Pemilih rentang tanggal custom (pengganti showDateRangePicker Material) -
 /// gaya sama dengan kalender rentang web (report-period-bar): grid bulan,
@@ -91,7 +92,7 @@ class _RangeCalendarState extends State<_RangeCalendar> {
     final lead = _month.weekday - 1; // Senin = 0
     final cells = lead + daysInMonth;
     final rows = (cells / 7).ceil();
-    final today = _d(DateTime.now());
+    final today = _d(bizNow());
 
     return SafeArea(
       child: Padding(

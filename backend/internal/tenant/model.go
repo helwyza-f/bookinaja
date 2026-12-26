@@ -475,6 +475,9 @@ type AdminBootstrapTenant struct {
 	PeriodEnd        *time.Time `json:"period_end,omitempty"`
 	// LifetimeDeal: tampil Lifetime. PeriodEnd terisi = batas pelunasan.
 	LifetimeDeal bool `json:"lifetime_deal"`
+	// Timezone: zona waktu bisnis. App menampilkan & mengirim jam dengan zona
+	// ini, bukan zona HP.
+	Timezone string `json:"timezone"`
 	// GraceActive: langganan non-aktif (trial habis / belum bayar) → tenant
 	// masuk mode grace (boleh transaksi, tak boleh buat item baru). CanCreate =
 	// kebalikannya; dipakai klien utk banner upgrade & menonaktifkan tombol

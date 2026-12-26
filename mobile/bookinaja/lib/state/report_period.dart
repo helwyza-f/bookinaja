@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Preset periode laporan. `custom` = rentang tanggal bebas pilihan pengguna.
 enum ReportPeriod { today, yesterday, week, days30, thisMonth, custom }
 
@@ -29,7 +31,7 @@ class ReportRange {
 
   /// Rentang untuk sebuah preset relatif terhadap [now] (default: sekarang).
   factory ReportRange.of(ReportPeriod p, {DateTime? now}) {
-    final today = _dateOnly(now ?? DateTime.now());
+    final today = _dateOnly(now ?? bizNow());
     switch (p) {
       case ReportPeriod.today:
         return ReportRange(from: today, to: today, preset: p);
@@ -90,7 +92,7 @@ class ReportRange {
   /// Geser maju satu unit; null bila seluruh rentang berikutnya melewati hari ini.
   ReportRange? next({DateTime? now}) {
     // Boleh ke masa depan (omzet booking dicatat di tanggal main/event), batas 1 tahun.
-    final today = _dateOnly(now ?? DateTime.now());
+    final today = _dateOnly(now ?? bizNow());
     final limit = DateTime(today.year + 1, today.month, today.day);
     if (!to.isBefore(limit)) return null;
     final span = spanDays;

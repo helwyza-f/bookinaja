@@ -168,6 +168,9 @@ class BootstrapResult {
   /// `tenant.self_order_enabled`. Dipakai untuk nilai toggle di pengaturan.
   final bool? selfOrderEnabled;
 
+  /// Zona waktu bisnis. Dari `tenant.timezone`; kosong = backend lama/offline.
+  final String timezone;
+
   const BootstrapResult({
     required this.appMode,
     required this.grace,
@@ -178,6 +181,7 @@ class BootstrapResult {
     this.businessCategory = '',
     this.offersSelfOrder = true,
     this.selfOrderEnabled,
+    this.timezone = '',
   });
 }
 
@@ -394,6 +398,9 @@ class AuthRepository {
   /// gating Mode Aplikasi (booking / kasir A / kasir B). Default [AppModeConfig.fallback]
   /// bila gagal (backend lama / offline) agar app tetap penuh, bukan tiba-tiba
   /// kehilangan booking/kasir.
+  /// Slug tenant yang sedang aktif di sesi ini.
+  String get activeSlug => _api.tenantSlug ?? '';
+
   Future<BootstrapResult> fetchBootstrap() async {
     try {
       final res = await _api.get('/admin/me/bootstrap');
@@ -416,6 +423,7 @@ class AuthRepository {
         // override). Absen (backend lama) → default true agar tak mengunci.
         offersSelfOrder: tenant['offers_self_order'] == null ? true : tenant['offers_self_order'] == true,
         selfOrderEnabled: tenant['self_order_enabled'] is bool ? tenant['self_order_enabled'] as bool : null,
+        timezone: '${tenant['timezone'] ?? ''}',
       );
     } catch (_) {
       // Backend lama / offline → jangan menghukum tenant: app penuh & tanpa grace.

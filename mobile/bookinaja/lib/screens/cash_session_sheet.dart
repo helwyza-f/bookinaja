@@ -21,6 +21,7 @@ import 'cash_pin_sheet.dart';
 import 'kasir_order_detail.dart';
 import 'reports_screen.dart';
 import 'z_report_screen.dart';
+import '../utils/biz_time.dart';
 
 /// Sheet operasi kas untuk Kasir: buka laci, buka/tutup shift, kas masuk/keluar.
 /// Hanya dipanggil bila fitur cash drawer/sesi kas aktif.
@@ -589,7 +590,7 @@ const _months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Se
 
 /// Format waktu lokal ringkas: "19 Agu, 11:19".
 String _fmtDateTime(DateTime dt) {
-  final t = dt.toLocal();
+  final t = dt.biz;
   final hh = t.hour.toString().padLeft(2, '0');
   final mm = t.minute.toString().padLeft(2, '0');
   return '${t.day} ${_months[t.month]}, $hh:$mm';

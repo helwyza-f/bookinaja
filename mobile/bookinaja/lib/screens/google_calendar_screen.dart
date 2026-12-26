@@ -7,6 +7,7 @@ import '../repositories/settings_repository.dart';
 import '../theme.dart';
 import '../ui/skeletons.dart';
 import '../ui/toast.dart';
+import '../utils/biz_time.dart';
 
 /// Integrasi Google Calendar - sinkron booking ke kalender "Bookinaja – nama bisnis"
 /// di akun Google owner. Mirror web /admin/settings/google-calendar. Koneksi
@@ -121,7 +122,7 @@ class _GoogleCalendarScreenState extends State<GoogleCalendarScreen> with Widget
   String _fmt(dynamic v) {
     final d = DateTime.tryParse('${v ?? ''}');
     if (d == null) return 'belum pernah';
-    final l = d.toLocal();
+    final l = d.biz;
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
   }

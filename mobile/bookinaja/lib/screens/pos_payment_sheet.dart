@@ -14,6 +14,7 @@ import '../ui/toast.dart';
 import '../ui/image_source_sheet.dart';
 import '../utils/money_input.dart';
 import '../widgets/qris_claim_sheet.dart';
+import '../utils/biz_time.dart';
 
 /// Hasil dari [PosPaymentSheet] saat pembayaran berhasil.
 class PosPaymentOutcome {
@@ -189,7 +190,7 @@ class _PosPaymentSheetState extends State<PosPaymentSheet> {
     }
     if (!mounted) return;
     _qrOrderId = id;
-    _qrExpiresAt = DateTime.tryParse(co.expiryTime)?.toLocal();
+    _qrExpiresAt = DateTime.tryParse(co.expiryTime)?.biz;
     // Tampil di atas kasir (dialog di tablet, sheet di HP) - paritas web.
     final qr = DynamicQrisScreen(
       initial: co,

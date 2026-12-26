@@ -1,5 +1,6 @@
 import 'booking_question.dart';
 import 'menu_option.dart';
+import '../utils/biz_time.dart';
 /// Bukti/percobaan pembayaran (manual verification).
 class PaymentAttempt {
   final String id;
@@ -604,7 +605,7 @@ class BookingDetail {
       allowed: j['allowed_actions'] is Map
           ? (j['allowed_actions'] as Map).map((k, v) => MapEntry('$k', v == true))
           : null,
-      holdUntil: j['hold_until'] != null ? DateTime.tryParse('${j['hold_until']}')?.toLocal() : null,
+      holdUntil: j['hold_until'] != null ? DateTime.tryParse('${j['hold_until']}')?.biz : null,
       resourceAddons: asList(j['resource_addons'])
           .whereType<Map>()
           .map((e) => ResourceAddonSimple.fromJson(Map<String, dynamic>.from(e)))
@@ -633,15 +634,15 @@ class BookingDetail {
   static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
   String get dateLabel {
-    final d = DateTime.tryParse(startTime)?.toLocal();
+    final d = DateTime.tryParse(startTime)?.biz;
     if (d == null) return '-';
     return '${_dow[d.weekday - 1]}, ${d.day} ${_mon[d.month - 1]} ${d.year}';
   }
 
   String get timeRangeLabel {
-    final s = DateTime.tryParse(startTime)?.toLocal();
+    final s = DateTime.tryParse(startTime)?.biz;
     if (s == null) return '-';
-    final e = DateTime.tryParse(endTime)?.toLocal();
+    final e = DateTime.tryParse(endTime)?.biz;
     String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     if (e == null) return hm(s);
     // Sewa lintas hari (harian/bulanan/tahunan): sertakan tanggal selesai,
@@ -654,8 +655,8 @@ class BookingDetail {
 
   // Untuk perpanjangan sesi.
   String get unitLabel => unitDurationMin == 60 ? 'jam' : 'sesi';
-  DateTime? get startLocal => DateTime.tryParse(startTime)?.toLocal();
-  DateTime? get endLocal => DateTime.tryParse(endTime)?.toLocal();
+  DateTime? get startLocal => DateTime.tryParse(startTime)?.biz;
+  DateTime? get endLocal => DateTime.tryParse(endTime)?.biz;
   int? get endMinutes {
     final e = endLocal;
     return e == null ? null : e.hour * 60 + e.minute;

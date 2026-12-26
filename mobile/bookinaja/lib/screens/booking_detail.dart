@@ -37,6 +37,7 @@ import '../ui/responsive.dart';
 import '../utils/money_input.dart';
 import '../widgets/adaptive_page.dart';
 import '../ui/time_picker_sheet.dart';
+import '../utils/biz_time.dart';
 
 class BookingDetailScreen extends StatelessWidget with FullWidthPage {
   final Booking booking;
@@ -842,7 +843,7 @@ class _DetailView extends StatelessWidget {
   /// seperti booking asal (geser jam/tanggal, bukan ubah lama sesi).
   Future<void> _rescheduleSheet(BuildContext context, BookingDetail d) async {
     final c = context.read<BookingDetailController>();
-    final now = DateTime.now();
+    final now = bizNow();
     final currentStart = d.startLocal ?? now;
     final duration = (d.endLocal != null && d.startLocal != null)
         ? d.endLocal!.difference(d.startLocal!)
@@ -862,7 +863,7 @@ class _DetailView extends StatelessWidget {
     );
     if (time == null || !context.mounted) return;
 
-    final newStart = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final newStart = bizDate(date.year, date.month, date.day, time.hour, time.minute);
     final newEnd = newStart.add(duration);
 
     final reason = await _askReason(
@@ -1185,7 +1186,7 @@ class _DetailView extends StatelessWidget {
   // Format batas hold (lokal) → "HH:mm", atau "d Mon HH:mm" bila beda hari.
   static String _fmtHold(DateTime d) {
     final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-    final now = DateTime.now();
+    final now = bizNow();
     if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${d.day} ${mon[d.month - 1]} $hm';
@@ -1315,7 +1316,7 @@ class _DetailView extends StatelessWidget {
 
   // ISO → "dd Mmm HH:mm" (dipakai di riwayat pembayaran).
   static String _stamp(String iso) {
-    final d = DateTime.tryParse(iso)?.toLocal();
+    final d = DateTime.tryParse(iso)?.biz;
     if (d == null) return '';
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${d.day} ${mon[d.month - 1]} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
@@ -1323,10 +1324,10 @@ class _DetailView extends StatelessWidget {
 
   // Jam kalau hari ini, "dd Mmm HH:mm" kalau lain hari - biar event lintas hari tak ambigu.
   static String _when(String iso) {
-    final d = DateTime.tryParse(iso)?.toLocal();
+    final d = DateTime.tryParse(iso)?.biz;
     if (d == null) return '';
     final hm = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-    final now = DateTime.now();
+    final now = bizNow();
     if (d.year == now.year && d.month == now.month && d.day == now.day) return hm;
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${d.day} ${mon[d.month - 1]} $hm';

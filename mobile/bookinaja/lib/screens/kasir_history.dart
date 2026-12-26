@@ -15,6 +15,7 @@ import '../theme.dart';
 import 'kasir_order_detail.dart';
 import '../ui/mascot.dart';
 import '../widgets/adaptive_page.dart';
+import '../utils/biz_time.dart';
 
 /// Layar riwayat kasir standalone (dibuka dari mana pun yang butuh header
 /// sendiri). Isi daftarnya = [KasirHistoryList], yang juga dipakai sebagai tab
@@ -83,7 +84,7 @@ class _KasirHistoryListState extends State<KasirHistoryList> {
   Future<void> _loadBookings(String range, {bool force = false}) async {
     if (!widget.includeBookings || (!force && range == _bkRange)) return;
     _bkRange = range;
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(bizNow());
     final days = switch (range) { 'today' => 0, 'week' => 6, 'month' => 29, _ => 364 };
     try {
       final list = await context.read<BookingRepository>().listAll(

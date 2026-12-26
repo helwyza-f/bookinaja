@@ -13,6 +13,7 @@ import '../realtime/realtime_event.dart';
 import '../ui/google_auth_service.dart';
 import '../ui/push_service.dart';
 import '../app_policy.dart';
+import '../utils/biz_time.dart';
 import 'async_value.dart';
 
 export '../repositories/customer_auth_repository.dart' show GoogleLoginOutcome;
@@ -279,6 +280,24 @@ class AuthController extends ChangeNotifier {
 
   bool get lifetimeDeal => _grace.lifetimeDeal;
 
+  /// Pakai zona waktu tenant aktif untuk semua jam di app. Disimpan per tenant
+  /// supaya tetap benar saat bootstrap gagal (offline).
+  Future<void> _applyTimezone(String timezone) async {
+    final slug = _repo.activeSlug;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final key = 'biz_tz_$slug';
+      if (timezone.isEmpty) {
+        setBizTimezone(p.getString(key) ?? '');
+        return;
+      }
+      setBizTimezone(timezone);
+      await p.setString(key, timezone);
+    } catch (_) {
+      setBizTimezone(timezone);
+    }
+  }
+
   Future<void> _refreshAppMode({bool notify = true}) async {
     final res = await _repo.fetchBootstrap();
     _appMode = res.appMode;
@@ -290,6 +309,7 @@ class AuthController extends ChangeNotifier {
     if (res.businessCategory.isNotEmpty) _businessCategory = res.businessCategory;
     _offersSelfOrder = res.offersSelfOrder;
     _selfOrderEnabled = res.selfOrderEnabled;
+    await _applyTimezone(res.timezone);
     if (notify) notifyListeners();
   }
 

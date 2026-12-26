@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Status booking dinormalisasi untuk UI.
 // done = sesi selesai tapi tagihan BELUM lunas (beda dari paid).
 enum BookingStatus { pending, dp, live, review, paid, done, cancelled, noShow }
@@ -136,13 +138,13 @@ class Booking {
       status: bookingStatusFrom('${j['status'] ?? ''}', paymentStatus: '${j['payment_status'] ?? ''}'),
       total: total,
       paid: paid,
-      startAt: DateTime.tryParse('${j['start_time'] ?? ''}')?.toLocal(),
-      endAt: DateTime.tryParse('${j['end_time'] ?? ''}')?.toLocal(),
+      startAt: DateTime.tryParse('${j['start_time'] ?? ''}')?.biz,
+      endAt: DateTime.tryParse('${j['end_time'] ?? ''}')?.biz,
       payStatus: '${j['payment_status'] ?? ''}',
       rawStatus: '${j['status'] ?? ''}'.toLowerCase(),
       needsRefund: j['needs_refund'] == true,
       hasNote: '${j['customer_note'] ?? ''}'.trim().isNotEmpty,
-      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz,
       createdBy: '${j['created_by_name'] ?? ''}',
     );
   }
@@ -160,14 +162,15 @@ class Booking {
   }
 }
 
-/// Bentuk "16:00 · 2 jam" dari start/end ISO. Ambil jam:menit dari string
-/// (menjaga zona waktu tenant), durasi dari selisih.
+/// Bentuk "16:00 · 2 jam" dari start/end ISO. Jam mengikuti zona waktu
+/// bisnis, durasi dari selisih.
 String _timeLabel(String startIso, String endIso, {String fallback = '-'}) {
   if (startIso.isEmpty || startIso.length < 16) return fallback;
-  final hhmm = startIso.substring(11, 16);
-  final start = DateTime.tryParse(startIso);
+  final start = DateTime.tryParse(startIso)?.biz;
+  if (start == null) return fallback;
+  final hhmm = '${start.hour.toString().padLeft(2, '0')}:${start.minute.toString().padLeft(2, '0')}';
   final end = DateTime.tryParse(endIso);
-  if (start == null || end == null) return hhmm;
+  if (end == null) return hhmm;
   final mins = end.difference(start).inMinutes;
   if (mins <= 0) return hhmm;
   // Sewa lintas hari: "14:00 · 1 bulan" / "3 hari", bukan "720 jam".

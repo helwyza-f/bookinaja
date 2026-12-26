@@ -4,6 +4,7 @@
 // tanpa membuka detail.
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import '../utils/biz_time.dart';
 
 
 /// Jumlah baris per section dashboard (web & mobile sama).
@@ -70,7 +71,7 @@ String _hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toStr
 
 /// "Hari ini 13:00" / "Besok 08:00" / "Kam, 27 Nov 08:00".
 String whenLabel(DateTime d) {
-  final now = DateTime.now();
+  final now = bizNow();
   final diff = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
   if (diff == 0) return 'Hari ini ${_hm(d)}';
   if (diff == 1) return 'Besok ${_hm(d)}';

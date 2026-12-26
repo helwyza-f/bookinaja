@@ -1,6 +1,8 @@
 // Satuan harga paket (resource_items.price_unit) - satu sumber untuk mobile.
 // Paritas dengan web: frontend/src/lib/price-units.ts. Ubah keduanya bersamaan.
 
+import '../utils/biz_time.dart';
+
 /// Satuan inter-hari: booking melintasi hari, mulai di jam buka tenant.
 const kInterdayUnits = ['day', 'week', 'month', 'year'];
 
@@ -21,11 +23,12 @@ DateTime bookingEndAt(DateTime start, String unit, int unitMinutes, int n) {
   }
 }
 
-DateTime _addCalendarMonths(DateTime start, int months) {
+DateTime _addCalendarMonths(DateTime from, int months) {
+  final start = from.biz;
   final first = DateTime(start.year, start.month + months, 1);
   final lastDay = DateTime(first.year, first.month + 1, 0).day;
   final day = start.day > lastDay ? lastDay : start.day;
-  return DateTime(first.year, first.month, day, start.hour, start.minute, start.second);
+  return bizDate(first.year, first.month, day, start.hour, start.minute, start.second);
 }
 
 /// Kata satuan untuk hitungan: "3 bulan", "1 jam". Paritas web unitWord.

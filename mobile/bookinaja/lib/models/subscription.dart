@@ -3,6 +3,8 @@
 /// hanya Starter & Pro yang dijual; Scale = konsultasi.
 library;
 
+import '../utils/biz_time.dart';
+
 /// Interval penagihan.
 enum BillingInterval { monthly, annual }
 
@@ -235,7 +237,7 @@ class SubscriptionOrder {
       proofUrl: value('ProofURL', 'proof_url'),
       payerNote: value('PayerNote', 'payer_note'),
       reviewNote: value('ReviewNote', 'review_note'),
-      createdAt: DateTime.tryParse(rawDate)?.toLocal(),
+      createdAt: DateTime.tryParse(rawDate)?.biz,
     );
   }
 

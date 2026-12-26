@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Satu notifikasi inbox customer (GET /user/me/notifications).
 class AppNotification {
   final String id;
@@ -34,7 +36,7 @@ class AppNotification {
   String get imageUrl => '${data['image_url'] ?? data['image'] ?? ''}'.trim();
 
   factory AppNotification.fromJson(Map<String, dynamic> j) {
-    DateTime? parse(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+    DateTime? parse(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.biz;
     return AppNotification(
       id: '${j['id'] ?? ''}',
       type: '${j['type'] ?? 'general'}',
@@ -42,7 +44,7 @@ class AppNotification {
       body: '${j['body'] ?? ''}',
       data: (j['data'] is Map) ? Map<String, dynamic>.from(j['data'] as Map) : const {},
       readAt: parse(j['read_at']),
-      createdAt: parse(j['created_at']) ?? DateTime.now(),
+      createdAt: parse(j['created_at']) ?? bizNow(),
     );
   }
 }

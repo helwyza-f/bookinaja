@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 // Model laporan tenant. Endpoint: /reports/{revenue,expenses,transactions,customers}.
 // Backend mengembalikan {items:[...], total, summary:{...}} dengan nilai
 // numerik sering berupa string (numeric Postgres) - parsing di sini defensif.
@@ -13,7 +15,7 @@ int _money(dynamic v) {
 
 DateTime? _date(dynamic v) {
   if (v == null) return null;
-  return DateTime.tryParse('$v')?.toLocal();
+  return DateTime.tryParse('$v')?.biz;
 }
 
 /// Satu baris transaksi (booking / POS) dari laporan pendapatan.

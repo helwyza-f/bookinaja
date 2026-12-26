@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Ulasan customer terhadap tenant.
 class Review {
   final String id;
@@ -27,7 +29,7 @@ class Review {
       rating: r(j['rating']),
       comment: '${j['comment'] ?? ''}',
       customerName: '${j['customer_name'] ?? ''}',
-      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal() ?? DateTime.now(),
+      createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.biz ?? bizNow(),
     );
   }
 }
@@ -72,6 +74,6 @@ class PendingReview {
         tenantId: '${j['tenant_id'] ?? ''}',
         tenantName: '${j['tenant_name'] ?? ''}',
         resourceName: '${j['resource_name'] ?? ''}',
-        startTime: DateTime.tryParse('${j['start_time'] ?? ''}')?.toLocal() ?? DateTime.now(),
+        startTime: DateTime.tryParse('${j['start_time'] ?? ''}')?.biz ?? bizNow(),
       );
 }

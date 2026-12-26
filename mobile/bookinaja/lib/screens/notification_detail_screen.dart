@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../utils/cdn_image.dart';
 import '../ui/deep_link_service.dart';
 import '../ui/toast.dart';
+import '../utils/biz_time.dart';
 
 /// Detail sebuah notifikasi - dipakai sebagai fallback saat notif tidak menuju
 /// screen tertentu (mis. broadcast platform), atau saat notif hanya membawa
@@ -94,7 +95,7 @@ class NotificationDetailScreen extends StatelessWidget {
   }
 
   static String _formatTime(DateTime d) {
-    final l = d.toLocal();
+    final l = d.biz;
     String two(int v) => v.toString().padLeft(2, '0');
     return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
   }

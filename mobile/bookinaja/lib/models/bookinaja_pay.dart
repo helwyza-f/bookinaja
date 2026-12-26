@@ -1,9 +1,11 @@
+import '../utils/biz_time.dart';
+
 // Bookinaja Pay - QRIS dinamis akun platform: pelanggan bayar, lunas otomatis,
 // dana jadi saldo tenant. Paritas web lib/bookinaja-pay.ts.
 
 int _int(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
 String _s(dynamic v) => v == null ? '' : '$v';
-DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.biz;
 
 class BPayAccount {
   final String status; // none|draft|submitted|verified|rejected|suspended

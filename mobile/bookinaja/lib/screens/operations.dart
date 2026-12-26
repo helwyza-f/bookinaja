@@ -13,6 +13,7 @@ import 'booking_detail.dart';
 import 'kasir_order_detail.dart';
 import 'kasir_history.dart';
 import '../ui/mascot.dart';
+import '../utils/biz_time.dart';
 
 /// POS "action desk" - daftar **transaksi** (booking + sales-order) yang perlu
 /// ditindak. Beranchor per-transaksi: dua booking berbeda pada resource yang
@@ -581,7 +582,7 @@ class _PosActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = bizNow();
     final meta = _statusMeta(item, now);
     final isSales = item.isSalesOrder;
     // Selaras dgn C1 (detail): "belum dibayar" pakai kebenaran pembayaran, bukan

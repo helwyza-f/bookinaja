@@ -33,6 +33,7 @@ import 'customer_detail.dart';
 import '../models/customer.dart';
 import 'rekap_kas_screen.dart';
 import 'monthly_recap_screen.dart';
+import '../utils/biz_time.dart';
 
 /// Modul Laporan v3 - tiga lapis: Home (ringkasan + daftar laporan) → Detail per
 /// laporan (hero + ledger). Periode pindah ke header (bukan chip melayang); tiap
@@ -635,7 +636,7 @@ class _DetailState extends State<_Detail> {
 
     String d(DateTime? x) {
       if (x == null) return '';
-      final l = x.toLocal();
+      final l = x.biz;
       String two(int n) => n.toString().padLeft(2, '0');
       return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
     }
@@ -783,7 +784,7 @@ class _DetailState extends State<_Detail> {
         // Posisi saat ini (sama dgn web): umur piutang, per pelanggan, nota belum lunas.
         await c.ensureAging();
         final ag = c.aging.data;
-        final allOpen = await repo.allTransactions(from: DateTime(2000), to: DateTime.now());
+        final allOpen = await repo.allTransactions(from: DateTime(2000), to: bizNow());
         final unpaid = allOpen.where((t) => t.outstanding > 0).toList();
         return doc([
           ReportTable(
@@ -1155,7 +1156,7 @@ class _NowHeader extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(40);
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = bizNow();
     String two(int n) => n.toString().padLeft(2, '0');
     return _MaxW(
       child: Padding(
@@ -1221,7 +1222,7 @@ class _PeriodHeader extends StatelessWidget implements PreferredSizeWidget {
   ];
 
   Future<void> _pickCustom(BuildContext context) async {
-    final now = DateTime.now();
+    final now = bizNow();
     final picked = await showRangeCalendarSheet(
       context,
       firstDate: DateTime(now.year - 3),
@@ -2648,7 +2649,7 @@ class _Aging {
   const _Aging(this.count0, this.count1, this.count2, this.amt0, this.amt1, this.amt2);
 
   static _Aging of(List<TxnRow> unpaid) {
-    final now = DateTime.now();
+    final now = bizNow();
     int c0 = 0, c1 = 0, c2 = 0, a0 = 0, a1 = 0, a2 = 0;
     for (final t in unpaid) {
       final days = t.date == null ? 0 : now.difference(t.date!).inDays;
@@ -3827,7 +3828,7 @@ class _BookingMoreBlocks {
   }
 
   static String _shortDate(String iso) {
-    final t = DateTime.tryParse(iso)?.toLocal();
+    final t = DateTime.tryParse(iso)?.biz;
     if (t == null) return '-';
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${t.day} ${m[t.month - 1]}';
@@ -4757,7 +4758,7 @@ String _payLabel(String status) {
 
 /// "2 Nov 2026" (tanggal hari ini) untuk label laporan posisi-kini.
 String _todayLabel() {
-  final n = DateTime.now();
+  final n = bizNow();
   return '${n.day} ${_monShort(n.month)} ${n.year}';
 }
 
@@ -4779,14 +4780,14 @@ class _CashInSectionState extends State<_CashInSection> {
   static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   String _dt(DateTime? x) {
     if (x == null) return '';
-    final l = x.toLocal();
+    final l = x.biz;
     String two(int n) => n.toString().padLeft(2, '0');
     return '${l.day} ${_mon[l.month - 1]} · ${two(l.hour)}:${two(l.minute)}';
   }
 
   String _day(DateTime? x) {
     if (x == null) return '';
-    final l = x.toLocal();
+    final l = x.biz;
     return '${l.day} ${_mon[l.month - 1]}';
   }
 

@@ -18,6 +18,7 @@ import '../ui/responsive.dart' show isTabletDevice;
 import '../widgets/master_detail.dart';
 import 'booking_detail.dart';
 import 'create_booking.dart';
+import '../utils/biz_time.dart';
 
 class BookingsScreen extends StatefulWidget {
   const BookingsScreen({super.key});
@@ -59,8 +60,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
   // Grid: jam yang di-expand (zoom sub-slot 15 menit). Di-seed sekali ke jam now.
   final Set<int> _expandedHours = {};
   bool _okInit = false;
-  DateTime _focused = DateTime.now();
-  DateTime _selected = DateUtils.dateOnly(DateTime.now());
+  DateTime _focused = bizNow();
+  DateTime _selected = DateUtils.dateOnly(bizNow());
   // Default 1 minggu - booking sehari-hari jarang butuh sekop sebulan; owner bisa
   // ganti ke 2 Minggu / Bulan lewat header kalender.
   CalendarFormat _format = CalendarFormat.week;
@@ -71,13 +72,13 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
     final ctrl = context.read<BookingsController>();
     switch (_index) {
       case 0: // Kalender: grid bulan tampil ±7 hari (minggu yg terpotong bulan).
-        final m = DateTime(_focused.year, _focused.month, 1);
+        final m = bizDate(_focused.year, _focused.month, 1);
         ctrl.useWindow(DateTimeRange(
           start: m.subtract(const Duration(days: 7)),
-          end: DateTime(m.year, m.month + 1, 1).add(const Duration(days: 7)),
+          end: bizDate(m.year, m.month + 1, 1).add(const Duration(days: 7)),
         ));
       case 1: // Okupansi: hari ini.
-        final t = DateUtils.dateOnly(DateTime.now());
+        final t = bizDay(bizNow());
         ctrl.useWindow(DateTimeRange(start: t, end: t.add(const Duration(days: 1))));
       default: // List: rentang filter aktif.
         ctrl.useWindow(ctrl.activeRange, byCreated: ctrl.sortByCreated);
@@ -241,8 +242,8 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         if (rooms.isEmpty) {
           return Center(child: Text('Belum ada room.', style: BKText.bodyN.copyWith(color: BK.ink3)));
         }
-        final now = DateTime.now();
-        final today = DateUtils.dateOnly(now);
+        final now = bizNow();
+        final today = bizDay(now);
         // Booking hari ini yang memakai slot (batal & tidak hadir tak menghalangi).
         // Sewa lintas hari yang beririsan dgn hari ini ikut dihitung, lalu
         // dipotong ke jendela hari ini (00:00-23:59) agar bar tak meluber.
@@ -689,7 +690,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         }
       }
     } else {
-      if (hour < DateTime.now().hour) {
+      if (hour < bizNow().hour) {
         BkToast.info(context, 'Jam ${hour.toString().padLeft(2, '0')}:00 sudah lewat');
         return;
       }
@@ -959,7 +960,7 @@ class _BookingsScreenState extends State<BookingsScreen> with SingleTickerProvid
         firstDay: DateTime.utc(2020, 1, 1),
         lastDay: DateTime.utc(2035, 12, 31),
         focusedDay: _focused,
-        currentDay: DateUtils.dateOnly(DateTime.now()),
+        currentDay: DateUtils.dateOnly(bizNow()),
         selectedDayPredicate: (d) => DateUtils.isSameDay(d, _selected),
         calendarFormat: _format,
         availableCalendarFormats: const {
@@ -1180,7 +1181,7 @@ class _BookingRow extends StatelessWidget {
 /// "Sen, 25 Agu"). Dipakai kartu list booking.
 String bookingDateLabel(DateTime? d) {
   if (d == null) return '';
-  final today = DateUtils.dateOnly(DateTime.now());
+  final today = DateUtils.dateOnly(bizNow());
   if (DateUtils.isSameDay(d, today)) return 'Hari ini';
   if (DateUtils.isSameDay(d, today.add(const Duration(days: 1)))) return 'Besok';
   if (DateUtils.isSameDay(d, today.subtract(const Duration(days: 1)))) return 'Kemarin';
@@ -1279,7 +1280,7 @@ Widget bookingPayBadge(BookingPayInfo info, {bool large = false}) {
 enum BookingTone { berjalan, lunas, nunggak, datang, batal }
 
 BookingTone bookingTone(Booking b, [DateTime? now]) {
-  final t = now ?? DateTime.now();
+  final t = now ?? bizNow();
   if (b.status == BookingStatus.cancelled || b.status == BookingStatus.noShow) return BookingTone.batal;
   final lunas = b.status == BookingStatus.paid || (b.total > 0 && b.remaining == 0);
   final ended = b.status == BookingStatus.done || (b.endAt != null && b.endAt!.isBefore(t));
@@ -1367,7 +1368,7 @@ String bookingRangeLabel(DateTimeRange? r) {
   if (r == null) return 'Pilih tanggal';
   final s = r.start;
   final e = r.end.subtract(const Duration(days: 1));
-  final thisYear = DateTime.now().year;
+  final thisYear = bizNow().year;
   String y(DateTime d) => d.year != thisYear ? ' ${d.year}' : '';
   if (DateUtils.isSameDay(s, e)) return '${_bkDays[s.weekday - 1]}, ${s.day} ${_bkMonths[s.month - 1]}${y(s)}';
   if (s.year == e.year && s.month == e.month) return '${s.day}–${e.day} ${_bkMonths[e.month - 1]}${y(e)}';
@@ -1395,7 +1396,7 @@ class _BookingFilterPanelState extends State<_BookingFilterPanel> {
     super.initState();
     _rangeStart = c.customRange?.start;
     _rangeEnd = c.customRange?.end;
-    _focused = _rangeStart ?? DateTime.now();
+    _focused = _rangeStart ?? bizNow();
   }
 
   int get _active =>
@@ -1403,8 +1404,8 @@ class _BookingFilterPanelState extends State<_BookingFilterPanel> {
 
   /// Rentang preset utk sublabel opsi (tanpa mengubah state).
   DateTimeRange _preset(BookingListTime m) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final now = bizNow();
+    final today = bizDate(now.year, now.month, now.day);
     if (m == BookingListTime.today) return DateTimeRange(start: today, end: today.add(const Duration(days: 1)));
     return c.sortByCreated
         ? DateTimeRange(start: today.subtract(const Duration(days: 6)), end: today.add(const Duration(days: 1)))

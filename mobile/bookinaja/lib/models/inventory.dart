@@ -1,9 +1,11 @@
+import '../utils/biz_time.dart';
+
 // Model modul Inventory (stok) & stock opname - sisi tenant.
 
 int _int(dynamic v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
 double _num(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 String _str(dynamic v) => v == null ? '' : '$v';
-DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.biz;
 
 /// Setelan modul per tenant (opt-in).
 class InventorySettings {

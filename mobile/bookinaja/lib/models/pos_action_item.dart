@@ -1,3 +1,5 @@
+import '../utils/biz_time.dart';
+
 /// Satu item pada POS action-feed (`GET /pos/action-feed`).
 ///
 /// Beranchor **per transaksi** (booking atau sales-order): bila satu resource
@@ -137,7 +139,7 @@ class PosActionItem {
     DateTime? ts(dynamic v) {
       final s = '${v ?? ''}';
       if (s.isEmpty) return null;
-      return DateTime.tryParse(s)?.toLocal();
+      return DateTime.tryParse(s)?.biz;
     }
 
     return PosActionItem(

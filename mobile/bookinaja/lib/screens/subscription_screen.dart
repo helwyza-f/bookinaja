@@ -17,6 +17,7 @@ import '../widgets/langganan_hero.dart';
 import '../widgets/plan_cards.dart';
 import '../widgets/subscription_actions.dart';
 import 'subscription_history_screen.dart';
+import '../utils/biz_time.dart';
 
 /// Layar "Kelola langganan" (dari hero Setelan). Tenang & informatif: status
 /// paket aktif + hitung mundur, lalu pilih paket berbayar. Berbagi [PlanCards]
@@ -108,7 +109,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   String _periodEndLabel(AuthController auth) {
-    final end = (_sub?.currentPeriodEnd ?? auth.periodEnd)?.toLocal();
+    final end = (_sub?.currentPeriodEnd ?? auth.periodEnd)?.biz;
     if (end == null) return '';
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     return '${end.day} ${m[end.month - 1]} ${end.year}';
