@@ -1,7 +1,7 @@
 "use client";
 // Menu titik tiga di halaman Resources: atur urutan & alur booking. Alur
 // booking ("Paket dulu" / "Ruang dulu") isinya sama dengan gaya katalog di Susun
-// halaman, dan hanya tampil bila ada paket berkategori (atau sudah dipakai).
+// halaman. "Paket dulu" baru bisa dipilih bila ada paket berkategori.
 import { useEffect, useState } from "react";
 import { ArrowUpDown, ListOrdered, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ const catalogOf = (page?: LandingPageConfig | null) => page?.sections?.find((s) 
 export function ResourceActionsMenu({ onReorder }: { /** Kosong = belum ada yang bisa diurutkan. */ onReorder?: () => void }) {
   const { setLandingPage } = useTenant();
   const [packagesFirst, setPackagesFirst] = useState<boolean | null>(null);
+  const [hasGroups, setHasGroups] = useState(false);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -39,8 +40,8 @@ export function ResourceActionsMenu({ onReorder }: { /** Kosong = belum ada yang
         const catalog = catalogOf(builder.data?.page);
         if (!alive || !catalog) return;
         const rows: { main_items?: Parameters<typeof packageGroupOf>[0][] }[] = pricing.data?.items ?? [];
-        const on = catalog.variant === "packages";
-        if (on || rows.some((r) => (r.main_items ?? []).some((i) => packageGroupOf(i)))) setPackagesFirst(on);
+        setHasGroups(rows.some((r) => (r.main_items ?? []).some((i) => packageGroupOf(i))));
+        setPackagesFirst(catalog.variant === "packages");
       })
       .catch(() => {}); // tanpa izin atur halaman: pilihan ini tidak ditampilkan
     return () => {
@@ -112,19 +113,22 @@ export function ResourceActionsMenu({ onReorder }: { /** Kosong = belum ada yang
           <div role="radiogroup" aria-label="Alur booking" aria-busy={saving} className="grid gap-2">
             {OPTIONS.map((option) => {
               const on = option.packages === packagesFirst;
+              const locked = option.packages && !on && !hasGroups;
               return (
                 <button
                   key={option.title}
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  disabled={saving}
+                  disabled={saving || locked}
                   onClick={() => void choose(option.packages)}
                   className={cn(
-                    "flex items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors disabled:opacity-60",
+                    "flex items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors",
+                    saving && "opacity-60",
                     on
                       ? "border-[var(--bookinaja-600)] bg-[var(--bookinaja-50)] dark:bg-[rgba(74,141,255,0.12)]"
-                      : "border-slate-200 hover:border-slate-300 dark:border-white/10",
+                      : "border-slate-200 dark:border-white/10",
+                    !on && !locked && "hover:border-slate-300",
                   )}
                 >
                   <span
@@ -135,8 +139,19 @@ export function ResourceActionsMenu({ onReorder }: { /** Kosong = belum ada yang
                     )}
                   />
                   <span>
-                    <span className="block text-sm font-semibold text-slate-950 dark:text-white">{option.title}</span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">{option.hint}</span>
+                    <span
+                      className={cn(
+                        "block text-sm font-semibold",
+                        locked ? "text-slate-500 dark:text-slate-400" : "text-slate-950 dark:text-white",
+                      )}
+                    >
+                      {option.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {option.packages && !hasGroups
+                        ? "Paketmu perlu punya kategori dulu. Buka resource, ubah paketnya, lalu isi Kategori."
+                        : option.hint}
+                    </span>
                   </span>
                 </button>
               );

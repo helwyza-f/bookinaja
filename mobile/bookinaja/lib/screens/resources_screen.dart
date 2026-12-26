@@ -142,6 +142,7 @@ class _View extends StatelessWidget {
     final saved = await showBookingFlowSheet(
       context,
       packageFirst: c.packageFirst ?? false,
+      hasPackageGroups: c.hasPackageGroups,
       onSave: (next) async {
         final ok = await c.setPackageFirst(next);
         if (!ok && context.mounted) BkToast.error(context, 'Gagal menyimpan pilihan');
@@ -246,7 +247,9 @@ class _View extends StatelessWidget {
     await Navigator.of(context).push(
       adaptiveRoute(ResourceDetailScreen(resourceId: id)),
     );
-    if (context.mounted) c.load(); // segarkan count opsi/addon setelah kembali
+    if (!context.mounted) return;
+    c.load(); // segarkan count opsi/addon setelah kembali
+    c.loadBookingFlow(); // kategori paket bisa baru diisi di detail
   }
 
   Widget _categoryChips(ResourcesController c) {

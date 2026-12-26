@@ -83,16 +83,17 @@ class ResourcesController extends ChangeNotifier {
   /// ditampilkan: tanpa izin, atau belum ada paket berkategori.
   bool? packageFirst;
 
+  /// "Paket dulu" hanya bisa dipilih bila ada paket berkategori: tanpa itu
+  /// pelanggan tidak punya jenis yang bisa dipilih.
+  bool hasPackageGroups = false;
+
   Future<void> loadBookingFlow() async {
     try {
       final page = (await _settings.getPageBuilder())['page'];
       if (!hasCatalogSection(page)) return;
-      final on = isPackageFirstPage(page);
-      if (!on) {
-        final rooms = await _catalog.pricingCatalog();
-        if (!rooms.any((r) => r.packages.any((p) => p.group.isNotEmpty))) return;
-      }
-      packageFirst = on;
+      final rooms = await _catalog.pricingCatalog();
+      hasPackageGroups = rooms.any((r) => r.packages.any((p) => p.group.isNotEmpty));
+      packageFirst = isPackageFirstPage(page);
       if (!_disposed) notifyListeners();
     } catch (_) {
       // Tanpa izin atur halaman: pilihan ini tidak ditampilkan.
